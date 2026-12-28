@@ -395,6 +395,8 @@ export const sharedStaticResources = {
   "favorites.loadingAll": "Загружаем усе захаваныя маршруты",
   "favorites.loadIncomplete": "Не ўдалося загрузіць увесь спіс",
   "favorites.cachedOnly": "Паказаны толькі раней загружаныя маршруты. Вынікі пошуку могуць быць няпоўнымі.",
+  "favorites.transferIncomplete": "Не ўсе маршруты перанесены",
+  "favorites.retryTransfer": "Паўтарыць перанос маршрутаў",
   "favorites.retry": "Паўтарыць",
   "profileTabs.countLoading": "загрузка",
   "myTravels.searchTitle": "Пошук па назве",

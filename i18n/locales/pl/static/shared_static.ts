@@ -395,6 +395,8 @@ export const sharedStaticResources = {
   "favorites.loadingAll": "Wczytujemy wszystkie zapisane trasy",
   "favorites.loadIncomplete": "Nie udało się wczytać całej listy",
   "favorites.cachedOnly": "Wyświetlamy tylko wcześniej wczytane trasy. Wyniki wyszukiwania mogą być niepełne.",
+  "favorites.transferIncomplete": "Nie udało się przenieść wszystkich tras",
+  "favorites.retryTransfer": "Spróbuj ponownie przenieść trasy",
   "favorites.retry": "Spróbuj ponownie",
   "profileTabs.countLoading": "wczytywanie",
   "myTravels.searchTitle": "Szukaj po tytule",

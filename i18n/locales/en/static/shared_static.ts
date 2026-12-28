@@ -395,6 +395,8 @@ export const sharedStaticResources = {
   "favorites.loadingAll": "Loading all saved routes",
   "favorites.loadIncomplete": "Could not load the complete list",
   "favorites.cachedOnly": "Only previously loaded routes are shown. Search results may be incomplete.",
+  "favorites.transferIncomplete": "Some routes were not transferred",
+  "favorites.retryTransfer": "Retry transferring routes",
   "favorites.retry": "Retry",
   "profileTabs.countLoading": "loading",
   "myTravels.searchTitle": "Search by title",

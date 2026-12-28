@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
-import { useFavoritesData, type FavoriteIdentity, type FavoriteItem } from '@/hooks/useFavoritesData';
+import { sameFavorite, useFavoritesData, type FavoriteIdentity, type FavoriteItem } from '@/hooks/useFavoritesData';
 import { useViewHistory, type ViewHistoryItem } from '@/hooks/useViewHistory';
 
 export type { FavoriteItem } from '@/hooks/useFavoritesData';
@@ -67,7 +67,7 @@ export function useFavorites(options?: FavoritesOptions): FavoritesContextType {
   const id = target?.id;
   const type = target?.type;
   const selectMembership = useCallback(
-    (items: FavoriteItem[]) => items.some((item) => item.id === id && item.type === type),
+    (items: FavoriteItem[]) => id !== undefined && type !== undefined && items.some((item) => sameFavorite(item, id, type)),
     [id, type],
   );
   const data = useFavoritesData<FavoriteItem[] | boolean>(
@@ -83,8 +83,8 @@ export function useFavorites(options?: FavoritesOptions): FavoritesContextType {
       viewHistory,
       isFavorite: (itemId, itemType) =>
         id === undefined
-          ? favorites.some((item) => item.id === itemId && item.type === itemType)
-          : itemId === id && itemType === type && data === true,
+          ? favorites.some((item) => sameFavorite(item, itemId, itemType))
+          : type !== undefined && sameFavorite({ id, type }, itemId, itemType) && data === true,
       ...actions,
     }),
     [favorites, viewHistory, actions, id, type, data]

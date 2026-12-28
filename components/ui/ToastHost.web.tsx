@@ -1,21 +1,13 @@
 import { webFloatingAnchor } from '@/components/layout/bottomChromeInset';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'expo-router';
 import { createPortal } from 'react-dom';
 import Feather from '@expo/vector-icons/Feather';
 
-import { WEB_TOAST_EVENT_NAME, type ToastAction } from '@/utils/toast.web';
+import { WEB_TOAST_EVENT_NAME, captureToastVisit, enterToastRoute, type ToastPayload } from '@/utils/toast.web';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
-
-type ToastPayload = {
-  text1?: string;
-  text2?: string;
-  type?: string;
-  visibilityTime?: number;
-  position?: 'top' | 'bottom';
-  action?: ToastAction;
-};
 
 // Canonical Feather glyphs (project icon standard) instead of raw Unicode symbols.
 const ICON_MAP: Record<ToastType, React.ComponentProps<typeof Feather>['name']> = {
@@ -42,43 +34,62 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const frameRef = useRef<number | null>(null);
+  const active = useRef<ToastPayload | null>(null);
+  const pathname = usePathname();
+
   const clearTimers = useCallback(() => {
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (slideTimerRef.current) clearTimeout(slideTimerRef.current);
+    if (hideTimerRef.current !== null) clearTimeout(hideTimerRef.current);
+    if (slideTimerRef.current !== null) clearTimeout(slideTimerRef.current);
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    hideTimerRef.current = slideTimerRef.current = null;
   }, []);
 
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent).detail as ToastPayload;
-      clearTimers();
-
-      setPayload(detail ?? null);
-      // Trigger slide-in on next frame
-      requestAnimationFrame(() => setVisible(true));
-
-      const visibilityTime =
-        typeof detail?.visibilityTime === 'number' && detail.visibilityTime > 0
-          ? detail.visibilityTime
-          : 3000;
-
-      hideTimerRef.current = setTimeout(() => {
-        setVisible(false);
-        slideTimerRef.current = setTimeout(() => setPayload(null), SLIDE_DURATION_MS);
-      }, visibilityTime);
-    };
-
-    window.addEventListener(WEB_TOAST_EVENT_NAME, handler as EventListener);
-    return () => {
-      window.removeEventListener(WEB_TOAST_EVENT_NAME, handler as EventListener);
-      clearTimers();
-    };
+  const discard: () => void = useCallback(() => {
+    clearTimers();
+    active.current?.signal?.removeEventListener('abort', discard);
+    active.current = null;
+    setVisible(false);
+    setPayload(null);
   }, [clearTimers]);
+
+  useLayoutEffect(() => {
+    const visit = enterToastRoute(pathname);
+    if (active.current?.visit && active.current.visit !== visit) discard();
+  }, [pathname, discard]);
 
   const hide = useCallback(() => {
     clearTimers();
     setVisible(false);
-    slideTimerRef.current = setTimeout(() => setPayload(null), SLIDE_DURATION_MS);
-  }, [clearTimers]);
+    slideTimerRef.current = setTimeout(discard, SLIDE_DURATION_MS);
+  }, [clearTimers, discard]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<ToastPayload>).detail;
+      // A late completion must not cancel the next page's notification.
+      if (detail?.signal?.aborted || (detail?.visit && detail.visit !== captureToastVisit())) return;
+      clearTimers();
+      active.current?.signal?.removeEventListener('abort', discard);
+      active.current = detail ?? null;
+      detail?.signal?.addEventListener('abort', discard, { once: true });
+      setPayload(detail ?? null);
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = null;
+        setVisible(true);
+      });
+      const duration = detail?.visibilityTime;
+      hideTimerRef.current = setTimeout(hide, duration && duration > 0 ? duration : 3000);
+    };
+
+    window.addEventListener(WEB_TOAST_EVENT_NAME, handler);
+    return () => {
+      window.removeEventListener(WEB_TOAST_EVENT_NAME, handler);
+      active.current?.signal?.removeEventListener('abort', discard);
+      clearTimers();
+    };
+  }, [clearTimers, discard, hide]);
 
   const toastType = (payload?.type ?? 'info') as ToastType;
   const accent = ACCENT_COLORS[toastType] ?? ACCENT_COLORS.info;

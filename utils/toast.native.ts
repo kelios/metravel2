@@ -1,5 +1,8 @@
 import Toast from 'react-native-toast-message';
 
+// Only the web host retains a route-scoped toast across SPA navigation.
+export const captureToastVisit = (): undefined => undefined;
+
 export type ToastPayload = {
   text1?: string;
   text2?: string;

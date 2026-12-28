@@ -9,7 +9,7 @@ import {
 } from './helpers/navigation'
 import {
   HERO_FAVORITE_VIEWPORTS,
-  expectGuestFavoriteSignIn,
+  expectGuestFavoriteToggle,
   expectTravelFavoriteAction,
   expectHeroSwipeAdvances,
   expectSsgHandoffActive,
@@ -36,7 +36,7 @@ test.describe('Travel details hero favorite (#3022)', () => {
         await injectSsgTravelHero(page, TRAVEL_PATH)
       })
 
-      test('guest: labeled favorite action leads to auth with the travel intent', async ({ page }) => {
+      test('guest: toggles locally and explicitly chooses registration for sync', async ({ page }) => {
         await gotoWithRetry(page, TRAVEL_PATH)
         await expectSsgHandoffActive(page)
         await expectTravelFavoriteAction(page, { initialViewport: viewport.isMobile })
@@ -55,11 +55,16 @@ test.describe('Travel details hero favorite (#3022)', () => {
             }
           })
         }, toastReceipt)
-        await expectGuestFavoriteSignIn(page, TRAVEL_PATH)
+        await expectGuestFavoriteToggle(page, TRAVEL_PATH)
 
-        if (new URL(page.url()).pathname === '/login') {
-          await page.getByTestId('article-auth-choice-register').click()
-        }
+        // Save once more for sync. Only the separate CTA opens the auth choice.
+        await heroFavoriteButton(page).click()
+        await expect(page.getByRole('status').getByText('Сохранено на этом устройстве', { exact: true })).toBeVisible()
+        await page.getByTestId('travel-guest-route-auth').click()
+        await expect(page).toHaveURL((url) => url.pathname === '/login' &&
+          url.searchParams.get('choose') === '1' && url.searchParams.get('intent') === 'favorite' &&
+          url.searchParams.get('redirect') === TRAVEL_PATH)
+        await page.getByTestId('article-auth-choice-register').click()
         await expect(page).toHaveURL((url) => url.pathname === '/registration' &&
           url.searchParams.get('intent') === 'favorite' && url.searchParams.get('redirect') === TRAVEL_PATH)
         await expect(page.getByTestId('registration-subtitle')).toHaveText(
@@ -69,6 +74,11 @@ test.describe('Travel details hero favorite (#3022)', () => {
         await expect(password).toBeVisible()
         // Playwright's ordinary click detects an overlay intercepting the field.
         // No real credentials, submission, or server mutation is needed.
+        const unobstructed = await password.evaluate((input) => {
+          const box = input.getBoundingClientRect()
+          return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === input
+        })
+        expect(unobstructed).toBe(true)
         await password.click()
         await expect(password).toBeFocused()
         expect(await page.evaluate((key) => sessionStorage.getItem(key), toastReceipt)).toBe('0')

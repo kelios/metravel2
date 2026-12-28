@@ -1,4 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
+import { observeGuestTravels, transferGuestTravels } from '@/hooks/guestTravelTransfer';
+import { isAuthTransitionBlocked, subscribeAuthTransition } from '@/utils/authTransition';
 import { useAuth } from '@/context/AuthContext';
 import {
   FavoritesContext,
@@ -20,33 +23,66 @@ import {
   ensureViewHistoryServerData,
 } from '@/hooks/useViewHistory';
 import { consumeGuestFavoriteIntent } from '@/utils/guestFavoriteIntent';
-import { showToast } from '@/utils/toast';
+import { captureToastVisit, showToast } from '@/utils/toast';
 import { translate as i18nT } from '@/i18n';
 // Web: lazy (safeLazy) from the shared post-hydration root chunk; native: static.
 import { GuestPlanIntentCompletion } from '@/components/layout/rootIdleRuntimes';
 
 export function FavoritesProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, userId } = useAuth((auth) => ({
+  const { isAuthenticated, userId, authReady } = useAuth((auth) => ({
+    authReady: auth.authReady,
     isAuthenticated: auth.isAuthenticated,
     userId: auth.userId,
   }));
-  const auth = useMemo(() => ({ isAuthenticated, userId }), [isAuthenticated, userId]);
+  const auth = useMemo(() => ({ isAuthenticated, userId: isAuthenticated ? userId : null }), [isAuthenticated, userId]);
   const [completeGuestPlan, setCompleteGuestPlan] = useState(false);
   useEffect(() => {
     setCompleteGuestPlan(true);
   }, []);
 
-  // Boot-загрузка favorites/history/recommendations удалена: серверный стейт
-  // и офлайн держат React Query + persistQueryClient (#994/#1015), список
-  // восстанавливается из persist без ручного loadServerCached/loadLocal.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !authReady || !completeGuestPlan) return;
+    const report = (retry?: () => void, signal?: AbortSignal) => {
+      const visit = retry ? captureToastVisit() : undefined;
+      if (visit?.pathname === '/favorites') return;
+      void showToast({
+        visit, signal, type: 'error', position: 'bottom',
+        text1: retry ? i18nT('sharedStatic:favorites.transferIncomplete') : i18nT('common:feedback.favoriteError'),
+        action: retry ? { label: i18nT('sharedStatic:favorites.retry'), onPress: retry } : undefined,
+      });
+    };
+    if (!isAuthenticated) return observeGuestTravels(report);
+    if (!userId) return;
+    const start = () => {
+      if (isAuthTransitionBlocked()) return;
+      void transferGuestTravels(userId, report, (accept, signal) => {
+        const visit = captureToastVisit();
+        if (visit?.pathname === '/favorites') return;
+        void showToast({
+          visit, signal, type: 'info', position: 'bottom', visibilityTime: 10000,
+          text1: i18nT('travel:components.travel.FavoriteButton.sohraneno_na_etom_ustroystve_cdc5e362'),
+          action: {
+            label: i18nT('travel:components.travel.OptimizedFavoriteButton.dobavit_v_hochu_poehat_c9b63a42'),
+            onPress: accept,
+          },
+        });
+      });
+    };
+    start();
+    return subscribeAuthTransition(start);
+  }, [authReady, isAuthenticated, userId, completeGuestPlan]);
 
   const addFavorite = useCallback(
     (item: Omit<FavoriteItem, 'addedAt'>) => {
-      queueAnalyticsEvent('favorite_add', {
+      const record = () => queueAnalyticsEvent('favorite_add', {
         item_type: item.type,
         item_id: String(item.id),
         auth_state: auth.isAuthenticated ? 'authenticated' : 'guest',
       });
+      if (Platform.OS === 'web' && !auth.isAuthenticated && item.type === 'travel') {
+        return addFavoriteToCache(item, auth).then(() => { record(); });
+      }
+      record();
       return addFavoriteToCache(item, auth);
     },
     [auth]

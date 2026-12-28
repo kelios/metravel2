@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, act, fireEvent } from '@testing-library/react-native';
 import { Platform } from 'react-native';
-import { i18n } from '@/i18n';
+import { i18n, translate } from '@/i18n';
 
 import FavoritesScreen from '@/app/(tabs)/favorites';
 import { resetScreenHeaderForTests, useActiveScreenHeader } from '@/components/layout/ScreenHeaderContext';
@@ -36,6 +36,7 @@ jest.mock('@/hooks/useFavoritesData', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  Link: ({ children }: { children: React.ReactNode }) => children,
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
@@ -64,6 +65,7 @@ jest.mock('@/hooks/useResponsive', () => ({
 
 jest.mock('@/utils/authNavigation', () => ({
   buildLoginHref: jest.fn(() => '/login'),
+  buildExplicitLoginHref: jest.fn(() => '/login?redirect=%2Ffavorites&intent=favorites'),
 }));
 
 jest.mock('@/utils/confirmAction', () => ({
@@ -143,6 +145,49 @@ describe('FavoritesScreen', () => {
     expect(getByText('Войти')).toBeTruthy();
   });
 
+  it('keeps one transfer action below the header across loading, failure, empty and filled states', async () => {
+    setPlatform('web');
+    const transfer = require('@/hooks/guestTravelTransfer') as typeof import('@/hooks/guestTravelTransfer');
+    const offer = { kind: 'confirm' as const, accept: jest.fn() };
+    const getNotice = jest.spyOn(transfer, 'guestTransferNotice').mockReturnValue(offer);
+    const label = 'Добавить в «Хочу поехать»';
+    try {
+      mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: true });
+      const view = await render(<FavoritesScreen />);
+      expect(view.getAllByLabelText(label)).toHaveLength(1);
+      mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: false });
+      await view.rerender(<FavoritesScreen />);
+      expect(view.getAllByLabelText(label)).toHaveLength(1);
+      mockCollectionStatus.mockReturnValue({ isComplete: true, isFetching: false });
+      await view.rerender(<FavoritesScreen />);
+      expect(view.getAllByLabelText(label)).toHaveLength(1);
+      mockUseFavorites.mockReturnValue({ favorites: [{ id: 7, type: 'travel', title: 'Гродно', url: '/travels/grodno' }] });
+      await view.rerender(<FavoritesScreen />);
+      expect(view.getAllByLabelText(label)).toHaveLength(1);
+      await fireEvent.press(view.getByLabelText(label));
+      expect(offer.accept).toHaveBeenCalledTimes(1);
+      expect(getNotice).toHaveBeenCalledWith('104');
+      mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true });
+      await view.rerender(<FavoritesScreen />);
+      expect(view.queryByLabelText(label)).toBeNull();
+    } finally { getNotice.mockRestore(); }
+  });
+
+  it('shows locally saved travel cards and search to a web guest without private actions', async () => {
+    setPlatform('web');
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true });
+    mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: false });
+    mockUseFavorites.mockReturnValue({ favorites: [{ id: 7, type: 'travel', title: 'Гродно', url: '/travels/grodno' }], clearFavorites: jest.fn() });
+    const view = await render(<><FavoritesScreen /><ActiveHeaderProbe /></>);
+    expect(view.getByTestId('tab-travel-card-7')).toBeTruthy();
+    expect(view.getByText(/Сохранено на этом устройстве/)).toBeTruthy();
+    expect(view.getByText('Войти')).toBeTruthy();
+    expect(view.queryByTestId('active-header-overflow-clear')).toBeNull();
+    expect(view.queryByTestId('guest-account-prompt')).toBeNull();
+    await fireEvent.changeText(view.getByPlaceholderText(translate('sharedStatic:favorites.searchPlaceholder')), 'Минск');
+    expect(view.queryByTestId('tab-travel-card-7')).toBeNull();
+  });
+
   it.each([390, 1440])('guest favorites has exactly one route heading owner at %ipx (#4461)', async width => {
     setPlatform('web');
     (global as any).__mockResponsive = { width };
@@ -165,10 +210,10 @@ describe('FavoritesScreen', () => {
       mockUseFavorites.mockReturnValue({ favorites: [{ id: 1, title: 'Fixture', type: 'travel', url: '/travels/fixture' }] });
       const screen = await render(<FavoritesScreen />);
       await act(async () => { jest.advanceTimersByTime(350); });
-      const label = i18n.t('sharedStatic:favorites.searchPlaceholder');
+      const label = translate('sharedStatic:favorites.searchPlaceholder');
       expect(label).not.toContain('favorites.searchPlaceholder');
       await fireEvent.changeText(screen.getByLabelText(label), 'missing');
-      expect(screen.getByText(i18n.t('shared:components.forms.SimpleMultiSelect.nichego_ne_naydeno_488dcd8f'))).toBeTruthy();
+      expect(screen.getByText(translate('shared:components.forms.SimpleMultiSelect.nichego_ne_naydeno_488dcd8f'))).toBeTruthy();
       await screen.unmount();
     } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
   });

@@ -97,7 +97,7 @@ async function touchSwipe(
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
-export async function expectGuestFavoriteSignIn(page: Page, pathname: string): Promise<void> {
+export async function expectGuestFavoriteToggle(page: Page, pathname: string): Promise<void> {
   const description = page.getByTestId('travel-details-description')
   await expect(description).toBeAttached()
   const descriptionFollowsAction = await description.evaluate((el) => {
@@ -105,16 +105,16 @@ export async function expectGuestFavoriteSignIn(page: Page, pathname: string): P
     return favorite !== null && Boolean(favorite.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
   })
   expect(descriptionFollowsAction).toBe(true)
-  // The sign-in hint describes the action to assistive technology without visible copy below it.
-  const hint = 'Войдите или зарегистрируйтесь, чтобы сохранить маршрут.'
+  const hint = 'Войдите, чтобы синхронизировать «Хочу поехать».'
   await expect(heroFavoriteButton(page)).toHaveAccessibleDescription(hint)
-  await expect(page.getByText(hint, { exact: true })).toBeHidden()
+  // The sync link also appears in the article footer. Scope hidden text to the hero.
+  await expect(page.locator('[data-travel-first-screen="favorite"]').getByText(hint, { exact: true })).toBeHidden()
   await heroFavoriteButton(page).click()
-  await expect(page).toHaveURL((url) =>
-    (url.pathname === '/login' || url.pathname === '/registration') &&
-    url.searchParams.get('intent') === 'favorite' &&
-    url.searchParams.get('redirect') === pathname,
-  )
+  await expect(heroFavoriteButton(page).getByText('В «Хочу поехать»', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(url => url.pathname === pathname)
+  await heroFavoriteButton(page).click()
+  await expect(heroFavoriteButton(page).getByText('Хочу поехать', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(url => url.pathname === pathname)
 }
 
 /** Свайп влево по hero (CDP-touch) меняет счётчик «1/N» на «2/N». */

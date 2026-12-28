@@ -71,10 +71,10 @@ const TestComponent = () => {
         testID="add-favorite"
         onPress={() =>
           addFavorite({
-            id: 'test-1',
+            id: '714',
             type: 'travel',
             title: 'Test Travel',
-            url: '/test-1',
+            url: '/travels/test-1',
           }).catch((e: any) => setError(e?.message ?? String(e)))
         }
       >
@@ -83,12 +83,12 @@ const TestComponent = () => {
       <Pressable
         testID="remove-favorite"
         onPress={() =>
-          removeFavorite('test-1', 'travel').catch((e: any) => setError(e?.message ?? String(e)))
+          removeFavorite('714', 'travel').catch((e: any) => setError(e?.message ?? String(e)))
         }
       >
         <Text>Remove Favorite</Text>
       </Pressable>
-      <Text testID="is-favorite">{isFavorite('test-1', 'travel') ? 'true' : 'false'}</Text>
+      <Text testID="is-favorite">{isFavorite('714', 'travel') ? 'true' : 'false'}</Text>
       <Text testID="favorites-count">{favorites.length}</Text>
       <Text testID="error">{error ?? ''}</Text>
     </View>
@@ -98,7 +98,8 @@ const TestComponent = () => {
 describe('FavoritesContext (Fixed - Local Only)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseAuth.mockReturnValue({ isAuthenticated: false, userId: null })
+    window.localStorage.clear()
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true, userId: null })
     mockAsyncStorage.getItem.mockResolvedValue(null)
     mockAsyncStorage.setItem.mockResolvedValue(undefined)
     mockAsyncStorage.removeItem.mockResolvedValue(undefined)
@@ -143,28 +144,10 @@ describe('FavoritesContext (Fixed - Local Only)', () => {
     })
 
     expect(getByTestId('error').props.children).toBe('')
-    // Персист теперь через persistQueryClient (throttled, out-of-band), а не
-    // прямой AsyncStorage.setItem в мутации — отдельно не проверяем (#994).
+    expect(getByTestId('is-favorite').props.children).toBe('true')
   })
 
   it('should remove favorite locally without server sync', async () => {
-    // First add a favorite
-    const mockFavorites = JSON.stringify([
-      {
-        id: 'test-1',
-        type: 'travel',
-        title: 'Test Travel',
-        url: '/test-1',
-        addedAt: Date.now(),
-      }
-    ])
-    
-    // Mock multiGet to return the favorites
-    mockAsyncStorage.multiGet.mockResolvedValue([
-      ['metravel_favorites', mockFavorites],
-      ['metravel_view_history', null]
-    ])
-
     const { getByTestId } = await render(
       <AuthProvider>
         <FavoritesProvider>
@@ -177,6 +160,8 @@ describe('FavoritesContext (Fixed - Local Only)', () => {
       expect(getByTestId('favorites-count').props.children).toBe(0)
     })
 
+    await fireEvent.press(getByTestId('add-favorite'))
+    await waitFor(() => expect(getByTestId('favorites-count').props.children).toBe(1))
     const removeButton = getByTestId('remove-favorite')
     await act(async () => {
       await fireEvent.press(removeButton)

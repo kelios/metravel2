@@ -22,7 +22,7 @@ jest.mock('@/hooks/useFavoritesData', () => ({
   ...jest.requireActual('@/hooks/useFavoritesData'),
   isFavoriteMutationInFlight: (...args: unknown[]) => mockMutationInFlight(...args),
 }))
-jest.mock('@/utils/toast', () => ({ showToast: jest.fn() }))
+jest.mock('@/utils/toast', () => ({ ...jest.requireActual('@/utils/toast.web'), showToast: jest.fn() }))
 jest.mock('@/utils/haptics', () => ({ hapticImpact: jest.fn(), hapticNotification: jest.fn() }))
 jest.mock('@/utils/guestFavoriteIntent', () => ({ saveGuestFavoriteIntent: jest.fn() }))
 jest.mock('@/utils/growthFunnelAnalytics', () => ({ trackFavoriteIntentGuest: jest.fn() }))
@@ -139,14 +139,32 @@ describe('useFavoriteToggle', () => {
     expect(toast.mock.calls[0][0].text1).toBe('Войдите, чтобы сохранять маршруты')
   })
 
-  it('web guest uses the auth page explanation without an overlapping toast (#5470)', async () => {
-    ;(Platform as any).OS = 'web'
+  it('web guest saves a route without a legacy auth intent or sign-in overlay (#5477)', async () => {
+    Platform.OS = 'web'
     mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true })
     const { result } = await renderHook(() => useFavoriteToggle())
     await act(async () => {
-      expect(await result.current.toggle(target)).toBe('auth')
+      expect(await result.current.toggle(target)).toBe('success')
     })
-    expect(saveGuestFavoriteIntent).toHaveBeenCalledWith(expect.objectContaining({ id: '7', type: 'travel', url: '/travels/t', title: 'T' }))
+    expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining(target))
+    expect(saveGuestFavoriteIntent).not.toHaveBeenCalled()
+    expect(trackFavoriteIntentGuest).not.toHaveBeenCalled()
+    expect(mockRequireAuth).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledTimes(1)
+    expect(toast.mock.calls[0][0]).toMatchObject({
+      text1: 'Сохранено на этом устройстве',
+      text2: 'Войдите, чтобы синхронизировать «Хочу поехать».',
+    })
+  })
+
+  it('web guest saving an article uses the auth page explanation without an overlapping toast (#5470)', async () => {
+    Platform.OS = 'web'
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true })
+    const { result } = await renderHook(() => useFavoriteToggle())
+    await act(async () => {
+      expect(await result.current.toggle({ ...target, type: 'article', url: '/articles/t' })).toBe('auth')
+    })
+    expect(saveGuestFavoriteIntent).toHaveBeenCalledWith(expect.objectContaining({ id: '7', type: 'article', url: '/articles/t', title: 'T' }))
     expect(trackFavoriteIntentGuest).toHaveBeenCalledTimes(1)
     expect(mockRequireAuth).toHaveBeenCalledWith('T')
     expect(mockAdd).not.toHaveBeenCalled()

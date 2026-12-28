@@ -4,7 +4,7 @@ import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 import { installReadOnlyTravelApi } from './helpers/readOnlyTravelApi'
 import {
   HERO_FAVORITE_VIEWPORTS,
-  expectGuestFavoriteSignIn,
+  expectGuestFavoriteToggle,
   expectTravelFavoriteAction,
   expectHeroSwipeAdvances,
 } from './helpers/travelHeroFavorite'
@@ -128,10 +128,10 @@ test.describe('Travel details hero favorite — production smoke (#3022)', () =>
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
         await preacceptCookies(page)
       })
-      test('guest: labeled favorite action leads to auth with the travel intent', async ({ page }, testInfo) => {
+      test('guest: labeled favorite action toggles local storage in place', async ({ page }, testInfo) => {
         await withProductionTravel(page, testInfo, async () => {
           await expectTravelFavoriteAction(page, { initialViewport: viewport.isMobile })
-          await expectGuestFavoriteSignIn(page, TRAVEL_PATH)
+          await expectGuestFavoriteToggle(page, TRAVEL_PATH)
         })
       })
       if (viewport.isMobile) {

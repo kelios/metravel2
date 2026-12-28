@@ -7,9 +7,10 @@ import { isFavoriteInCache, isFavoriteMutationInFlight, type FavoriteIdentity } 
 import { translate as i18nT } from '@/i18n'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
+import { captureGuestTravelAction } from '@/hooks/guestTravelTransfer'
 import { saveGuestFavoriteIntent } from '@/utils/guestFavoriteIntent'
 import { trackFavoriteIntentGuest } from '@/utils/growthFunnelAnalytics'
-import { showToast } from '@/utils/toast'
+import { captureToastVisit, showToast, type ToastVisit } from '@/utils/toast'
 import { isNotFoundError } from '@/api/clientErrors'
 
 /**
@@ -50,21 +51,22 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
   const { run } = feedback
 
   // Касание до готовности авторизации не теряется: ждёт authReady и повторяется.
-  const deferredRef = useRef<FavoriteTarget | null>(null)
-  const toggleRef = useRef<(target: FavoriteTarget) => Promise<FavoriteToggleOutcome>>(
+  const deferredRef = useRef<{ target: FavoriteTarget; visit?: ToastVisit } | null>(null)
+  const toggleRef = useRef<(target: FavoriteTarget, visit?: ToastVisit) => Promise<FavoriteToggleOutcome>>(
     async () => 'invalid',
   )
 
   const toggle = useCallback(
-    async (target: FavoriteTarget): Promise<FavoriteToggleOutcome> => {
+    async (target: FavoriteTarget, visit = Platform.OS === 'web' && !isAuthenticated && target.type === 'travel'
+      ? captureToastVisit() : undefined): Promise<FavoriteToggleOutcome> => {
       if (authReady === false) {
-        deferredRef.current = target
+        deferredRef.current = { target, visit }
         return 'deferred'
       }
 
-      // Android-гость сохраняет локально (устройство), остальные гости идут на вход.
-      const isAndroidGuest = Platform.OS === 'android' && !isAuthenticated
-      if (!isAuthenticated && !isAndroidGuest) {
+      const webGuest = Platform.OS === 'web' && !isAuthenticated && target.type === 'travel'
+      const localGuest = webGuest || (Platform.OS === 'android' && !isAuthenticated)
+      if (!isAuthenticated && !localGuest) {
         trackFavoriteIntentGuest({
           itemType: target.type,
           itemId: target.id,
@@ -116,21 +118,23 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
       const remove = () => removeFavorite(target.id, target.type)
 
       const message = wasFavorite
-        ? isAndroidGuest
+        ? localGuest
           ? i18nT('travel:components.travel.FavoriteButton.udaleno_s_etogo_ustroystva_42b53da4')
           : i18nT('common:feedback.favoriteRemoved')
-        : isAndroidGuest
+        : localGuest
           ? i18nT('travel:components.travel.FavoriteButton.sohraneno_na_etom_ustroystve_cdc5e362')
           : i18nT('common:feedback.favoriteAdded')
 
       const result = await run({
+        isCurrent: webGuest ? captureGuestTravelAction() : undefined,
         key: favoriteKey(target.id, target.type),
         haptic: wasFavorite ? 'light' : 'medium',
         commit: wasFavorite ? remove : add,
         success: {
+          visit: webGuest ? visit : undefined,
           message,
           description:
-            isAndroidGuest && !wasFavorite
+            localGuest && !wasFavorite
               ? i18nT('travel:components.travel.FavoriteButton.voydite_chtoby_sinhronizirovat_hochu_poehat_f0f4f24d')
               : undefined,
           type: wasFavorite ? 'info' : 'success',
@@ -152,9 +156,9 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
 
   useEffect(() => {
     if (authReady === false || !deferredRef.current) return
-    const target = deferredRef.current
+    const { target, visit } = deferredRef.current
     deferredRef.current = null
-    void toggleRef.current(target)
+    void toggleRef.current(target, visit)
   }, [authReady])
 
   return { toggle, isFavorite, pending: feedback.pending, isPending: feedback.isPending }

@@ -6,6 +6,15 @@ import { queueAnalyticsEvent } from '@/utils/analytics'
 import { saveGuestFavoriteIntent } from '@/utils/guestFavoriteIntent'
 
 const mockPush = jest.fn()
+const mockToggle = jest.fn()
+const mockHref = jest.fn()
+jest.mock('@/hooks/useFavoriteToggle', () => ({
+  useFavoriteToggle: () => ({ toggle: mockToggle, isFavorite: () => false, pending: false }),
+}))
+jest.mock('@/components/ui/LinkPressable', () => (props: { href: string, children: unknown }) => {
+  mockHref(props.href)
+  return props.children
+})
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -105,18 +114,14 @@ describe('TravelRegisterCtaSection', () => {
       )
       await fireEvent.press(getByLabelText('Сохранить маршрут'))
 
-      const registration = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
-      expect(registration.pathname).toBe('/login')
-      expect(Object.fromEntries(registration.searchParams)).toEqual({
-        redirect: articlePath,
-        choose: '1',
-        intent: 'favorite',
-        subject: 'Тестовый маршрут',
-      })
-      expect(saveGuestFavoriteIntent).toHaveBeenCalledWith(expect.objectContaining({ url: canonical }))
-      expect(queueAnalyticsEvent).toHaveBeenCalledWith('favorite_intent_guest', expect.objectContaining({
-        url: canonical,
-      }))
+      expect(mockPush).not.toHaveBeenCalled()
+      expect(saveGuestFavoriteIntent).not.toHaveBeenCalled()
+      expect(mockToggle).toHaveBeenCalledWith(expect.objectContaining({ id: 42, type: 'travel', url: canonical }))
+      const login = new URL(mockHref.mock.calls.at(-1)![0], 'https://metravel.by')
+      expect(login.pathname).toBe('/login')
+      expect(login.searchParams.get('intent')).toBe('favorite')
+      expect(login.searchParams.has('choose')).toBe(false)
+      expect(login.searchParams.get('redirect')).toBe(articlePath)
     } finally {
       window.history.replaceState(null, '', originalPath)
       Object.defineProperty(Platform, 'OS', originalOS)

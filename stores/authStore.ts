@@ -125,6 +125,15 @@ export type { AuthState, AuthStore } from '@/stores/authState';
 // Epoch counter to guard against races where an in-flight auth check
 // finishes after logout and re-applies stale authenticated state.
 let authEpoch = 0;
+// Presentation hint only. Successful guest sign-in (including registration)
+// can offer a one-time action. Background restoration never sets this hint.
+let guestSignInEpoch: number | undefined;
+export const takeGuestSignInHint = (owner: string): boolean => {
+    if (guestSignInEpoch !== authEpoch || useAuthStore.getState().userId !== owner) return false;
+    guestSignInEpoch = undefined;
+    return true;
+};
+
 /** Non-secret generation for session-scoped asynchronous reads and presentation. */
 export const getAuthSessionGeneration = (): number => authEpoch + getAuthTransitionRevision();
 let identityCleanupTail: Promise<void> = Promise.resolve();
@@ -187,6 +196,7 @@ const verifyIssuedOwner = async (owner: string, epoch: number, mark: number): Pr
 export const beginAccountConfirmationPublication = () => {
     const lease = beginAuthPublication();
     if (!lease) return null;
+    const guest = !rawAuthStore.getState().isAuthenticated;
     const epoch = ++authEpoch;
     let settling: Promise<boolean> | undefined;
     return {
@@ -197,6 +207,7 @@ export const beginAccountConfirmationPublication = () => {
             const publishedCurrent = published && lease.isCurrent() && authEpoch === epoch + 1 && !needsAuthIdentityProof();
             const proven = publishedCurrent || await provePublishedAuthIdentity(lease.isCurrent);
             await waitIdentityCleanup();
+            if (guest && proven && published && authEpoch === epoch + 1) guestSignInEpoch = authEpoch;
             lease.finish(proven);
             return proven && published && authEpoch === epoch + 1;
         })(),
@@ -363,6 +374,7 @@ const rawAuthStore = create<AuthStore>((set, get) => {
         if (!lease) return busy();
         // Stop any earlier boot/profile callback. Credentials and the new
         // Zustand owner will publish while the common scope is still closed.
+        const guest = kind === 'issuance' && !get().isAuthenticated;
         const publicationEpoch = ++authEpoch;
         let proven = false;
         try {
@@ -376,6 +388,9 @@ const rawAuthStore = create<AuthStore>((set, get) => {
             // A verification already performed exact principal proof.
             proven = completed && (!reconcileFailure || !needsAuthIdentityProof());
             if (!proven && reconcileFailure) proven = await provePublishedAuthIdentity(lease.isCurrent);
+            if (guest && completed && proven && publicationEpoch === authEpoch && get().isAuthenticated) {
+                guestSignInEpoch = publicationEpoch;
+            }
             return completed && !proven ? busy() : result;
         } catch (error) {
             if (reconcileFailure) proven = await provePublishedAuthIdentity(lease.isCurrent);
@@ -726,6 +741,7 @@ rawAuthStore.subscribe((state, previous) => {
 
 export const resetAuthStoreForTests = () => {
     authEpoch = 0;
+    guestSignInEpoch = undefined;
     resetAuthReminderRetirementForTests();
     resetAuthTransitionForTests();
     identityCleanupTail = Promise.resolve();

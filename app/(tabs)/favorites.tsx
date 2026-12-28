@@ -1,4 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
+import { Caption } from '@/components/ui/Typography';
+import LinkPressable from '@/components/ui/LinkPressable';
+import GuestTransferNotice from '@/components/favorites/GuestTransferNotice';
+import { armGuestTravelSync } from '@/utils/guestTravelFavorites'
+import { buildExplicitLoginHref } from '@/utils/authNavigation';
 import GuestAccountPrompt from '@/components/auth/GuestAccountPrompt';
 import { View, StyleSheet, Pressable, Platform, ScrollView, TextInput } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -47,6 +52,8 @@ export default function FavoritesScreen() {
     const { clearFavorites } = useFavorites();
     const collection = useFavoritesCollection(authReady && isAuthenticated, true);
     const { data: favorites, refetch } = collection;
+    const webGuest = Platform.OS === 'web' && !isAuthenticated;
+    const complete = webGuest || collection.isComplete;
     const localCollections = useFavoriteCollections(authReady && isAuthenticated ? userId : null);
     const { toggle: toggleFavorite } = useFavoriteToggle();
     const colors = useThemedColors();
@@ -86,6 +93,9 @@ export default function FavoritesScreen() {
             paddingTop: 12,
         },
         collectionPanel: { marginHorizontal: 16, marginTop: 8 },
+        guestSync: { marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+        guestNote: { flex: 1, minWidth: 0 },
+        signIn: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
         searchBar: {
             marginHorizontal: 16,
             marginTop: 8,
@@ -160,7 +170,7 @@ export default function FavoritesScreen() {
         }
     }, [clearFavorites]);
 
-    const canClear = typeof clearFavorites === 'function' && Array.isArray(favorites) && favorites.length > 0;
+    const canClear = isAuthenticated && typeof clearFavorites === 'function' && Array.isArray(favorites) && favorites.length > 0;
     const clearLabel = i18nT('shared:app.tabs.favorites.ochistit_hochu_poehat_250e6c33');
 
     // #2099: на телефоне заголовок, «←» и «Очистить» живут в строке HeaderContextBar
@@ -223,7 +233,7 @@ export default function FavoritesScreen() {
         />
     );
 
-    if (!authReady) {
+    if (!authReady || (webGuest && favorites === undefined)) {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
@@ -239,7 +249,7 @@ export default function FavoritesScreen() {
         );
     }
 
-    if (!isAuthenticated) {
+    if (!isAuthenticated && !webGuest) {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
@@ -255,11 +265,16 @@ export default function FavoritesScreen() {
         );
     }
 
-    if (data.length === 0 && !collection.isComplete && collection.isFetching) {
+    const transferNotice = Platform.OS === 'web' && isAuthenticated && userId ? (
+        <GuestTransferNotice owner={userId} style={styles.guestSync} />
+    ) : null;
+
+    if (data.length === 0 && !complete && collection.isFetching) {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
                 <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                {transferNotice}
                 <View style={styles.listContent}>
                     {Array.from({ length: 3 }).map((_, index) => (
                         <View key={index} style={styles.cardWrap}>
@@ -271,7 +286,7 @@ export default function FavoritesScreen() {
         );
     }
 
-    const collectionStatus = !collection.isComplete ? (
+    const collectionStatus = !complete ? (
         <EmptyState density="compact" icon={collection.isFetching ? 'refresh-cw' : 'alert-circle'}
             title={i18nT(collection.isFetching ? 'sharedStatic:favorites.loadingAll' : 'sharedStatic:favorites.loadIncomplete')}
             description={data.length ? i18nT('sharedStatic:favorites.cachedOnly') : undefined}
@@ -281,11 +296,12 @@ export default function FavoritesScreen() {
             }} />
     ) : null;
 
-    if (data.length === 0 && !collection.isComplete) {
+    if (data.length === 0 && !complete) {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
                 <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                {transferNotice}
                 <View {...SCREEN_CONTENT_FIRST_PROPS}>{collectionStatus}</View>
             </SafeAreaView>
         );
@@ -296,10 +312,12 @@ export default function FavoritesScreen() {
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
                 <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                {transferNotice}
                 {collectionsPanel}
                 <View {...SCREEN_CONTENT_FIRST_PROPS}>
                     <EmptyState
                         density="full"
+                        titleHeadingLevel={webGuest ? 2 : undefined}
                         icon="heart"
                         title={i18nT('shared:app.tabs.favorites.v_hochu_poehat_poka_pusto_e39c47ea')}
                         description={i18nT('shared:app.tabs.favorites.nazhmite_na_kartochke_marshruta_chtoby_dobav_80112c03')}
@@ -308,7 +326,10 @@ export default function FavoritesScreen() {
                             label: i18nT('shared:app.tabs.favorites.nayti_marshruty_ab318302'),
                             onPress: () => router.push('/search'),
                         }}
-                        secondaryAction={{
+                        secondaryAction={webGuest ? {
+                            label: i18nT('authStatic:authScreen.guest.signIn'),
+                            onPress: () => router.push(buildExplicitLoginHref({ intent: 'favorites', fallbackRedirect: '/favorites' }) as never),
+                        } : {
                             label: i18nT('shared:app.tabs.favorites.populyarnye_marshruty_fcb7673e'),
                             onPress: () => router.push('/travelsby'),
                         }}
@@ -320,10 +341,10 @@ export default function FavoritesScreen() {
 
     const searchLabel = i18nT('sharedStatic:favorites.searchPlaceholder');
     const clearSearchLabel = i18nT('shared:components.forms.SimpleMultiSelect.clearSearch');
-    const noMatches = collection.isComplete && localCollections.selected && !search ? (
+    const noMatches = complete && localCollections.selected && !search ? (
         <EmptyState density="compact" icon="folder" title={i18nT('sharedStatic:favoriteCollections.empty')}
             action={{ label: i18nT('sharedStatic:favoriteCollections.all'), onPress: () => localCollections.select(null) }} />
-    ) : collection.isComplete ? (
+    ) : complete ? (
         <EmptyState density="compact" icon="search" title={i18nT('shared:components.forms.SimpleMultiSelect.nichego_ne_naydeno_488dcd8f')}
             action={{ label: i18nT('sharedStatic:publicProfileTravels.resetSearch'), onPress: () => setSearch('') }} />
     ) : null;
@@ -341,7 +362,19 @@ export default function FavoritesScreen() {
                 clearAccessibilityLabel={clearLabel}
             />
 
+            {transferNotice}
             {collectionStatus}
+            {webGuest && (
+                <View style={styles.guestSync}>
+                    <Caption style={styles.guestNote}>
+                        {i18nT('travel:components.travel.FavoriteButton.sohraneno_na_etom_ustroystve_cdc5e362')}{' · '}
+                        {i18nT('travel:components.travel.FavoriteButton.voydite_chtoby_sinhronizirovat_hochu_poehat_f0f4f24d')}
+                    </Caption>
+                    <LinkPressable onPress={armGuestTravelSync} style={styles.signIn} href={buildExplicitLoginHref({ intent: 'favorites', fallbackRedirect: '/favorites' }) as never}>
+                        <Caption color={colors.primaryText}>{i18nT('authStatic:authScreen.guest.signIn')}</Caption>
+                    </LinkPressable>
+                </View>
+            )}
             {collectionsPanel}
             <View style={styles.searchBar}>
                 <Feather name="search" size={18} color={colors.textMuted} />
@@ -397,7 +430,7 @@ export default function FavoritesScreen() {
                                     style={styles.card}
                                 />
 
-                                <FavoriteCollectionMembership key={`${localCollections.key ?? 'guest'}:${item.type}:${item.id}`} model={localCollections} item={item} title={title} />
+                                {!webGuest && <FavoriteCollectionMembership key={`${localCollections.key ?? 'guest'}:${item.type}:${item.id}`} model={localCollections} item={item} title={title} />}
                                 <Pressable
                                     style={[styles.removeButton, globalFocusStyles.focusable]}
                                     onPress={() => void toggleFavorite({ id: item.id, type: item.type, title: item.title, url: item.url, imageUrl: item.imageUrl, country: item.country, city: item.city, source: 'favorites_screen' })}

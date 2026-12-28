@@ -7,7 +7,7 @@ import { mockFakeAuthApis } from './helpers/auth';
  * The /favorites screen has three deterministic states that were previously
  * untested at the UI level (only an API-seeded happy path existed in
  * travel-full-flow.spec.ts):
- *   1. Guest  -> auth gate ("Войдите в аккаунт").
+ *   1. Guest  -> guest list and optional sign-in.
  *   2. Authed + empty -> empty state ("Сохраняй маршруты…").
  *   3. Authed + has favorites -> saved card renders and can be removed.
  *
@@ -112,13 +112,13 @@ test.describe('@smoke Favorites', () => {
   // Each scenario starts anonymously and installs its own session when needed.
   test.use({ storageState: ANON_STATE });
 
-  test('guest is prompted to log in on /favorites', async ({ page }) => {
+  test('empty web guest list offers discovery and optional sign-in', async ({ page }) => {
     await seedConsent(page);
 
     await page.goto('/favorites', { waitUntil: 'domcontentloaded', timeout: 120_000 });
 
-    await expect(page.getByRole('heading', { name: '«Хочу поехать»' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Создать аккаунт', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'В «Хочу поехать» пока пусто' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Найти маршруты', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Войти', exact: true }).click();
     await expect(page).toHaveURL((url) =>
       url.pathname === '/login'

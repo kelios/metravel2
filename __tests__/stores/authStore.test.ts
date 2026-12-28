@@ -104,7 +104,7 @@ const { getStorageBatch, removeStorageBatch, setStorageBatch } = require('@/util
 const { fetchUserProfile } = require('@/api/user') as { fetchUserProfile: jest.Mock };
 const { acceptTerms } = require('@/api/consent') as { acceptTerms: jest.Mock };
 
-import { beginAccountConfirmationPublication, useAuthStore } from '@/stores/authStore';
+import { beginAccountConfirmationPublication, takeGuestSignInHint, useAuthStore } from '@/stores/authStore';
 import { __resetSessionTokenWritesForTests, getSessionWriteMark, persistSessionTokens } from '@/utils/authTokenStore';
 import { translate as i18nT } from '@/i18n';
 import { showToast } from '@/utils/toast';
@@ -259,6 +259,8 @@ describe('authStore', () => {
         expect(await publication.finish(true)).toBe(true);
       });
       expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, authReady: true, userId: '77' });
+      expect(takeGuestSignInHint('77')).toBe(true);
+      expect(takeGuestSignInHint('77')).toBe(false);
     });
   });
 
@@ -1172,6 +1174,82 @@ describe('#5357 credential publication scope', () => {
     fetchAuthSessionIdentityApi.mockResolvedValue('2');
     await expect(loginAsB()).resolves.toEqual({ ok: true });
     expect(captureSettingsOwnerScope('2')?.isCurrent()).toBe(true);
+  });
+
+  it.each(['background', 'explicit'])('#5477 guards an in-memory selection on %s sign-in', async entry => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    const { editGuestTravels, transferGuestTravels } = require('@/hooks/guestTravelTransfer') as typeof import('@/hooks/guestTravelTransfer');
+    const { readGuestTravels } = require('@/utils/guestTravelFavorites') as typeof import('@/utils/guestTravelFavorites');
+    const identity = jest.spyOn(require('@/api/authIdentity'), 'fetchAuthSessionIdentityApi').mockResolvedValue('2');
+    const mark = jest.spyOn(require('@/api/travelsFavorites'), 'markTravelAsFavorite').mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+      request: (_key: string, run: () => void) => Promise.resolve().then(run),
+    } });
+    try {
+      await editGuestTravels(7, { type: 'travel', id: 7, title: 'Гродно', addedAt: 12, url: '/travels/grodno' });
+      fetchAuthSessionIdentityApi.mockResolvedValue('2');
+      fetchUserProfile.mockResolvedValue({ first_name: 'B' });
+      if (entry === 'background') {
+        // AuthContext receives storage:userId from a different browser tab.
+        getStorageBatch.mockResolvedValue({ userId: '2', userName: 'B' });
+        await useAuthStore.getState().checkAuthentication();
+      } else {
+        loginApi.mockResolvedValueOnce({ ok: true, user: sessionB });
+        await expect(loginAsB()).resolves.toEqual({ ok: true });
+      }
+      expect(useAuthStore.getState().userId).toBe('2');
+      const offer = jest.fn();
+      const error = jest.fn();
+      await transferGuestTravels('2', error, offer);
+      expect(identity).toHaveBeenCalledTimes(entry === 'background' ? 0 : 1);
+      expect(mark).toHaveBeenCalledTimes(entry === 'background' ? 0 : 1);
+      expect(readGuestTravels()).toHaveLength(entry === 'background' ? 1 : 0);
+      expect(offer).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      identity.mockRestore();
+      mark.mockRestore();
+      if (original) Object.defineProperty(navigator, 'locks', original);
+      else Reflect.deleteProperty(navigator, 'locks');
+      window.localStorage.clear();
+    }
+  });
+
+  it.each(['header', 'registration', 'restore'])('#5477 offers a saved list after reload only on explicit entry via %s', async entry => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    const { transferGuestTravels } = require('@/hooks/guestTravelTransfer') as typeof import('@/hooks/guestTravelTransfer');
+    const { readGuestTravels } = require('@/utils/guestTravelFavorites') as typeof import('@/utils/guestTravelFavorites');
+    // Simulate the previous search page's runtime. Its in-memory grant is lost.
+    await jest.isolateModulesAsync(async () => {
+      const { editTravelList } = require('@/utils/guestTravelFavorites') as typeof import('@/utils/guestTravelFavorites');
+      await editTravelList(7, { type: 'travel', id: 7, title: 'Гродно', addedAt: 12, url: '/travels/grodno' }, () => true);
+    });
+    try {
+      expect(readGuestTravels()).toHaveLength(1);
+      fetchAuthSessionIdentityApi.mockResolvedValue('2');
+      fetchUserProfile.mockResolvedValue({ first_name: 'B' });
+      if (entry === 'header') {
+        loginApi.mockResolvedValueOnce({ ok: true, user: sessionB });
+        await expect(loginAsB()).resolves.toEqual({ ok: true });
+      } else if (entry === 'registration') {
+        const publication = beginAccountConfirmationPublication()!;
+        await publication.prepare();
+        useAuthStore.getState().applyConfirmedAccountSession({ userId: '2', userName: 'B' });
+        expect(await publication.finish(true)).toBe(true);
+      } else {
+        getStorageBatch.mockResolvedValue({ userId: '2', userName: 'B' });
+        await useAuthStore.getState().checkAuthentication();
+      }
+      expect(useAuthStore.getState().userId).toBe('2');
+      const offer = jest.fn();
+      const error = jest.fn();
+      await transferGuestTravels('2', error, offer);
+      await transferGuestTravels('2', error, offer);
+      expect(offer).toHaveBeenCalledTimes(entry === 'restore' ? 0 : 1);
+      expect(readGuestTravels()).toHaveLength(1);
+      expect(error).not.toHaveBeenCalled();
+    } finally { window.localStorage.clear(); }
   });
 
   it('web restore rejects different private principal instead of consulting cached old public profile', async () => {

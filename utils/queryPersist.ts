@@ -16,6 +16,7 @@
 //  - gamification — session-scoped, дешевле перезапросить.
 // Персистим ровно офлайн-домены серверного стейта из #994.
 
+import { Platform } from 'react-native';
 import {
   persistQueryClient,
   type PersistQueryClientOptions,
@@ -52,6 +53,8 @@ type StoredQuery = PersistedClient['clientState']['queries'][number];
 
 /** Restore and persist only successful queries from the same allowlist. */
 export const shouldPersistQuery = (query: Query | StoredQuery): boolean =>
+  // The web guest list has its own durable key. Never rehydrate a consumed snapshot.
+  !(Platform.OS === 'web' && Array.isArray(query.queryKey) && query.queryKey[0] === 'favorites' && query.queryKey[1] === null) &&
   query.state.status === 'success' && PERSISTED_KEY_PREFIXES.has(
     Array.isArray(query.queryKey) ? query.queryKey[0] : query.queryKey,
   );

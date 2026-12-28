@@ -39,7 +39,7 @@ jest.mock('@/hooks/useRequireAuth', () => ({
   useRequireAuth: () => ({ requireAuth: mockRequireAuth, requireAuthFor: mockRequireAuth }),
 }))
 
-jest.mock('@/utils/toast', () => ({
+jest.mock('@/utils/toast', () => ({ ...jest.requireActual('@/utils/toast.web'),
   showToast: jest.fn(),
 }))
 
@@ -94,7 +94,7 @@ describe('TravelHeroFavoriteToggle', () => {
     expect(queryByText('В «Хочу поехать»')).toBeNull()
   })
 
-  it('sends a web guest to sign-in with an explanation instead of saving silently', async () => {
+  it('saves web guest routes locally and explains sync', async () => {
     Platform.OS = 'web' as any
     useAuth.mockReturnValue({ isAuthenticated: false, authReady: true })
     mockIsFavorite.mockReturnValue(false)
@@ -106,19 +106,17 @@ describe('TravelHeroFavoriteToggle', () => {
       />
     )
 
-    // The sign-in explanation is the button's a11y hint, not permanent text:
-    // the press itself leads to sign-in with the favorite intent.
     const button = getByLabelText('Добавить в «Хочу поехать»')
     expect(queryByText('Войдите или зарегистрируйтесь, чтобы сохранить маршрут.')).toBeNull()
-    expect(button.props.accessibilityHint).toBe('Войдите или зарегистрируйтесь, чтобы сохранить маршрут.')
+    expect(button.props.accessibilityHint).toBe('Войдите, чтобы синхронизировать «Хочу поехать».')
     await fireEvent.press(button)
-
-    await waitFor(() => {
-      expect(mockRequireAuth).toHaveBeenCalledTimes(1)
-    })
-    expect(mockAddFavorite).not.toHaveBeenCalled()
-    // The destination renders the intent explanation inline; no global overlay.
-    expect(showToast).not.toHaveBeenCalled()
+    expect(mockRequireAuth).not.toHaveBeenCalled()
+    expect(mockAddFavorite).toHaveBeenCalledWith(expect.objectContaining({ id: 3, type: 'travel' }))
+    expect(showToast).toHaveBeenCalledTimes(1)
+    expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ text1: 'Войдите, чтобы сохранять маршруты' }))
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: 'Сохранено на этом устройстве', action: expect.any(Object) })
+    )
   })
 
   it('saves Android guest favorite locally instead of requiring auth', async () => {

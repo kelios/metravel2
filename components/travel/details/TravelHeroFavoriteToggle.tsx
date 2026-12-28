@@ -36,12 +36,9 @@ export const TravelHeroFavoriteToggle: React.FC<{
     placement,
   })
 
-  // Гостю подсказка о входе — не постоянный текст под кнопкой: нажатие само
-  // ведёт на вход с намерением «сохранить» (`useFavoriteToggle`), а смысл
-  // получает скринридер через общий Button.accessibilityHint.
-  const guestSaveHint = isAuthenticated
+  const guestSaveHint = isAuthenticated || isFavorite
     ? undefined
-    : t('travel:components.travel.details.TravelHeroFavoriteToggle.guestSaveHint')
+    : t('travel:components.travel.FavoriteButton.voydite_chtoby_sinhronizirovat_hochu_poehat_f0f4f24d')
   if (Platform.OS === 'web') {
     return (
       <View style={webStyles.container}>

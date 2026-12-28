@@ -31,11 +31,11 @@ describe('session-bound account writes', () => {
     jest.mocked(apiClient.request).mockRejectedValue(Object.assign(new Error('Account changed'), {status:409}));
     await expect(markTravelAsFavorite(10, guard, '104')).rejects.toMatchObject({status:409});
     expect(apiClient.request).toHaveBeenLastCalledWith('/travels/10/mark-as-favorite/', {
-      method:'PATCH', beforeFetch:guard, scopedMutation:true, headers:{'X-MeTravel-Expected-Owner':'104'},
+      method:'PATCH', beforeFetch:guard, scopedMutation:true, expectedStatus:200, headers:{'X-MeTravel-Expected-Owner':'104'},
     });
     await expect(unmarkTravelAsFavorite(10, guard, '104')).rejects.toMatchObject({status:409});
     expect(apiClient.request).toHaveBeenLastCalledWith('/travels/10/unmark-as-favorite/', {
-      method:'PATCH', beforeFetch:guard, scopedMutation:true, headers:{'X-MeTravel-Expected-Owner':'104'},
+      method:'PATCH', beforeFetch:guard, scopedMutation:true, expectedStatus:200, headers:{'X-MeTravel-Expected-Owner':'104'},
     });
     await expect(markTravelAsFavorite(10, undefined, '104')).rejects.toMatchObject({name:'AbortError'});
     expect(apiClient.request).toHaveBeenCalledTimes(2);
