@@ -45,6 +45,7 @@ import { createQuestDetailStructuredData } from '@/utils/discoverySeo';
 import type { QuestPublicStructuredData } from '@/components/quests/runtime/questPublicStructuredData';
 import { normalizeQuestProgressSnapshot, snapshotFromServerProgress } from '@/utils/questProgressMerge';
 import { buildQuestProgressStorageKey } from '@/utils/questProgressStorage';
+import { hasQuestAccountPresentation, recordQuestAccountPresentation } from '@/utils/questAccountPresentation';
 import { stringifyJsonLd } from '@/utils/jsonLd';
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH, normalizeOgImageUrl } from '@/utils/seo';
 import { resolveQuestAddressState } from '@/utils/questAddressState';
@@ -334,13 +335,29 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     );
   }, [progressPending, questId, reviewInvite]);
 
-  // The web auth facade temporarily masks the owner during cold restore. That
-  // is not a guest session: mounting its wizard can paint the intro before the
-  // account progress arrives (#2270), moving the map by the step navigation.
-  // Keep the existing loading shell until identity is settled; the public
-  // bundle and guest storage reads can still proceed in parallel.
+  // A reload of the account route already presented in this tab must not
+  // paint a guest intro while identity is being restored (#2270). A *fresh*
+  // quest must still allow guest Start during a slow proof (#1484). Remember
+  // only the public route, never an owner, storage key or private progress.
+  const presentationPath = route?.path ?? buildActiveQuestHref(cityId, questId);
+  const verifiedPresentation = React.useRef<string | null>(null);
+  const pendingAccountPresentation = Platform.OS === 'web' && !authReady &&
+    Boolean(presentationPath && (verifiedPresentation.current === presentationPath ||
+      hasQuestAccountPresentation(presentationPath)));
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isFocused || !authReady) return;
+    if (!isAuthenticated) {
+      verifiedPresentation.current = null;
+      recordQuestAccountPresentation(null);
+    } else if (userId && usableBundle && presentationPath && !progressLoading &&
+               !guestFlow.migrationPending && !progressUpgradeRequired && !authoritativeDenial && !prefixUnavailable) {
+      verifiedPresentation.current = presentationPath;
+      recordQuestAccountPresentation(presentationPath);
+    }
+  }, [authReady, authoritativeDenial, guestFlow.migrationPending, isAuthenticated, isFocused,
+    prefixUnavailable, presentationPath, progressLoading, progressUpgradeRequired, usableBundle, userId]);
   const isLoading =
-    (Platform.OS === 'web' && !authReady) ||
+    pendingAccountPresentation ||
     Boolean(route && serving.pending && !serving.projection) ||
     isQuestLoading ||
     (isAuthenticated ? progressLoading || guestFlow.migrationPending : Boolean(questId) && !guestFlow.guestReady);

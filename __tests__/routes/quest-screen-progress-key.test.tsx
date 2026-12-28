@@ -9,6 +9,9 @@
 import React from 'react'
 import { act, render } from '@testing-library/react-native'
 
+const presentationKey = 'metravel:quest-account-presentation:v1'
+const presentationPath = '/quests/4/minsk-cmok'
+
 const mockUseAuth = jest.fn(() => ({ authReady: true, isAuthenticated: true, userId: '17' } as any))
 const mockQuestWizard = jest.fn(() => null)
 const mockResetGuestProgress = jest.fn()
@@ -136,6 +139,7 @@ describe('Quest screen: ключ прогресса привязан к акка
     mockProgressSync.progressMissing = false
     mockProgressSync.progressLoading = false
     document.head.innerHTML = ''
+    sessionStorage.clear()
   })
 
   it('передаёт визарду ключ с id вошедшего пользователя', async () => {
@@ -182,6 +186,11 @@ describe('Quest screen: ключ прогресса привязан к акка
 
   it('cold web restore waits for verified identity and the saved step before first wizard mount', async () => {
     const QuestScreen = require('@/app/(tabs)/quests/[city]/[questId]').default
+    // A genuine prior verified presentation establishes the tab-only marker.
+    const prior = await render(<QuestScreen />)
+    expect(sessionStorage.getItem(presentationKey)).toBe(presentationPath)
+    await prior.unmount()
+    mockQuestWizard.mockClear()
     mockUseAuth.mockReturnValue({ authReady: false, isAuthenticated: false, userId: null })
     const view = await render(<QuestScreen />)
     expect(mockQuestWizard).not.toHaveBeenCalled()
@@ -212,6 +221,11 @@ describe('Quest screen: ключ прогресса привязан к акка
 
   it('settled guest remains playable after identity verification fails', async () => {
     const QuestScreen = require('@/app/(tabs)/quests/[city]/[questId]').default
+    // A genuine prior verified presentation establishes the tab-only marker.
+    const prior = await render(<QuestScreen />)
+    expect(sessionStorage.getItem(presentationKey)).toBe(presentationPath)
+    await prior.unmount()
+    mockQuestWizard.mockClear()
     mockUseAuth.mockReturnValue({ authReady: false, isAuthenticated: false, userId: null })
     const view = await render(<QuestScreen />)
     expect(mockQuestWizard).not.toHaveBeenCalled()
@@ -220,6 +234,50 @@ describe('Quest screen: ключ прогресса привязан к акка
     expect(mockQuestWizard.mock.calls[0][0]).toMatchObject({
       guestMode: true, storageKey: 'guest_minsk-cmok',
     })
+    expect(sessionStorage.getItem(presentationKey)).toBeNull()
+  })
+
+  it.each([null, '/quests/8/other-quest', '/pl/quests/4/minsk-cmok'])(
+    'fresh quest remains a playable guest before identity settles (prior marker %s)', async (marker) => {
+      if (marker) sessionStorage.setItem(presentationKey, marker)
+      const QuestScreen = require('@/app/(tabs)/quests/[city]/[questId]').default
+      mockUseAuth.mockReturnValue({ authReady: false, isAuthenticated: false, userId: null })
+      await render(<QuestScreen />)
+      await act(async () => { await Promise.resolve() })
+      expect(mockQuestWizard.mock.calls[0][0]).toMatchObject({
+        guestMode: true, storageKey: 'guest_minsk-cmok',
+      })
+      expect(sessionStorage.getItem(presentationKey)).toBe(marker)
+    },
+  )
+
+  it('fresh quest stays playable when tab storage is unavailable', async () => {
+    const read = Storage.prototype.getItem
+    const getItem = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+      if (key === presentationKey) throw new Error('storage denied')
+      return read.call(this, key)
+    })
+    try {
+      const QuestScreen = require('@/app/(tabs)/quests/[city]/[questId]').default
+      mockUseAuth.mockReturnValue({ authReady: false, isAuthenticated: false, userId: null })
+      await render(<QuestScreen />)
+      await act(async () => { await Promise.resolve() })
+      expect(mockQuestWizard.mock.calls[0][0]).toMatchObject({
+        guestMode: true, storageKey: 'guest_minsk-cmok',
+      })
+    } finally { getItem.mockRestore() }
+  })
+
+  it('native ignores the web presentation marker', async () => {
+    const RN = require('react-native')
+    sessionStorage.setItem(presentationKey, presentationPath)
+    RN.Platform.OS = 'ios'
+    try {
+      mockUseAuth.mockReturnValue({ authReady: false, isAuthenticated: false, userId: null })
+      const props = await renderQuestScreen()
+      expect(props).toMatchObject({ guestMode: true, storageKey: 'guest_minsk-cmok' })
+      expect(sessionStorage.getItem(presentationKey)).toBe(presentationPath)
+    } finally { RN.Platform.OS = 'web' }
   })
 
   it('does not expose a guest or old owner wizard while account identity is changing', async () => {
@@ -227,6 +285,7 @@ describe('Quest screen: ключ прогресса привязан к акка
     const view = await render(<QuestScreen />)
     await act(async () => { await Promise.resolve() })
     expect(mockQuestWizard.mock.calls[0][0]).toMatchObject({ storageKey: 'minsk-cmok__u17' })
+    sessionStorage.removeItem(presentationKey)
     mockQuestWizard.mockClear()
     mockUseAuth.mockReturnValue({ authReady: false, isAuthenticated: false, userId: null })
     await view.rerender(<QuestScreen />)
