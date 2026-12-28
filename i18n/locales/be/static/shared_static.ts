@@ -115,6 +115,7 @@ export const sharedStaticResources = {
   "history.filter.calendarTo": "Выбраць канчатковую дату",
   "history.filter.invalid": "Праверце даты і пошукавы запыт.",
   "history.filter.reset": "Скінуць",
+  "history.filter.resetAll": "Скінуць фільтры",
   "history.filter.apply": "Ужыць",
   "history.filter.loading": "Загрузка гісторыі…",
   "history.filter.error": "Не ўдалося загрузіць гісторыю.",

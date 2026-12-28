@@ -101,7 +101,8 @@ const {
   SCANNED_TYPE,
   QUEST_DATA_FILE_PATTERN,
 } = require('./scan-quest-answer-reachability')
-const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles, hideRuleValues } = require('./lib/questEditorBundles')
 const { normalizeAnswer } = require('./lib/questAnswerNormalize')
 const { matchesAnyWordForm } = require('./lib/questAnswerMorphology')
 // Baseline — общий механизм аудит-сканов квестов (#1450, #1488): загрузка,
@@ -359,8 +360,8 @@ function scanQuests(quests) {
 
 // ===================== Источники данных =====================
 
-async function loadFromApi(apiUrl, questId) {
-  const bundles = await fetchQuestBundles(apiUrl, questId)
+async function loadFromApi(apiUrl, questId, access) {
+  const bundles = await fetchEditorQuestBundles(apiUrl, questId, access)
   return bundles.map((bundle) => ({ id: bundle.id, quest_id: bundle.quest_id, steps: parseSteps(bundle) }))
 }
 
@@ -369,7 +370,7 @@ async function loadFromApi(apiUrl, questId) {
 const USAGE = `Скан пропусков составных форм вокруг второго написания — #1536
 
 Usage:
-  node scripts/scan-quest-compound-spelling-gap.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--api-url <url>] [--json]
+  node scripts/scan-quest-compound-spelling-gap.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
@@ -377,6 +378,7 @@ Options:
   --baseline <file>     вычесть осознанные исключения
   --update-baseline     переписать baseline по всем локальным данным
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -386,6 +388,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     baseline: { type: 'string' },
@@ -500,7 +503,7 @@ async function main() {
   const quests = requireNonEmptySelection(
     args.source
       ? loadLocalBundles(args.source, args.questId)
-      : await loadFromApi(args.apiUrl, args.questId),
+      : await loadFromApi(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -510,9 +513,13 @@ async function main() {
 
   const scanned = scanQuests(quests)
   const source = args.source || args.apiUrl
-  const { fresh: findings, known: knownFindings } = args.baseline
+  const { fresh, known } = args.baseline
     ? splitByBaseline(scanned.findings, baselineKeys(loadBaseline(path.resolve(process.cwd(), args.baseline)).known, source))
     : { fresh: scanned.findings, known: [] }
+  // Правила пришли из staff-источника: отчёт называет шаг и класс дефекта, а не сам ответ (#5265).
+  const [findings, knownFindings] = args.source
+    ? [fresh, known]
+    : [fresh, known].map((rows) => hideRuleValues(rows, ['value', 'compound', 'detail', 'dictionary']))
 
   if (args.json) {
     console.log(JSON.stringify({ source, quests: quests.length, ...scanned, findings, knownFindings }, null, 2))
@@ -529,6 +536,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   orthoStem,
   spellingSiblings,
   scanDictionary,

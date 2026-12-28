@@ -173,7 +173,8 @@ function applyDynamicReplacements(html, replacements) {
 function selectEncoding(header, compressible, mayGzip) {
   const qualities = new Map()
   for (const token of (header || '').split(',')) {
-    const [encoding, ...parameters] = token.trim().toLowerCase().split(';')
+    const [name, ...parameters] = token.toLowerCase().split(';')
+    const encoding = name.trim()
     if (!encoding) continue
     let quality = 1
     for (const parameter of parameters) {

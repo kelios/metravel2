@@ -72,7 +72,8 @@
  * Exit code 1, если хоть один файл разошёлся с продом.
  */
 
-const { DEFAULT_USER_AGENT, fetchQuestBundles, fetchQuestCatalog, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { DEFAULT_USER_AGENT, fetchQuestCatalog, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const path = require('path')
 
 const { loadBaseline, localQuestDataFiles, splitByBaseline, writeBaseline } = require('./lib/scanBaseline')
@@ -90,13 +91,14 @@ const {
 const USAGE = `Сверка локальных data-файлов квестов с продом — #1554
 
 Usage:
-  node scripts/scan-quest-prod-drift.js [--source <file>] [--api-url <url>] [--baseline <file>] [--prune-baseline] [--json]
+  node scripts/scan-quest-prod-drift.js [--source <file>] [--api-url <url>] [--token <token>] [--baseline <file>] [--prune-baseline] [--json]
 
 Options:
   --source <file>       сверить один data-файл вместо всего корпуса
   --baseline <file>     известные расхождения меты (по умолчанию scripts/quest-meta-drift-baseline.json)
   --prune-baseline      убрать из baseline записи, которым расхождение больше не отвечает (только убирает)
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -111,6 +113,7 @@ const CLI_SPEC = {
   selection: 'quest data files',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     source: { type: 'string' },
     baseline: { type: 'string', default: 'scripts/quest-meta-drift-baseline.json' },
     'prune-baseline': { type: 'boolean' },
@@ -146,7 +149,7 @@ function isMissingOnProd(error) {
  * (сравнили всё, расхождений нет) от корпуса, который не сравнили вовсе: в
  * обоих случаях `rows` не содержит ни одного расхождения.
  */
-async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = []) {
+async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = [], access = {}) {
   const quests = loadLocalBundles(file, null)
   const known = new Set(knownMetaKeys)
   const rows = []
@@ -161,7 +164,7 @@ async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = []) {
     if (!quest?.quest_id) continue
     let bundle
     try {
-      ;[bundle] = await fetchQuestBundles(apiUrl, quest.quest_id)
+      ;[bundle] = await fetchEditorQuestBundles(apiUrl, quest.quest_id, access)
     } catch (error) {
       if (!isMissingOnProd(error)) throw error
       rows.push({ file, quest_id: quest.quest_id, missingOnProd: true, drifted: false })
@@ -300,7 +303,7 @@ async function main() {
   let staleBaseline = []
   let compared = 0
   for (const file of files) {
-    const result = await scanFile(file, args.apiUrl, prodMeta, baseline.known?.[file])
+    const result = await scanFile(file, args.apiUrl, prodMeta, baseline.known?.[file], { token: args.token })
     rows.push(...result.rows)
     staleBaseline.push(...result.staleBaseline)
     compared += result.compared

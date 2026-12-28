@@ -153,14 +153,16 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
                 {message.text + ' '}
             </Text>
             {!!formattedTime && (
-                <Text
-                    style={[
-                        styles.timeText,
-                        { color: isOwn ? colors.textInverse : colors.textMuted, opacity: isOwn ? 0.7 : 1 },
-                    ]}
-                >
-                    {formattedTime}
-                </Text>
+                <View pointerEvents="none">
+                    <Text
+                        style={[
+                            styles.timeText,
+                            { color: isOwn ? colors.textInverse : colors.textMuted, opacity: isOwn ? 0.7 : 1 },
+                        ]}
+                    >
+                        {formattedTime}
+                    </Text>
+                </View>
             )}
         </>
     );
@@ -179,10 +181,7 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
         <View style={styles.container}>
             <View style={isOwn ? styles.bubbleRowOwn : styles.bubbleRowOther}>
                 {isOwn ? menuButton : null}
-                <Pressable
-                    testID="message-bubble-pressable"
-                    onLongPress={handleLongPress}
-                    delayLongPress={400}
+                <View
                     style={[
                         styles.bubble,
                         { maxWidth: bubbleMaxWidth },
@@ -191,8 +190,18 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
                             : [styles.bubbleOther, styles.bubbleOtherShrink, { backgroundColor: colors.surface, borderColor: colors.borderLight }],
                     ]}
                 >
+                    {/* #4715: удержание текста обрабатывает система, фона и времени — меню. */}
+                    <Pressable
+                        testID="message-bubble-pressable"
+                        style={StyleSheet.absoluteFill}
+                        accessible={false}
+                        focusable={false}
+                        tabIndex={-1}
+                        onLongPress={handleLongPress}
+                        delayLongPress={400}
+                    />
                     {bubbleContent}
-                </Pressable>
+                </View>
                 {!isOwn ? menuButton : null}
                 {safetyRef ? (
                     <ContentSafetyActions

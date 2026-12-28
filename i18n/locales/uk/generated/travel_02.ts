@@ -15,7 +15,6 @@ export const travelGenerated2 = {
   "components.travel.details.hooks.useTravelDetailsMapSectionHintsModel.velosiped_6b66f61b": "Велосипед",
   "components.travel.details.hooks.useTravelDetailsMapSectionModel.fayl_marshruta_nedostupen_dlya_skachivaniya_eb34c600": "Файл маршруту недоступний для скачування",
   "components.travel.details.hooks.useTravelDetailsMapSectionModel.nedostupno_72fbad4f": "Недоступно",
-  "components.travel.details.hooks.useTravelDetailsMapSectionModel.sohranit_fayl_marshruta_cdda8b31": "Зберегти файл маршруту",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.dobavit_v_hochu_poehat_3cd37529": "Додати до «Хочу поїхати»",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.hochu_poehat_18236960": "Хочу поїхати",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.udalit_iz_hochu_poehat_beebb351": "Видалити з «Хочу поїхати»",

@@ -184,7 +184,8 @@ describe('снимок книг квестов: обход сайта и кви�
         await writeFile(path.join(data, 'selection.json'), JSON.stringify(selection));
         await writeFile(path.join(data, 'by-volume-1.json'), JSON.stringify(volumes[0]));
         await writeFile(path.join(work, 'bundles', '1-royal.json'), JSON.stringify(bundle(1, 'royal', [step(1, 'Ратуша'), step(2, 'Замок')])));
-        const site = quests => async url => ({ok: true, status: 200, json: async () => url.includes('/api/quests/1/')
+        // Бандл без протокола клиента после #4318 — 426 (#5265).
+        const site = quests => async (url, init) => ({ok: init.headers['X-MeTravel-Quest-Protocol'] === '2', status: 426, json: async () => url.includes('/api/quests/1/')
           ? bundle(1, 'royal', [step(1, 'Ратуша'), step(2, 'Замок')])
           : {count: quests.length, next: null, results: quests}});
         const raw = (id, questId, coverName = 'old') => ({id, quest_id: questId, title: 'Квест ' + questId, points: 2, city_id: '5', city_name: 'Гродно',
@@ -251,11 +252,12 @@ describe('сбор исходников томов (#5267)', () => {
       try {
         const coverBytes = Buffer.from('обложка');
         let active = 0, peak = 0; const calls = [];
-        const fetchImpl = async url => {
+        const fetchImpl = async (url, init) => {
           active += 1; peak = Math.max(peak, active); calls.push(url);
           await new Promise(resolve => setTimeout(resolve, 2));
           active -= 1;
           if (url.includes('/api/quests/1/')) {
+            if (init.headers['X-MeTravel-Quest-Protocol'] !== '2') return {ok: false, status: 426};
             const bytes = Buffer.from(JSON.stringify(bundle(1, 'royal', [step(1, 'Ратуша'), step(2, 'Замок')])));
             return {ok: true, status: 200, arrayBuffer: async () => bytes};
           }

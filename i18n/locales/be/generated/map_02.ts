@@ -206,7 +206,7 @@ export const mapGenerated2 = {
   "components.UserPoints.PointsListBulkMapBar.gotovo_e773b749": "Гатова",
   "components.UserPoints.PointsListBulkMapBar.izmenit_d066c372": "Змяніць",
   "components.UserPoints.PointsListBulkMapBar.nazad_k_spisku_a72b9334": "Назад да спісу",
-  "components.UserPoints.PointsListBulkMapBar.snyat_575b693f": "Зняць",
+  "components.UserPoints.PointsListBulkMapBar.snyat_575b693f": "Зняць вылучэнне",
   "components.UserPoints.PointsListBulkMapBar.spisok_41c8b9c5": "Спіс",
   "components.UserPoints.PointsListBulkMapBar.udalit_vybrannye_c4749ebe": "Выдаліць выбраныя",
   "components.UserPoints.PointsListBulkMapBar.udalyaem_value1_value2_aef51245": "Выдаляем: {{value1}}/{{value2}}",

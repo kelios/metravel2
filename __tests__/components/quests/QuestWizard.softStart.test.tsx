@@ -210,4 +210,73 @@ describe('QuestWizard: мягкий старт первой точки (#2905)',
     expect(queryByTestId('quest-step-soft-reveal-link')).toBeNull()
     expect(eventsNamed('quest_point_1_hint_open')).toEqual([])
   })
+
+  it.each([
+    ['проверяемый ответ', 'exact', 'камень'],
+    ['свободный ответ', 'any_text', '{"min_length":3}'],
+  ])('до первого ответа говорит, что задание решают на месте, и держит обещание вернуть на эту точку (%s)', async (_label, type, value) => {
+    const storageKey = `not_there_yet_${storageKeySeq}`
+    const note = i18nT('quests:components.quests.questWizardStepCard.notThereYet')
+    const quest = (
+      <QuestWizard
+        title="Тест-квест"
+        steps={[makeStep('n1', type, value), steps[1]]}
+        finale={finale}
+        intro={intro}
+        storageKey={storageKey}
+        questId="test-quest-home"
+        cityId="grodno"
+        questNumericId={5153}
+      />
+    )
+    const first = await render(quest)
+    await settle()
+    expect(first.queryByText(note)).toBeNull()
+    await fireEvent.press(first.getByText('Начать квест'))
+    await settle()
+    expect(first.getByTestId('quest-step-not-there-yet')).toHaveTextContent(note)
+    await first.unmount()
+    await settle()
+
+    // Вернулся в другой день: та же точка, без вводной и кнопки старта.
+    const second = await render(quest)
+    await settle()
+    expect(second.getByText('Task n1')).toBeTruthy()
+    expect(second.queryByText('Начать квест')).toBeNull()
+
+    jest.useFakeTimers()
+    try {
+      await fireEvent.changeText(second.getByPlaceholderText(/.+/), 'камень')
+      await fireEvent.press(second.getByTestId('quest-step-check'))
+      await act(async () => { jest.advanceTimersByTime(1000) })
+    } finally {
+      jest.useRealTimers()
+    }
+    await settle()
+    expect(second.queryByTestId('quest-step-not-there-yet')).toBeNull()
+  })
+
+  it.each([
+    ['пауза без вопроса', [makeStep('p1', 'any', ''), steps[1]], {}, 'Task p1'],
+    ['посещена необязательная точка перед ней', [{ ...makeStep('o1', 'any', ''), pointRole: 'optional' }, ...steps.map((step) => ({ ...step, pointRole: 'required' }))], { o1: 'ok' }, 'Task s1'],
+  ])('не говорит «если вы ещё дома»: %s', async (_label, questSteps, answers, task) => {
+    const view = await render(
+      <QuestWizard
+        title="Тест-квест"
+        steps={questSteps as any}
+        finale={finale}
+        intro={intro}
+        storageKey={`not_there_yet_hidden_${storageKeySeq}`}
+        initialProgress={{
+          currentIndex: Object.keys(answers).length + 1, unlockedIndex: 2, attempts: {}, hints: {}, showMap: false,
+          answers: { intro: 'start', ...answers } as Record<string, string>,
+        }}
+        questId="test-quest-hidden-note"
+        cityId="grodno"
+      />,
+    )
+    await settle()
+    expect(view.getByText(task as string)).toBeTruthy()
+    expect(view.queryByTestId('quest-step-not-there-yet')).toBeNull()
+  })
 })

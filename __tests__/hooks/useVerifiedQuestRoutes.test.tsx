@@ -63,3 +63,23 @@ it('does not fetch before explicit opt-in and clearing hides a late proof', asyn
     expect(view.result.current.rows).toBeUndefined();
     await view.unmount();
 });
+it('keeps the last complete "any confirmed route" answer across a new selection, a failure and offline', async () => {
+    onlineManager.setOnline(true);
+    const proven = new Map([[1, { slug: 'walk', cityId: '4', proof: { distance_m: 1 } }]]) as unknown as RouteProofMap;
+    const first = deferred();
+    const next = deferred();
+    send.mockReturnValueOnce(first.promise).mockReturnValueOnce(next.promise).mockRejectedValueOnce(new Error('unavailable'));
+    const view = await renderHook(({ selection }: { selection: string }) => useVerifiedQuestRoutes(true, selection),
+        { initialProps: { selection: 'all' } });
+    expect(view.result.current.hasVerified).toBeUndefined();
+    await act(async () => first.finish(proven));
+    await waitFor(() => expect(view.result.current.hasVerified).toBe(true));
+    await view.rerender({ selection: 'short' });
+    expect(view.result.current).toMatchObject({ state: 'pending', hasVerified: true });
+    await act(async () => next.finish(rows));
+    await waitFor(() => expect(view.result.current.hasVerified).toBe(false));
+    await view.rerender({ selection: 'bike' });
+    await waitFor(() => expect(view.result.current.state).toBe('failed'));
+    expect(view.result.current.hasVerified).toBe(false);
+    await view.unmount();
+});

@@ -11,6 +11,7 @@
  */
 
 require('./lib/prodLoadGate');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
 
 const DEFAULT_API_URL = 'https://metravel.by';
 const DEFAULT_THRESHOLD_METERS = 80;
@@ -116,7 +117,7 @@ function parseSteps(bundle) {
 async function fetchQuestBundles(apiUrl, questId) {
   const base = apiUrl.replace(/\/+$/, '');
   if (questId) {
-    return [await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(questId)}/`)];
+    return [await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(questId)}/`, { headers: QUEST_PROTOCOL_HEADERS })];
   }
 
   // The list endpoint is paginated: { data | results, next_page_url }. Walk
@@ -137,7 +138,7 @@ async function fetchQuestBundles(apiUrl, questId) {
 
   const bundles = [];
   for (const id of ids) {
-    bundles.push(await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/`));
+    bundles.push(await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/`, { headers: QUEST_PROTOCOL_HEADERS }));
   }
   return bundles;
 }

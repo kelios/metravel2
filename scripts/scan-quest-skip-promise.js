@@ -32,7 +32,8 @@
  * Exit code 1, если найдено хотя бы одно ложное обещание.
  */
 
-const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const {
   parseCliArgs,
   parseCliTokens,
@@ -46,12 +47,13 @@ const DEFAULT_API = process.env.METRAVEL_API_URL || 'https://metravel.by'
 const USAGE = `Скан ложного обещания «нажми Пропустить»
 
 Usage:
-  node scripts/scan-quest-skip-promise.js [--quest-id <id>] [--source <file>] [--api-url <url>] [--json]
+  node scripts/scan-quest-skip-promise.js [--quest-id <id>] [--source <file>] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
   --source <file>       локальный data-файл вместо прода
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -61,6 +63,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     json: { type: 'boolean' },
@@ -156,8 +159,8 @@ function toScanBundle(bundle) {
   return { id: bundle.id, quest_id: bundle.quest_id, steps: parseSteps(bundle) }
 }
 
-async function loadFromApi(apiUrl, questId) {
-  const bundles = await fetchQuestBundles(apiUrl, questId)
+async function loadFromApi(apiUrl, questId, access) {
+  const bundles = await fetchEditorQuestBundles(apiUrl, questId, access)
   return bundles.map(toScanBundle)
 }
 
@@ -170,7 +173,7 @@ async function main() {
   const quests = requireNonEmptySelection(
     args.source
       ? loadLocalBundles(args.source, args.questId)
-      : await loadFromApi(args.apiUrl, args.questId),
+      : await loadFromApi(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -199,6 +202,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   SCANNED_FIELDS,
   FREE_TYPES,
   findSkipPromises,

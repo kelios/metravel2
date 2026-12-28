@@ -127,3 +127,20 @@ describe('questBundleHasIntro — вступление существующег�
     expect(ownReading).toEqual([])
   })
 })
+
+// #5265: публичный загрузчик — только мета. Ключи, которые сервер ещё отдаёт до
+// переключения #4318, вырезаются: скан не должен незаметно на них опереться.
+describe('fetchQuestBundles — публичная мета без правил ответа', () => {
+  it('вырезает ключи из шагов и вступления и называет протокол клиента', async () => {
+    ;(fetchJson as jest.Mock).mockResolvedValueOnce({
+      quest_id: 'a',
+      intro: { step_id: 'intro', answer_pattern: { type: 'any' } },
+      steps: JSON.stringify([{ step_id: 's', task: 'Задание', answer_pattern: { type: 'exact', value: 'ключ' } }]),
+    })
+
+    await expect(fetchQuestBundles('https://metravel.by', 'a')).resolves.toEqual([
+      { quest_id: 'a', intro: { step_id: 'intro' }, steps: [{ step_id: 's', task: 'Задание' }] },
+    ])
+    expect((fetchJson as jest.Mock).mock.calls[0][1].headers).toEqual({ 'X-MeTravel-Quest-Protocol': '2' })
+  })
+})

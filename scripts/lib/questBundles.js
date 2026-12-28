@@ -18,6 +18,8 @@
 const path = require('path')
 
 const { fetchJson } = require('./fetchJson')
+const { QUEST_PROTOCOL_HEADERS } = require('./questProtocol')
+const { metadataOnly } = require('./questTranslation/editorSource')
 
 const DEFAULT_USER_AGENT = 'metravel-quest-audit/1.0 (+https://metravel.by)'
 
@@ -59,6 +61,9 @@ async function fetchAllQuestIds(base, userAgent = DEFAULT_USER_AGENT) {
  * перевода (`?lang=`): сервер отдаёт опубликованный перевод, а где его нет —
  * русский источник (какой текст пришёл, говорит `content_locale` бандла);
  * без `lang` приходит источник.
+ *
+ * Это публичная мета: `answer_pattern` вырезан, даже если сервер его ещё отдаёт
+ * (#5265). Правила ответа — только `lib/questEditorBundles.js`.
  */
 async function fetchQuestBundles(apiUrl, questId, userAgent = DEFAULT_USER_AGENT, { lang } = {}) {
   const base = apiUrl.replace(/\/+$/, '')
@@ -66,7 +71,8 @@ async function fetchQuestBundles(apiUrl, questId, userAgent = DEFAULT_USER_AGENT
   const query = lang ? `?lang=${encodeURIComponent(lang)}` : ''
   const bundles = []
   for (const id of ids) {
-    bundles.push(await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/${query}`, { userAgent }))
+    const url = `${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/${query}`
+    bundles.push(metadataOnly(await fetchJson(url, { userAgent, headers: QUEST_PROTOCOL_HEADERS })))
   }
   return bundles
 }

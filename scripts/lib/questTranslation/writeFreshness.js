@@ -56,7 +56,7 @@ function verifyPreparedSnapshot({ task, accepted, quest, locale }) {
 
 async function verifyFreshBeforePut({ api, quest, locale, questPk, accepted, source, check }) {
   const reject = (reason) => { throw new FreshnessError(`${quest} → ${locale}: ${reason} — prepare заново, PUT не выполнен`) }
-  if (sourceDigest(sourceFromBundle(await api.getBundle(quest))) !== sourceDigest(source)) {
+  if (sourceDigest(sourceFromBundle(await api.getEditorBundle(quest))) !== sourceDigest(source)) {
     reject('русский источник изменился перед записью')
   }
   const current = await api.getTranslation(questPk, locale)

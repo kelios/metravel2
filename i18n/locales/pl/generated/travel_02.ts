@@ -15,7 +15,6 @@ export const travelGenerated2 = {
   "components.travel.details.hooks.useTravelDetailsMapSectionHintsModel.velosiped_6b66f61b": "Rower",
   "components.travel.details.hooks.useTravelDetailsMapSectionModel.fayl_marshruta_nedostupen_dlya_skachivaniya_eb34c600": "Plik trasy nie jest dostępny do pobrania",
   "components.travel.details.hooks.useTravelDetailsMapSectionModel.nedostupno_72fbad4f": "Niedostępne",
-  "components.travel.details.hooks.useTravelDetailsMapSectionModel.sohranit_fayl_marshruta_cdda8b31": "Zapisz plik trasy",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.dobavit_v_hochu_poehat_3cd37529": "Dodaj do „Chcę pojechać”",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.hochu_poehat_18236960": "Chcę pojechać",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.udalit_iz_hochu_poehat_beebb351": "Usuń z „Chcę pojechać”",

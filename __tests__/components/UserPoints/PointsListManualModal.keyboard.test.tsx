@@ -1,6 +1,6 @@
 import React from 'react';
-import { Platform, StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { Keyboard, Platform, StyleSheet } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { getThemedColors } from '@/constants/designSystem';
 import { createStyles } from '@/components/UserPoints/PointsList.styles';
@@ -49,5 +49,27 @@ describe('PointsListManualModal keyboard avoidance', () => {
     expect(StyleSheet.flatten(scroll.props.style).flex).toBeUndefined();
     expect(screen.getByText('Сохранить')).toBeTruthy();
     expect(screen.getByLabelText('Цвет #ff0000')).toBeTruthy();
+  });
+
+  it.each(['ios', 'android'] as const)('lifts the card by the keyboard overlap once on %s', async (platform) => {
+    (Platform as { OS: string }).OS = platform;
+    const listeners: Record<string, (event: unknown) => void> = {};
+    const addListener = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, listener: (event: unknown) => void) => {
+      listeners[name] = listener;
+      return { remove: noop };
+    }) as unknown as typeof Keyboard.addListener);
+    try {
+      const screen = await renderModal(null);
+      const avoiding = () => screen.getByTestId('manual-point-keyboard-avoiding');
+      const layout = (height: number) => fireEvent(avoiding(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height } }, persist: noop });
+      const reserve = () => StyleSheet.flatten(avoiding().props.style).paddingBottom;
+      const keyboard = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 500, width: 360, height: 300 } };
+      await layout(800);
+      await act(async () => { listeners[platform === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'](keyboard); });
+      expect(reserve()).toBe(300);
+      // A window that does resize leaves nothing to reserve.
+      await layout(500);
+      await waitFor(() => expect(reserve()).toBe(0));
+    } finally { addListener.mockRestore(); }
   });
 });

@@ -51,6 +51,14 @@ jest.mock('@/components/layout/WebServiceWorkerCleanup', () => ({
   },
 }))
 
+jest.mock('@/components/layout/BackToTop', () => ({
+  __esModule: true,
+  default: ({ pathname }: { pathname?: string }) => {
+    const { Text } = require('react-native')
+    return <Text testID="back-to-top-chunk">{pathname}</Text>
+  },
+}))
+
 jest.mock('@/components/layout/AppInstallBar', () => ({
   __esModule: true,
   default: () => {
@@ -145,6 +153,13 @@ describe('RootWebDeferredChrome', () => {
     expect(view.queryByTestId('footer')).toBeNull()
     await view.rerender(<RootWebDeferredChrome {...props} />)
     await waitFor(() => expect(view.getByTestId('footer').props.accessibilityHint).toBe('true'))
+  })
+
+  it('mounts the back-to-top control with the idle chrome and passes it the current path (#5476)', async () => {
+    const view = await render(
+      <RootWebDeferredChrome isMobile={false} pathname="/search" showFooter isTravelPerformanceRoute={false} setDockHeight={jest.fn()} />
+    )
+    await waitFor(() => expect(view.getByTestId('back-to-top-chunk').props.children).toBe('/search'), { timeout: 3000 })
   })
 
   it.each(['/quests/35/istanbul', '/pl/quests/35/istanbul', '/map'])(

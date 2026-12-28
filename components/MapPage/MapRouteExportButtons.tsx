@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
@@ -12,26 +13,39 @@ type Format = 'gpx' | 'kml';
 export function MapRouteExportButtons() {
   const { t } = useTranslation();
   const colors = useThemedColors();
-  const route = useRouteStore(selectDownloadableMapRoute);
+  const availableRoute = useRouteStore(selectDownloadableMapRoute);
+  const route = useIsFocused() ? availableRoute : null;
   const { isConnected, isInternetReachable } = useNetworkStatus();
   const online = isConnected && isInternetReachable !== false;
-  const currentOnline = useRef(online);
-  currentOnline.current = online;
-  const busy = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const enabled = online && !!route && !saving;
+  // A tab switch or loss of connectivity invalidates earlier handoffs, even after returning.
+  const scope = useMemo(() => ({ route, online }), [route, online]);
+  const active = useRef<typeof scope | null>(null);
+  const busy = useRef<typeof scope | null>(null);
+  const [status, setStatus] = useState<{ scope: typeof scope; failed: boolean } | null>(null);
+  useLayoutEffect(() => {
+    active.current = scope;
+    return () => { active.current = null; };
+  }, [scope]);
+  const failed = status?.scope === scope && status.failed;
+  const enabled = online && !!route && (status?.scope !== scope || failed);
   const save = async (format: Format) => {
-    if (!route || busy.current || !currentOnline.current || selectDownloadableMapRoute(useRouteStore.getState()) !== route) return;
-    busy.current = true; setSaving(true); setFailed(false);
+    const isCurrent = () => active.current === scope && online && selectDownloadableMapRoute(useRouteStore.getState()) === route;
+    if (!route || busy.current === scope || !isCurrent()) return;
+    busy.current = scope;
+    setStatus({ scope, failed: false });
+    let saved = false;
     try {
       const { buildGpx, buildKml, saveRouteExportFile } = await import('@/utils/routeExport');
-      if (!currentOnline.current || selectDownloadableMapRoute(useRouteStore.getState()) !== route) return;
+      if (!isCurrent()) return;
       const track: [number, number][] = route.coordinates.map(point => [point.lng, point.lat]);
       const input = { name: 'MeTravel route', track };
-      if (!(await saveRouteExportFile(format === 'gpx' ? buildGpx(input) : buildKml(input), t('map:routeFileExport.title')))) setFailed(true);
-    } catch { setFailed(true); }
-    finally { busy.current = false; setSaving(false); }
+      const file = format === 'gpx' ? buildGpx(input) : buildKml(input);
+      saved = await saveRouteExportFile(file, t('map:routeFileExport.title'), isCurrent);
+    } catch { saved = false; }
+    finally {
+      if (busy.current === scope) busy.current = null;
+      if (isCurrent()) setStatus(saved ? null : { scope, failed: true });
+    }
   };
   return (
     <View testID="map-route-file-export">

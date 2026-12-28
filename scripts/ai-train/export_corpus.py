@@ -30,6 +30,9 @@ import prod_load_gate  # noqa: E402,F401
 
 API = "https://metravel.by/api"
 UA = "metravel-ai-train/0.1 (+https://metravel.by)"
+# Детали квеста сервер после #4318 отдаёт только клиенту протокола 2, иначе 426
+# (#5265). Пара к scripts/lib/questProtocol.js; ответов заголовок не открывает.
+QUEST_PROTOCOL_HEADERS = {"X-MeTravel-Quest-Protocol": "2"}
 TRAVEL_FIELDS = (
     "id slug url title name meta_description description rich_text countryName countries "
     "countryCode cityName travelAddress coordsMeTravel coordsMeTravelArr categories companions "
@@ -43,7 +46,7 @@ def get(url: str, pause: float, retries: int = 4):
     last = None
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", **QUEST_PROTOCOL_HEADERS})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             time.sleep(pause)

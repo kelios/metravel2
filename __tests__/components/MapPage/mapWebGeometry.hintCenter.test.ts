@@ -37,3 +37,16 @@ it('does not coerce empty, hex, suffix or split-number coordinates through swapp
   expect(strToLatLng(' 50 ; 20 ')).toEqual([20, 50]);
   expect(strToLatLng('0,0')).toEqual([0, 0]);
 });
+
+it('rejects a malformed pair even after caching the matching hinted coordinates', () => {
+  expect(strToLatLng('50,20', { lat: 50, lng: 20 })).toEqual([20, 50])
+  expect(strToLatLng('50,20|50.000,20.000')).toBeNull()
+})
+
+it('keeps malformed input separate when it precedes the hinted lookup', () => {
+  const malformed = '51,21|21.000,51.000'
+  expect(strToLatLng(malformed)).toBeNull()
+  expect(strToLatLng('51,21', { lat: 21, lng: 51 })).toEqual([51, 21])
+  expect(strToLatLng(malformed)).toBeNull()
+  expect(strToLatLng('51,21')).toEqual([21, 51])
+})

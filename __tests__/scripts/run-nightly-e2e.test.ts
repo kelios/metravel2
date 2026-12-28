@@ -22,6 +22,7 @@ const {
   ensureStand,
   suitePasses,
   summarizePlaywrightJson,
+  summarizePasses,
   mergeSummaries,
   extractPlannerWarnings,
   compareWarnings,
@@ -37,6 +38,45 @@ const ROOT = '/snapshot';
 const test = (projectName: string, status: string) => ({ projectName, status });
 const spec = (title: string, tests: Array<{ projectName: string; status: string }>, file?: string) => ({ title, tests, ...(file ? { file } : {}) });
 const playwrightJson = (suites: unknown[], errors: unknown[] = []) => ({ config: { rootDir: `${ROOT}/e2e` }, suites, errors });
+
+describe('nightly full run integrity (#4304)', () => {
+  const pass = (name: string, outcome = 'expected', result = 'passed') => ({
+    name, status: outcome === 'unexpected' ? 1 : 0,
+    json: {
+      ...playwrightJson([{ title: name + '.spec.ts', specs: [
+        { title: 'case', tests: [{ ...test('chromium', outcome), results: [{ status: result }] }] },
+      ] }]),
+      stats: { expected: 0, unexpected: 0, skipped: 0, flaky: 0, [outcome]: 1 },
+    },
+  });
+  const fast = pass('fast');
+  const perf = pass('perf');
+
+  it.each([
+    { ...perf, status: 1, json: null },
+    { ...perf, status: null },
+    { ...perf, status: 1 },
+    { ...perf, json: { ...perf.json, errors: [{ message: 'worker crashed' }] } },
+    { ...perf, json: { ...perf.json, stats: { ...perf.json.stats, expected: 2 } } },
+    { ...perf, json: { ...perf.json, suites: [] } },
+    pass('perf', 'skipped', 'skipped'),
+    pass('perf', 'expected', 'interrupted'),
+    pass('perf', 'unknown'),
+  ])('does not publish an incomplete perf pass after a successful fast pass (case %#)', (partial) => {
+    expect(() => summarizePasses([fast, partial], ROOT, true)).toThrow(/perf/);
+  });
+
+  it('keeps real spec failures red and accepts completed runs with flaky tests', () => {
+    expect(summarizePasses([fast, pass('perf', 'unexpected', 'failed')], ROOT, true))
+      .toMatchObject({ tests: 2, passed: 1, failed: 1 });
+    expect(summarizePasses([fast, perf], ROOT, true)).toMatchObject({ tests: 2, passed: 2 });
+    expect(summarizePasses([fast, pass('perf', 'flaky')], ROOT, true)).toMatchObject({ tests: 2, flaky: 1 });
+  });
+
+  it('leaves a missing build on the build-failure path', () => {
+    expect(summarizePasses([{ name: 'fast', status: 1, json: null }], ROOT, false)).toMatchObject({ tests: 0 });
+  });
+});
 
 describe('nightly e2e result', () => {
   it('counts a spec as red only when a test stays failed after its retry', () => {

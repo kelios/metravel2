@@ -36,7 +36,7 @@ export { chooseFallbackUrl };
 // #1148: the sole deferred dropzone entry supplies the bound web control.
 // Native still never renders this branch; safeLazy retains transient retry.
 const WebDropzoneView = safeLazy(async () => ({
-  default: (await import('@/utils/dropzoneVendor')).WebDropzoneView,
+  default: (await import('@/components/travel/dropzoneVendor')).WebDropzoneView,
 }), 'WebDropzoneView', { retries: 2 });
 
 const PhotoUploadWithPreview: React.FC<PhotoUploadWithPreviewProps> = ({

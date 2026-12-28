@@ -60,4 +60,25 @@ describe('web quill structure round-trip', () => {
     expect(empty?.innerHTML ?? '').not.toContain('ql-softbreak')
     expect(restoreInlineBreaks(quill.root.innerHTML)).toContain('id="day-2"')
   })
+
+  it.each([
+    ['<h2>Head</h2><br><p>text</p>', '<h2>Head</h2><p><br></p><p>text!</p>'],
+    ['<p>a</p>\n<br><br>\n<p>b</p>', '<p>a</p><p><br></p><p><br></p><p>b!</p>'],
+    ['<p>a<br><br>b</p>', '<p>a<br><br>b!</p>'],
+    ['<p>a <strong>b</strong><br>c</p>', '<p>a <strong>b</strong><br>c!</p>'],
+    ['<p>a</p>text<br><p>b</p>', '<p>a</p><p>text</p><p>b!</p>'],
+  ])('keeps soft and structural breaks apart: %s', (html, saved) => {
+    const quill = mountQuill(html)
+    quill.insertText(quill.getLength() - 1, '!', 'user')
+    expect(restoreInlineBreaks(quill.root.innerHTML)).toBe(saved)
+  })
+
+  it('keeps a nested list out of the item above it', () => {
+    expect(mountQuill('<ul><li>q<br><ul><li>w</li></ul></li></ul>').getText()).toBe('q\nw\n')
+  })
+
+  it('keeps code lines apart', () => {
+    const quill = mountQuill('<pre>l1<br>l2</pre>')
+    expect(quill.getText()).toBe('l1\nl2\n')
+  })
 })

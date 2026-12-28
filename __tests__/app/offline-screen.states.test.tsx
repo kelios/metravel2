@@ -246,6 +246,11 @@ describe('OfflineLibraryScreen operation states', () => {
     await render(<OfflineLibraryScreen />);
     const group = screen.getByTestId('offline-package-actions-quest:20');
     expect(within(group).getByRole('button', { name: 'common:screenHeader.more: Saved quest' })).toBeTruthy();
+    // The actions are a sibling of the icon and text row, not squeezed beside the icon.
+    const [main, ...rest] = screen.getByTestId('offline-item-quest:20').children as Parameters<typeof within>[0][];
+    expect(within(main).getByText('Saved quest')).toBeTruthy();
+    expect(within(main).queryByRole('button')).toBeNull();
+    expect(rest).toHaveLength(1);
     const labelled = within(group).getAllByRole('button').filter(
       (button) => button.props.accessibilityLabel !== 'common:screenHeader.more: Saved quest',
     );
@@ -396,6 +401,16 @@ describe('OfflineLibraryScreen operation states', () => {
     await render(<OfflineLibraryScreen />);
 
     expect(screen.getByText('offline:progress:2/5')).toBeTruthy();
+    // Icon and text share a row; the actions sit below it at the full card width.
+    const card = screen.getByTestId('offline-operation-travel:42');
+    const layout = card.children.map((child) => typeof child === 'string' ? null
+      : (StyleSheet.flatten(child.props.style as ViewStyle) ?? {}));
+    expect(layout).toHaveLength(2);
+    expect(layout[0]).toMatchObject({ flexDirection: 'row' });
+    const [main, actions] = card.children as Parameters<typeof within>[0][];
+    expect(within(main).getByText('Saved route')).toBeTruthy();
+    expect(within(main).queryByRole('button')).toBeNull();
+    expect(within(actions).getByRole('button', { name: 'offline:cancel: Saved route' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'offline:cancel: Saved route' }));
     expect(mockCancelOperation).toHaveBeenCalledWith('travel:42');
   });

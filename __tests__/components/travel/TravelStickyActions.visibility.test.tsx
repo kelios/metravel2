@@ -84,4 +84,25 @@ describe('TravelStickyActions visibility (#2117)', () => {
     await scrollTo(1992) // 8 px below the peak
     expect(screen.queryByLabelText(TOOLBAR_LABEL)).toBeNull()
   })
+
+  it('на web публикует свою высоту для кнопки «Наверх» и снимает её с экраном (#5476)', async () => {
+    const { Platform } = require('react-native')
+    const originalOS = Platform.OS
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    const height = () => document.documentElement.style.getPropertyValue('--mt-article-actions-h')
+    try {
+      const { scrollTo } = await renderBar()
+      expect(height()).toBe('72px')
+      await scrollTo(1000)
+      await scrollTo(900)
+      await act(() => {
+        screen.getByLabelText(TOOLBAR_LABEL).props.onLayout({ nativeEvent: { layout: { height: 74.4 } } })
+      })
+      expect(height()).toBe('85px')
+      await screen.unmount()
+      expect(height()).toBe('')
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS })
+    }
+  })
 })

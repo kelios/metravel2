@@ -45,7 +45,8 @@
 
 const path = require('path')
 
-const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const { expectedRoles, stepKey } = require('./lib/questPointRoles')
 const { readQuestUiStrings } = require('./lib/questTranslation/task')
 const {
@@ -62,12 +63,13 @@ const DEFAULT_LOCALES_DIR = path.join(__dirname, '..', 'i18n', 'locales')
 const USAGE = `Скан обращений к кнопке, которой в мастере квеста нет
 
 Usage:
-  node scripts/scan-quest-button-labels.js [--quest-id <id>] [--source <file>] [--api-url <url>] [--json]
+  node scripts/scan-quest-button-labels.js [--quest-id <id>] [--source <file>] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
   --source <file>       локальный data-файл вместо прода
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -77,6 +79,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     json: { type: 'boolean' },
@@ -201,8 +204,8 @@ function toScanBundle(bundle) {
   return { id: bundle.id, quest_id: bundle.quest_id, intro, steps }
 }
 
-async function loadFromApi(apiUrl, questId) {
-  const bundles = await fetchQuestBundles(apiUrl, questId)
+async function loadFromApi(apiUrl, questId, access) {
+  const bundles = await fetchEditorQuestBundles(apiUrl, questId, access)
   return bundles.map(toScanBundle)
 }
 
@@ -228,7 +231,7 @@ const parseArgs = (tokens) => parseCliTokens(tokens, CLI_SPEC)
 async function main() {
   const args = parseCliArgs(process.argv, CLI_SPEC)
   const quests = requireNonEmptySelection(
-    args.source ? loadFromFile(args.source, args.questId) : await loadFromApi(args.apiUrl, args.questId),
+    args.source ? loadFromFile(args.source, args.questId) : await loadFromApi(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -259,6 +262,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   AUTO_PASS_TYPES,
   SCANNED_FIELDS,
   findButtonReferences,

@@ -28,7 +28,10 @@ export function GalleryCaptionEditor({
   const persistedCaptionRef = useRef(String(caption ?? '').trim())
   const currentCaptionRef = useRef(caption)
   const requestVersionRef = useRef(0)
-  const [status, setStatus] = useState<SaveStatus>('idle')
+  const [{ status, version }, setSaveState] = useState<{ status: SaveStatus; version: number }>({
+    status: 'idle',
+    version: 0,
+  })
   const savingRef = useRef(false)
   useEffect(() => () => { requestVersionRef.current += 1 }, [])
 
@@ -48,7 +51,7 @@ export function GalleryCaptionEditor({
     const requestVersion = requestVersionRef.current + 1
     requestVersionRef.current = requestVersion
     savingRef.current = true
-    setStatus('saving')
+    setSaveState({ status: 'saving', version: requestVersion })
 
     try {
       const response = await updateGalleryCaption(imageId, normalizedCaption)
@@ -61,13 +64,13 @@ export function GalleryCaptionEditor({
 
       if (String(currentCaptionRef.current ?? '').trim() === normalizedCaption) {
         onCaptionChange(savedCaption)
-        setStatus('saved')
+        setSaveState({ status: 'saved', version: requestVersion })
       } else {
-        setStatus('idle')
+        setSaveState({ status: 'idle', version: requestVersion })
       }
     } catch {
       if (requestVersion === requestVersionRef.current) {
-        setStatus('error')
+        setSaveState({ status: 'error', version: requestVersion })
       }
     } finally {
       if (requestVersion === requestVersionRef.current) savingRef.current = false
@@ -78,7 +81,7 @@ export function GalleryCaptionEditor({
     const nextCaption = value.slice(0, 500)
     currentCaptionRef.current = nextCaption
     onCaptionChange(nextCaption)
-    setStatus('idle')
+    setSaveState({ status: 'idle', version: requestVersionRef.current })
   }, [onCaptionChange])
 
   const statusMessage = status === 'saving'
@@ -88,14 +91,20 @@ export function GalleryCaptionEditor({
       : status === 'error'
         ? i18nT('travel:components.travel.gallery.GalleryCaptionEditor.ne_sohraneno_povtorit_b0393149')
         : ''
-  // TalkBack/RNW use a persistent live region; VoiceOver requires an explicit
-  // announcement. Neither path observes the character counter.
-  const previousStatusRef = useRef<SaveStatus>('idle')
+  // React can batch a fast retry's saving → error into the previous error.
+  // TalkBack needs help only if the live region's text didn't change.
+  const previousStatusRef = useRef({ status, version, statusMessage })
   useEffect(() => {
-    if (previousStatusRef.current === status) return
-    previousStatusRef.current = status
-    if (Platform.OS === 'ios' && statusMessage) AccessibilityInfo.announceForAccessibility(statusMessage)
-  }, [status, statusMessage])
+    const previous = previousStatusRef.current
+    previousStatusRef.current = { status, version, statusMessage }
+    if (!statusMessage || (previous.status === status && previous.version === version)) return
+
+    const repeatedError = status === 'error' && previous.status === 'error'
+      && previous.statusMessage === statusMessage
+    if (Platform.OS === 'ios' || (Platform.OS === 'android' && repeatedError)) {
+      AccessibilityInfo.announceForAccessibility(statusMessage)
+    }
+  }, [status, version, statusMessage])
 
   const statusContent = (
     <View style={styles.statusRow}>

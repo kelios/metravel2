@@ -12,41 +12,35 @@ jest.mock('@/api/miscOptimized', () => ({ fetchFiltersOptimized: jest.fn() }));
 const mockFetchFilters = jest.mocked(fetchFiltersOptimized);
 
 describe('createOptimizedQueryClient', () => {
-  const originalRequestIdleCallback = (window as any).requestIdleCallback;
+  const originalIdle = Object.getOwnPropertyDescriptor(window, 'requestIdleCallback');
+  const schedule = jest.fn<number, [() => void, { timeout: number }]>();
   const originalPlatformOS = Platform.OS;
 
   beforeEach(() => {
     Platform.OS = 'web';
     mockFetchFilters.mockReset();
+    schedule.mockReset().mockReturnValue(1);
+    Object.defineProperty(window, 'requestIdleCallback', { configurable: true, value: schedule });
   });
 
   afterEach(() => {
     Platform.OS = originalPlatformOS;
-    if (originalRequestIdleCallback === undefined) {
-      delete (window as any).requestIdleCallback;
-    } else {
-      (window as any).requestIdleCallback = originalRequestIdleCallback;
-    }
+    if (originalIdle) Object.defineProperty(window, 'requestIdleCallback', originalIdle);
+    else Reflect.deleteProperty(window, 'requestIdleCallback');
   });
 
   it('schedules static prefetch by default on web', () => {
-    const requestIdleCallback = jest.fn(() => 1);
-    (window as any).requestIdleCallback = requestIdleCallback;
-
     createOptimizedQueryClient();
 
-    expect(requestIdleCallback).toHaveBeenCalledTimes(1);
+    expect(schedule).toHaveBeenCalledTimes(1);
   });
 
   it('skips static prefetch when disabled for critical routes', () => {
-    const requestIdleCallback = jest.fn(() => 1);
-    (window as any).requestIdleCallback = requestIdleCallback;
-
     createOptimizedQueryClient(undefined, {
       enableStaticPrefetch: false,
     });
 
-    expect(requestIdleCallback).not.toHaveBeenCalled();
+    expect(schedule).not.toHaveBeenCalled();
   });
 
   it('uses the existing dictionary entry only on idle with the exact key, normalized rows and TTL', async () => {
@@ -54,9 +48,6 @@ describe('createOptimizedQueryClient', () => {
     const previousLanguage = i18n.language;
     onlineManager.setOnline(true);
     await i18n.changeLanguage('ru');
-    let idle: (() => void) | undefined;
-    const schedule = jest.fn((callback: () => void) => { idle = callback; return 1; });
-    (window as any).requestIdleCallback = schedule;
     mockFetchFilters.mockResolvedValue({
       categoryTravelAddress: [{ id: 4, name: 'Category' }],
     } as unknown as Awaited<ReturnType<typeof fetchFiltersOptimized>>);
@@ -66,7 +57,8 @@ describe('createOptimizedQueryClient', () => {
       expect(schedule).toHaveBeenCalledWith(expect.any(Function), { timeout: 5000 });
       expect(mockFetchFilters).not.toHaveBeenCalled();
       expect(prefetch).not.toHaveBeenCalled();
-      idle!();
+      expect(schedule).toHaveBeenCalledTimes(1);
+      schedule.mock.calls[0][0]();
       await waitFor(() => expect(client.getQueryData(queryKeys.filters('ru'))).toEqual([{ id: '4', name: 'Category' }]));
       expect(prefetch).toHaveBeenCalledTimes(1);
       expect(prefetch).toHaveBeenCalledWith({
@@ -86,13 +78,12 @@ describe('createOptimizedQueryClient', () => {
     const previousLanguage = i18n.language;
     onlineManager.setOnline(true);
     await i18n.changeLanguage('ru');
-    let idle: (() => void) | undefined;
-    (window as any).requestIdleCallback = jest.fn((callback: () => void) => { idle = callback; return 1; });
     mockFetchFilters.mockRejectedValue(new Error('Failed to fetch'));
     const client = createOptimizedQueryClient();
     try {
       expect(mockFetchFilters).not.toHaveBeenCalled();
-      idle!();
+      expect(schedule).toHaveBeenCalledTimes(1);
+      schedule.mock.calls[0][0]();
       await waitFor(() => expect(client.getQueryState(queryKeys.filters('ru'))?.status).toBe('error'));
       expect(client.getQueryData(queryKeys.filters('ru'))).toBeUndefined();
       expect(mockFetchFilters).toHaveBeenCalledTimes(1);
@@ -105,9 +96,8 @@ describe('createOptimizedQueryClient', () => {
 
   it('never schedules the web idle prefetch on native even when a DOM idle callback exists', () => {
     Platform.OS = 'android';
-    (window as any).requestIdleCallback = jest.fn(() => 1);
     const client = createOptimizedQueryClient();
-    expect((window as any).requestIdleCallback).not.toHaveBeenCalled();
+    expect(schedule).not.toHaveBeenCalled();
     expect(mockFetchFilters).not.toHaveBeenCalled();
     client.clear();
   });

@@ -52,6 +52,25 @@ export interface UseListTravelFacetsProps {
   queryParams: Record<string, unknown>
   /** A non-essential empty-state suggestion should never retry or refetch in the background. */
   probeOnly?: boolean
+  /** The request is due but waits for something else (the article answer in site search). */
+  deferred?: boolean
+}
+
+/**
+ * When the counters may be requested. In site search they wait for the article
+ * answer; the wait keeps the column loading unless a too short draft means the
+ * answer will never come.
+ */
+export function resolveFacetGate({ needed, isSiteSearch, routePending, search, articleReady, tooShort }: {
+  needed: boolean
+  isSiteSearch: boolean
+  routePending: boolean
+  search: string
+  articleReady: boolean
+  tooShort: boolean
+}): Pick<UseListTravelFacetsProps, 'enabled' | 'deferred'> {
+  const waiting = isSiteSearch && (routePending || (Boolean(search) && !articleReady))
+  return { enabled: needed && !waiting, deferred: needed && waiting && (routePending || !tooShort) }
 }
 
 /**
@@ -72,6 +91,7 @@ export function useListTravelFacets({
   search,
   queryParams,
   probeOnly = false,
+  deferred = false,
 }: UseListTravelFacetsProps): UseListTravelFacetsReturn {
   const owner = useQueryOwner()
   const { data: facetsData, isPending, isSuccess, isPlaceholderData, isFetching } = useQuery({
@@ -86,7 +106,8 @@ export function useListTravelFacets({
   const facetCounts = useMemo(() => buildFacetCounts(facetsData?.facets), [facetsData?.facets])
   // Disabled queries stay pending in React Query without a request. That is not
   // the catalog race: the dictionary may render until the sheet actually asks.
-  const facetCountsPending = enabled && isPending
+  // A deferred request is already due, so its counts are as pending as in flight.
+  const facetCountsPending = (enabled || deferred) && isPending
 
   return {
     facetCounts,

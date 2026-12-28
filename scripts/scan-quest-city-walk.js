@@ -64,7 +64,8 @@
 
 const path = require('path')
 
-const { fetchQuestBundles, loadLocalBundles } = require('./lib/questBundles')
+const { loadLocalBundles } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const { MIN_QUEST_PAGE_WORDS, countWords } = require('./lib/questPageDepth')
 const { getQuestSteps } = require('../utils/questStoryText')
 const { buildQuestCityWalkModel } = require('../utils/questCityWalk')
@@ -315,7 +316,7 @@ function updateBaseline(rootDir) {
 const USAGE = `Скан глубины историй квеста: слова посадочной города и детальной — QUEST-CITY-LANDING-VALUE-001
 
 Usage:
-  node scripts/scan-quest-city-walk.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--api-url <url>] [--json]
+  node scripts/scan-quest-city-walk.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
@@ -323,6 +324,7 @@ Options:
   --baseline <file>     вычесть квесты, тонкие до появления гейта (только с --source)
   --update-baseline     переписать ${BASELINE_PATH} по всем локальным данным
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -332,6 +334,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     baseline: { type: 'string' },
@@ -365,7 +368,7 @@ async function main() {
   const bundles = requireNonEmptySelection(
     args.source
       ? loadLocalBundles(args.source, args.questId)
-      : await fetchQuestBundles(args.apiUrl, args.questId),
+      : await fetchEditorQuestBundles(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -413,6 +416,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   BASELINE_CONTRACT_VERSION,
   BASELINE_PATH,
   CITY_ID_PLACEHOLDER,

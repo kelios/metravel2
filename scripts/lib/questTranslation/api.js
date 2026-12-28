@@ -14,6 +14,8 @@ const { targetPolicy, trustedRequest, snapshotBody } = require('../metravel-toke
 
 const { ExpectedFailureError, UsageError } = require('../cli-contract')
 const { STEP_FIELDS } = require('./checks')
+const { QUEST_PROTOCOL_HEADERS } = require('../questProtocol')
+const { metadataOnly, readEditorQuestSource } = require('./editorSource')
 
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504])
 const RETRY_DELAYS_MS = [2000, 12000]
@@ -58,14 +60,14 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
     return session
   }
 
-  async function request(method, endpoint, { body, admin = false } = {}) {
+  async function request(method, endpoint, { body, admin = false, publicBundle = false } = {}) {
     if (admin && !token && testFixture && !tokenSession) {
       throw new UsageError('Нужен токен администратора: используйте общий resolver QA104')
     }
     let frozen
     try { frozen = await snapshotBody(body === undefined ? undefined : JSON.stringify(body)) }
     catch (error) { throw new ExpectedFailureError(formatTokenError(error)) }
-    const headers = { Accept: 'application/json', 'User-Agent': USER_AGENT }
+    const headers = { Accept: 'application/json', 'User-Agent': USER_AGENT, ...(publicBundle ? QUEST_PROTOCOL_HEADERS : {}) }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const retryRead = method === 'GET'
     for (let attempt = 0; ; attempt += 1) {
@@ -105,16 +107,24 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
 
   const langQuery = (lang) => (lang ? `&lang=${encodeURIComponent(lang)}` : '')
 
-  return {
-    hasToken: Boolean(token),
+  /** Русский источник квеста без ключей ответа: без `lang` сервер отдаёт канонический текст. */
+  async function getBundle(questId) {
+    const endpoint = `/api/quests/by-quest-id/${encodeURIComponent(questId)}/`
+    const result = await request('GET', endpoint, { publicBundle: true })
+    if (result.status === 404) throw Object.assign(new ExpectedFailureError(`квест ${questId} не найден`), { statusCode: 404 })
+    if (result.status !== 200) throw new ExpectedFailureError(`GET ${endpoint}: HTTP ${result.status}`)
+    return metadataOnly(result.json)
+  }
 
-    /** Русский источник квеста: без `lang` сервер отдаёт канонический текст. */
-    async getBundle(questId) {
-      const endpoint = `/api/quests/by-quest-id/${encodeURIComponent(questId)}/`
-      const result = await request('GET', endpoint)
-      if (result.status === 404) throw new ExpectedFailureError(`квест ${questId} не найден`)
-      if (result.status !== 200) throw new ExpectedFailureError(`GET ${endpoint}: HTTP ${result.status}`)
-      return result.json
+  return {
+    getBundle,
+
+    /** Бандл с правилами ответа из staff-списка шагов; без входа редактора — отказ сессии QA104. */
+    getEditorBundle(questId, { confirm = true } = {}) {
+      return readEditorQuestSource({
+        questId, origin: base, confirm, readPublicBundle: getBundle,
+        readStaffPage: (endpoint) => expectOk('GET', endpoint, { admin: true }),
+      })
     },
 
     /** Весь публичный каталог: список пагинируется, `perPage` на сервере ограничен. */
@@ -122,12 +132,19 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
       const rows = []
       const seen = new Set()
       let endpoint = `/api/quests/?perPage=200${langQuery(lang)}`
-      while (endpoint && !seen.has(endpoint)) {
+      let count = null
+      while (endpoint) {
+        // Оборванный обход выдал бы часть каталога за весь.
+        if (seen.has(endpoint)) throw new ExpectedFailureError('каталог квестов: страницы зациклены')
         seen.add(endpoint)
         const page = await expectOk('GET', endpoint)
-        rows.push(...(Array.isArray(page) ? page : page.results || page.data || []))
+        const entries = Array.isArray(page) ? page : page?.results || page?.data
+        if (!Array.isArray(entries)) throw new ExpectedFailureError('каталог квестов: страница без списка')
+        rows.push(...entries)
+        count = page.count ?? count
         endpoint = Array.isArray(page) ? null : page.next || page.next_page_url || null
       }
+      if (count !== null && rows.length !== count) throw new ExpectedFailureError(`каталог квестов: получено ${rows.length} из ${count}`)
       return rows
     },
 

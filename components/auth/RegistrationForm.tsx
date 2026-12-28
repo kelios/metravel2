@@ -2,8 +2,7 @@ import type { TextStyle } from 'react-native';
 // app/registration.tsx (или соответствующий путь)
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    type TextInputInstance,
-    KeyboardAvoidingView,
+    type TextInputInstance, type ViewInstance,
     Platform,
     Pressable,
     ScrollView,
@@ -15,6 +14,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
+import { useKeyboardFieldReveal } from '@/hooks/useKeyboardFieldReveal';
 import { useYupForm } from '@/hooks/useYupForm';
 import { useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 
@@ -75,10 +75,10 @@ const REGISTRATION_WEB_FIELD_IDS = {
     passwordHelp: 'registration-password-help',
 } as const;
 
-export const resolveRegistrationKeyboardAvoidingBehavior = (platform: typeof Platform.OS) =>
-    platform === 'ios' ? 'height' as const : undefined;
-
 export default function RegisterForm() {
+    const keyboard = useKeyboardFieldReveal();
+    const emailGroupRef = useRef<ViewInstance>(null);
+    const passwordGroupRef = useRef<ViewInstance>(null);
     const [inboxEmail, setInboxEmail] = useState<string | null>(null);
     const [coolingDown, setCoolingDown] = useState(false);
     useEffect(() => {
@@ -412,11 +412,7 @@ export default function RegisterForm() {
                 />
             ) : null}
 
-            <KeyboardAvoidingView
-                testID="registration-keyboard-avoiding-view"
-                style={{ flex: 1, backgroundColor: colors.backgroundSecondary }}
-                behavior={resolveRegistrationKeyboardAvoidingBehavior(Platform.OS)}
-            >
+            <View style={{ flex: 1, backgroundColor: colors.backgroundSecondary }}>
                 {Platform.OS === 'web' && !isMobile && (
                     <Image
                         source={require('../../assets/travel/roulette-map-bg.jpg')}
@@ -427,11 +423,11 @@ export default function RegisterForm() {
                 <ScrollView
                     testID="registration-scroll-view"
                     style={[webTouchScrollStyle, Platform.OS === 'web' ? null : { flex: 1 }]}
-                    contentContainerStyle={{ flexGrow: 1, ...(Platform.OS === 'ios' ? { justifyContent: 'flex-start' as const } : null) }}
+                    contentContainerStyle={{ flexGrow: 1, ...(keyboard.keyboardOverlap > 0 ? { paddingBottom: keyboard.keyboardOverlap } : null) }}
                     keyboardShouldPersistTaps="handled"
-                    automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+                    {...keyboard.scrollProps}
                 >
-                    <View testID="registration-scroll-content" style={styles.bg}>
+                    <View ref={keyboard.contentRef} testID="registration-scroll-content" style={styles.bg}>
                         <View style={styles.center}>
                             <View style={styles.card}>
                                 {inboxEmail ? (
@@ -536,144 +532,148 @@ export default function RegisterForm() {
                                 </View>
 
                                 {/* ---------- email + password ---------- */}
-                                <FormFieldWithValidation
-                                    label={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
-                                    error={emailError}
-                                    errorId={webFieldIds?.emailError}
-                                    required
-                                >
-                                    <View style={[
-                                        styles.inputWrap,
-                                        touched.email && errors.email && styles.inputWrapError,
-                                    ]}>
-                                        <Feather
-                                            name="mail"
-                                            size={20}
-                                            color={touched.email && errors.email
-                                                ? colors.danger
-                                                : colors.textMuted
-                                            }
-                                        />
-                                        <TextInput
-                                            ref={emailRef}
-                                            style={[styles.input, globalFocusStyles.focusable]}
-                                            {...(web ? webAccessibilityProps({
-                                                'aria-label': i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e'),
-                                                'aria-invalid': !!emailError,
-                                                'aria-describedby': emailError ? webFieldIds?.emailError : undefined,
-                                            }) : {})}
-                                            aria-required={web ? true : undefined}
-                                            placeholder={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
-                                            placeholderTextColor={colors.textMuted}
-                                            value={values.email}
-                                            onChangeText={handleChange('email')}
-                                            onBlur={handleBlur('email')}
-                                            keyboardType="email-address"
-                                            autoCapitalize="none"
-                                            autoCorrect={false}
-                                            spellCheck={false}
-                                            autoComplete="email"
-                                            textContentType="emailAddress"
-                                            returnKeyType="next"
-                                            onSubmitEditing={web ? () => passwordRef.current?.focus() : undefined}
-                                        />
-                                    </View>
-                                </FormFieldWithValidation>
-
-                                <FormFieldWithValidation
-                                    label={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
-                                    error={passwordError}
-                                    errorId={webFieldIds?.passwordError}
-                                    inlineHint={web}
-                                    inlineHintId={webFieldIds?.passwordHelp}
-                                    hint={web ? i18nT('authStatic:registration.passwordRequirements') : i18nT('auth:components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93')}
-                                    required
-                                >
-                                    <View style={[
-                                        styles.inputWrap,
-                                        touched.password && errors.password && styles.inputWrapError,
-                                    ]}>
-                                        <Feather
-                                            name="lock"
-                                            size={20}
-                                            color={touched.password && errors.password
-                                                ? colors.danger
-                                                : colors.textMuted
-                                            }
-                                        />
-                                        <TextInput
-                                            ref={passwordRef}
-                                            style={[styles.input, globalFocusStyles.focusable]}
-                                            {...(web ? webAccessibilityProps({
-                                                'aria-label': i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2'),
-                                                'aria-invalid': !!passwordError,
-                                                'aria-describedby': webFieldIds && (passwordError
-                                                    ? `${webFieldIds.passwordError} ${webFieldIds.passwordHelp}`
-                                                    : webFieldIds.passwordHelp),
-                                            }) : {})}
-                                            aria-required={web ? true : undefined}
-                                            placeholder={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
-                                            placeholderTextColor={colors.textMuted}
-                                            value={values.password}
-                                            onChangeText={handleChange('password')}
-                                            onBlur={handleBlur('password')}
-                                            secureTextEntry={!showPass}
-                                            autoCapitalize="none"
-                                            autoCorrect={false}
-                                            spellCheck={false}
-                                            autoComplete="new-password"
-                                            textContentType="newPassword"
-                                            returnKeyType="done"
-                                            onSubmitEditing={() => { if (!authLocked && !coolingDown) handleSubmit(); }}
-                                        />
-                                        <Pressable
-                                            onPress={() => setShowPass(v => !v)}
-                                            hitSlop={8}
-                                            style={styles.eyeButton}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={showPass ? i18nT('auth:components.auth.RegistrationForm.skryt_parol_69667518') : i18nT('auth:components.auth.RegistrationForm.pokazat_parol_63d309f3')}
-                                        >
+                                <View ref={emailGroupRef} onFocus={() => keyboard.focusGroup(emailGroupRef.current)} onBlur={() => keyboard.focusGroup(null)}>
+                                    <FormFieldWithValidation
+                                        label={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
+                                        error={emailError}
+                                        errorId={webFieldIds?.emailError}
+                                        required
+                                    >
+                                        <View style={[
+                                            styles.inputWrap,
+                                            touched.email && errors.email && styles.inputWrapError,
+                                        ]}>
                                             <Feather
-                                                name={showPass ? 'eye-off' : 'eye'}
+                                                name="mail"
                                                 size={20}
-                                                color={colors.textMuted}
+                                                color={touched.email && errors.email
+                                                    ? colors.danger
+                                                    : colors.textMuted
+                                                }
                                             />
-                                        </Pressable>
-                                    </View>
-                                    {passwordStrengthMeta && (
-                                        <View
-                                            style={styles.strengthContainer}
-                                            accessibilityRole="progressbar"
-                                            accessibilityValue={{
-                                                min: 0,
-                                                max: 100,
-                                                now: passwordStrengthMeta.progress,
-                                                text: i18nT('auth:components.auth.RegistrationForm.nadezhnost_parolya_value1_d7238316', { value1: passwordStrengthMeta.label }),
-                                            }}
-                                            accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.nadezhnost_parolya_da369b84')}
-                                        >
-                                            <View style={styles.strengthBarBg}>
-                                                <View
-                                                    style={[
-                                                        styles.strengthBarFill,
-                                                        {
-                                                            width: passwordStrengthMeta.width,
-                                                            backgroundColor: colors[passwordStrengthMeta.colorToken],
-                                                        },
-                                                    ]}
-                                                />
-                                            </View>
-                                            <Text
-                                                style={[
-                                                    styles.strengthLabel,
-                                                    { color: colors[passwordStrengthMeta.colorToken] },
-                                                ]}
-                                            >
-                                                {passwordStrengthMeta.label}
-                                            </Text>
+                                            <TextInput
+                                                ref={emailRef}
+                                                style={[styles.input, globalFocusStyles.focusable]}
+                                                {...(web ? webAccessibilityProps({
+                                                    'aria-label': i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e'),
+                                                    'aria-invalid': !!emailError,
+                                                    'aria-describedby': emailError ? webFieldIds?.emailError : undefined,
+                                                }) : {})}
+                                                aria-required={web ? true : undefined}
+                                                placeholder={i18nT('auth:components.auth.RegistrationForm.email_7e1a2f1e')}
+                                                placeholderTextColor={colors.textMuted}
+                                                value={values.email}
+                                                onChangeText={handleChange('email')}
+                                                onBlur={handleBlur('email')}
+                                                keyboardType="email-address"
+                                                autoCapitalize="none"
+                                                autoCorrect={false}
+                                                spellCheck={false}
+                                                autoComplete="email"
+                                                textContentType="emailAddress"
+                                                returnKeyType="next"
+                                                onSubmitEditing={web ? () => passwordRef.current?.focus() : undefined}
+                                            />
                                         </View>
-                                    )}
-                                </FormFieldWithValidation>
+                                    </FormFieldWithValidation>
+                                </View>
+
+                                <View ref={passwordGroupRef} onFocus={() => keyboard.focusGroup(passwordGroupRef.current)} onBlur={() => keyboard.focusGroup(null)}>
+                                    <FormFieldWithValidation
+                                        label={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
+                                        error={passwordError}
+                                        errorId={webFieldIds?.passwordError}
+                                        inlineHint={web}
+                                        inlineHintId={webFieldIds?.passwordHelp}
+                                        hint={web ? i18nT('authStatic:registration.passwordRequirements') : i18nT('auth:components.auth.RegistrationForm.minimum_8_simvolov_luchshe_ispolzovat_bukvy__47013a93')}
+                                        required
+                                    >
+                                        <View style={[
+                                            styles.inputWrap,
+                                            touched.password && errors.password && styles.inputWrapError,
+                                        ]}>
+                                            <Feather
+                                                name="lock"
+                                                size={20}
+                                                color={touched.password && errors.password
+                                                    ? colors.danger
+                                                    : colors.textMuted
+                                                }
+                                            />
+                                            <TextInput
+                                                ref={passwordRef}
+                                                style={[styles.input, globalFocusStyles.focusable]}
+                                                {...(web ? webAccessibilityProps({
+                                                    'aria-label': i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2'),
+                                                    'aria-invalid': !!passwordError,
+                                                    'aria-describedby': webFieldIds && (passwordError
+                                                        ? `${webFieldIds.passwordError} ${webFieldIds.passwordHelp}`
+                                                        : webFieldIds.passwordHelp),
+                                                }) : {})}
+                                                aria-required={web ? true : undefined}
+                                                placeholder={i18nT('auth:components.auth.RegistrationForm.parol_cf3a7cd2')}
+                                                placeholderTextColor={colors.textMuted}
+                                                value={values.password}
+                                                onChangeText={handleChange('password')}
+                                                onBlur={handleBlur('password')}
+                                                secureTextEntry={!showPass}
+                                                autoCapitalize="none"
+                                                autoCorrect={false}
+                                                spellCheck={false}
+                                                autoComplete="new-password"
+                                                textContentType="newPassword"
+                                                returnKeyType="done"
+                                                onSubmitEditing={() => { if (!authLocked && !coolingDown) handleSubmit(); }}
+                                            />
+                                            <Pressable
+                                                onPress={() => setShowPass(v => !v)}
+                                                hitSlop={8}
+                                                style={styles.eyeButton}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={showPass ? i18nT('auth:components.auth.RegistrationForm.skryt_parol_69667518') : i18nT('auth:components.auth.RegistrationForm.pokazat_parol_63d309f3')}
+                                            >
+                                                <Feather
+                                                    name={showPass ? 'eye-off' : 'eye'}
+                                                    size={20}
+                                                    color={colors.textMuted}
+                                                />
+                                            </Pressable>
+                                        </View>
+                                        {passwordStrengthMeta && (
+                                            <View
+                                                style={styles.strengthContainer}
+                                                accessibilityRole="progressbar"
+                                                accessibilityValue={{
+                                                    min: 0,
+                                                    max: 100,
+                                                    now: passwordStrengthMeta.progress,
+                                                    text: i18nT('auth:components.auth.RegistrationForm.nadezhnost_parolya_value1_d7238316', { value1: passwordStrengthMeta.label }),
+                                                }}
+                                                accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.nadezhnost_parolya_da369b84')}
+                                            >
+                                                <View style={styles.strengthBarBg}>
+                                                    <View
+                                                        style={[
+                                                            styles.strengthBarFill,
+                                                            {
+                                                                width: passwordStrengthMeta.width,
+                                                                backgroundColor: colors[passwordStrengthMeta.colorToken],
+                                                            },
+                                                        ]}
+                                                    />
+                                                </View>
+                                                <Text
+                                                    style={[
+                                                        styles.strengthLabel,
+                                                        { color: colors[passwordStrengthMeta.colorToken] },
+                                                    ]}
+                                                >
+                                                    {passwordStrengthMeta.label}
+                                                </Text>
+                                            </View>
+                                        )}
+                                    </FormFieldWithValidation>
+                                </View>
 
                                 {/* ---------- button ---------- */}
                                 <Button
@@ -697,7 +697,7 @@ export default function RegisterForm() {
                         </View>
                     </View>
                 </ScrollView>
-            </KeyboardAvoidingView>
+            </View>
         </>
     );
 }
@@ -705,8 +705,8 @@ export default function RegisterForm() {
 /* ---------- styles ---------- */
 const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.create({
     bg: {
-        // Keep the iOS card intrinsic height inside the shortened ScrollView.
-        ...Platform.select({ ios: { flexGrow: 1 }, default: { flex: 1 } }),
+        // On native `flex: 1` shrinks the content to the viewport, and the lower fields cannot be scrolled to.
+        ...Platform.select({ web: { flex: 1 }, default: { flexGrow: 1 } }),
         justifyContent: 'center',
         alignItems: 'center',
     },

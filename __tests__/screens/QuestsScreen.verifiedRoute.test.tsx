@@ -66,6 +66,15 @@ beforeEach(async () => {
 });
 afterEach(() => onlineManager.setOnline(true));
 
+type Screen = Awaited<ReturnType<typeof render>>;
+/** The choices are collapsed until asked for; each test then queues its own strict answers. */
+const openChoices = async (screen: Screen) => {
+    fetchProofs.mockResolvedValueOnce(proofs);
+    await fireEvent.press(screen.getByTestId('quest-route-show-facts'));
+    await waitFor(() => expect(mockContentProps.questsAll.find(q => q.id === 'walk')?.verifiedRoute).toEqual(walk));
+    fetchProofs.mockReset();
+};
+
 it('opts in explicitly, joins true route facts, filters map and list identically, and clears without a stale result', async () => {
     const first = deferred();
     const strict = deferred();
@@ -100,9 +109,10 @@ it('opts in explicitly, joins true route facts, filters map and list identically
     expect(fetchProofs).toHaveBeenCalledTimes(2);
 });
 it('strict unavailable is not an authoritative empty catalog and reset restores legacy results', async () => {
-    fetchProofs.mockRejectedValueOnce(new Error('unavailable'));
     const screen = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
+    await openChoices(screen);
+    fetchProofs.mockRejectedValueOnce(new Error('unavailable'));
     await fireEvent.press(screen.getByTestId('quest-route-noStairs'));
     await waitFor(() => expect(mockContentProps.routeProofUnavailable).toBe('failed'));
     expect(mockContentProps.dataLoaded).toBe(false);
@@ -118,28 +128,46 @@ it.each(['missing', 'slug', 'city'] as const)('strict row %s join drift is unava
     const wrong = new Map(proofs);
     if (mismatch === 'missing') wrong.delete(1);
     else wrong.set(1, { ...wrong.get(1)!, [mismatch === 'slug' ? 'slug' : 'cityId']: 'different' });
-    fetchProofs.mockResolvedValueOnce(wrong).mockResolvedValueOnce(proofs);
     const screen = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
+    await openChoices(screen);
+    fetchProofs.mockResolvedValueOnce(wrong).mockResolvedValueOnce(proofs);
     await fireEvent.press(screen.getByTestId('quest-route-length-2000'));
     await waitFor(() => expect(mockContentProps.routeProofUnavailable).toBe('failed'));
     expect(mockContentProps.dataLoaded).toBe(false);
     expect(mockContentProps.catalogTotal).toBeUndefined();
     expect(ids()).toEqual([]);
     expect(screen.getByTestId('quests-country-toggle-BY').props.accessibilityLabel).not.toMatch(/\d/);
+    expect(mockRefetch).not.toHaveBeenCalled();
     await act(async () => mockContentProps.retryRouteProof?.());
+    // Either snapshot may be the stale one, so the retry renews the catalogue as well.
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
     expect(ids()).toEqual(['walk']);
+});
+
+it('a failed first answer offers a retry without choices, and the retry brings them', async () => {
+    fetchProofs.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce(proofs);
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
+    await fireEvent.press(screen.getByTestId('quest-route-show-facts'));
+    const retry = await screen.findByTestId('quest-route-retry');
+    expect(screen.queryByTestId('quest-route-length-2000')).toBeNull();
+    await fireEvent.press(retry);
+    expect(await screen.findByTestId('quest-route-length-2000')).toBeTruthy();
+    expect(screen.queryByTestId('quest-route-retry')).toBeNull();
+    expect(mockRefetch).not.toHaveBeenCalled();
 });
 
 it('mobile drawer hides strict pending/offline counts without losing city navigation or selection', async () => {
     mockMobile = true;
     const pending = deferred();
-    fetchProofs.mockReturnValueOnce(pending.promise);
     const screen = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
     await act(async () => mockContentProps.onOpenFilterDrawer());
     await waitFor(() => expect(screen.getByTestId('quests-country-toggle-BY')).toBeTruthy());
+    await openChoices(screen);
+    fetchProofs.mockReturnValueOnce(pending.promise);
     await fireEvent.press(screen.getByTestId('quest-route-length-2000'));
     await waitFor(() => expect(fetchProofs).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId('quests-country-toggle-BY').props.accessibilityLabel).toContain('Число подходящих квестов недоступно');
@@ -158,9 +186,10 @@ it('mobile drawer hides strict pending/offline counts without losing city naviga
 
 
 it('an ordinary catalog failure cannot publish strict proof results or counts from stale rows', async () => {
-    fetchProofs.mockResolvedValue(proofs);
     const screen = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
+    await openChoices(screen);
+    fetchProofs.mockResolvedValue(proofs);
     await fireEvent.press(screen.getByTestId('quest-route-length-2000'));
     await waitFor(() => expect(ids()).toEqual(['walk']));
     mockCatalogFailed = true;
@@ -174,10 +203,11 @@ it('an ordinary catalog failure cannot publish strict proof results or counts fr
 });
 
 it('preserves long-route, mode and explicit yes/no choices within the current strict intersection', async () => {
-    fetchProofs.mockResolvedValue(proofs);
     const screen = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
     expect(fetchProofs).not.toHaveBeenCalled();
+    await openChoices(screen);
+    fetchProofs.mockResolvedValue(proofs);
     await fireEvent.press(screen.getByTestId('quests-route-length-from20km'));
     await waitFor(() => expect(ids()).toEqual(['bike']));
     await fireEvent.press(screen.getByTestId('quests-route-mode-bike'));
@@ -187,4 +217,36 @@ it('preserves long-route, mode and explicit yes/no choices within the current st
     expect(ids()).toEqual([]);
     await fireEvent.press(screen.getByTestId('quest-route-noStairs'));
     await waitFor(() => expect(ids()).toEqual(['bike']));
+});
+
+it('keeps the choices collapsed, and a complete answer without confirmed routes offers no empty choices', async () => {
+    const answer = deferred();
+    fetchProofs.mockReturnValueOnce(answer.promise);
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
+    expect(screen.queryByTestId('quest-route-length-2000')).toBeNull();
+    expect(screen.getByTestId('quest-route-show-facts').props.accessibilityState.expanded).toBe(false);
+    await fireEvent.press(screen.getByTestId('quest-route-show-facts'));
+    await waitFor(() => expect(screen.getByTestId('quest-route-proof-state')).toBeTruthy());
+    expect(screen.getByTestId('quest-route-show-facts').props.accessibilityState.expanded).toBe(true);
+    expect(screen.queryByTestId('quest-route-length-2000')).toBeNull();
+    await act(async () => answer.resolve(new Map([...proofs].map(([id, row]) => [id, { ...row, proof: null }]))));
+    await waitFor(() => expect(screen.getByTestId('quest-route-none-verified')).toBeTruthy());
+    expect(screen.queryByTestId('quest-route-length-2000')).toBeNull();
+    expect(ids()).toEqual(all);
+    expect(mockContentProps.questsAll.map(q => q.verifiedRoute)).toEqual(all.map(() => undefined));
+    await fireEvent.press(screen.getByTestId('quest-route-show-facts'));
+    expect(screen.queryByTestId('quest-route-none-verified')).toBeNull();
+});
+
+it('an active choice stays visible and clearable even when the next answer has no confirmed routes', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.dataLoaded).toBe(true));
+    await openChoices(screen);
+    fetchProofs.mockResolvedValue(new Map([...proofs].map(([id, row]) => [id, { ...row, proof: null }])));
+    await fireEvent.press(screen.getByTestId('quest-route-length-2000'));
+    await waitFor(() => expect(screen.getByTestId('quest-route-none-verified')).toBeTruthy());
+    expect(screen.getByTestId('quest-route-show-facts').props.accessibilityState).toEqual({ expanded: true, disabled: true });
+    await fireEvent.press(screen.getByTestId('quest-route-length-2000'));
+    await waitFor(() => expect(ids()).toEqual(all));
 });

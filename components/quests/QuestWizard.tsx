@@ -565,8 +565,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         setShowMap(prev => !prev);
     }, [setShowMap]);
 
-    // Координаты всех точек уже в бандле, поэтому длину перегона считаем на
-    // клиенте: игрок видит расстояние до следующей точки до того, как выйдет.
+    // Координаты точек уже в бандле: расстояние до следующей игрок видит до выхода.
     const routePoints = useMemo(
         () => steps.map((step) => ({ id: step.id, lat: step.lat, lng: step.lng })),
         [steps],
@@ -1008,6 +1007,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onSkipFarStep={skipFarStep}
                                 onSkipStuckStep={skipStuckStep}
                                 softStart={softStartActive}
+                                showNotThereYet={currentStep.id === softStartStepId && !steps.some((step) => answers[step.id])}
                                 onRevealAnswer={softStartActive ? revealCurrentStepAnswer : undefined}
                                 approachLeg={farStepModel.approach}
                                 nextLeg={farStepModel.nextLeg}

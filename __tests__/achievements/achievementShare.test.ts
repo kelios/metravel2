@@ -159,3 +159,18 @@ describe('createShareCard', () => {
     })
   })
 })
+
+it('uses a scoped POST for a selection guard and rejects an obsolete response', async () => {
+  let active = true
+  const beforeFetch = () => { if (!active) throw new Error('obsolete selection') }
+  let resolve!: (value: unknown) => void
+  mockPost.mockReturnValueOnce(new Promise(done => { resolve = done }) as never)
+  const pending = createShareCard({ achievementId: 901 }, beforeFetch)
+  expect(mockPost).toHaveBeenCalledWith('/achievements/share-cards/', { achievement_id: 901 }, undefined,
+    { beforeFetch, scopedMutation: true })
+  active = false
+  resolve({ share_token: 'fixture', public_url: 'https://metravel.by/achievements/901' })
+  await expect(pending).rejects.toThrow('obsolete selection')
+  await expect(createShareCard({ achievementId: 902 }, beforeFetch)).rejects.toThrow('obsolete selection')
+  expect(mockPost).toHaveBeenCalledTimes(1)
+})

@@ -427,8 +427,6 @@ export const questsGenerated2 = {
   "preparation.shoes": "Надеть удобную обувь",
   "preparation.ticket": "Проверить часы работы, билеты и правила входа",
   "preparation.access": "Проверить часы работы и правила доступа",
-  "routeProof.filterTitle": "Проверенные характеристики маршрута",
-  "routeProof.showFacts": "Показать проверенные данные",
   "routeProof.maxDistance": "До {{distance}}",
   "routeProof.noStairs": "Без лестниц",
   "routeProof.noSteep": "Без крутых уклонов",

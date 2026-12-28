@@ -1,6 +1,7 @@
 import type { SupportedLocale } from '@/i18n';
 import type { ArticleEditorVariant } from './articleEditor.types';
 import { getNativeToolbarMarkup } from './articleEditorConfig';
+import { NATIVE_ARTICLE_STRUCTURE_SCRIPT } from './articleEditorNativeStructure';
 import { INVALID_ANCHOR_ID_PATTERN } from '@/utils/htmlUtils';
 import { QUILL_JS, QUILL_SNOW_CSS } from '@/utils/quillInlineAsset';
 import { serializeForInlineScript } from '@/utils/webViewBridge';
@@ -235,6 +236,9 @@ export function buildArticleEditorNativeHtml({
     } catch (e) {
     }
 
+    ${NATIVE_ARTICLE_STRUCTURE_SCRIPT}
+    var softBreakRegistered = registerSoftBreak(Quill);
+
     var quill = new Quill('#editor', {
       theme: 'snow',
       modules: {
@@ -313,6 +317,16 @@ export function buildArticleEditorNativeHtml({
         var id = node.getAttribute('id');
         return id && !delta.ops.some(function(op) { return op.attributes && op.attributes.id === id; })
           ? new AnchorDelta().insert('\u200b', { id: id }).concat(delta) : delta;
+      });
+    }
+
+    // Quill turns every <br> into a new paragraph. A line break inside a line is
+    // the soft-break embed instead, as in the web editor.
+    if (softBreakRegistered) {
+      var BreakDelta = Quill.import('delta');
+      quill.clipboard.addMatcher('BR', function(node, delta) {
+        return !node.classList.contains(SOFT_BREAK_CLASS) && isStructuralBreak(node)
+          ? delta : new BreakDelta().insert({ softbreak: true });
       });
     }
 
@@ -395,6 +409,7 @@ export function buildArticleEditorNativeHtml({
       if (!root || typeof root.cloneNode !== 'function') return html;
       var clone = root.cloneNode(true);
       if (!clone || typeof clone.querySelectorAll !== 'function') return html;
+      if (hasUnusedWorkingLine(root)) clone.removeChild(clone.lastElementChild);
       var cursors = clone.querySelectorAll('.ql-cursor');
       for (var i = 0; i < cursors.length; i++) {
         var cursor = cursors[i];
@@ -421,10 +436,15 @@ export function buildArticleEditorNativeHtml({
         nodes[0].parentNode.insertBefore(anchor, nodes[0]);
         nodes.forEach(function(node) { node.removeAttribute('id'); });
       });
-      return clone.innerHTML;
+      return restoreInlineBreaks(clone.innerHTML);
     }
 
-    quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(INITIAL_CONTENT), 'silent');
+    // Inserting at 0 leaves the cursor at the end: a photo or anchor added before any tap belongs there.
+    function replaceDocument(html, source) {
+      quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(html), source);
+      rememberWorkingLine(quill.root, String(html || ''));
+    }
+    replaceDocument(INITIAL_CONTENT, 'silent');
 
     // Send user edits before the native host can close the editor or advance
     // the wizard. Persistence is debounced by the owning form, not this bridge.
@@ -462,7 +482,7 @@ export function buildArticleEditorNativeHtml({
         if (data.type === 'set-content') {
           var selection = quill.getSelection();
           quill.setText('', 'silent');
-          quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(data.html), 'api');
+          replaceDocument(data.html, 'api');
           var pastedCursors = quill.root.querySelectorAll('.ql-cursor');
           for (var cursorIndex = 0; cursorIndex < pastedCursors.length; cursorIndex++) {
             var pastedCursor = pastedCursors[cursorIndex];

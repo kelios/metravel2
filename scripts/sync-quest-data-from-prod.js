@@ -38,7 +38,8 @@ const path = require('path')
 
 const { parse } = require('@babel/parser')
 
-const { fetchQuestBundles, parseSteps } = require('./lib/questBundles')
+const { parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const { localQuestDataFiles } = require('./lib/scanBaseline')
 const { QUEST_DATA_FILE_PATTERN } = require('./scan-quest-answer-reachability')
 const { comparableFields, diffOrder, diffStep, diffQuestLevel, DEFAULT_API } = require('./lib/questProdDiff')
@@ -245,7 +246,7 @@ function replaceField(text, field, oldValue, newValue) {
 
 // ===================== Синхронизация файла =====================
 
-async function syncFile(file, { apiUrl, dryRun }) {
+async function syncFile(file, { apiUrl, dryRun, token }) {
   const abs = path.resolve(process.cwd(), file)
   let text = fs.readFileSync(abs, 'utf8')
   delete require.cache[require.resolve(abs)]
@@ -261,7 +262,7 @@ async function syncFile(file, { apiUrl, dryRun }) {
     if (!quest?.quest_id) continue
     let bundle
     try {
-      ;[bundle] = await fetchQuestBundles(apiUrl, quest.quest_id)
+      ;[bundle] = await fetchEditorQuestBundles(apiUrl, quest.quest_id, { token, confirm: !dryRun })
     } catch (error) {
       if (error?.statusCode !== 404) throw error
       missingOnProd.push(quest.quest_id)
@@ -311,13 +312,14 @@ async function syncFile(file, { apiUrl, dryRun }) {
 const USAGE = `Перенос прод-контента квеста в локальный data-файл — #1554
 
 Usage:
-  node scripts/sync-quest-data-from-prod.js (--source <file> | --all) [--dry-run] [--api-url <url>]
+  node scripts/sync-quest-data-from-prod.js (--source <file> | --all) [--dry-run] [--api-url <url>] [--token <token>]
 
 Options:
   --source <file>       один data-файл
   --all                 все локальные data-файлы корпуса
   --dry-run             репетиция: печатает правки, файлы не пишет
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --help, -h            напечатать эту справку и выйти`
 
 const CLI_SPEC = {
@@ -326,6 +328,7 @@ const CLI_SPEC = {
   selection: 'quest data files',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     source: { type: 'string' },
     all: { type: 'boolean' },
     'dry-run': { type: 'boolean' },

@@ -21,6 +21,7 @@ const path = require('path');
 
 const { describeQuestCoverVerdict, inspectQuestCover } = require('./lib/questCoverAspect');
 const { describeWriteOutcome, writeMediaWithOutcome } = require('./lib/questMediaWriteOutcome');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
 
 const args = process.argv.slice(2);
 const { isDryRun } = require('./lib/one-off-write-mode').resolveOneOffWriteMode(args, { script: __filename, valueFlags: ['api-url', 'token'] });
@@ -157,7 +158,7 @@ function getMimeType(filename) {
  * Получает текущий бандл квеста с бэкенда.
  */
 async function fetchQuestBundle(questId) {
-    const headers = {};
+    const headers = { ...QUEST_PROTOCOL_HEADERS };
     if (TOKEN) headers['Authorization'] = `Token ${TOKEN}`;
 
     const response = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`, { headers });

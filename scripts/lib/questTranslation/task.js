@@ -16,6 +16,7 @@ const fs = require('fs')
 const path = require('path')
 
 const { EXACT_ANSWER_TYPES, STEP_FIELDS, reviewDigest } = require('./checks')
+const { requireEditorPattern } = require('./editorSource')
 
 const ROOT = path.resolve(__dirname, '..', '..', '..')
 const GUIDE_PATH = 'docs/QUEST_TRANSLATION_GUIDE.md'
@@ -49,7 +50,7 @@ function writeJsonFile(filePath, value) {
 /** Варианты ответа источника: у `exact` — строка, у `exact_any` — JSON-массив (или уже массив). */
 function sourceAnswerVariants(pattern) {
   if (!pattern || !EXACT_ANSWER_TYPES.has(pattern.type)) return []
-  const value = pattern.value
+  const value = pattern.type === 'exact_any' ? pattern.values ?? pattern.value : pattern.value
   if (Array.isArray(value)) return value.map(String)
   if (pattern.type === 'exact') return value == null || value === '' ? [] : [String(value)]
   try {
@@ -102,7 +103,7 @@ function describeAnswerRule(pattern) {
  */
 function sourceAnswerRule(pattern) {
   if (!pattern || EXACT_ANSWER_TYPES.has(pattern.type)) return null
-  const type = pattern.type || 'any'
+  const { type } = pattern
   const parsed = parsePatternObject(pattern.value)
   const field = (name) => finiteOrNull(parsed?.[name])
   if (type === 'range') return { type, min: field('min'), max: field('max') }
@@ -133,7 +134,7 @@ function describeStructuredAnswerRule(rule) {
 }
 
 function sourceStepFromBundle(step) {
-  const pattern = step.answer_pattern || {}
+  const pattern = requireEditorPattern(step.answer_pattern, { translation: true })
   const poi = step.poi_info || {}
   return {
     step_id: step.id,
@@ -147,7 +148,7 @@ function sourceStepFromBundle(step) {
     story: step.story || '',
     task: step.task || '',
     hint: step.hint || '',
-    answer_type: pattern.type || 'any',
+    answer_type: pattern.type,
     answer_variants: sourceAnswerVariants(pattern),
     answer_rule: describeAnswerRule(pattern),
     answer_rule_parameters: sourceAnswerRule(pattern),

@@ -8,15 +8,10 @@ import { getMapPointIdentityKey, type MapPlaceSource } from '@/api/mapPlaces';
 const parseCache = new BoundedValueCache<string, [number, number] | null>(6000, 'fifo', 1200);
 
 const makeCacheKey = (raw: string, hintCenter?: { lat: number; lng: number } | null) => {
-  if (!hintCenter || !CoordinateConverter.isValid(hintCenter)) return raw;
-  // Round hintCenter to keep cache hit-rate high while still being correct when user moves far away.
-  const hLat = Number(hintCenter.lat);
-  const hLng = Number(hintCenter.lng);
-  const tag =
-    Number.isFinite(hLat) && Number.isFinite(hLng)
-      ? `${hLat.toFixed(3)},${hLng.toFixed(3)}`
-      : 'no-hint';
-  return `${raw}|${tag}`;
+  // Raw input can contain the delimiter and mimic a hinted cache key.
+  if (!hintCenter || !CoordinateConverter.isValid(hintCenter)) return `plain:${raw}`;
+  const tag = `${hintCenter.lat.toFixed(3)},${hintCenter.lng.toFixed(3)}`;
+  return `hint:${tag}|${raw}`;
 };
 
 export const strToLatLng = (

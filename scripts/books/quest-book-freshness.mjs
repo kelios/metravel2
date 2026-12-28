@@ -17,6 +17,7 @@
 // Exit 1 — снимок устарел. Итог пишется квитанцией в `.codex-temp/books-quests/freshness.json`;
 // `build-quest-books.mjs` не начинает сборку без свежей квитанции глубокой проверки.
 import '../lib/prodLoadGate.js';
+import questProtocol from '../lib/questProtocol.js';
 import {createHash} from 'node:crypto';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -41,7 +42,7 @@ function ownUrl(value) {
 }
 
 async function getJson(fetchImpl, url) {
-  const response = await fetchImpl(ownUrl(url).href, {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(30000)});
+  const response = await fetchImpl(ownUrl(url).href, {headers: {Accept: 'application/json', ...questProtocol.QUEST_PROTOCOL_HEADERS}, signal: AbortSignal.timeout(30000)});
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
   return response.json();
 }

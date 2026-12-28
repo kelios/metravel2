@@ -16,6 +16,7 @@
 
 const { rethrowTerminalAuthError, createToolSession, TokenError, formatTokenError  } = require('./lib/metravel-tool-session');
 const { describeWriteOutcome, writeMediaWithOutcome } = require('./lib/questMediaWriteOutcome');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
 const fs = require('fs');
 const path = require('path');
 const { QUESTS, EXISTING_VIDEO_QUESTS, ASSETS_DIR } = require('./generate-quest-finale-videos.js');
@@ -53,7 +54,7 @@ async function patchFinale(finaleId, files, session = SESSION) {
 }
 
 async function verifyFinale(questId) {
-    const r = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`);
+    const r = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`, { headers: QUEST_PROTOCOL_HEADERS });
     if (!r.ok) return null;
     const b = await r.json();
     return b.finale || null;

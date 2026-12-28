@@ -43,11 +43,7 @@ jest.mock('@/components/article/QuillEditor.web', () => {
       };
 
       const editor: any = {
-        root: {
-          innerHTML: props.value ?? '',
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
-        },
+        root: Object.assign(new EventTarget(), { innerHTML: props.value ?? '' }),
         focus: jest.fn(),
         getSelection: () => readSelection(),
         getLength: () => (typeof editor.root?.innerHTML === 'string' ? editor.root.innerHTML.length : 0),
@@ -479,6 +475,39 @@ describe('ArticleEditor.web link', () => {
     });
 
     createElementSpy.mockRestore();
+  });
+
+  it('uploads just the PNG from a mixed paste on each live fullscreen root (#4756)', async () => {
+    const ArticleEditor = (await import('@/components/article/ArticleEditor.web')).default;
+    const pdf = new File(['doc'], 'doc.pdf', { type: 'application/pdf' });
+    const png = new File(['img'], 'image.png', { type: 'image/png' });
+    const paste = (root: EventTarget, files = [pdf, png]) => {
+      const event = Object.assign(new Event('paste', { cancelable: true }), {
+        clipboardData: { files, items: [], getData: () => '' },
+      });
+      root.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const getRoot = () => (globalThis as typeof globalThis & {
+      __quillEditor__: { root: EventTarget }
+    }).__quillEditor__.root;
+    const page = await render(<ArticleEditor content="hello" onChange={jest.fn()} />);
+    await waitFor(() => expect(page.getByTestId('quill-mock')).toBeTruthy());
+    let root = getRoot();
+    let count = 0;
+    for (const action of ['Перейти в полноэкранный режим', 'Выйти из полноэкранного режима']) {
+      const previous = root;
+      await fireEvent.press(page.getByLabelText(action));
+      root = getRoot();
+      expect(root).not.toBe(previous);
+      expect(paste(root, [pdf])).toBe(false);
+      await act(async () => { expect(paste(root)).toBe(true); });
+      expect(paste(previous)).toBe(false);
+      expect(uploadImage).toHaveBeenCalledTimes(++count);
+      expect(jest.mocked(uploadImage).mock.calls[count - 1][0].get('file')).toBe(png);
+    }
+    await page.unmount();
+    expect(paste(root)).toBe(false);
   });
 
   it('uploads dropped images in fullscreen mode via document-level fallback on web modal', async () => {

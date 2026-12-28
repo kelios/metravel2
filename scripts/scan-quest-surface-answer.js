@@ -31,7 +31,8 @@
 const path = require('path')
 const { lexicalColorWord } = require('./lib/questColorLexemes')
 
-const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles, hideRuleValues } = require('./lib/questEditorBundles')
 // Baseline — общий с другими аудит-сканами квестов механизм (#1450, #1488).
 const { localQuestDataFiles, loadBaseline, splitByBaseline, writeBaseline } = require('./lib/scanBaseline')
 // Шаблон имени локальных данных квеста живёт в одном экземпляре у скана
@@ -361,8 +362,8 @@ function updateBaseline(rootDir) {
 
 // ===================== Источники данных =====================
 
-async function loadFromApi(apiUrl, questId) {
-  const bundles = await fetchQuestBundles(apiUrl, questId)
+async function loadFromApi(apiUrl, questId, access) {
+  const bundles = await fetchEditorQuestBundles(apiUrl, questId, access)
   return bundles.map((bundle) => ({
     id: bundle.id,
     quest_id: bundle.quest_id,
@@ -375,7 +376,7 @@ async function loadFromApi(apiUrl, questId) {
 const USAGE = `Скан поверхностного ответа — правило 4f
 
 Usage:
-  node scripts/scan-quest-surface-answer.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--api-url <url>] [--json]
+  node scripts/scan-quest-surface-answer.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
@@ -383,6 +384,7 @@ Options:
   --baseline <file>     вычесть известные находки
   --update-baseline     переписать baseline по всем локальным данным
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -392,6 +394,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     baseline: { type: 'string' },
@@ -413,7 +416,7 @@ async function main() {
   const quests = requireNonEmptySelection(
     args.source
       ? loadLocalBundles(args.source, args.questId)
-      : await loadFromApi(args.apiUrl, args.questId),
+      : await loadFromApi(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -436,6 +439,11 @@ async function main() {
     : { fresh: scanned.findings, known: [] }
 
   if (args.json) {
+    // Признаки `dict-*` — слова из словаря ответа: по staff-источнику их не печатаем (#5265).
+    const reported = (rows) => (args.source ? rows : rows.map((row) => ({
+      ...row,
+      markers: row.markers.map((marker) => (marker.kind.startsWith('dict-') ? hideRuleValues([marker], ['value'])[0] : marker)),
+    })))
     console.log(JSON.stringify({
       source,
       quests: quests.length,
@@ -444,8 +452,8 @@ async function main() {
       structural: scanned.structural.length,
       baseline: args.baseline,
       knownFindings: knownFindings.length,
-      findings,
-      structuralSteps: scanned.structural,
+      findings: reported(findings),
+      structuralSteps: reported(scanned.structural),
     }, null, 2))
   } else {
     console.log(
@@ -472,6 +480,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   BASELINE_PATH,
   BASELINE_CONTRACT_VERSION,
   COLOR_ROOTS,

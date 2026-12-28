@@ -63,8 +63,6 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
 }) => {
   const colors = useThemedColors();
   const numericKeyboardType = Platform.OS === 'ios' || Platform.OS === 'android' ? 'numeric' : (undefined as any);
-  // Android ReactModalHostView already applies SOFT_INPUT_ADJUST_RESIZE.
-  // Shrink the card within that viewport rather than reserving the IME twice.
 
   return (
     <Modal
@@ -75,8 +73,9 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
     >
       <KeyboardAvoidingView
         testID="manual-point-keyboard-avoiding"
-        style={styles.manualOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.manualKeyboardAvoiding}
+        // The dialog keeps its height under the keyboard on both platforms (#5414).
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <Pressable
           style={styles.manualBackdrop}
@@ -84,110 +83,112 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
           accessibilityRole="button"
           accessibilityLabel={i18nT('map:components.UserPoints.PointsListManualModal.zakryt_formu_6de04b27')}
         />
-        <View testID="manual-point-card" style={styles.manualModal}>
-          <View style={styles.manualHeader}>
-            <Text style={styles.manualTitle}>{editingPointId ? i18nT('map:components.UserPoints.PointsListManualModal.redaktirovat_tochku_db3835c8') : i18nT('map:components.UserPoints.PointsListManualModal.dobavit_tochku_vruchnuyu_4666a821')}</Text>
-            <Button
-              label={i18nT('common:action.close')}
-              onPress={onClose}
-              accessibilityLabel={i18nT('common:action.close')}
-              size="sm"
-              variant="secondary"
-            />
-          </View>
-
-          <ScrollView
-            testID="manual-point-scroll"
-            style={styles.manualScroll}
-            contentContainerStyle={styles.manualScrollContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.nazvanie_98d5f073')} required error={manualError && !manualName.trim() ? manualError : null}>
-              <TextInput
-                style={styles.manualInput}
-                value={manualName}
-                onChangeText={onChangeName}
-                placeholder={i18nT('map:components.UserPoints.PointsListManualModal.naprimer_lyubimoe_kafe_e519b0f8')}
-                placeholderTextColor={colors.textMuted}
+        <View style={styles.manualOverlay} pointerEvents="box-none">
+          <View testID="manual-point-card" style={styles.manualModal}>
+            <View style={styles.manualHeader}>
+              <Text style={styles.manualTitle}>{editingPointId ? i18nT('map:components.UserPoints.PointsListManualModal.redaktirovat_tochku_db3835c8') : i18nT('map:components.UserPoints.PointsListManualModal.dobavit_tochku_vruchnuyu_4666a821')}</Text>
+              <Button
+                label={i18nT('common:action.close')}
+                onPress={onClose}
+                accessibilityLabel={i18nT('common:action.close')}
+                size="sm"
+                variant="secondary"
               />
-            </FormFieldWithValidation>
-
-            <View style={styles.coordsRow}>
-              <View style={styles.coordsCol}>
-                <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.lat_8e1c785e')} required error={manualError && !manualCoords ? manualError : null}>
-                  <TextInput
-                    style={styles.manualInput}
-                    value={manualLat}
-                    onChangeText={onChangeLat}
-                    placeholder="50.000000"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType={numericKeyboardType}
-                  />
-                </FormFieldWithValidation>
-              </View>
-              <View style={styles.coordsCol}>
-                <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.lng_69d96b26')} required error={manualError && !manualCoords ? manualError : null}>
-                  <TextInput
-                    style={styles.manualInput}
-                    value={manualLng}
-                    onChangeText={onChangeLng}
-                    placeholder="20.000000"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType={numericKeyboardType}
-                  />
-                </FormFieldWithValidation>
-              </View>
             </View>
 
-            <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.kategoriya_0941378c')} required>
-              <SimpleMultiSelect
-                data={categoryOptions.map((cat) => ({
-                  value: cat.id,
-                  label: cat.name,
-                }))}
-                value={manualCategoryIds}
-                onChange={(vals) => onChangeCategoryIds(vals.filter((v): v is string => typeof v === 'string'))}
-                labelField="label"
-                valueField="value"
-                search={false}
-              />
-            </FormFieldWithValidation>
+            <ScrollView
+              testID="manual-point-scroll"
+              style={styles.manualScroll}
+              contentContainerStyle={styles.manualScrollContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.nazvanie_98d5f073')} required error={manualError && !manualName.trim() ? manualError : null}>
+                <TextInput
+                  style={styles.manualInput}
+                  value={manualName}
+                  onChangeText={onChangeName}
+                  placeholder={i18nT('map:components.UserPoints.PointsListManualModal.naprimer_lyubimoe_kafe_e519b0f8')}
+                  placeholderTextColor={colors.textMuted}
+                />
+              </FormFieldWithValidation>
 
-            <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.tsvet_d73c5fa7')}>
-              <View style={styles.manualColorRow}>
-                {manualColorOptions.map((color) => {
-                  const isSelected = manualColor === color;
-                  return (
-                    <ColorChip
-                      key={color}
-                      color={color}
-                      selected={isSelected}
-                      onPress={() => onChangeColor(color)}
-                      accessibilityLabel={i18nT('map:components.UserPoints.PointsListManualModal.tsvet_value1_5d6679c3', { value1: color })}
-                      chipSize={MANUAL_COLOR_CHIP_SIZE}
-                      dotSize={20}
-                      dotBorderWidth={1}
-                      touchTargetSize={DESIGN_TOKENS.touchTarget.minWidth}
+              <View style={styles.coordsRow}>
+                <View style={styles.coordsCol}>
+                  <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.lat_8e1c785e')} required error={manualError && !manualCoords ? manualError : null}>
+                    <TextInput
+                      style={styles.manualInput}
+                      value={manualLat}
+                      onChangeText={onChangeLat}
+                      placeholder="50.000000"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType={numericKeyboardType}
                     />
-                  );
-                })}
+                  </FormFieldWithValidation>
+                </View>
+                <View style={styles.coordsCol}>
+                  <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.lng_69d96b26')} required error={manualError && !manualCoords ? manualError : null}>
+                    <TextInput
+                      style={styles.manualInput}
+                      value={manualLng}
+                      onChangeText={onChangeLng}
+                      placeholder="20.000000"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType={numericKeyboardType}
+                    />
+                  </FormFieldWithValidation>
+                </View>
               </View>
-            </FormFieldWithValidation>
 
-            {manualError && manualName.trim() && manualCoords ? (
-              <Text style={styles.manualErrorText}>{manualError}</Text>
-            ) : null}
-          </ScrollView>
+              <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.kategoriya_0941378c')} required>
+                <SimpleMultiSelect
+                  data={categoryOptions.map((cat) => ({
+                    value: cat.id,
+                    label: cat.name,
+                  }))}
+                  value={manualCategoryIds}
+                  onChange={(vals) => onChangeCategoryIds(vals.filter((v): v is string => typeof v === 'string'))}
+                  labelField="label"
+                  valueField="value"
+                  search={false}
+                />
+              </FormFieldWithValidation>
 
-          <View style={styles.manualFooter}>
-            <Button
-              label={i18nT('map:components.UserPoints.PointsListManualModal.sohranit_22439821')}
-              onPress={onSave}
-              disabled={isSavingManual}
-              loading={isSavingManual}
-              accessibilityLabel={isSavingManual ? i18nT('map:components.UserPoints.PointsListManualModal.sohranenie_e92faf5d') : i18nT('map:components.UserPoints.PointsListManualModal.sohranit_tochku_4307406d')}
-              fullWidth
-            />
+              <FormFieldWithValidation label={i18nT('map:components.UserPoints.PointsListManualModal.tsvet_d73c5fa7')}>
+                <View style={styles.manualColorRow}>
+                  {manualColorOptions.map((color) => {
+                    const isSelected = manualColor === color;
+                    return (
+                      <ColorChip
+                        key={color}
+                        color={color}
+                        selected={isSelected}
+                        onPress={() => onChangeColor(color)}
+                        accessibilityLabel={i18nT('map:components.UserPoints.PointsListManualModal.tsvet_value1_5d6679c3', { value1: color })}
+                        chipSize={MANUAL_COLOR_CHIP_SIZE}
+                        dotSize={20}
+                        dotBorderWidth={1}
+                        touchTargetSize={DESIGN_TOKENS.touchTarget.minWidth}
+                      />
+                    );
+                  })}
+                </View>
+              </FormFieldWithValidation>
+
+              {manualError && manualName.trim() && manualCoords ? (
+                <Text style={styles.manualErrorText}>{manualError}</Text>
+              ) : null}
+            </ScrollView>
+
+            <View style={styles.manualFooter}>
+              <Button
+                label={i18nT('map:components.UserPoints.PointsListManualModal.sohranit_22439821')}
+                onPress={onSave}
+                disabled={isSavingManual}
+                loading={isSavingManual}
+                accessibilityLabel={isSavingManual ? i18nT('map:components.UserPoints.PointsListManualModal.sohranenie_e92faf5d') : i18nT('map:components.UserPoints.PointsListManualModal.sohranit_tochku_4307406d')}
+                fullWidth
+              />
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>

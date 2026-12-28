@@ -54,7 +54,8 @@
 
 const path = require('path')
 
-const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const { normalizeAnswer } = require('./lib/questAnswerNormalize')
 // Allow-файл — общий с другими аудит-сканами квестов механизм (#1450, #1718).
 const { loadBaseline, splitByBaseline } = require('./lib/scanBaseline')
@@ -345,8 +346,8 @@ function toScanBundle(bundle) {
   return { id: bundle.id, quest_id: bundle.quest_id, steps: parseSteps(bundle) }
 }
 
-async function loadFromApi(apiUrl, questId) {
-  const bundles = await fetchQuestBundles(apiUrl, questId)
+async function loadFromApi(apiUrl, questId, access) {
+  const bundles = await fetchEditorQuestBundles(apiUrl, questId, access)
   return bundles.map(toScanBundle)
 }
 
@@ -355,7 +356,7 @@ async function loadFromApi(apiUrl, questId) {
 const USAGE = `Скан свободного шага, чей min_length выше перечисленных им вариантов — QUEST-FREE-TEXT-MIN-LENGTH-001
 
 Usage:
-  node scripts/scan-quest-anytext-minlen.js [--quest-id <id>] [--source <file>] [--allow-file <file>] [--no-allow-file] [--api-url <url>] [--json]
+  node scripts/scan-quest-anytext-minlen.js [--quest-id <id>] [--source <file>] [--allow-file <file>] [--no-allow-file] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
@@ -363,6 +364,7 @@ Options:
   --allow-file <file>   файл обоснованных исключений (по умолчанию ${ALLOW_PATH})
   --no-allow-file       показать все находки без вычитания
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -372,6 +374,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     'allow-file': { type: 'string', default: ALLOW_PATH },
@@ -393,7 +396,7 @@ async function main() {
   const quests = requireNonEmptySelection(
     args.source
       ? loadLocalBundles(args.source, args.questId)
-      : await loadFromApi(args.apiUrl, args.questId),
+      : await loadFromApi(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -444,6 +447,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   ALLOW_PATH,
   ALLOW_CONTRACT_VERSION,
   ASK_RE,

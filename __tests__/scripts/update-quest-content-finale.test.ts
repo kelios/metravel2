@@ -426,6 +426,43 @@ describe('update-quest-content: резолв pk финала (#1458)', () => {
     expect(created.length).toBeGreaterThan(0)
   })
 
+  // #5265: правило уходило на прод без проверки; `null` молча терялся вместе с намерением автора.
+  it.each([
+    ['битое значение', { type: 'exact_any', value: '["СЕКРЕТ"' }, 'malformed_answer_rule'],
+    ['неизвестный тип', { type: 'regex', value: 'СЕКРЕТ' }, 'missing_or_unsupported_rule'],
+    ['null', null, 'missing_or_unsupported_rule'],
+  ])('правило шага: %s — отказ до первой записи, снимок на месте', async (_case, rule, code) => {
+    await setFixture({
+      quests: { [UNMAPPED]: { steps: [10], finalePk: 3 } },
+      finales: { 3: 'Финал квеста' },
+      steps: STEP,
+    })
+    const snapshot = writeSnapshot('broken-rule.json', {
+      steps: [{ step_id: '1-start', story: 'новая история' }, { step_id: '2-tower', answer_pattern: rule }],
+    })
+
+    const result = run(snapshot, UNMAPPED)
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(`${UNMAPPED}, шаг 2 (2-tower): editor quest source: ${code}`)
+    expect(result.stdout + result.stderr).not.toContain('СЕКРЕТ')
+    expect((await readState()).steps['10'].story).toBe('старая история')
+    expect(fs.existsSync(snapshot)).toBe(true)
+    expect(created).toHaveLength(0)
+  })
+
+  it('явное any из снимка доходит до прода', async () => {
+    await setFixture({
+      quests: { [UNMAPPED]: { steps: [10], finalePk: 3 } },
+      finales: { 3: 'Финал квеста' },
+      steps: STEP,
+    })
+    const snapshot = writeSnapshot('any-rule.json', { steps: [{ step_id: '1-start', answer_pattern: { type: 'any', value: '' } }] })
+
+    expect(run(snapshot, UNMAPPED).status).toBe(0)
+    expect((await readState()).steps['10']).toMatchObject({ answer_pattern: '{"type":"any","value":""}', story: 'старая история' })
+  })
+
   it('в dry-run не пишет на прод и не трогает снимок', async () => {
     await setFixture({
       quests: { [MAPPED.questId]: { steps: [10], finalePk: MAPPED.finaleId } },

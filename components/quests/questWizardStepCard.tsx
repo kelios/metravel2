@@ -33,6 +33,8 @@ import QuestPointNavigator from './QuestPointNavigator'
 import { getQuestPointRoleAnnotation } from './questMapPoints'
 import { copyQuestCoords, openQuestMap, type QuestMapApp } from './questWizardHelpers'
 import { type QuestLegInfo } from './questStepDistance'
+import { legSummaryText } from './questLegSummary'
+import { QuestStepApproachNotes } from './QuestStepApproachNotes'
 import type { QuestAnswerChecker, QuestPoiInfo, QuestStep } from './types'
 import { QuestCooldownController } from './questCooldownRegistry'
 import { useQuestStepCheck } from './useQuestStepCheck'
@@ -40,8 +42,6 @@ import { readQuestUpgradeDrafts, mergeQuestUpgradeDrafts, removeQuestUpgradeDraf
 import { openQuestUpgrade } from '@/utils/questUpgradeAction'
 import { ensureQuestBundleDenialDurable, recordQuestBundleDenial } from '@/services/offline/questBundleDenial'
 import { getAuthPublicationRevision, isAuthTransitionBlocked } from '@/utils/authTransition'
-import { formatDistance } from '@/utils/distanceCalculator'
-import { formatTravelTime } from '@/utils/travelTime'
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 import type { QuestPointRole } from '@/utils/questCountModel'
@@ -110,6 +110,8 @@ type StepCardProps = {
    * ссылка «Пропустить» становится «Открыть ответ и идти дальше».
    */
   softStart?: boolean
+  /** Первая обязательная точка, ответов ещё нет: сказать, что ответ ищут на месте. */
+  showNotThereYet?: boolean
   /** Открыть ответ первой точки и засчитать её (#2905); без него мягкого выхода нет. */
   onRevealAnswer?: () => void
   /** Путь до этой точки от той, где игрок стоит (null — считать не от чего). */
@@ -164,14 +166,6 @@ type StepCardProps = {
   upgradeQuestId?: string
   /** Заголовок точки — web-ориентир фокуса после перехода между точками (#3720). */
   titleFocusRef?: React.Ref<TextInstance>
-}
-
-/** «1,0 км · примерно 12 мин пешком» — расстояние и время через i18n-форматтеры. */
-const legSummaryText = (leg: QuestLegInfo): string => {
-  const params = { value1: formatDistance(leg.km), value2: formatTravelTime(leg.walkMinutes) }
-  return leg.mode === 'bike'
-    ? i18nT('quests:components.quests.questWizardStepCard.legSummaryBike', params)
-    : i18nT('quests:components.quests.questWizardStepCard.legSummaryFoot', params)
 }
 
 const normalizeVisitorWebsiteUrl = (value: string | undefined): string | undefined => {
@@ -255,6 +249,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     onSkipFarStep,
     onSkipStuckStep,
     softStart = false,
+    showNotThereYet = false,
     onRevealAnswer,
     approachLeg = null,
     nextLeg = null,
@@ -779,11 +774,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         </View>
       )}
 
-      {showApproachNote && approachLeg && (
-        <Text style={styles.legNote} testID="quest-step-approach-note">
-          {i18nT('quests:components.quests.questWizardStepCard.approachNote', { value1: legSummaryText(approachLeg) })}
-        </Text>
-      )}
+      <QuestStepApproachNotes
+        style={styles.legNote}
+        approachLeg={showApproachNote ? approachLeg : null}
+        notThereYet={showNotThereYet && !isPassed && !isPause}
+      />
 
       {showFarStepBlock && approachLeg && (
         <View style={[styles.section, styles.farStepCard]} testID="quest-step-far-notice">

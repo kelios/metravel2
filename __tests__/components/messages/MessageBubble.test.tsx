@@ -21,14 +21,6 @@ const baseMessage: Message = {
     created_at: new Date().toISOString(),
 };
 
-function findPressableWithLongPress(startNode: any): any {
-    let node = startNode;
-    while (node && !node.props?.onLongPress) {
-        node = node.parent;
-    }
-    return node;
-}
-
 describe('MessageBubble', () => {
     it('renders message text', async () => {
         const { getByText } = await render(
@@ -52,13 +44,13 @@ describe('MessageBubble', () => {
         expect(getByText('System notification')).toBeTruthy();
     });
 
-    it('renders formatted time for today', async () => {
+    it('lets touches on the timestamp reach the bubble background', async () => {
         const now = new Date();
         const msg: Message = { ...baseMessage, created_at: now.toISOString() };
-        const { queryByText } = await render(
+        const { getByText } = await render(
             <MessageBubble message={msg} isOwn={false} />
         );
-        expect(queryByText('Hello world')).toBeTruthy();
+        expect(getByText(/\d{1,2}:\d{2}/).parent?.props.pointerEvents).toBe('none');
     });
 
     it('handles null created_at gracefully', async () => {
@@ -96,6 +88,7 @@ describe('MessageBubble', () => {
             const ui = await render(<MessageBubble message={baseMessage} isOwn />);
             await fireEvent.press(ui.getByTestId('message-1-actions'));
             await fireEvent.press(ui.getByLabelText('Копировать текст'));
+            expect(copy).toHaveBeenCalledWith(baseMessage.text);
             expect(ui.queryByTestId('message-copy-result')).toBeNull();
             await act(async () => resolve(true));
             expect(ui.getByTestId('message-copy-result')).toHaveTextContent('Текст скопирован');
@@ -143,15 +136,23 @@ describe('MessageBubble', () => {
         expect(getByLabelText('Удалить сообщение')).toBeTruthy();
     });
 
+    it.each([true, false])('keeps long press on selectable text outside the menu (isOwn=%s)', async (isOwn) => {
+        const ui = await render(<MessageBubble message={baseMessage} isOwn={isOwn} />);
+        const text = ui.getByText(baseMessage.text);
+        expect(text.props.selectable).toBe(true);
+        await fireEvent(text, 'longPress');
+        expect(ui.queryByText('Сообщение')).toBeNull();
+        expect(ui.queryByLabelText('Копировать текст')).toBeNull();
+    });
+
     // #2127: меню долгого нажатия — ActionListSheet на всех платформах, без Alert.alert.
-    it('long press with onDelete opens the action sheet with Копировать and destructive Удалить', async () => {
+    it('long press on own bubble background opens one sheet with Копировать and destructive Удалить', async () => {
         const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-        const { getByText, getByLabelText, getAllByLabelText } = await render(
+        const { getByTestId, getByText, getByLabelText, getAllByLabelText } = await render(
             <MessageBubble message={baseMessage} isOwn={true} onDelete={jest.fn()} />
         );
         expect(getAllByLabelText('Удалить сообщение')).toHaveLength(1);
-        const node = findPressableWithLongPress(getByText('Hello world'));
-        await act(() => node.props.onLongPress());
+        await fireEvent(getByTestId('message-bubble-pressable'), 'longPress');
 
         expect(getByText('Сообщение')).toBeTruthy();
         expect(getByLabelText('Копировать текст')).toBeTruthy();
@@ -161,12 +162,11 @@ describe('MessageBubble', () => {
         alertSpy.mockRestore();
     });
 
-    it('long press without onDelete offers Копировать only', async () => {
-        const { getByText, getByLabelText, queryByText } = await render(
+    it('long press on incoming bubble background offers Копировать only', async () => {
+        const { getByTestId, getByLabelText, queryByText } = await render(
             <MessageBubble message={baseMessage} isOwn={false} />
         );
-        const node = findPressableWithLongPress(getByText('Hello world'));
-        await act(() => node.props.onLongPress());
+        await fireEvent(getByTestId('message-bubble-pressable'), 'longPress');
 
         expect(getByLabelText('Копировать текст')).toBeTruthy();
         expect(queryByText('Удалить')).toBeNull();

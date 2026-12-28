@@ -202,9 +202,10 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
   )
   const socials = useMemo(() => resolveSocials(authorProfile), [authorProfile])
 
-  const { userId: currentUserId } = useAuth()
+  const { userId: currentUserId, isAuthenticated } = useAuth()
   const isOwnTravel =
     currentUserId != null && userId != null && String(currentUserId) === String(userId)
+  const canShareAward = isAuthenticated && isOwnTravel
 
   const avatarSize = getAvatarSize(isMobile, isTablet)
   const avatarBorderRadius = Math.round(avatarSize / 2)
@@ -369,9 +370,9 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
 
             {userId != null && (
               <AuthorAchievements
-                key={userId}
+                key={`${userId}:${canShareAward}`}
                 data={achievements}
-                ownerName={userName || undefined}
+                ownerName={canShareAward && userName ? userName : undefined}
                 styles={styles}
                 colors={colors}
               />

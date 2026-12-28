@@ -15,7 +15,6 @@ export const travelGenerated2 = {
   "components.travel.details.hooks.useTravelDetailsMapSectionHintsModel.velosiped_6b66f61b": "Bicycle",
   "components.travel.details.hooks.useTravelDetailsMapSectionModel.fayl_marshruta_nedostupen_dlya_skachivaniya_eb34c600": "The route file is not available for download",
   "components.travel.details.hooks.useTravelDetailsMapSectionModel.nedostupno_72fbad4f": "Not available",
-  "components.travel.details.hooks.useTravelDetailsMapSectionModel.sohranit_fayl_marshruta_cdda8b31": "Save route file",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.dobavit_v_hochu_poehat_3cd37529": "Add to \"I want to go\"",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.hochu_poehat_18236960": "I want to go",
   "components.travel.details.hooks.useTravelHeroFavoriteToggleModel.udalit_iz_hochu_poehat_beebb351": "Remove from “I want to go”",

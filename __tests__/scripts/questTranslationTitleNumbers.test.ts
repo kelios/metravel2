@@ -4,7 +4,7 @@
 // префикс в названии перевода и публикует пару без смысловой проверки только
 // при гейте а–д; любое нарушение отправляет пару обычным путём.
 import { makeTempDir, removeDir } from './cli-test-utils'
-import { GATE_ID, INTRO_ID, TOWER_ID, makeBundle, makePolishTranslation } from './questTranslate.fixtures'
+import { GATE_ID, INTRO_ID, TOWER_ID, makeBundle, makePolishTranslation, publicBundle, staffStepsPage } from './questTranslate.fixtures'
 
 const fs = require('fs')
 const path = require('path')
@@ -250,7 +250,8 @@ describe('прогон fix-title-numbers против стаба API', () => {
     const { pathname } = new URL(url)
     const respond = (body: unknown) => ({ status: 200, json: async () => body, text: async () => JSON.stringify(body) })
     if (pathname === '/api/user/me/') return respond({ id: 104 })
-    if (pathname === '/api/quests/by-quest-id/demo-quest/') return respond(bundle)
+    if (pathname === '/api/quests/by-quest-id/demo-quest/') return respond(publicBundle(bundle))
+    if (pathname === '/api/quest-steps/') return respond(staffStepsPage(bundle))
     if (pathname === '/api/quests/translations/status/') {
       return respond([{ id: 7, quest_id: 'demo-quest', locale: 'pl', state: 'published', finale: 'ok', missing_step_ids: [], stale_step_ids: statusStale }])
     }

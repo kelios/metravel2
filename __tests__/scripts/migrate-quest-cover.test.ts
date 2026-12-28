@@ -123,4 +123,39 @@ describe('quest publication cover', () => {
     expect(result.stderr).toContain('point_role шага 2-museum: недопустимое значение "bonus"');
     expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
   });
+
+  // #5265: пропущенное правило раньше уходило на прод как «любой ответ».
+  const point = (step_id: string, answer_pattern: unknown) => ({ step_id, title: 'Точка', lat: 1, lng: 2, answer_pattern });
+  const any = { type: 'any', value: '' };
+  const posts = () => (fs.existsSync(path.join(dir, 'writes.txt')) ? fs.readFileSync(path.join(dir, 'writes.txt'), 'utf8') : '');
+
+  it.each([
+    ['нет правила', undefined, 'missing_or_unsupported_rule'],
+    ['неизвестный тип', { type: 'regex', value: 'СЕКРЕТ' }, 'missing_or_unsupported_rule'],
+    ['битое значение', { type: 'exact_any', value: '["СЕКРЕТ"' }, 'malformed_answer_rule'],
+  ])('останавливает всю партию до первой записи, если у шага %s', (_case, rule, code) => {
+    writeCover();
+    writeJsonFile(path.join(dir, source), [quest, { ...quest, quest_id: 'existing', steps: [point('1-gate', any), point('2-tower', rule)] }]);
+    const result = apply();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`existing, шаг 2 (2-tower): editor quest source: ${code}`);
+    expect(result.stdout + result.stderr).not.toContain('СЕКРЕТ');
+    expect(posts()).toBe('');
+  });
+
+  it('правило вступления тоже обязательно: заливка его пишет', () => {
+    const intro = { step_id: 'intro', title: 'Начало' };
+    writeJsonFile(path.join(dir, source), [{ ...quest, quest_id: 'existing', intro }]);
+    const result = apply();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('existing, вступление: editor quest source: missing_or_unsupported_rule');
+    expect(posts()).toBe('');
+  });
+
+  it('явное any проходит у шага и у вступления', () => {
+    const intro = { step_id: 'intro', title: 'Начало', answer_pattern: any };
+    writeJsonFile(path.join(dir, source), [{ ...quest, quest_id: 'existing', intro, steps: [point('1-gate', any)] }]);
+    expect(apply().status).toBe(0);
+    expect(posts()).toBe('/api/quest-steps/\n/api/quest-steps/\n');
+  });
 });

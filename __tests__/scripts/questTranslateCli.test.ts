@@ -6,7 +6,7 @@
 // (`quests/services/translation_management.py`): токен администратора, замена
 // перевода целиком, отказ 400 при публикации без шага. К проду тест не ходит.
 import { makeTempDir, removeDir } from './cli-test-utils'
-import { GATE_ID, INTRO_ID, TOWER_ID, makeBundle, makePolishTranslation } from './questTranslate.fixtures'
+import { GATE_ID, INTRO_ID, TOWER_ID, makeBundle, makePolishTranslation, publicBundle, staffStepsPage } from './questTranslate.fixtures'
 
 const fs = require('fs')
 const http = require('http')
@@ -40,6 +40,7 @@ let staleStepIds: number[]
 let finaleStatuses: Map<string, string>
 // Правка русского источника после `prepare`: поля поверх бандла демо-квеста.
 let bundlePatch: Json
+let staffStatus: number
 let requests: string[]
 let identityRequests: string[]
 let beforeTranslationGet: ((count: number) => void) | null
@@ -110,7 +111,7 @@ const handle = (req: any, res: any, body: Json | null) => {
   const bundleOf = /^\/api\/quests\/by-quest-id\/([a-z0-9-]+)\/$/.exec(url.pathname)
   const bundleQuest = bundleOf && QUESTS.find((quest) => quest.quest_id === bundleOf[1] && quest.city_id === '1')
   if (req.method === 'GET' && bundleQuest) {
-    return sendJson(res, 200, { ...makeBundle(), ...bundlePatch, id: bundleQuest.id, quest_id: bundleQuest.quest_id })
+    return sendJson(res, 200, publicBundle({ ...makeBundle(), ...bundlePatch, id: bundleQuest.id, quest_id: bundleQuest.quest_id }))
   }
   // Публичный источник: неизвестный квест — 404, а не отказ в доступе.
   if (req.method === 'GET' && bundleOf) return sendJson(res, 404, { detail: 'Not found.' })
@@ -127,6 +128,10 @@ const handle = (req: any, res: any, body: Json | null) => {
     })
   }
   if (!admin) return sendJson(res, 401, { detail: 'Authentication credentials were not provided.' })
+  if (req.method === 'GET' && url.pathname === '/api/quest-steps/' && url.searchParams.get('quest') === '7') {
+    if (staffStatus !== 200) return sendJson(res, staffStatus, { detail: 'Forbidden.' })
+    return sendJson(res, 200, staffStepsPage({ ...makeBundle(), ...bundlePatch }))
+  }
   if (req.method === 'GET' && url.pathname === '/api/quests/translations/status/') {
     return sendJson(res, 200, statusRows(url.searchParams.get('locale')))
   }
@@ -230,6 +235,7 @@ beforeEach(() => {
   staleStepIds = []
   finaleStatuses = new Map()
   bundlePatch = {}
+  staffStatus = 200
   requests = []
   identityRequests = []
   beforeTranslationGet = null
@@ -361,10 +367,17 @@ describe('prepare', () => {
     expect(writes()).toEqual([])
   })
 
-  it('без токена готовит полный перевод и говорит, что статус не прочитан', async () => {
-    await cli(['prepare', ...QUEST], { token: null })
-    expect(readArtifact('.task.json').notes[0]).toContain('нет токена')
-    expect(requests).toEqual(['GET /api/quests/by-quest-id/demo-quest/'])
+  it('без входа отказывает и не оставляет задания, которое нельзя опубликовать', async () => {
+    await expect(cli(['prepare', ...QUEST], { token: null })).rejects.toThrow('Нужен токен администратора')
+    expect(fs.existsSync(artifact('.task.json'))).toBe(false)
+    expect(writes()).toEqual([])
+  })
+
+  it('staff-список шагов закрыт (403) — задание не создаётся, публичная выдача правила не заменяет', async () => {
+    staffStatus = 403
+    await expect(cli(['prepare', ...QUEST])).rejects.toThrow('HTTP 403')
+    expect(fs.existsSync(artifact('.task.json'))).toBe(false)
+    expect(writes()).toEqual([])
   })
 
   it('опубликованный и актуальный перевод задания не даёт', async () => {
