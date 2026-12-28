@@ -8,7 +8,7 @@ import { cleanup, render } from '@testing-library/react-native'
 import { Text } from 'react-native'
 
 import { questSlotPlacement } from '@/components/games/slot/slotPlacement'
-import { QuestStepCard, clearQuestCooldowns } from '@/components/quests/questWizardStepCard'
+import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
 import { getThemedColors } from '@/constants/designSystem'
 import { buildAnswerChecker } from '@/utils/questAdapters'
@@ -37,7 +37,6 @@ const renderStep = (id: string, index: number) => render(
 
 afterEach(async () => {
   await cleanup()
-  clearQuestCooldowns()
 })
 
 it('the wizard asks for the games block only on the intro and on a counted finale', () => {

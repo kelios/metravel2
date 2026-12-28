@@ -44,8 +44,8 @@ import {
     QuestExcursionsColumns,
     QuestFinalePanel,
 } from './questWizardSections';
-import { QuestStepCard, clearQuestCooldowns } from './questWizardStepCard';
-import { clearQuestUpgradeDrafts } from '@/utils/questUpgradeDraft';
+import { QuestStepCard } from './questWizardStepCard';
+import { useQuestPlaySession } from './useCommittedQuestPlaySession';
 import QuestIntroRelatedLink from './QuestIntroRelatedLink';
 import QuestGuestGate from './QuestGuestGate';
 import { takeQuestPointReport } from './questPointReportNavigation';
@@ -250,6 +250,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         unlockedIndex,
         setUnlockedIndex,
         progressResetEpoch,
+        remoteReset,
         answers,
         setAnswers,
         attempts,
@@ -429,22 +430,13 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         void copyQuestCoords(currentStep);
     }, [currentStep]);
 
-    // #3701: непроверенный ввод по точкам живёт только в этом экземпляре
-    // визарда — вне прогресса, попыток и аналитики; сброс квеста его чистит.
-    // The wizard survives account changes. Isolate both drafts and late results
-    // even when the new owner resumes the very same step.
-    const draftSession = useRef({ storageKey, drafts: new Map<string, string>() });
-    if (draftSession.current.storageKey !== storageKey) {
-        draftSession.current = { storageKey, drafts: new Map<string, string>() };
-    }
-    const answerDrafts = draftSession.current.drafts;
-    // The marker is claimed before React batches the progress render. The
-    // account-scoped storage key and reset epoch invalidate old callbacks.
-    const serverAnswerScope = useRef({ storageKey, progressResetEpoch, steps: new Set<string>() });
-    if (serverAnswerScope.current.storageKey !== storageKey || serverAnswerScope.current.progressResetEpoch !== progressResetEpoch) {
-        serverAnswerScope.current = { storageKey, progressResetEpoch, steps: new Set<string>() };
-    }
-    const serverAnswerRun = serverAnswerScope.current;
+    const localQuestId = React.useId();
+    const questIdentity = questId || (questNumericId != null ? String(questNumericId)
+        : storageKey === 'quest_progress' ? localQuestId : storageKey);
+    const { playSession, cooldown, isPlaySessionCurrent, resetSession, postpone } =
+        useQuestPlaySession(storageKey, questIdentity, progressResetEpoch, guestMode, remoteReset);
+    const answerDrafts = playSession.answerDrafts;
+    const postponedBySkipIds = playSession.postponedIds;
 
     // #3720: переход между точками на одном экземпляре карточки уносит из DOM
     // нажатый контрол, и фокус падает в body. Возвращаем его на заголовок новой
@@ -452,15 +444,6 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // и смена языка тоже меняют шаг, а фокус там трогать нельзя.
     const stepTitleRef = useRef<TextInstance>(null);
     const focusStepIdAfterNavRef = useRef<string | null>(null);
-    // Точки, которые игрок покинул ссылкой «Пропустить шаг». Прыжок сюда не
-    // пишет: неоткрытая точка остаётся доступной (#4170). Смена владельца того
-    // же квеста прохождение продолжает; сброс — только когда хук заменяет снимок.
-    const [postponedBySkipIds, setPostponedBySkipIds] = useState<ReadonlySet<string>>(EMPTY_POSTPONED);
-    const [postponedEpoch, setPostponedEpoch] = useState(progressResetEpoch);
-    if (postponedEpoch !== progressResetEpoch) {
-        setPostponedEpoch(progressResetEpoch);
-        setPostponedBySkipIds(EMPTY_POSTPONED);
-    }
     const currentStepId = currentStep?.id;
     useEffect(() => {
         const requestedStepId = focusStepIdAfterNavRef.current;
@@ -501,26 +484,33 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // versioned key can restore an explicitly opened hint for the dragon quest.
     const currentHintKey = taskFirst ? '1-lions:explicit-hint-v1' : currentStep?.id;
 
-    const handleCurrentStepAnswer = useCallback((answer: string, confirmedByServer?: true) => {
-        if (draftSession.current.drafts !== answerDrafts || !currentStep || !answer.trim() || Array.from(answer).length > 512) return;
-        setAnswers(prev => ({ ...prev, [currentStep.id]: answer }));
-        setAttempts(prev => ({ ...prev, [currentStep.id]: 0 }));
-        if (currentHintKey) setHints(prev => ({ ...prev, [currentHintKey]: false }));
-        // Intro не точка маршрута: он уходил со `step_index: -1` и завышал
-        // «пройдено точек на старт» ровно на один старт (#1498).
-        if (currentRealIndex >= 0) {
-            if (confirmedByServer && !guestMode && !answers[currentStep.id]
-                && serverAnswerScope.current === serverAnswerRun && !serverAnswerRun.steps.has(currentStep.id)) {
-                serverAnswerRun.steps.add(currentStep.id);
-                trackAuthenticatedQuestServerAnswer(questId);
+    const handleCurrentStepAnswer = useMemo(() => {
+        let submitted = false;
+        return (answer: string, confirmedByServer?: true) => {
+            if (submitted || !isPlaySessionCurrent() || !currentStep || !answer.trim() || Array.from(answer).length > 512) return;
+            // Rejection reopens existing answers for correction, not for another point.
+            const correction = completionRejected && !!answers[currentStep.id];
+            if (confirmedByServer) {
+                if (!correction && (answers[currentStep.id] || !playSession.claimServerAnswer(currentStep.id))) return;
+                submitted = true;
             }
-            queueAnalyticsEvent('quest_point_done', {
-                quest_id: questId,
-                step_index: currentRealIndex,
-            });
-        }
-        continueFromCurrentStep();
-    }, [answerDrafts, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestMode, questId, serverAnswerRun, setAnswers, setAttempts, setHints]);
+            setAnswers(prev => ({ ...prev, [currentStep.id]: answer }));
+            setAttempts(prev => ({ ...prev, [currentStep.id]: 0 }));
+            if (currentHintKey) setHints(prev => ({ ...prev, [currentHintKey]: false }));
+            // Intro не точка маршрута: он уходил со `step_index: -1` и завышал
+            // «пройдено точек на старт» ровно на один старт (#1498).
+            if (currentRealIndex >= 0 && !correction) {
+                if (confirmedByServer && !guestMode) {
+                    trackAuthenticatedQuestServerAnswer(questId);
+                }
+                queueAnalyticsEvent('quest_point_done', {
+                    quest_id: questId,
+                    step_index: currentRealIndex,
+                });
+            }
+            continueFromCurrentStep();
+        };
+    }, [completionRejected, isPlaySessionCurrent, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestMode, questId, playSession, setAnswers, setAttempts, setHints]);
 
     // Мягкий старт (#2905): первая обязательная точка — вход в игру. 55 % стартовавших
     // уходили, не ответив ни разу: строгий отказ на первой же загадке читался как
@@ -541,9 +531,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     }, [currentRealIndex, currentStep, questId, setHints, softStartHintUntouched]);
 
     const handleCurrentStepWrongAttempt = useCallback(() => {
-        if (!currentStep) return;
+        if (!isPlaySessionCurrent() || !currentStep) return;
         setAttempts(prev => ({ ...prev, [currentStep.id]: (prev[currentStep.id] || 0) + 1 }));
-    }, [currentStep, setAttempts]);
+    }, [currentStep, isPlaySessionCurrent, setAttempts]);
 
     const toggleCurrentStepHint = useCallback(() => {
         if (!currentStep) return;
@@ -561,7 +551,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // засчитывается как пройденная (`quest_point_done` уходит из обработчика
     // ответа), а в воронке остаётся пометка `quest_point_1_revealed`.
     const revealCurrentStepAnswer = useCallback(() => {
-        if (!currentStep?.answerDisplay) return;
+        if (!isPlaySessionCurrent() || !currentStep?.answerDisplay) return;
         queueAnalyticsEvent('quest_point_1_revealed', {
             quest_id: questId,
             step_index: currentRealIndex,
@@ -569,7 +559,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         });
         notifyQuest(i18nT('quests:components.quests.QuestWizard.answerRevealed', { value1: currentStep.answerDisplay }));
         handleCurrentStepAnswer(currentStep.answerDisplay);
-    }, [attempts, currentRealIndex, currentStep, handleCurrentStepAnswer, questId]);
+    }, [attempts, currentRealIndex, currentStep, handleCurrentStepAnswer, isPlaySessionCurrent, questId]);
 
     const toggleMap = useCallback(() => {
         setShowMap(prev => !prev);
@@ -607,38 +597,32 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     }, [completedSteps.length, currentRealIndex, finishEarly, questId, requiredCount]);
 
     const skipStep = useCallback(() => {
+        if (!isPlaySessionCurrent()) return;
         const hasNext = currentIndex < allSteps.length - 1;
         const leavingId = currentStep?.id;
-        if (leavingId && leavingId !== 'intro') {
-            setPostponedBySkipIds((prev) => {
-                if (prev.has(leavingId)) return prev;
-                const next = new Set(prev);
-                next.add(leavingId);
-                return next;
-            });
-        }
+        if (leavingId) postpone(leavingId);
         continueFromCurrentStep();
         // Отличаем от официального пропуска (#1633): эта ссылка точку с гейта
         // финала НЕ снимает, и обещание «пропущен» вводило игрока в заблуждение
         // — он проходил маршрут и не получал финала, не понимая почему.
         if (hasNext) notifyQuest(i18nT('quests:components.quests.QuestWizard.stepPostponed'));
-    }, [allSteps.length, continueFromCurrentStep, currentIndex, currentStep?.id]);
+    }, [allSteps.length, continueFromCurrentStep, currentIndex, currentStep?.id, isPlaySessionCurrent, postpone]);
 
     // Пропуск далёкой точки — не то же самое, что «пропустить шаг» ссылкой:
     // точка снимается с гейта финала, иначе далёкая точка в середине маршрута
     // закрывала бы финал навсегда вопреки обещанию на карточке.
     const skipFarStep = useCallback(() => {
-        if (!currentStep) return;
+        if (!isPlaySessionCurrent() || !currentStep) return;
         markStepSkipped(currentStep.id);
         skipStep();
-    }, [currentStep, markStepSkipped, skipStep]);
+    }, [currentStep, isPlaySessionCurrent, markStepSkipped, skipStep]);
 
     // Игрок принял приглашение уйти со сломанного шага (#1430). Обещание
     // «идти дальше» должно быть честным: шаг снимается с гейта финала тем же
     // механизмом, что и далёкая точка, иначе застрявший игрок дошёл бы маршрут
     // до конца и всё равно не получил бы прохождение.
     const skipStuckStep = useCallback(() => {
-        if (!currentStep) return;
+        if (!isPlaySessionCurrent() || !currentStep) return;
         // Шаг снимается с гейта всегда — приглашение обещает «идти дальше», и
         // на первом шаге маршрута это обещание должно работать так же, как в
         // середине. От дешёвого «прохождения» защищает не это место, а политика
@@ -651,7 +635,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         });
         markStepSkipped(currentStep.id);
         skipStep();
-    }, [attempts, currentRealIndex, currentStep, markStepSkipped, questId, skipStep]);
+    }, [attempts, currentRealIndex, currentStep, isPlaySessionCurrent, markStepSkipped, questId, skipStep]);
 
     // Отложенные точки: явный «Пропустить шаг» или непрерывный проход мимо.
     // Прыжок frontier не двигает, поэтому неоткрытая точка долгом не становится (#4170).
@@ -687,29 +671,16 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     const resetQuest = useCallback(async () => {
         const ok = await confirmQuestAsync(i18nT('quests:components.quests.QuestWizard.sbrosit_progress_ffa455c0'), i18nT('quests:components.quests.QuestWizard.vse_vashi_otvety_budut_udaleny_103ee6ff'));
         if (!ok) return;
-        try {
-            await clearQuestUpgradeDrafts(storageKey);
-            const { serverDeletionPending } = await resetProgress();
-            // Паузы между попытками (#1428) живут вне снапшота прогресса,
-            // поэтому сбрасываются отдельно — иначе переигровка в той же вкладке
-            // начиналась бы с унаследованной ступени лестницы.
-            clearQuestCooldowns(questNumericId);
-            answerDrafts.clear();
-            setPostponedBySkipIds(EMPTY_POSTPONED);
-            // Переигровка — новое прохождение и новая воронка: почему именно
-            // так, объяснено в `useQuestWizardAnalytics` (#1498).
+        await resetSession(resetProgress, () => {
             resetFunnelSession();
             setShowFinaleOnly(false);
-            // Без сети строка на сервере удалится позже — тост об этом говорит (#2043).
-            const deletionPending = await serverDeletionPending;
-            notifyQuest(deletionPending
-                ? i18nT('quests:components.quests.QuestWizard.progressClearedServerPending')
-                : i18nT('quests:components.quests.QuestWizard.progress_ochischen_54659954'));
-        } catch (e) {
-            console.error('Error resetting progress:', e);
+        }, pending => notifyQuest(pending
+            ? i18nT('quests:components.quests.QuestWizard.progressClearedServerPending')
+            : i18nT('quests:components.quests.QuestWizard.progress_ochischen_54659954')), error => {
+            console.error('Error resetting progress:', error);
             notifyQuest(i18nT('quests:questUpgrade.draftSaveFailed'));
-        }
-    }, [answerDrafts, questNumericId, resetFunnelSession, resetProgress, storageKey]);
+        });
+    }, [resetSession, resetFunnelSession, resetProgress]);
 
     // Индекс последней РЕАЛЬНО отвеченной точки. `unlockedIndex` для этого не
     // годится: он указывает на следующую (ещё не отвеченную) точку, и «вернуться
@@ -726,6 +697,13 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         // Возвращаем игрока к последней пройденной точке — пройденное доступно.
         setCurrentIndex(lastAnsweredIndex);
     }, [lastAnsweredIndex, setCurrentIndex]);
+
+    useEffect(() => {
+        if (remoteReset) {
+            resetFunnelSession();
+            setShowFinaleOnly(false);
+        }
+    }, [remoteReset, resetFunnelSession]);
 
     useEffect(() => {
         if (questFinished) { setShowFinaleOnly(true); setUnlockedIndex(allSteps.length - 1); }
@@ -1010,7 +988,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                     <View style={useWideInlineLayout ? styles.desktopRow : undefined}>
                         <View style={useWideInlineLayout ? styles.desktopMain : undefined}>
                             <QuestStepCard
-                                key={storageKey}
+                                key={playSession.instanceId}
                                 colors={colors}
                                 styles={styles}
                                 step={currentStep}
@@ -1049,6 +1027,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onAnswerBlur={handleAnswerBlur}
                                 onAnswerFeedback={handleAnswerFeedback}
                                 answerDrafts={answerDrafts}
+                                cooldownController={cooldown}
+                                isPlaySessionCurrent={isPlaySessionCurrent}
                                 upgradeDraftScope={storageKey}
                                 upgradeQuestId={questId}
                                 titleFocusRef={stepTitleRef}

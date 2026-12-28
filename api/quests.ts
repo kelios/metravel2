@@ -2,8 +2,8 @@ import { buildNearLocationQuery } from '@/api/nearLocationQuery';
 // src/api/quests.ts
 // API модуль для работы с квестами через бэкенд
 import { apiClient, ApiError } from '@/api/client';
-import { asQuestUpgradeError, isAuthoritativeQuestBundleDenial } from '@/api/questProtocol';
-import { readQuestBundleDenial, withQuestBundleValidation } from '@/services/offline/questBundleDenial';
+import { asQuestUpgradeError } from '@/api/questProtocol';
+import { handleQuestBundleFailure, readQuestBundleDenial, withQuestBundleValidation } from '@/services/offline/questBundleDenial';
 import { LONG_TIMEOUT } from '@/api/apiConfig';
 import { unwrapList } from '@/api/clientResponse';
 import { toContentId } from '@/types/contentSafety';
@@ -413,17 +413,7 @@ export async function fetchQuestByQuestId(
         // отдаёт своё сообщение, а не `name`), поэтому одного `name` мало.
         if (options.signal?.aborted || publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
         if (isAuthTransitionAbort(err) || (err as { name?: string } | null)?.name === 'AbortError') throw err;
-        const upgrade = asQuestUpgradeError(err);
-        if (upgrade) {
-            await validation.denied(upgrade);
-            throw upgrade;
-        }
-        // An authoritative 4xx denial is not an offline transport failure.
-        if (isAuthoritativeQuestBundleDenial(err)) {
-            await validation.denied(err);
-            throw err;
-        }
-        await validation.transient();
+        await handleQuestBundleFailure(validation, err);
         if (err instanceof ApiError && err.status >= 400 && err.status < 500) throw err;
         const priorDenial = await readQuestBundleDenial(questId);
         if (priorDenial) throw priorDenial;

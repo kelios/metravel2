@@ -1,4 +1,5 @@
 export const homeGenerated1 = {
+  "components.home.HomeUnfinishedQuest.title": "Quest in progress",
   "components.mainPage.StickySearchBar.collections": "Collections",
   "app.tabs.about.o_proekte_metravel_soobschestvo_puteshestven_64997f50": "About the MeTravel project - a community of travelers | MeTravel",
   "app.tabs.about.oshibka_otpravki_f0b980aa": "Could not send message",

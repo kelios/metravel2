@@ -10,6 +10,7 @@ import { ResponsiveContainer, ResponsiveStack } from '@/components/layout'
 import ContributionBanner from '@/components/common/ContributionBanner'
 import HomeHero from './HomeHero'
 import HomeQuickActions from './HomeQuickActions'
+import HomeUnfinishedQuest from './HomeUnfinishedQuest'
 import { queueAnalyticsEvent } from '@/utils/analytics'
 import { hapticImpact } from '@/utils/haptics'
 import { fetchMyTravels, unwrapMyTravelsPayload } from '@/api/travelUserQueries'
@@ -279,6 +280,7 @@ function Home() {
       {!IS_WEB && (
         <View style={{ marginTop: isMobile ? 16 : 20 }}>
           <HomeQuickActions />
+          <HomeUnfinishedQuest />
         </View>
       )}
 

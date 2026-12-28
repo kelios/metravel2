@@ -14,7 +14,8 @@
  */
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native'
 
-import { QuestStepCard, clearQuestCooldowns } from '@/components/quests/questWizardStepCard'
+import { QuestCooldownController } from '@/components/quests/questCooldownRegistry'
+import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
 import { getThemedColors } from '@/constants/designSystem'
 import { i18n, translate as i18nT } from '@/i18n'
@@ -54,10 +55,7 @@ const baseStep = {
   inputType: 'number' as const,
 }
 
-// Паузы живут в модульной карте `stepCooldowns` и переживают unmount — это и
-// есть их смысл. Чтобы состояние не перетекало между кейсами, каждый рендер по
-// умолчанию получает собственный квест; тесты, которым нужен ОДИН и тот же шаг
-// (перемонтирование), передают `questNumericId` явно.
+// При возврате на шаг визард передаёт тот же контроллер пауз.
 let questIdSeq = 1000
 
 const renderCard = async (overrides: Record<string, unknown> = {}) => {
@@ -167,12 +165,13 @@ describe('#1428 — пауза между неверными попытками'
       id: 'step-remount',
       answer: buildAnswerChecker('range', '{"min":2,"max":5}'),
     }
-    const first = await renderCard({ questNumericId: 777, step: remountStep })
+    const cooldownController = new QuestCooldownController()
+    const first = await renderCard({ questNumericId: 777, step: remountStep, cooldownController })
     await submitAnswer(first, '9')
     expect(first.getByTestId('quest-step-cooldown-note')).toBeTruthy()
 
     await first.unmount()
-    const returned = await renderCard({ questNumericId: 777, step: remountStep })
+    const returned = await renderCard({ questNumericId: 777, step: remountStep, cooldownController })
 
     expect(returned.getByTestId('quest-step-cooldown-note')).toBeTruthy()
     await fireEvent.changeText(returned.getByPlaceholderText(/Ваш ответ/), '8')
@@ -188,13 +187,14 @@ describe('#1428 — пауза между неверными попытками'
       id: 'step-replay',
       answer: buildAnswerChecker('range', '{"min":2,"max":5}'),
     }
-    const before = await renderCard({ questNumericId: 555, step: replayStep })
+    const cooldownController = new QuestCooldownController()
+    const before = await renderCard({ questNumericId: 555, step: replayStep, cooldownController })
     await submitAnswer(before, '9')
     expect(before.getByTestId('quest-step-cooldown-note')).toBeTruthy()
     await before.unmount()
 
-    clearQuestCooldowns(555)
-    const replay = await renderCard({ questNumericId: 555, step: replayStep })
+    cooldownController.clear()
+    const replay = await renderCard({ questNumericId: 555, step: replayStep, cooldownController })
 
     expect(replay.queryByTestId('quest-step-cooldown-note')).toBeNull()
   })

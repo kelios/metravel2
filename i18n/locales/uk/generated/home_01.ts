@@ -1,4 +1,5 @@
 export const homeGenerated1 = {
+  "components.home.HomeUnfinishedQuest.title": "Ви почали квест",
   "components.mainPage.StickySearchBar.collections": "Добірки",
   "app.tabs.about.o_proekte_metravel_soobschestvo_puteshestven_64997f50": "Про проект MeTravel — співтовариство мандрівників | MeTravel",
   "app.tabs.about.oshibka_otpravki_f0b980aa": "Помилка відправки",

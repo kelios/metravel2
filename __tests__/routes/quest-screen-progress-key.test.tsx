@@ -15,8 +15,14 @@ const presentationPath = '/quests/4/minsk-cmok'
 const mockUseAuth = jest.fn(() => ({ authReady: true, isAuthenticated: true, userId: '17' } as any))
 const mockQuestWizard = jest.fn(() => null)
 const mockResetGuestProgress = jest.fn()
+const mockPersistGuestProgress = jest.fn()
+const mockSaveProgress = jest.fn()
+const mockResetProgress = jest.fn()
 /** Что вернул хук синхронизации: строка, подтверждённое отсутствие или упавшее чтение. */
 const mockProgressSync = { progress: null as any, progressMissing: false, progressLoading: false }
+
+// The native Jest preset would otherwise resolve the native extension on jsdom.
+jest.mock('@/hooks/useUnfinishedQuestProgress', () => jest.requireActual('@/hooks/useUnfinishedQuestProgress.ts'))
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ city: '4', questId: 'minsk-cmok' }),
@@ -64,8 +70,8 @@ jest.mock('@/hooks/useQuestsApi', () => ({
     progress: mockProgressSync.progress,
     progressLoading: mockProgressSync.progressLoading,
     progressMissing: mockProgressSync.progressMissing,
-    saveProgress: jest.fn(),
-    resetProgress: jest.fn(),
+    saveProgress: mockSaveProgress,
+    resetProgress: mockResetProgress,
   }),
   useQuestReviews: () => ({ data: [], isLoading: false, isError: false, refetch: jest.fn() }),
 }))
@@ -104,7 +110,7 @@ jest.mock('@/components/quests/useGuestQuestFlow', () => ({
     guestInitial: null,
     guestReady: true,
     guestFreeSteps: 2,
-    persistGuestProgress: jest.fn(),
+    persistGuestProgress: mockPersistGuestProgress,
     resetGuestProgress: mockResetGuestProgress,
     goToLogin: jest.fn(),
     goToRegister: jest.fn(),
@@ -134,6 +140,10 @@ describe('Quest screen: ключ прогресса привязан к акка
 
   beforeEach(() => {
     mockQuestWizard.mockClear()
+    mockPersistGuestProgress.mockClear()
+    mockResetGuestProgress.mockClear()
+    mockSaveProgress.mockClear()
+    mockResetProgress.mockClear()
     mockUseAuth.mockReturnValue({ authReady: true, isAuthenticated: true, userId: '17' })
     mockProgressSync.progress = null
     mockProgressSync.progressMissing = false
@@ -172,6 +182,21 @@ describe('Quest screen: ключ прогресса привязан к акка
     const props = await renderQuestScreen()
 
     expect(props.onProgressReset).toBe(mockResetGuestProgress)
+  })
+
+  it.each([false,true])('web save/reset still reaches original guest/auth callbacks with authReady owner (%s)', async (isAuthenticated)=>{
+    // #4544 native resume metadata must never gate the existing web persistence path.
+    mockUseAuth.mockReturnValue({isAuthenticated,userId:isAuthenticated?'17':null,authReady:true})
+    const props=await renderQuestScreen()
+    const progress={currentIndex:1,unlockedIndex:1,answers:{intro:'start'},attempts:{},hints:{},showMap:true}
+    const save=isAuthenticated?mockSaveProgress:mockPersistGuestProgress
+    const reset=isAuthenticated?mockResetProgress:mockResetGuestProgress
+    expect(props.onProgressChange).toBe(save)
+    expect(props.onProgressReset).toBe(reset)
+    await act(async()=>{props.onProgressChange(progress);await props.onProgressReset(7)})
+    expect(save).toHaveBeenCalledWith(progress)
+    expect(reset).toHaveBeenCalledWith(7)
+    expect(isAuthenticated?mockPersistGuestProgress:mockSaveProgress).not.toHaveBeenCalled()
   })
 
   it('залогиненный без ещё подтянувшегося userId не пишет под гостевой ключ', async () => {

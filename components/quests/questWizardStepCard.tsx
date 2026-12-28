@@ -34,6 +34,7 @@ import { getQuestPointRoleAnnotation } from './questMapPoints'
 import { copyQuestCoords, openQuestMap, type QuestMapApp } from './questWizardHelpers'
 import { type QuestLegInfo } from './questStepDistance'
 import type { QuestAnswerChecker, QuestPoiInfo, QuestStep } from './types'
+import { QuestCooldownController } from './questCooldownRegistry'
 import { useQuestStepCheck } from './useQuestStepCheck'
 import { readQuestUpgradeDrafts, mergeQuestUpgradeDrafts, removeQuestUpgradeDraft, isQuestUpgradeDraftScope } from '@/utils/questUpgradeDraft'
 import { openQuestUpgrade } from '@/utils/questUpgradeAction'
@@ -51,12 +52,6 @@ import { headingLevel1Props } from '@/utils/webProps'
 
 const SHOULD_USE_NATIVE_DRIVER = false
 
-// #1428: пауза между неверными попытками на шагах с перебираемым ответом.
-// Нарастает, но остаётся короткой — это не наказание, а стоп-кран для подбора:
-// четыре варианта узкого диапазона больше не укладываются в 11 секунд.
-// Последнее значение действует и для всех дальнейших попыток.
-const WRONG_ATTEMPT_COOLDOWNS_MS = [3000, 5000, 8000, 12000, 15000]
-
 // #1430: после скольких неверных попыток подряд игроку предлагается выход
 // вперёд — пропустить шаг. Одна ошибка это ещё не тупик, поэтому не 1.
 const SKIP_SUGGESTED_AFTER = 3
@@ -64,37 +59,8 @@ const SKIP_SUGGESTED_AFTER = 3
 // #3720: заголовок точки принимает фокус программно, но в обход Tab не встаёт.
 const WEB_PROGRAMMATIC_FOCUS_PROPS: object = Platform.OS === 'web' ? { tabIndex: -1 } : {}
 
-const cooldownForAttempt = (wrongAttemptNo: number): number =>
-  WRONG_ATTEMPT_COOLDOWNS_MS[
-    Math.min(Math.max(wrongAttemptNo, 1), WRONG_ATTEMPT_COOLDOWNS_MS.length) - 1
-  ]
-
-/**
- * Паузы переживают перемонтирование карточки: полоса шагов на том же экране
- * позволяет уйти на соседний шаг и вернуться в два тапа, и в локальном стейте
- * дедлайн на этом терялся — перебор продолжался без ожидания.
- *
- * Живёт в модуле, а не в снапшоте прогресса рядом с `attempts`, намеренно:
- * пауза — свойство текущего сеанса подбора, а не многодневного прогресса.
- * Игрок, ошибавшийся вчера, начинает сегодня с первой ступени лестницы, а не с
- * пятнадцати секунд.
- */
-const stepCooldowns = new Map<string, { until: number; wrongAttempts: number }>()
-
-const cooldownKey = (questNumericId: number | undefined, stepId: string): string =>
+const draftKey = (questNumericId: number | undefined, stepId: string): string =>
   `${questNumericId ?? 'quest'}:${stepId}`
-
-/**
- * Сброс прогресса квеста должен уносить и паузы: иначе переигровка в той же
- * вкладке встречает игрока унаследованной ступенью лестницы (первая же ошибка —
- * 15 секунд вместо трёх). Заодно ограничивает рост карты.
- */
-export const clearQuestCooldowns = (questNumericId?: number): void => {
-  const prefix = `${questNumericId ?? 'quest'}:`
-  for (const key of Array.from(stepCooldowns.keys())) {
-    if (key.startsWith(prefix)) stepCooldowns.delete(key)
-  }
-}
 
 type QuestStepLike = {
   id: string
@@ -192,6 +158,8 @@ type StepCardProps = {
    * Хранилище принадлежит визарду и в прогресс, попытки и аналитику не попадает.
    */
   answerDrafts?: Map<string, string>
+  cooldownController?: QuestCooldownController
+  isPlaySessionCurrent?: () => boolean
   upgradeDraftScope?: string
   upgradeQuestId?: string
   /** Заголовок точки — web-ориентир фокуса после перехода между точками (#3720). */
@@ -313,11 +281,14 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     onAnswerBlur,
     onAnswerFeedback,
     answerDrafts,
+    cooldownController,
+    isPlaySessionCurrent,
     upgradeDraftScope,
     upgradeQuestId,
     titleFocusRef,
   } = props
 
+  const cooldown = useMemo(() => cooldownController ?? new QuestCooldownController(), [cooldownController])
   const [value, setValue] = useState('')
   const latestValue = useRef('')
   const [error, setError] = useState('')
@@ -328,10 +299,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const persistUpgradeDraft = useCallback(async (upgradeError?: unknown) => {
     const revision = getAuthPublicationRevision()
     if (upgradeError && upgradeQuestId) await recordQuestBundleDenial(upgradeQuestId, upgradeError, () => revision === getAuthPublicationRevision() && !isAuthTransitionBlocked())
+    if (isPlaySessionCurrent && !isPlaySessionCurrent()) return
     if (!upgradeDraftScope || !isQuestUpgradeDraftScope(upgradeDraftScope)) throw new Error('Quest draft owner unavailable')
-    const key = cooldownKey(questNumericId, step.id)
+    const key = draftKey(questNumericId, step.id)
     await mergeQuestUpgradeDrafts(upgradeDraftScope, answerDrafts ?? new Map(), key, latestValue.current)
-  }, [answerDrafts, questNumericId, step.id, upgradeDraftScope, upgradeQuestId])
+  }, [answerDrafts, isPlaySessionCurrent, questNumericId, step.id, upgradeDraftScope, upgradeQuestId])
   const server = useQuestStepCheck(step, questNumericId, savedAnswer, persistUpgradeDraft)
   const [savingUpgradeDraft, setSavingUpgradeDraft] = useState(false)
   const inputRevision = useRef(0)
@@ -373,7 +345,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const stepShownAtRef = useRef(Date.now())
 
   useEffect(() => {
-    const key = cooldownKey(questNumericId, step.id)
+    const key = draftKey(questNumericId, step.id)
     latestValue.current = answerDrafts?.get(key) ?? ''
     setValue(latestValue.current)
     const revision = ++inputRevision.current
@@ -383,7 +355,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     }
     if (upgradeDraftScope && isQuestUpgradeDraftScope(upgradeDraftScope) && !savedAnswer) {
       void readQuestUpgradeDrafts(upgradeDraftScope).then((drafts) => {
-        if (cancelled || revision !== inputRevision.current) return
+        if (cancelled || revision !== inputRevision.current || (isPlaySessionCurrent && !isPlaySessionCurrent())) return
         const draft = drafts.get(key)
         if (!draft || answerDrafts?.has(key)) return
         answerDrafts?.set(key, draft)
@@ -395,11 +367,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     setEmptyAnswerError(false)
     // Не «сбросить паузу», а «поднять ту, что осталась от этого шага»: иначе
     // переход на соседний шаг и обратно снимал бы её (#1428).
-    const pending = stepCooldowns.get(cooldownKey(questNumericId, step.id))
-    setCooldownUntil(pending && pending.until > Date.now() ? pending.until : 0)
+    const pending = cooldown.until(step.id)
+    setCooldownUntil(pending > Date.now() ? pending : 0)
     stepShownAtRef.current = Date.now()
     return () => { cancelled = true }
-  }, [answerDrafts, questNumericId, step.id, upgradeDraftScope, savedAnswer])
+  }, [answerDrafts, cooldown, isPlaySessionCurrent, questNumericId, step.id, upgradeDraftScope, savedAnswer])
 
   // #3678/#3679: устойчивые DOM-id области подсказки и сообщения об ошибке.
   const domIdBase = useId()
@@ -489,11 +461,12 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
 
   const { setFailure } = server
   const handleChangeText = useCallback((text: string) => {
+    if (isPlaySessionCurrent && !isPlaySessionCurrent()) return
     setFailure('')
     inputRevision.current += 1
     latestValue.current = text
     setValue(text)
-    const key = cooldownKey(questNumericId, step.id)
+    const key = draftKey(questNumericId, step.id)
     if (text) answerDrafts?.set(key, text)
     else answerDrafts?.delete(key)
     // A background bundle 426 may unmount the wizard before submission.
@@ -505,7 +478,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
       setEmptyAnswerError(false)
       setError('')
     }
-  }, [answerDrafts, linkedAnswerError, questNumericId, step.id, step.answerInput, setFailure, upgradeDraftScope])
+  }, [answerDrafts, isPlaySessionCurrent, linkedAnswerError, questNumericId, step.id, step.answerInput, setFailure, upgradeDraftScope])
 
   // Ответ, который можно подобрать перебором, а не решить: между неверными
   // попытками на таком шаге держим паузу (#1428).
@@ -618,7 +591,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     : null
 
   const handleCheck = async () => {
-    if (server.upgradeRequired) return
+    if (server.upgradeRequired || (isPlaySessionCurrent && !isPlaySessionCurrent())) return
     const trimmed = isPause ? 'ok' : value.trim()
     if (step.id === 'intro') {
       onSubmit('start')
@@ -632,7 +605,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     // иначе перебор продолжался бы с клавиатуры (#1428). Источник правды здесь
     // сама карта, а не стейт: после перемонтирования существует один рендер, где
     // стейт ещё нулевой, а запись о паузе уже жива.
-    const pendingUntil = stepCooldowns.get(cooldownKey(questNumericId, step.id))?.until ?? 0
+    const pendingUntil = cooldown.until(step.id)
     if (pendingUntil > Date.now()) {
       shake()
       return
@@ -656,7 +629,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     const elapsedMs = Date.now() - stepShownAtRef.current
     if (step.answerInput) setError('')
     const verdict = step.answerInput ? await server.check(trimmed) : evaluateQuestAnswer(step, trimmed)
-    if (!verdict) return
+    if (!verdict || (isPlaySessionCurrent && !isPlaySessionCurrent())) return
     const { ok, normalized, isFreeText } = verdict
 
     void recordQuestAnswerAttempt({
@@ -678,8 +651,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
 
     if (ok) {
       setError('')
-      answerDrafts?.delete(cooldownKey(questNumericId, step.id))
-      if (upgradeDraftScope) void removeQuestUpgradeDraft(upgradeDraftScope, cooldownKey(questNumericId, step.id)).catch(() => undefined)
+      answerDrafts?.delete(draftKey(questNumericId, step.id))
+      if (upgradeDraftScope) void removeQuestUpgradeDraft(upgradeDraftScope, draftKey(questNumericId, step.id)).catch(() => undefined)
       hapticNotification('success')
       if (!isPause) triggerFlip()
       if (step.answerInput) {
@@ -711,11 +684,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         // Ступень лестницы считается по неверным попыткам ТЕКУЩЕГО сеанса, а не
         // по `attempts` из снапшота: восстановленный прогресс иначе встречал бы
         // игрока сразу пятнадцатью секундами.
-        const key = cooldownKey(questNumericId, step.id)
-        const wrongAttempts = (stepCooldowns.get(key)?.wrongAttempts ?? 0) + 1
-        const until = Date.now() + cooldownForAttempt(wrongAttempts)
-        stepCooldowns.set(key, { until, wrongAttempts })
-        setCooldownUntil(until)
+        setCooldownUntil(cooldown.reject(step.id))
       }
       shake()
       // На мягком старте отказ — не ошибка игрока, а приглашение к подсказке.
@@ -1067,7 +1036,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                   onPress={async () => {
                     const revision = getAuthPublicationRevision()
                     const generation = actionGeneration.current
-                    const stillCurrent = () => revision === getAuthPublicationRevision() && !isAuthTransitionBlocked() && generation === actionGeneration.current
+                    const stillCurrent = () => (!isPlaySessionCurrent || isPlaySessionCurrent()) && revision === getAuthPublicationRevision() && !isAuthTransitionBlocked() && generation === actionGeneration.current
                     setSavingUpgradeDraft(true)
                     let draftSaved = false
                     try {
