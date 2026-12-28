@@ -56,13 +56,13 @@ export const ROAD_KIT_ID = 'road'
 
 export function saveRoadGames(cards: GameActivity[], title: string) {
   const meta = { key: `game:${ROAD_KIT_ID}`, type: 'game' as const, sourceId: ROAD_KIT_ID, route: '/games', title, publicResume: true }
-  return offlineOperations.run(meta, async (signal, onProgress) => {
+  return offlineOperations.run(meta, async (signal, onProgress, operationId) => {
     const { activities, assets } = await downloadGames(meta.key, cards, signal, onProgress)
     try {
       if (!activities.length) throw new Error('OFFLINE_GAME_EMPTY')
       checkCancelled(signal)
       return await offlineCatalog.save({
-        ...meta, pinned: true, snapshot: { activities }, assets,
+        ...meta, operationId, pinned: true, snapshot: { activities }, assets,
         activityIds: activities.map(game => game.id), gameAssetCount: assets.length,
       })
     } catch (error) {

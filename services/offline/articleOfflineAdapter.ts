@@ -94,6 +94,7 @@ export async function saveArticleOffline(
   const persist = async (
     signal: AbortSignal | undefined,
     onProgress: ((done: number, total: number) => void) | undefined,
+    operationId?: string,
   ) => {
     return commitOfflinePackageTransaction({
       signal,
@@ -104,6 +105,7 @@ export async function saveArticleOffline(
         : { snapshot: publicSnapshot, assets: [] },
       commit: (packaged) => offlineCatalog.saveWithDisposition({
         key,
+        operationId,
         type: 'article',
         sourceId,
         authScope: 'public',

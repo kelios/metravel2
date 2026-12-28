@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MANIFEST_KEY, isValidManifest, isStrictlyValidManifest, readManifestStrict } from './offlineManifest';
 import { Platform } from 'react-native';
 import packageStore from './packageStore';
 import offlineAssets, { finishNativeOfflineStartupSweep } from './offlineAssets';
 import { canClearTemporaryOffline } from './offlineLibraryView';
+import type { OfflineResumeEntry } from './offlineOperationJournal.types';
 import { offlineOperations } from './offlineOperations';
 import { devWarn } from '@/utils/logger';
 import { OfflinePackageRollbackUncertain } from './offlinePackageTransaction';
@@ -15,7 +17,6 @@ import type {
   SaveOfflinePackageInput,
 } from './types';
 
-const MANIFEST_KEY = 'offline-catalog:manifest:v1';
 // Bulk deletion needs exclusive coordination with every tab (including
 // old cached clients) and pre-save downloads. Native has one catalog queue;
 // web cannot guarantee that exclusivity across deployed app versions yet.
@@ -34,29 +35,6 @@ export type OfflinePackageMutationScope = Readonly<{
 // `begin` is claimed only at the first irreversible native side effect.
 // A successful no-op preflight must not consume a captured authorization.
 type BeforePackageRemoval = (canStart: () => boolean, begin: () => boolean) => Promise<boolean>;
-
-const isValidManifest = (value: unknown): value is OfflinePackageManifest => {
-  if (!value || typeof value !== 'object') return false;
-  const item = value as Partial<OfflinePackageManifest>;
-  return item.schemaVersion === 1
-    && typeof item.key === 'string'
-    && typeof item.sourceId === 'string'
-    && typeof item.route === 'string'
-    && typeof item.title === 'string'
-    && ['travel', 'article', 'quest', 'game', 'map-region'].includes(String(item.type))
-    && ['downloading', 'ready', 'failed'].includes(String(item.status));
-};
-
-const isStrictlyValidManifest = (row: unknown): row is OfflinePackageManifest => {
-  if (!isValidManifest(row)) return false;
-  const validTime = (time: unknown) => typeof time === 'number' && Number.isFinite(time) && time >= 0;
-  return Boolean(row.key.trim()) && (row.authScope === 'public' || /^user:[^\s:]+$/.test(row.authScope ?? ''))
-    && typeof row.pinned === 'boolean' && typeof row.includePhotos === 'boolean'
-    && validTime(row.savedAt) && validTime(row.lastOpenedAt) && (row.updatedAt === null || validTime(row.updatedAt))
-    && typeof row.bytes === 'number' && Number.isFinite(row.bytes) && row.bytes >= 0
-    && Number.isSafeInteger(row.assetCount) && row.assetCount >= 0
-    && (row.etag === null || typeof row.etag === 'string');
-};
 
 const assertPublicSnapshotSafe = (value: unknown): void => {
   const pending: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }];
@@ -96,21 +74,6 @@ class OfflineCatalog {
     this.listeners.forEach((listener) => listener());
   }
 
-  /** Only a successful, explicitly empty read is absence. A malformed row,
-   * duplicate key or temporary read failure is not a license to overwrite the
-   * catalog or inventory apparently orphaned user downloads (#4765). */
-  private async readManifestStrict(): Promise<OfflinePackageManifest[]> {
-    const raw = await AsyncStorage.getItem(MANIFEST_KEY);
-    if (raw === null) return [];
-    let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch { throw new Error('OFFLINE_MANIFEST_INVALID'); }
-    if (!Array.isArray(parsed) || !parsed.every(isStrictlyValidManifest)
-      || new Set(parsed.map(item => item.key)).size !== parsed.length) {
-      throw new Error('OFFLINE_MANIFEST_INVALID');
-    }
-    return parsed;
-  }
-
   private async readManifest(): Promise<OfflinePackageManifest[]> {
     // Presentation may be temporarily empty. No mutation or cleanup may use
     // this best-effort projection as authoritative storage state.
@@ -139,7 +102,7 @@ class OfflineCatalog {
     const intents = await readNativeRemovalIntents();
     const stored = intents.find(row => row.key === intent.key);
     if (!stored || JSON.stringify(stored) !== JSON.stringify(intent)) throw new Error('OFFLINE_REMOVAL_INTENT_CHANGED');
-    const current = await this.readManifestStrict();
+    const current = await readManifestStrict();
     if (!current.some(row => row.key === intent.key)) {
       await packageStore.remove(intent.key);
       if (intent.assets.length) await removeNativeRemovalAssets(intent.key, intent.assets);
@@ -166,7 +129,7 @@ class OfflineCatalog {
     if (!stillAllowed()) return false;
     if (item.status === 'ready' && !payload) throw new Error('OFFLINE_READY_PAYLOAD_UNAVAILABLE');
     const removeVisibleRow = async (): Promise<boolean> => {
-      const latest = await this.readManifestStrict();
+      const latest = await readManifestStrict();
       if (!stillAllowed() || !latest.some(row => row.key === item.key && JSON.stringify(row) === JSON.stringify(item))) return false;
       await this.writeManifest(latest.filter(row => row.key !== item.key));
       return true;
@@ -216,9 +179,9 @@ class OfflineCatalog {
   runStartupMaintenance(): Promise<void> {
     if (Platform.OS === 'web') return Promise.resolve();
     if (!this.startupMaintenance) this.startupMaintenance = this.enqueue(async () => {
-      await this.readManifestStrict();
+      await readManifestStrict();
       await this.resumeNativeRemovals();
-      const manifests = await this.readManifestStrict();
+      const manifests = await readManifestStrict();
       const { runOfflineOrphanCleanup } = await import('./offlineOrphanCleanup');
       await runOfflineOrphanCleanup(manifests, key => offlineOperations.get(key)?.status === 'downloading');
     }).catch(() => {
@@ -227,6 +190,30 @@ class OfflineCatalog {
       devWarn('[offlineCatalog] startup orphan inventory unavailable');
     });
     return this.startupMaintenance;
+  }
+
+  /** Only a fully committed native save may retire the pending resume offer. */
+  reconcileOperation(entry: OfflineResumeEntry): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (!entry.operationId || Platform.OS === 'web') return false;
+      const manifest = await readManifestStrict();
+      const row = manifest.find(item => item.key === entry.key);
+      if (!row || row.status !== 'ready' || row.authScope !== 'public' || !row.pinned
+        || row.operationId !== entry.operationId || row.type !== entry.type || row.sourceId !== entry.sourceId
+        || row.route !== entry.route || row.includePhotos !== entry.includePhotos) return false;
+      const payload = await packageStore.read(entry.key);
+      if (!payload || payload.schemaVersion !== 1 || payload.operationId !== entry.operationId
+        || !payload.snapshot || typeof payload.snapshot !== 'object' || !Array.isArray(payload.assets)
+        || payload.assets.length !== row.assetCount) return false;
+      if (!payload.assets.length) return true;
+      const result = await offlineAssets.verifyStored?.(entry.key, payload.assets);
+      if (result === 'corrupt') {
+        // Keep the bytes and resume entry. Only this exact attempt lost its
+        // ready state, never a previous version or an uncertain filesystem read.
+        await this.writeManifest(manifest.map(item => item === row ? { ...item, status: 'failed' } : item));
+      }
+      return result === 'verified';
+    });
   }
 
   async list(currentUserId?: string | number | null): Promise<OfflinePackageManifest[]> {
@@ -241,7 +228,7 @@ class OfflineCatalog {
   async hasPublicQuestPackageForValidation(questId: string): Promise<boolean> {
     return this.enqueue(async () => {
       let parsed: OfflinePackageManifest[];
-      try { parsed = await this.readManifestStrict(); }
+      try { parsed = await readManifestStrict(); }
       catch (error) {
         if (error instanceof Error && error.message === 'OFFLINE_MANIFEST_INVALID')
           throw new Error('OFFLINE_CATALOG_VALIDATION_UNAVAILABLE');
@@ -269,7 +256,7 @@ class OfflineCatalog {
   ): Promise<T | null> {
     const readSnapshot = async () => {
       const manifest = options.migrateSnapshot
-        ? (await this.readManifestStrict()).find(row => row.key === key && isVisibleForIdentity(row.authScope, currentUserId))
+        ? (await readManifestStrict()).find(row => row.key === key && isVisibleForIdentity(row.authScope, currentUserId))
         : await this.get(key, currentUserId);
       if (!manifest || manifest.status !== 'ready') return null;
       const payload = await packageStore.read<T>(key);
@@ -304,7 +291,7 @@ class OfflineCatalog {
       if (authScope === 'public') assertPublicSnapshotSafe(input.snapshot);
 
       await this.resumeRemovalForKey(input.key);
-      const current = await this.readManifestStrict();
+      const current = await readManifestStrict();
       const previous = current.find((item) => item.key === input.key);
       const previousPayload = previous?.status === 'ready'
         ? await packageStore.read(input.key)
@@ -346,7 +333,10 @@ class OfflineCatalog {
         await this.writeManifest([...current.filter((item) => item.key !== input.key), downloading]);
       }
 
+      const attempt = input.operationId && authScope === 'public' && input.pinned && Platform.OS !== 'web'
+        ? { operationId: input.operationId } : {};
       const payload: OfflinePackagePayload<T> = {
+        ...attempt,
         schemaVersion: 1,
         snapshot: input.snapshot,
         assets: input.assets ?? [],
@@ -356,6 +346,7 @@ class OfflineCatalog {
         const assetBytes = payload.assets.reduce((sum, asset) => sum + Math.max(0, asset.bytes), 0);
         const ready: OfflinePackageManifest = {
           ...downloading,
+          ...attempt,
           status: 'ready',
           bytes: stored.bytes
             + (stored.includesAssetBytes ? 0 : assetBytes)
@@ -366,7 +357,7 @@ class OfflineCatalog {
             gameAssetCount: input.gameAssetCount ?? 0,
           } : {}),
         };
-        const latest = await this.readManifestStrict();
+        const latest = await readManifestStrict();
         await this.writeManifest([...latest.filter((item) => item.key !== input.key), ready]);
 
         // Cleanup happens only after payload and manifest are both committed.
@@ -394,7 +385,7 @@ class OfflineCatalog {
           devWarn('[offlineCatalog] payload rollback failed');
         }
         try {
-          const latest = await this.readManifestStrict();
+          const latest = await readManifestStrict();
           const failed: OfflinePackageManifest = { ...downloading, status: 'failed' };
           await this.writeManifest([
             ...latest.filter((item) => item.key !== input.key),
@@ -421,7 +412,7 @@ class OfflineCatalog {
     return this.enqueue(async () => {
       if (scope && !scope.isCurrent()) return;
       await this.resumeRemovalForKey(key);
-      const current = await this.readManifestStrict();
+      const current = await readManifestStrict();
       const item = current.find(row => row.key === key);
       if (!item || (beforeRemove && !scope)) return;
       // Preserve the #5346 expected manifest, owner/session, and active
@@ -459,7 +450,7 @@ class OfflineCatalog {
       for (const candidate of confirmed) {
         if (!isCurrent()) break;
         await this.resumeRemovalForKey(candidate.key);
-        const current = await this.readManifestStrict();
+        const current = await readManifestStrict();
         const item = current.find(row => row.key === candidate.key);
         if (!item || !canClearTemporaryOffline(item)
           || (item.authScope !== 'public' && (currentUserId == null || item.authScope !== `user:${String(currentUserId)}`))
@@ -472,7 +463,7 @@ class OfflineCatalog {
 
   async setPinned(key: string, pinned: boolean, scope?: OfflinePackageMutationScope): Promise<void> {
     return this.enqueue(async () => {
-      const current = await this.readManifestStrict();
+      const current = await readManifestStrict();
       if (scope && !this.canMutatePackage(key, current, scope)) return;
       await this.writeManifest(current.map((item) => (
         item.key === key ? { ...item, pinned } : item
@@ -482,7 +473,7 @@ class OfflineCatalog {
   }
 
   private async updateMetadata(key: string, patch: Partial<Pick<OfflinePackageManifest, 'bytes' | 'lastOpenedAt'>>) {
-    const current = await this.readManifestStrict();
+    const current = await readManifestStrict();
     const item = current.find(entry => entry.key === key);
     if (!item) return;
     Object.assign(item, patch);
@@ -504,7 +495,7 @@ class OfflineCatalog {
   }
 
   private async evictRecent(now: number): Promise<void> {
-    const current = await this.readManifestStrict();
+    const current = await readManifestStrict();
     const recent = current
       .filter((item) => !item.pinned)
       .sort((left, right) => right.lastOpenedAt - left.lastOpenedAt);
@@ -529,7 +520,7 @@ class OfflineCatalog {
     // path. Do not lose unrelated rows if an individual delete fails.
     for (const candidate of removed) {
       await this.resumeRemovalForKey(candidate.key);
-      const latest = await this.readManifestStrict();
+      const latest = await readManifestStrict();
       const item = latest.find(row => row.key === candidate.key);
       if (item && JSON.stringify(item) === JSON.stringify(candidate) && !item.pinned) await this.removeEntry(item);
     }

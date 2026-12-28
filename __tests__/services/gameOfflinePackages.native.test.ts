@@ -276,20 +276,20 @@ it('rejects HTML pretending to be a PDF and truncated WebP without replacing sav
   await saveTravelOffline(travel, { pinned: true })
   const original = await readTravelOffline('castle')
   jest.mocked(fs.downloadAsync).mockResolvedValueOnce({
-    status: 200, headers: { 'Content-Type': 'text/html' },
-  } as fs.FileSystemDownloadResult)
+    uri: 'file:///docs/download', mimeType: null, status: 200, headers: { 'Content-Type': 'text/html' },
+  })
   await expect(saveTravelOffline(travel, { pinned: true })).rejects.toThrow('OFFLINE_ASSET_CONTENT_INVALID')
   expect(await readTravelOffline('castle')).toEqual(original)
   jest.mocked(fs.downloadAsync).mockResolvedValueOnce({
-    status: 200, headers: { 'content-type': 'image/webp', 'content-length': '128' },
-  } as fs.FileSystemDownloadResult)
+    uri: 'file:///docs/download', mimeType: null, status: 200, headers: { 'content-type': 'image/webp', 'content-length': '128' },
+  })
   await expect(offlineAssets.download('travel:201', [{ id: 'photo', url: 'https://metravel.by/photo.webp' }]))
     .rejects.toThrow('OFFLINE_ASSET_CONTENT_INVALID')
   expect(await readTravelOffline('castle')).toEqual(original)
 })
 
 it('rejects an incorrect magic signature even with a matching MIME (#4523)', async () => {
-  jest.mocked(fs.downloadAsync).mockResolvedValueOnce({ status: 200, headers: { 'Content-Type': 'application/pdf' } } as fs.FileSystemDownloadResult)
+  jest.mocked(fs.downloadAsync).mockResolvedValueOnce({ uri: 'file:///docs/download', mimeType: null, status: 200, headers: { 'Content-Type': 'application/pdf' } })
   jest.mocked(fs.readAsStringAsync).mockResolvedValueOnce(Buffer.from('<html>bad proxy</html>').toString('base64'))
   await expect(offlineAssets.download('travel:201', [{ id: 'pdf', url: 'https://metravel.by/book.pdf' }]))
     .rejects.toThrow('OFFLINE_ASSET_CONTENT_INVALID')
@@ -298,14 +298,20 @@ it('rejects an incorrect magic signature even with a matching MIME (#4523)', asy
 
 it('does not accept an HTTP partial response as a complete file (#4523)', async () => {
   jest.mocked(fs.downloadAsync).mockResolvedValueOnce({
-    status: 206, headers: { 'content-type': 'image/webp', 'content-length': '64', 'content-range': 'bytes 0-63/128' },
-  } as fs.FileSystemDownloadResult)
+    uri: 'file:///docs/download', mimeType: null, status: 206, headers: { 'content-type': 'image/webp', 'content-length': '64', 'content-range': 'bytes 0-63/128' },
+  })
   await expect(offlineAssets.download('travel:201', [{ id: 'photo', url: 'https://metravel.by/photo.webp' }]))
     .rejects.toThrow('OFFLINE_ASSET_CONTENT_INVALID')
 })
 
 const smallPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4AWOYNm3afwAGSgLC3tfsoQAAAABJRU5ErkJggg==', 'base64');
 const smallGif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+
+// 1x1 AVIF and uncompressed TIFF encoded by sharp, plus a 24-bit BMP.
+const smallAvif = Buffer.from('AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAANZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAAA+gABAAAAAAAAACQAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABhdjAxAAAAAA5waXRtAAAAAAABAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAEAAAABAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAsbWRhdBIACgc4AAaQENBpMhcZQmMEwAA0AACQQMkcYUuNGtYQVLH7IA==', 'base64');
+const smallTiff = Buffer.from('SUkqAAwAAAD/AAAADwAAAQMAAQAAAAEAAAABAQMAAQAAAAEAAAACAQMAAwAAANYAAAADAQMAAQAAAAEAAAAGAQMAAQAAAAIAAAARAQQAAQAAAAgAAAASAQMAAQAAAAEAAAAVAQMAAQAAAAMAAAAWAQMAAQAAAAABAAAXAQQAAQAAAAMAAAAaAQUAAQAAAMYAAAAbAQUAAQAAAM4AAAAcAQMAAQAAAAEAAAAoAQMAAQAAAAIAAABTAQMAAwAAANwAAAAAAAAAMzPLAAAACAAzM8sAAAAIAAgACAAIAAEAAQABAA==', 'base64');
+const smallBmp = Buffer.from('424d3a0000000000000036000000280000000100000001000000010018000000000004000000000000000000000000000000000000000000ff00', 'hex');
+const smallSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>');
 
 function mockRaster(bytes: Buffer) {
   jest.mocked(fs.getInfoAsync).mockResolvedValueOnce({ exists: true, isDirectory: false, size: bytes.length } as fs.FileInfo);
@@ -317,6 +323,15 @@ function mockRaster(bytes: Buffer) {
 }
 
 it.each([
+  ['avif', Buffer.from('00000018667479706176696600000000617669666d696631', 'hex')],
+  ['avif', smallAvif.subarray(0, -1)],
+  ['bmp', Buffer.from('BM')],
+  ['bmp', smallBmp.subarray(0, -1)],
+  ['tiff', smallTiff.subarray(0, 4)],
+  ['tiff', smallTiff.subarray(0, 100)],
+  ['tiff', Buffer.from([77, 77, 0, 42])],
+  ['svg', Buffer.from('<svg>')],
+  ['svg', smallSvg.subarray(0, -1)],
   ['png', smallPng.subarray(0, 33)],
   ['png', smallPng.subarray(0, smallPng.length - 12)],
   ['png', Buffer.concat([smallPng.subarray(0, 33), smallPng.subarray(-12)])],
@@ -337,7 +352,7 @@ it.each([
   expect(jest.mocked(fs.readAsStringAsync).mock.calls.every(([, options]) => (options?.length ?? Infinity) <= 1024)).toBe(true);
 });
 
-it.each([['png', smallPng], ['gif', smallGif], ['webp', smallWebp], ['webp', smallLossyWebp], ['webp', smallAlphaWebp], ['webp', smallAnimatedWebp]] as const)('accepts a complete small %s fixture without requiring content-length', async (extension, bytes) => {
+it.each([['avif', smallAvif], ['bmp', smallBmp], ['tiff', smallTiff], ['svg', smallSvg], ['png', smallPng], ['gif', smallGif], ['webp', smallWebp], ['webp', smallLossyWebp], ['webp', smallAlphaWebp], ['webp', smallAnimatedWebp]] as const)('accepts a complete small %s fixture without requiring content-length', async (extension, bytes) => {
   mockRaster(bytes);
   await expect(offlineAssets.download('travel:201', [{ id: 'photo', url: 'https://metravel.by/photo.' + extension }]))
     .resolves.toEqual([expect.objectContaining({ id: 'photo', bytes: bytes.length })]);

@@ -7,10 +7,12 @@ export type OfflineResumeEntry = {
   route: string;
   title: string;
   startedAt: number;
+  operationId?: string;
   includePhotos: boolean;
 };
 
 export interface OfflineOperationJournal {
+  reconcile?(entry: OfflineResumeEntry): Promise<boolean>;
   read(): Promise<OfflineResumeEntry[]>;
   write(entries: OfflineResumeEntry[]): Promise<void>;
 }

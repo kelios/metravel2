@@ -28,11 +28,19 @@ function validated(value: unknown): OfflineResumeEntry | null {
         : entry.type === 'game' && entry.sourceId === 'road' && entry.route === '/games';
   if (!validRoute) return null;
   // Do not copy any unknown fields (tokens, request payloads, response bodies).
-  return { key: entry.key, type: entry.type!, sourceId: entry.sourceId, route: entry.route,
+  const operationId = typeof entry.operationId === 'string'
+    && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(entry.operationId)
+    ? entry.operationId : undefined;
+  return { ...(operationId && { operationId }), key: entry.key, type: entry.type!, sourceId: entry.sourceId, route: entry.route,
     title: entry.title, startedAt: entry.startedAt, includePhotos: entry.includePhotos };
 }
 
 const offlineOperationJournal: OfflineOperationJournal = {
+  async reconcile(entry) {
+    // Defer until hydration, after both catalog and operations are initialized.
+    const { offlineCatalog } = await import('./offlineCatalog');
+    return offlineCatalog.reconcileOperation(entry);
+  },
   async read() {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return [];
