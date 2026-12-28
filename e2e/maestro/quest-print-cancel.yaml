@@ -1,4 +1,7 @@
 appId: by.metravel.app
+env:
+  SHEET_MARKER: '^(Выберите принтер(…|[.]{3})?|Select (a )?printer(…|[.]{3})?|Параметры|Параметры печати|Print Options|Print|Сохранить как PDF)$'
+  PRINT_CANCEL: '^(Закрыть|Отмена|Отменить|Close|Cancel)$'
 ---
 - runFlow: launch.yaml
 - tapOn: "Профиль"
@@ -13,6 +16,12 @@ appId: by.metravel.app
     timeout: 30000
 - assertVisible:
     id: "quest-intro-start"
+# Land on the map section before centering its count below the title.
+- scrollUntilVisible:
+    element:
+      text: "Карта квеста"
+    direction: DOWN
+    timeout: 25000
 - scrollUntilVisible:
     element:
       text: "11 точек на карте"
@@ -25,7 +34,7 @@ appId: by.metravel.app
     id: "quest-menu-print"
 - extendedWaitUntil:
     visible:
-      text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+      text: "${SHEET_MARKER}"
     timeout: 30000
 - runFlow:
     when:
@@ -37,26 +46,27 @@ appId: by.metravel.app
       platform: iOS
     commands:
       - tapOn:
-          text: "^(Закрыть|Отменить|Close|Cancel)$"
+          text: "${PRINT_CANCEL}"
 - extendedWaitUntil:
-    visible: "11 точек на карте"
+    notVisible:
+      text: "${SHEET_MARKER}"
     timeout: 15000
-- assertNotVisible:
-    text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+- assertVisible: "11 точек на карте"
 - tapOn: "Ещё действия"
 - tapOn:
     id: "quest-menu-print"
 - extendedWaitUntil:
     visible:
-      text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+      text: "${SHEET_MARKER}"
     timeout: 30000
 - pressKey: home
 - launchApp:
     stopApp: false
+- waitForAnimationToEnd
 - runFlow:
     when:
       visible:
-        text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+        text: "${SHEET_MARKER}"
     commands:
       - runFlow:
           when:
@@ -68,18 +78,18 @@ appId: by.metravel.app
             platform: iOS
           commands:
             - tapOn:
-                text: "^(Закрыть|Отменить|Close|Cancel)$"
+                text: "${PRINT_CANCEL}"
 - extendedWaitUntil:
-    visible: "11 точек на карте"
+    notVisible:
+      text: "${SHEET_MARKER}"
     timeout: 15000
-- assertNotVisible:
-    text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+- assertVisible: "11 точек на карте"
 - tapOn: "Ещё действия"
 - tapOn:
     id: "quest-menu-print"
 - extendedWaitUntil:
     visible:
-      text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+      text: "${SHEET_MARKER}"
     timeout: 30000
 - runFlow:
     when:
@@ -91,9 +101,9 @@ appId: by.metravel.app
       platform: iOS
     commands:
       - tapOn:
-          text: "^(Закрыть|Отменить|Close|Cancel)$"
+          text: "${PRINT_CANCEL}"
 - extendedWaitUntil:
-    visible: "11 точек на карте"
+    notVisible:
+      text: "${SHEET_MARKER}"
     timeout: 15000
-- assertNotVisible:
-    text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+- assertVisible: "11 точек на карте"

@@ -11,12 +11,12 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
-  Share,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import * as Share from './badgeNativeShare';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
 
