@@ -10,8 +10,10 @@ const childProcess = require('node:child_process')
 const policy = require('./granularNumericReleasePolicy')
 const FILE = 'config/reviewed-numeric-unpublished-795d.json'
 const REVIEW_SHA256 = '974dfa3a42404abaa419aa3d5f094b97ccca16b65be45527d0d38e118fffe7e0'
-const ACCEPTED = '9b833a414fc2ffbf616f88ea22e721b2d41450e5'
-const SKIPPED = '795d4653c9a2841eed9f70302a643994f718c2fe'
+const ACCEPTED_SHA = '9b833a414fc2ffbf616f88ea22e721b2d41450e5'
+const ACCEPTED = ACCEPTED_SHA
+const SKIPPED_SHA = '795d4653c9a2841eed9f70302a643994f718c2fe'
+const SKIPPED = SKIPPED_SHA
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const assert = ok => { if (!ok) throw new Error('Unverified reviewed unpublished 795d assignment') }
 const hex = (value,n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
