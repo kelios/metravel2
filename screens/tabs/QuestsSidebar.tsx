@@ -226,7 +226,7 @@ type QuestsSidebarProps = {
     onToggleAllCountryGroups: () => void;
     onCloseDrawer?: () => void;
     facetsSlot?: React.ReactNode;
-    routeProofControls?: React.ComponentProps<typeof QuestRouteFilterControls>;
+    routeProofControls?: Omit<React.ComponentProps<typeof QuestRouteFilterControls>, 'styles'>;
 };
 
 function QuestsSidebar({
@@ -415,7 +415,7 @@ function QuestsSidebar({
                 testID="quests-sidebar-scroll"
             >
                 {facetsSlot}
-                {routeProofControls && <QuestRouteFilterControls {...routeProofControls} />}
+                {routeProofControls && <View style={styles.cityListSection}><QuestRouteFilterControls styles={styles} {...routeProofControls} /></View>}
                 {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow
                         styles={styles}

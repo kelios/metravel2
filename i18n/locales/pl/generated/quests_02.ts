@@ -427,8 +427,6 @@ export const questsGenerated2 = {
   "preparation.shoes": "Załóż wygodne buty",
   "preparation.ticket": "Sprawdź godziny otwarcia, bilety i zasady wejścia",
   "preparation.access": "Sprawdź godziny otwarcia i zasady dostępu",
-  "routeProof.filterTitle": "Zweryfikowane cechy trasy",
-  "routeProof.showFacts": "Pokaż zweryfikowane dane",
   "routeProof.maxDistance": "Do {{distance}}",
   "routeProof.noStairs": "Bez schodów",
   "routeProof.noSteep": "Bez stromych nachyleń",

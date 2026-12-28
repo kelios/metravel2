@@ -335,100 +335,102 @@ export default function OfflineLibraryScreen() {
         <Text style={styles.sectionTitle}>{title}</Text>
         {sectionItems.map((item) => (
           <View key={item.key} style={styles.card} testID={`offline-item-${item.key}`}>
-            <View style={styles.cardIcon}>
-              <Feather
-                name={item.type === 'game' ? 'play' : item.type === 'map-region' ? 'map' : item.type === 'quest' ? 'flag' : item.type === 'article' ? 'book-open' : 'navigation'}
-                size={20}
-                color={colors.primaryDark}
-              />
-            </View>
-            <View style={styles.cardBody}>
-              <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-              {item.status === 'ready' ? (
-                <Text style={styles.cardMeta}>
-                  {isWeb
-                    ? t('offline:openTabRequired')
-                    : item.pinned ? t('offline:availableOffline') : t('offline:recentAvailable')}
-                  {' · '}{measuredOfflineBytes(item) === null ? t('offline:unknownBytes') : formatFileSize(item.bytes)}
-                </Text>
-              ) : (
-                <Text style={[styles.cardMeta, item.status === 'failed' && { color: colors.danger }]}>
-                  {item.status === 'failed' ? t('offline:saveFailed') : t('offline:saving')}
-                </Text>
-              )}
-              {isWeb && item.status === 'ready' ? (
-                <Text style={styles.cardMeta}>
-                  {item.type === 'travel'
-                    ? t('offline:webTravelKeepTabOpen')
-                    : item.type === 'map-region'
-                      ? t('offline:webMapRegionDescription')
-                      : t('offline:webOfflineReopenLimit')}
-                </Text>
-              ) : null}
-              <Text style={styles.cardMeta}>
-                {t('offline:updated', {
-                  date: formatDate(item.updatedAt ?? item.savedAt, { day: 'numeric', month: 'short' }),
-                })}
-              </Text>
-              {renderPhotoSummary(item)}
-              {/*
-                Готовый пакет, 320 / 360 / 390. Ряд карточки ≈ 188 px
-                (320 − поля страницы 48 − поля карточки 28 − колонка иконки 56):
-                три подписи и «⋯» не встают в одну строку, две короткие — встают.
-                | действие | ранг | вариант | 320 | 360 | 390 |
-                | Обновить | вторичное | ghost | ряд | ряд | ряд |
-                | Открыть | основное | primary | ряд, справа | ряд | ряд |
-                | Закрепить | редкое | пункт листа | ⋯ | ⋯ | ⋯ |
-                | Удалить | опасное | пункт листа, destructive, confirmAction | ⋯ | ⋯ | ⋯ |
-                Неготовый пакет — «Повторить» и «Удалить» (уже два), без «⋯».
-              */}
-              <ButtonGroup style={styles.actions} testID={`offline-package-actions-${item.key}`}>
+            <View style={styles.cardMain}>
+              <View style={styles.cardIcon}>
+                <Feather
+                  name={item.type === 'game' ? 'play' : item.type === 'map-region' ? 'map' : item.type === 'quest' ? 'flag' : item.type === 'article' ? 'book-open' : 'navigation'}
+                  size={20}
+                  color={colors.primaryDark}
+                />
+              </View>
+              <View style={styles.cardBody}>
+                <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
                 {item.status === 'ready' ? (
-                  <Button
-                    {...itemAction(t('offline:update'), item.title)}
-                    variant="ghost"
-                    onPress={() => router.push(item.route as Href)}
-                  />
+                  <Text style={styles.cardMeta}>
+                    {isWeb
+                      ? t('offline:openTabRequired')
+                      : item.pinned ? t('offline:availableOffline') : t('offline:recentAvailable')}
+                    {' · '}{measuredOfflineBytes(item) === null ? t('offline:unknownBytes') : formatFileSize(item.bytes)}
+                  </Text>
                 ) : (
-                  <Button
-                    {...itemAction(t('offline:retry'), item.title)}
-                    variant="secondary"
-                    onPress={() => router.push(item.route as Href)}
-                    icon={<Feather name="refresh-cw" size={16} color={colors.primaryDark} />}
-                  />
+                  <Text style={[styles.cardMeta, item.status === 'failed' && { color: colors.danger }]}>
+                    {item.status === 'failed' ? t('offline:saveFailed') : t('offline:saving')}
+                  </Text>
                 )}
-                {item.status === 'ready' ? (
-                  <Button
-                    {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
-                    variant="primary"
-                    loading={item.type === 'travel' && travelReaderState === 'loading'}
-                    onPress={() => {
-                      if (item.type === 'travel' && travelReaderState !== 'ready') {
-                        if (travelReaderState === 'failed') void prepareTravelReader();
-                        return;
-                      }
-                      router.push(item.route as Href);
-                    }}
-                  />
-                ) : (
-                  <Button
-                    {...itemAction(t('offline:remove'), item.title)}
-                    variant="danger-outline"
-                    onPress={() => handleRemove(item)}
-                  />
-                )}
-                {item.status === 'ready' ? (
-                  <Button
-                    iconOnly
-                    variant="ghost"
-                    {...itemAction(t('common:screenHeader.more'), item.title)}
-                    testID={`offline-more-${item.key}`}
-                    icon={<Feather name="more-horizontal" size={18} color={colors.text} />}
-                    onPress={() => openPackageMenu(item)}
-                  />
+                {isWeb && item.status === 'ready' ? (
+                  <Text style={styles.cardMeta}>
+                    {item.type === 'travel'
+                      ? t('offline:webTravelKeepTabOpen')
+                      : item.type === 'map-region'
+                        ? t('offline:webMapRegionDescription')
+                        : t('offline:webOfflineReopenLimit')}
+                  </Text>
                 ) : null}
-              </ButtonGroup>
+                <Text style={styles.cardMeta}>
+                  {t('offline:updated', {
+                    date: formatDate(item.updatedAt ?? item.savedAt, { day: 'numeric', month: 'short' }),
+                  })}
+                </Text>
+                {renderPhotoSummary(item)}
+              </View>
             </View>
+            {/*
+              Готовый пакет, 320 / 360 / 390. Ряд идёт под строкой «иконка + текст» во всю ширину
+              карточки: ≈ 242 px на 320 (320 − поля страницы 48 − поля и рамка карточки 30).
+              Рядом с иконкой было 186 px, и «⋯» уходил на вторую строку.
+              | действие | ранг | вариант | 320 | 360 | 390 |
+              | Обновить | вторичное | ghost | ряд | ряд | ряд |
+              | Открыть | основное | primary | ряд, справа | ряд | ряд |
+              | Закрепить | редкое | пункт листа | ⋯ | ⋯ | ⋯ |
+              | Удалить | опасное | пункт листа, destructive, confirmAction | ⋯ | ⋯ | ⋯ |
+              Неготовый пакет — «Повторить» и «Удалить» (уже два), без «⋯».
+            */}
+            <ButtonGroup style={styles.actions} testID={`offline-package-actions-${item.key}`}>
+              {item.status === 'ready' ? (
+                <Button
+                  {...itemAction(t('offline:update'), item.title)}
+                  variant="ghost"
+                  onPress={() => router.push(item.route as Href)}
+                />
+              ) : (
+                <Button
+                  {...itemAction(t('offline:retry'), item.title)}
+                  variant="secondary"
+                  onPress={() => router.push(item.route as Href)}
+                  icon={<Feather name="refresh-cw" size={16} color={colors.primaryDark} />}
+                />
+              )}
+              {item.status === 'ready' ? (
+                <Button
+                  {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
+                  variant="primary"
+                  loading={item.type === 'travel' && travelReaderState === 'loading'}
+                  onPress={() => {
+                    if (item.type === 'travel' && travelReaderState !== 'ready') {
+                      if (travelReaderState === 'failed') void prepareTravelReader();
+                      return;
+                    }
+                    router.push(item.route as Href);
+                  }}
+                />
+              ) : (
+                <Button
+                  {...itemAction(t('offline:remove'), item.title)}
+                  variant="danger-outline"
+                  onPress={() => handleRemove(item)}
+                />
+              )}
+              {item.status === 'ready' ? (
+                <Button
+                  iconOnly
+                  variant="ghost"
+                  {...itemAction(t('common:screenHeader.more'), item.title)}
+                  testID={`offline-more-${item.key}`}
+                  icon={<Feather name="more-horizontal" size={18} color={colors.text} />}
+                  onPress={() => openPackageMenu(item)}
+                />
+              ) : null}
+            </ButtonGroup>
           </View>
         ))}
       </View>
@@ -453,58 +455,60 @@ export default function OfflineLibraryScreen() {
         <Text style={styles.sectionTitle}>{t('offline:downloads')}</Text>
         {filteredOperations.map((operation) => (
           <View key={operation.key} style={styles.card} testID={`offline-operation-${operation.key}`}>
-            <View style={styles.cardIcon}>
-              <Feather
-                name={operation.status === 'failed' ? 'alert-circle' : 'download-cloud'}
-                size={20}
-                color={operation.status === 'failed' ? colors.danger : colors.primaryDark}
-              />
+            <View style={styles.cardMain}>
+              <View style={styles.cardIcon}>
+                <Feather
+                  name={operation.status === 'failed' ? 'alert-circle' : 'download-cloud'}
+                  size={20}
+                  color={operation.status === 'failed' ? colors.danger : colors.primaryDark}
+                />
+              </View>
+              <View style={styles.cardBody}>
+                <Text style={styles.cardTitle} numberOfLines={2}>{operation.title}</Text>
+                <Text style={[styles.cardMeta, operation.status === 'failed' && { color: colors.danger }]}>
+                  {operation.status === 'failed'
+                    ? operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED'
+                      ? t('offline:downloadInterrupted')
+                      : operation.errorCode === 'OFFLINE_JOURNAL_CLEANUP_FAILED'
+                        ? t('offline:journalCleanupFailed')
+                        : operation.errorCode === 'OFFLINE_STORAGE_FULL'
+                        ? t('offline:storageFull')
+                        : t('offline:saveFailed')
+                    : t('offline:progress', {
+                      done: formatInteger(operation.done),
+                      total: formatInteger(operation.total),
+                    })}
+                </Text>
+              </View>
             </View>
-            <View style={styles.cardBody}>
-              <Text style={styles.cardTitle} numberOfLines={2}>{operation.title}</Text>
-              <Text style={[styles.cardMeta, operation.status === 'failed' && { color: colors.danger }]}>
-                {operation.status === 'failed'
-                  ? operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED'
-                    ? t('offline:downloadInterrupted')
-                    : operation.errorCode === 'OFFLINE_JOURNAL_CLEANUP_FAILED'
-                      ? t('offline:journalCleanupFailed')
-                      : operation.errorCode === 'OFFLINE_STORAGE_FULL'
-                      ? t('offline:storageFull')
-                      : t('offline:saveFailed')
-                  : t('offline:progress', {
-                    done: formatInteger(operation.done),
-                    total: formatInteger(operation.total),
-                  })}
-              </Text>
-              <ButtonGroup style={styles.actions}>
-                {operation.status === 'failed' ? (
-                  <Button
-                    {...itemAction(t(operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:continueDownload' : 'offline:retry'), operation.title)}
-                    variant="secondary"
-                    onPress={() => {
-                      if (operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED') {
-                        router.push(operation.route as Href);
-                      } else {
-                        void retryOperation(operation.key).catch(() => undefined);
-                      }
-                    }}
-                  />
-                ) : (
-                  <Button
-                    {...itemAction(t('offline:cancel'), operation.title)}
-                    variant="ghost"
-                    onPress={() => cancelOperation(operation.key)}
-                  />
-                )}
-                {operation.status === 'failed' && operation.errorCode !== 'OFFLINE_JOURNAL_CLEANUP_FAILED' ? (
-                  <Button
-                    {...itemAction(t(operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:cancel' : 'offline:remove'), operation.title)}
-                    variant="danger-outline"
-                    onPress={() => clearOperation(operation.key)}
-                  />
-                ) : null}
-              </ButtonGroup>
-            </View>
+            <ButtonGroup style={styles.actions}>
+              {operation.status === 'failed' ? (
+                <Button
+                  {...itemAction(t(operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:continueDownload' : 'offline:retry'), operation.title)}
+                  variant="secondary"
+                  onPress={() => {
+                    if (operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED') {
+                      router.push(operation.route as Href);
+                    } else {
+                      void retryOperation(operation.key).catch(() => undefined);
+                    }
+                  }}
+                />
+              ) : (
+                <Button
+                  {...itemAction(t('offline:cancel'), operation.title)}
+                  variant="ghost"
+                  onPress={() => cancelOperation(operation.key)}
+                />
+              )}
+              {operation.status === 'failed' && operation.errorCode !== 'OFFLINE_JOURNAL_CLEANUP_FAILED' ? (
+                <Button
+                  {...itemAction(t(operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:cancel' : 'offline:remove'), operation.title)}
+                  variant="danger-outline"
+                  onPress={() => clearOperation(operation.key)}
+                />
+              ) : null}
+            </ButtonGroup>
           </View>
         ))}
       </View>
@@ -699,9 +703,10 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
   section: { gap: DESIGN_TOKENS.spacing.sm },
   sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   card: {
-    flexDirection: 'row', gap: 12, padding: 14, borderRadius: DESIGN_TOKENS.radii.lg,
+    padding: 14, borderRadius: DESIGN_TOKENS.radii.lg,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
+  cardMain: { flexDirection: 'row', gap: 12 },
   cardIcon: {
     width: 44, height: 44, borderRadius: DESIGN_TOKENS.radii.pill,
     backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center',

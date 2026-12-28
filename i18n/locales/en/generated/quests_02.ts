@@ -427,8 +427,6 @@ export const questsGenerated2 = {
   "preparation.shoes": "Wear comfortable shoes",
   "preparation.ticket": "Check opening hours, tickets and entry rules",
   "preparation.access": "Check opening hours and access rules",
-  "routeProof.filterTitle": "Verified route details",
-  "routeProof.showFacts": "Show verified route facts",
   "routeProof.maxDistance": "Up to {{distance}}",
   "routeProof.noStairs": "No stairs",
   "routeProof.noSteep": "No steep slopes",

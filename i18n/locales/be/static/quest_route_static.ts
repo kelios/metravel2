@@ -14,5 +14,6 @@ export const questRouteStaticResources = {
   steepNo: 'Без крутога ўхілу',
   stepFreeYes: 'Без прыступак',
   stepFreeNo: 'Ёсць прыступкі',
+  noneVerified: 'Правераных маршрутаў пакуль няма.',
   distanceWithMode: '{{distance}} · {{mode}}',
 } as const

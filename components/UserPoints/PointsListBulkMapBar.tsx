@@ -93,7 +93,7 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
     },
     {
       key: 'delete',
-      label: i18nT('common:action.delete'),
+      label: i18nT('map:components.UserPoints.PointsListBulkMapBar.udalit_vybrannye_c4749ebe'),
       icon: 'trash-2',
       destructive: true,
       accessibilityLabel: i18nT('map:components.UserPoints.PointsListBulkMapBar.udalit_vybrannye_c4749ebe'),

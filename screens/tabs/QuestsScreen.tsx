@@ -194,8 +194,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const retryVerifiedRoutes = verifiedRoutes.retry;
     const retryRouteProof = useCallback(() => {
         retryVerifiedRoutes();
-        if (questsError) void refetchQuests?.();
-    }, [retryVerifiedRoutes, questsError, refetchQuests]);
+        if (questsError || routeProofIdentityMismatch) void refetchQuests?.();
+    }, [retryVerifiedRoutes, questsError, routeProofIdentityMismatch, refetchQuests]);
     const dataLoaded = hydrationReady && !questsLoading;
     const catalogQuests = ALL_QUESTS;
     const reviewedQuests = useMemo(() => filterReviewedQuests(catalogQuests), [catalogQuests]);
@@ -468,10 +468,11 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const questsAll = useMemo(() => {
         if (!dataLoaded || (routeFiltersActive && !visibleCatalogSettled)) return EMPTY_QUESTS;
         const chosen = filterFacets(facetBase);
-        return routeProofReady ? chosen.map((quest) => ({ ...quest,
+        // Without a single confirmed route the panel says so once; cards do not repeat it.
+        return routeProofReady && verifiedRoutes.hasVerified ? chosen.map((quest) => ({ ...quest,
             verifiedRoute: routeProofForQuest(verifiedRoutes.rows, quest),
         })) : chosen;
-    }, [dataLoaded, routeFiltersActive, visibleCatalogSettled, routeProofReady, filterFacets, facetBase, verifiedRoutes.rows]);
+    }, [dataLoaded, routeFiltersActive, visibleCatalogSettled, routeProofReady, filterFacets, facetBase, verifiedRoutes.rows, verifiedRoutes.hasVerified]);
 
     useQuestCatalogSearchAnalytics({
         query: searchQuery,
@@ -660,6 +661,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         routeProofControls: !route ? {
             filters: routeFilters, onChange: setRouteFilters, state: routeProofState, retry: retryRouteProof,
             showFacts: showRouteFacts, onToggleFacts: () => setShowRouteFacts((visible) => !visible),
+            hasVerified: routeProofIdentityMismatch ? undefined : verifiedRoutes.hasVerified,
         } : undefined,
         colors,
         screenWidth: width,

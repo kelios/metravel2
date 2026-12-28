@@ -14,5 +14,6 @@ export const questRouteStaticResources = {
   steepNo: 'Bez stromego nachylenia',
   stepFreeYes: 'Bez stopni',
   stepFreeNo: 'Są stopnie',
+  noneVerified: 'Nie ma jeszcze sprawdzonych tras.',
   distanceWithMode: '{{distance}} · {{mode}}',
 } as const

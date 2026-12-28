@@ -1,26 +1,52 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { Chip, PlainFilterChip as QuestFilterChip } from '@/components/ui/Chip';
+import { Pressable, Text, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import Button from '@/components/ui/Button';
+import { PlainFilterChip as QuestFilterChip } from '@/components/ui/Chip';
+import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { useThemedColors } from '@/hooks/useTheme';
 import { formatDistance } from '@/utils/distanceCalculator';
 import { ROUTE_DISTANCE_LIMITS, hasQuestRouteFilters, type QuestRouteFilters } from '@/utils/verifiedQuestRoute';
+import type { getQuestsSidebarStyles } from './QuestsSidebar.styles';
 
-export default function QuestRouteFilterControls({ filters, onChange, state, retry, showFacts, onToggleFacts }: {
+const { spacing } = DESIGN_TOKENS;
+const chipRow = { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs } as const;
+
+/**
+ * Раскрывающаяся строка панели, как «Жанры и формат» (#4561). Свёрнута по умолчанию:
+ * варианты не вытесняют список стран. Выбранный вариант держит её раскрытой, иначе его
+ * не снять. Чипы появляются, только когда полный ответ каталога подтвердил хотя бы один
+ * маршрут: до ответа и без проверенных маршрутов выбирать не из чего.
+ */
+export default function QuestRouteFilterControls({ styles, filters, onChange, state, retry, showFacts, onToggleFacts, hasVerified }: {
+    styles: Pick<ReturnType<typeof getQuestsSidebarStyles>, 'countryHeader' | 'countryLabelPress' | 'countryLabel' | 'countryHeaderActions'>;
     filters: QuestRouteFilters;
     onChange: React.Dispatch<React.SetStateAction<QuestRouteFilters>>;
     state: 'disabled' | 'pending' | 'ready' | 'failed' | 'offline';
     retry: () => void;
     showFacts: boolean;
     onToggleFacts: () => void;
+    /** Last complete catalogue answer; `undefined` until one arrives. */
+    hasVerified: boolean | undefined;
 }) {
     const colors = useThemedColors();
     const { t } = useTranslation();
     const active = hasQuestRouteFilters(filters);
-    return <View style={{ gap: 6, marginVertical: 6 }} testID="quest-route-filters">
-        <Text accessibilityRole="header" style={{ color: colors.text }}>{t('quests:routeProof.filterTitle')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {!active && <QuestFilterChip label={t('quests:routeProof.showFacts')} selected={showFacts} onPress={onToggleFacts} testID="quest-route-show-facts" />}
+    const expanded = active || showFacts;
+    const title = t('questRouteStatic:section');
+    return <View testID="quest-route-filters">
+        <Pressable onPress={onToggleFacts} disabled={active} style={styles.countryHeader} accessibilityRole="button"
+            accessibilityLabel={title} accessibilityState={{ expanded, disabled: active }} aria-expanded={expanded}
+            testID="quest-route-show-facts">
+            <View style={styles.countryLabelPress}><Text style={styles.countryLabel} numberOfLines={1}>{title}</Text></View>
+            <View style={styles.countryHeaderActions}>
+                <Feather name={expanded ? 'chevron-down' : 'chevron-right'} size={16} color={colors.textMuted} />
+            </View>
+        </Pressable>
+        {expanded && <View style={{ gap: spacing.xs, paddingBottom: spacing.sm }}>
+        {(active || hasVerified) && <>
+        <View style={chipRow}>
             {ROUTE_DISTANCE_LIMITS.map((meters) =>
                 <QuestFilterChip key={meters} label={t('quests:routeProof.maxDistance', { distance: formatDistance(meters / 1000) })}
                     selected={filters.length === meters} testID={`quest-route-length-${meters}`}
@@ -31,7 +57,7 @@ export default function QuestRouteFilterControls({ filters, onChange, state, ret
                 onPress={() => onChange(prev => ({ ...prev, length: prev.length === 'long' ? null : 'long' }))} />
         </View>
         <Text style={{ color: colors.textMuted }}>{t('questRouteStatic:modeLabel')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <View style={chipRow}>
             {([['walk', 'questRouteStatic:modeWalk'], ['bike', 'questRouteStatic:modeBike'], ['mixed', 'questRouteStatic:modeMixed']] as const).map(([mode, label]) =>
                 <QuestFilterChip key={mode} label={t(label)} selected={filters.mode === mode}
                     testID={`quests-route-mode-${mode}`}
@@ -39,7 +65,7 @@ export default function QuestRouteFilterControls({ filters, onChange, state, ret
             )}
         </View>
         <Text style={{ color: colors.textMuted }}>{t('questRouteStatic:obstaclesLabel')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <View style={chipRow}>
             {([
                 ['stairs', 'yes', 'questRouteStatic:stairsYes', 'quests-route-stairs-yes'],
                 ['stairs', 'no', 'questRouteStatic:stairsNo', 'quest-route-noStairs'],
@@ -53,8 +79,12 @@ export default function QuestRouteFilterControls({ filters, onChange, state, ret
             )}
         </View>
         <Text style={{ color: colors.textMuted }}>{t('quests:routeProof.note')}</Text>
+        </>}
+        {state === 'ready' && hasVerified === false && <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}
+            testID="quest-route-none-verified">{t('questRouteStatic:noneVerified')}</Text>}
         {state !== 'ready' && state !== 'disabled' && <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}
             testID="quest-route-proof-state">{state === 'pending' ? t('quests:routeProof.pending') : state === 'failed' ? t('quests:routeProof.failed') : t('quests:routeProof.offline')} {active ? t('quests:routeProof.countsPending') : ''}</Text>}
-        {state === 'failed' && <Chip label={t('quests:routeProof.retry')} testID="quest-route-retry" onPress={retry} />}
+        {state === 'failed' && <Button label={t('quests:routeProof.retry')} variant="secondary" size="sm" testID="quest-route-retry" onPress={retry} style={{ alignSelf: 'flex-start' }} />}
+        </View>}
     </View>;
 }
