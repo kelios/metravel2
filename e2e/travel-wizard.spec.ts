@@ -197,26 +197,16 @@ const ensureCanCreateTravel = async (page: Page): Promise<void> => {
   await expect(nameInput).toBeVisible({ timeout: 15_000 });
 };
 
-const dismissDraftRecoveryDialog = async (page: Page) => {
-  // Autosave can write a draft mid-test; if the wizard remounts under load the
-  // recovery dialog reappears and its overlay intercepts header clicks.
-  const dialogButton = page.getByLabel('Открыть сохранённую версию').first();
-  if (await dialogButton.isVisible().catch(() => false)) {
-    await dialogButton.click().catch(() => null);
-    await dialogButton.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => null);
-  }
-};
-
 // Under heavy parallel load the wizard can remount and resurface the draft-recovery
 // dialog whose full-screen overlay intercepts clicks. Auto-dismiss it whenever it
 // appears so it never blocks an interaction (any click, milestone, menu, etc.).
 const installDraftRecoveryAutoDismiss = async (page: Page) => {
   await page.addLocatorHandler(
-    page.getByLabel('Открыть сохранённую версию'),
-    async (locator) => {
-      await locator.click({ timeout: 5_000 }).catch(() => null);
-    },
-    { noWaitAfter: true }
+    page.getByRole('alert', { name: 'Найден локальный черновик', exact: true }),
+    async (dialog) => {
+      await dialog.getByRole('button', { name: 'Удалить локальный черновик', exact: true }).click({ timeout: 5_000 });
+      await dialog.getByRole('button', { name: 'Удалить', exact: true }).click({ timeout: 5_000 });
+    }
   );
 };
 
@@ -227,7 +217,6 @@ const openWizardActionMenu = async (page: Page) => {
     .or(page.getByRole('button', { name: /меню действий/i }))
     .first();
   await expect(trigger).toBeVisible({ timeout: 15_000 });
-  await dismissDraftRecoveryDialog(page);
   await trigger.click({ timeout: 5_000 }).catch(() => null);
 };
 
@@ -424,13 +413,6 @@ const clickNext = async (page: Page) => {
 };
 
 const ensureOnStep2 = async (page: Page) => {
-  const draftDialogTitle = page.getByText('Найден черновик', { exact: true });
-  if (await draftDialogTitle.isVisible().catch(() => false)) {
-    const startOver = page.getByLabel('Начать заново').first();
-    await startOver.click({ force: true }).catch(() => null);
-    await draftDialogTitle.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => null);
-  }
-
   const step2ErrorTitle = page.locator('text=/Ошибка на шаге 2/i').first();
   if (await step2ErrorTitle.isVisible().catch(() => false)) {
     const goBack = page.getByLabel('Вернуться к предыдущему шагу').first();

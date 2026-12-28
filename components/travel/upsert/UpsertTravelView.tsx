@@ -5,13 +5,13 @@ import Feather from '@expo/vector-icons/Feather';
 import { useRouter, type Href } from 'expo-router';
 
 import { getErrorStatus } from '@/api/parsers/apiResponseParser';
-import DraftRecoveryDialog from '@/components/travel/DraftRecoveryDialog';
+import DraftControls from '@/components/travel/upsert/DraftControls';
+import SafetyBanner from '@/components/travel/upsert/SafetyBanner';
 import TravelNoteFlow from '@/components/travel/note/TravelNoteFlow';
 import TravelPreviewModal from '@/components/travel/TravelPreviewModal';
 import type { UpsertTravelController } from '@/components/travel/upsert/useUpsertTravelController';
 import WizardExitDialog from '@/components/travel/upsert/WizardExitDialog';
 import WizardSkeleton from '@/components/travel/upsert/WizardSkeleton';
-import Button from '@/components/ui/Button';
 import EmptyState, { type EmptyStateProps as SharedEmptyStateProps } from '@/components/ui/EmptyState';
 import WizardStepRouter, {
   type CommonStepProps,
@@ -102,48 +102,6 @@ const OfflineBanner = ({ colors, isVisible }: { colors: Colors; isVisible: boole
       <Text style={[stylesStatic.offlineText, { color: colors.textOnPrimary }]}>
         {i18nT('travel:components.travel.upsert.UpsertTravelView.net_soedineniya_izmeneniya_budut_sohraneny_p_8ccb9a42')}</Text>
     </Animated.View>
-  );
-};
-
-const SafetyBanner = ({
-  colors,
-  icon,
-  message,
-  tone,
-  action,
-}: {
-  colors: Colors;
-  icon: React.ComponentProps<typeof Feather>['name'];
-  message: string;
-  tone: 'warning' | 'danger';
-  action?: { label: string; onPress: () => void };
-}) => {
-  const isDanger = tone === 'danger';
-  const foreground = isDanger ? colors.dangerDark : colors.warningDark;
-  return (
-    <View
-      style={[
-        stylesStatic.safetyBanner,
-        {
-          backgroundColor: isDanger ? colors.dangerSoft : colors.warningSoft,
-          borderColor: isDanger ? colors.dangerLight : colors.warningLight,
-        },
-      ]}
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-    >
-      <Feather name={icon} size={18} color={foreground} />
-      <Text style={[stylesStatic.safetyText, { color: foreground }]}>{message}</Text>
-      {action ? (
-        <Button
-          label={action.label}
-          accessibilityLabel={action.label}
-          variant={isDanger ? 'danger-outline' : 'outline'}
-          size="sm"
-          onPress={action.onPress}
-        />
-      ) : null}
-    </View>
   );
 };
 
@@ -639,14 +597,6 @@ export default function UpsertTravelView({ controller, privateViewPending = fals
         formData={controller.formData}
       />
 
-      <DraftRecoveryDialog
-        visible={controller.draftRecovery.hasPendingDraft}
-        draftTimestamp={controller.draftRecovery.draftTimestamp}
-        onRecover={controller.draftRecovery.recoverDraft}
-        onDiscard={controller.draftRecovery.dismissDraft}
-        isRecovering={controller.draftRecovery.isRecovering}
-      />
-
       <WizardExitDialog
         visible={!!wizard.exitPrompt}
         canSave={wizard.exitPrompt?.canSave ?? false}
@@ -666,14 +616,9 @@ export default function UpsertTravelView({ controller, privateViewPending = fals
           action={{ label: i18nT('sharedStatic:errors.retry'), onPress: () => { void controller.retryFilters(); } }}
         />
       ) : null}
-      {controller.draftRecovery.localSaveError ? (
-        <SafetyBanner
-          colors={colors}
-          icon="hard-drive"
-          tone="warning"
-          message={i18nT('travel:components.travel.upsert.UpsertTravelView.localDraftSaveFailed')}
-        />
-      ) : null}
+      {controller.draftRecovery.activation && (
+        <DraftControls key={controller.draftRecovery.activation.key} draft={controller.draftRecovery} colors={colors} />
+      )}
       {isSessionExpired ? (
         <SafetyBanner
           colors={colors}
@@ -715,21 +660,7 @@ const stylesStatic = StyleSheet.create({
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
     fontWeight: '500',
   },
-  safetyBanner: {
-    minHeight: 48,
-    paddingVertical: DESIGN_TOKENS.spacing.sm,
-    paddingHorizontal: DESIGN_TOKENS.spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: DESIGN_TOKENS.spacing.sm,
-    borderBottomWidth: 1,
-  },
-  safetyText: {
-    flex: 1,
-    fontSize: DESIGN_TOKENS.typography.sizes.sm,
-    fontWeight: '600',
-  },
+
 });
 
 const createStyles = (colors: Colors) =>

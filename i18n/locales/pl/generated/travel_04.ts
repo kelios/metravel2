@@ -135,7 +135,7 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40": "Wpisz nazwę",
   "components.travel.TravelWizardStepDetails.dlya_kogo_eto_puteshestvie_c1ebae55": "Dla kogo jest ta wycieczka?",
   "components.travel.TravelWizardStepDetails.iz_c59b2d5a": "{{value1}} z {{value2}}",
-  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Lokalna wersja robocza nie została zapisana. Nie zamykaj edytora, dopóki zapisywanie nie zostanie przywrócone.",
+  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Nie zapisano wersji roboczej. Kopia tekstu bez zdjęć, filmów i linków.",
   "components.travel.TravelWizardStepDetails.minusy_df05ea35": "Wady",
   "components.travel.TravelWizardStepDetails.opishite_plyusy_i_minusy_marshruta_vashi_rek_6bb57742": "Opisz zalety i wady trasy, swoje rekomendacje i lifehacki. Wszystkie pola są opcjonalne, ale zwiększają wartość podróży dla czytelników.",
   "components.travel.TravelWizardStepDetails.plyusy_bed5f443": "Plusy",

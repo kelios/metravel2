@@ -135,7 +135,7 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40": "Fill in the name",
   "components.travel.TravelWizardStepDetails.dlya_kogo_eto_puteshestvie_c1ebae55": "Who is this trip for?",
   "components.travel.TravelWizardStepDetails.iz_c59b2d5a": "{{value1}} of {{value2}}",
-  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "The local draft was not saved. Keep the editor open until saving recovers.",
+  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Draft not saved. Text backup excludes photos, videos and links.",
   "components.travel.TravelWizardStepDetails.minusy_df05ea35": "Cons",
   "components.travel.TravelWizardStepDetails.opishite_plyusy_i_minusy_marshruta_vashi_rek_6bb57742": "Describe the pros and cons of the route, your recommendations and life hacks. All fields are optional but add value to the trip for readers.",
   "components.travel.TravelWizardStepDetails.plyusy_bed5f443": "Pros",

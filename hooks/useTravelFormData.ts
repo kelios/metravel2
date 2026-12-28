@@ -39,11 +39,13 @@ interface UseTravelFormDataOptions {
   prefillPending?: boolean;
   /** Формат новой записи (#2666: `/travel/new?mode=note`); у существующей его задаёт сервер. */
   initialPublicationFormat?: TravelPublicationFormat;
+  /** Canonical editor entry, stable when the created ID is reflected in the URL. */
+  creationContextKey?: string;
 }
 
 export function useTravelFormData(options: UseTravelFormDataOptions) {
   const { travelId, isNew, userId, isSuperAdmin, isAuthenticated, authReady, onAuthRequired,
-    initialPrefill, prefillPending = false, initialPublicationFormat = 'full' } = options;
+    initialPrefill, prefillPending = false, initialPublicationFormat = 'full', creationContextKey } = options;
   const router = useRouter();
   const networkStatus = useNetworkStatus();
   const isOnline = networkStatus.isConnected && networkStatus.isInternetReachable !== false;
@@ -85,10 +87,27 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
   // userId приходит после authReady и запускается повторная загрузка), более старый
   // fetchTravel не должен затирать state/hasAccess, выставленные более новой загрузкой.
   const loadRequestIdRef = useRef(0);
-  // Id, который сервер присвоил во время создания НОВОГО travel в этой же сессии.
-  // Когда контроллер прокинет его в URL (F-09), `isNew` станет false, а `travelId`
-  // получит это значение — повторная серверная загрузка не нужна, форма уже актуальна.
-  const createdIdRef = useRef<number | null>(null);
+  // The committed new editor owns the creation response. A manually assigned
+  // form ID cannot establish ownership, and an earlier A → B → A callback cannot
+  // confirm an ID for the new activation.
+  const context = useMemo(() => ({ userId, creationContextKey, initialPublicationFormat }),
+    [userId, creationContextKey, initialPublicationFormat]);
+  const verified = authReady && isAuthenticated;
+  const entry = useMemo(() => ({ context, isNew, stableTravelId, verified }),
+    [context, isNew, stableTravelId, verified]);
+  const activeEntry = useRef<typeof entry | null>(null);
+  const created = useRef<{ context: typeof context; id: number } | null>(null);
+  const onCreated = useCallback((id: number) => {
+    if (!entry.verified || !entry.isNew || !entry.context.userId || activeEntry.current !== entry) return;
+    created.current = { context: entry.context, id };
+  }, [entry]);
+  const isOwnCreation = useCallback((owner: string, id: number) => {
+    const active = activeEntry.current;
+    const proof = created.current;
+    return !!active && active.verified && !!proof && !active.isNew && active.context === proof.context &&
+      proof.context.userId === owner && proof.id === id && active.stableTravelId === id &&
+      normalizeTravelId(formDataRef.current.id) === id;
+  }, []);
   // ✅ FIX: Выносим updateBaseline в ref чтобы избежать stale closure
   const updateBaselineRef = useRef<((data: TravelFormData) => void) | null>(null);
 
@@ -121,16 +140,16 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
 
   useLayoutEffect(() => {
     formDataRef.current = formState.data;
-    // Запоминаем id, присвоенный сервером при создании нового travel, пока URL
-    // ещё в режиме "new" — по нему load-эффект пропустит лишнюю перезагрузку,
-    // когда контроллер прокинет id в URL.
-    if (isNew && createdIdRef.current == null) {
-      const assignedId = normalizeTravelId(formState.data.id);
-      if (assignedId != null) {
-        createdIdRef.current = assignedId;
-      }
+  }, [formState.data]);
+
+  useLayoutEffect(() => {
+    activeEntry.current = entry;
+    const proof = created.current;
+    if (entry.isNew || proof?.context !== entry.context || proof.id !== entry.stableTravelId) {
+      created.current = null;
     }
-  }, [formState.data, isNew]);
+    return () => { activeEntry.current = null; };
+  }, [entry]);
 
   useEffect(() => {
     const pending = pendingBaselineRef.current;
@@ -163,6 +182,7 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
     formState,
     initialFormData,
     stableTravelId,
+    onCreated,
     queryClient,
     userId,
     isAuthenticated,
@@ -188,6 +208,9 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
 
   const loadTravelData = useCallback(
     async (id: string) => {
+      // A reload supersedes the create response immediately, even before a
+      // pending picker or a denied GET resolves.
+      created.current = null;
       const requestId = ++loadRequestIdRef.current;
       try {
         setLoadError(null);
@@ -351,7 +374,7 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
     // switches from null to the just-created id. The form already holds the saved
     // data, so re-fetching would flash the skeleton and reset in-progress edits.
     // Mark the key as consumed without a destructive reload.
-    if (!isNew && travelId && createdIdRef.current === normalizeTravelId(travelId)) {
+    if (userId && stableTravelId != null && isOwnCreation(userId, stableTravelId)) {
       initialLoadKeyRef.current = loadKey;
       setHasAccess(true);
       setIsInitialLoading(false);
@@ -369,7 +392,7 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
       setHasAccess(true);
       setIsInitialLoading(false);
     }
-  }, [authReady, travelId, isNew, userId, isSuperAdmin, loadTravelData]);
+  }, [authReady, travelId, isNew, userId, isSuperAdmin, loadTravelData, stableTravelId, isOwnCreation]);
 
   const handleCountrySelect = useCallback(
     (countryId: string) => {
@@ -422,6 +445,7 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
   return useMemo(() => ({
     formData: formState.data,
     getFormData,
+    isOwnCreation,
     setFormData,
     markers,
     setMarkers: handleMarkersUpdate,
@@ -440,6 +464,7 @@ export function useTravelFormData(options: UseTravelFormDataOptions) {
   }), [
     formState,
     getFormData,
+    isOwnCreation,
     setFormData,
     markers,
     handleMarkersUpdate,

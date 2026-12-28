@@ -177,10 +177,13 @@ test.describe('Draft recovery popup', () => {
       await draftTitle.waitFor({ state: 'visible', timeout: 15_000 });
       await expect(draftTitle).toBeVisible();
 
-      // Dismiss and continue with clean slate.
-      // Button label from DraftRecoveryDialog.tsx: 'Открыть сохранённую' (onDiscard path)
-      await page.getByRole('button', { name: 'Открыть сохранённую' }).click({ timeout: 20_000 });
+      // Only a second, explicit confirmation can remove the offered local copy.
+      const dialog = page.getByRole('alert', { name: 'Найден локальный черновик', exact: true });
+      await dialog.getByRole('button', { name: 'Удалить локальный черновик', exact: true }).click();
+      expect(await page.evaluate(key => localStorage.getItem(key), draftKey)).not.toBeNull();
+      await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
       await expect(page.getByText('Есть несохранённые изменения', { exact: true })).toHaveCount(0);
+      expect(await page.evaluate(key => localStorage.getItem(key), draftKey)).toBeNull();
 
       // Edit a field to trigger autosave + draft save in the background.
       const nameCandidates = [
