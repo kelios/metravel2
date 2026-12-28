@@ -17,6 +17,7 @@ const STATIC_ROUTES = [
   '/set-password',
   '/subscribe/confirm',
   '/subscribe/unsubscribe',
+  '/travel/create',
   '/travel/new',
   '/travelsby',
 ]

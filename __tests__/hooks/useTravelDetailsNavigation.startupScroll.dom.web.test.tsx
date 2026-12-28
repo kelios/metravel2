@@ -555,6 +555,39 @@ describe('travel startup reset yields to the current reader', () => {
     expect(owner.scrollTop).toBe(15000)
   })
 
+  it('ends the eager comments retries with an instant park and hands off pending scroll ownership', async () => {
+    revealOwner(); mount(); tick(100)
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    const cancelPending = jest.fn()
+    mockScrollNavigation.mockReturnValue({ ...mockScrollNavigation.mock.results.at(-1)?.value, cancelPendingWebScroll: cancelPending })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule(); tick(800)
+    expect(sectionScrollTo.mock.calls.at(-1)).toEqual(['comments', undefined, 'instant'])
+    tick(500)
+    expect(cancelPending).toHaveBeenCalledTimes(1)
+    expect(section.getBoundingClientRect().top).toBe(72)
+  })
+
+  it('recognises a forced range shrink as layout instead of losing the parked comments target', async () => {
+    revealOwner(); mount(); tick(100)
+    let position = 1950
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = position - 72 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule(); tick(1300)
+    expect(owner.scrollTop).toBe(1878)
+    // Browser clamps the previous scrollTop to a newly shorter max. The
+    // desired heading position is still reachable and must be corrected.
+    position = 1750
+    Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 2200 })
+    owner.scrollTop = 1800
+    tick(900)
+    expect(owner.scrollTop).toBe(1678)
+  })
+
   it('clamps a comments goal at the current end and follows it when its range grows', async () => {
     revealOwner(); mount(); tick(100)
     let position = 2500

@@ -153,6 +153,28 @@ describe('#1829 владелец в ключах кэша', () => {
     expect(stale).toEqual([])
   })
 
+  it('изолирует предложение продолжить квест от точной инвалидации списка прохождений', async () => {
+    const list = queryKeys.questProgressAll('user:1')
+    const offer = queryKeys.unfinishedQuest('user:1', '1', 'ru')
+    expect(offer).toEqual([...list, 'unfinished', '1', 'ru'])
+    expect(offer).not.toEqual(queryKeys.unfinishedQuest('guest', '1', 'ru'))
+    expect(offer).not.toEqual(queryKeys.unfinishedQuest('user:2', '1', 'ru'))
+    expect(offer).not.toEqual(queryKeys.unfinishedQuest('user:1', '2', 'ru'))
+    expect(offer).not.toEqual(queryKeys.unfinishedQuest('user:1', '1', 'pl'))
+    const client = new QueryClient()
+    try {
+      client.setQueryData(list, [])
+      client.setQueryData(offer, { title: 'Quest' })
+      await client.invalidateQueries({ queryKey: list, exact: true })
+      expect(client.getQueryState(list)?.isInvalidated).toBe(true)
+      expect(client.getQueryState(offer)?.isInvalidated).toBe(false)
+      await dropQueryCacheForIdentityChange(client, () => true)
+      expect(client.getQueryData(offer)).toBeUndefined()
+    } finally {
+      client.clear()
+    }
+  })
+
   it('образцовые личные ключи различают пользователей', () => {
     expect(queryKeys.favorites('A')).not.toEqual(queryKeys.favorites('B'))
     expect(queryKeys.questUserReview('A', 1, 'a-session')).not.toEqual(queryKeys.questUserReview('B', 1, 'b-session'))
@@ -239,6 +261,7 @@ describe('#1829 офлайн-персист уносит на диск толь�
 
   it('личные домены вне офлайн-списка на диск не уходят', () => {
     const notPersisted = [
+      queryKeys.unfinishedQuest('user:1', '1', 'ru'),
       queryKeys.privacySettings('A'),
       queryKeys.userPointsAll('A'),
       queryKeys.mySubscriptions('A'),

@@ -218,6 +218,8 @@ export const queryKeys = {
     ['quests', 'compact-catalog', userId, locale] as const,
   // Прохождения текущего пользователя: дешёвый гейт перед каталогом (#1484).
   questProgressAll: (userId: string | null) => ['quest-progress', userId] as const,
+  unfinishedQuest: (userId: string, generation: string, locale: string) =>
+    ['quest-progress', userId, 'unfinished', generation, locale] as const,
   travelsNearLocation: (loc: string) => ['travels-near-location', loc] as const,
   articleRating: (articleId: number | undefined, isAuthenticated: boolean) =>
     ['articleRating', articleId, isAuthenticated] as const,

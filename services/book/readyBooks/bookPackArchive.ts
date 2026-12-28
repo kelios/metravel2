@@ -4,13 +4,16 @@ import { withBookGeneration } from './bookGenerationLease';
 
 // Book packs contain three already-compressed PDFs (64 MiB total). ZIP32 STORE
 // needs only the validated bytes, their CRCs and the offsets of the headers.
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
-  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
-  return value;
-});
+// Initialize only when an archive action actually starts using CRC; opening
+// the shared page extraction entry must not evaluate archive work.
+let crcTable: Uint32Array | undefined;
 
 function updateCrc(crc: number, bytes: Uint8Array) {
-  for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 255];
+  const table = crcTable ??= Uint32Array.from({ length: 256 }, (_, value) => {
+    for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    return value;
+  });
+  for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 255];
   return crc;
 }
 

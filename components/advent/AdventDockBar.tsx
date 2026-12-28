@@ -60,9 +60,8 @@ function AdventDockBar({ openedCount, nextDoor, now, hydrated, streak, renderCon
           testID="advent-dock-open"
         />
       </View>
-      <BottomSheet visible={open} onClose={close} onDismiss={onDismiss} title={i18nT('adventStatic:page.title')} panelStyle={styles.panel}>
-        {/* Панель листа ограничена по высоте и сама не прокручивается: без этого правила
-            и шеринг на невысоком телефоне уходили бы за край без доступа. */}
+      <BottomSheet ownScroll visible={open} onClose={close} onDismiss={onDismiss} title={i18nT('adventStatic:page.title')} panelStyle={styles.panel}>
+        {/* Своя прокрутка (`ownScroll`): правила и шеринг доступны на невысоком телефоне. */}
         <ScrollView contentContainerStyle={styles.sheetScroll} testID="advent-dock-sheet">
           {renderContent(runAfterClose)}
         </ScrollView>

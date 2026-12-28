@@ -11,12 +11,12 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
-  Share,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import * as Share from './badgeNativeShare';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
 
@@ -266,6 +266,7 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
 
   return (
     <BottomSheet
+      ownScroll
       visible={visible}
       onClose={onClose}
       title={i18nT('achievements:components.achievements.ShareBadgeSheet.podelitsya_dostizheniem_75a70bc0')}

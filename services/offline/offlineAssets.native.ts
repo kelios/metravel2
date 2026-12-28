@@ -1,4 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { hasAdditionalImageStructure } from './offlineImageStructure';
+import { ownedRemovalAssets } from './offlineRemovalJournal.native';
 import type { OfflineAssetStore } from './offlineAssets.types';
 import { protectNativeOfflineAssetGeneration } from './nativeOfflineAssetActivity';
 export { finishNativeOfflineStartupSweep } from './nativeOfflineAssetActivity';
@@ -11,20 +13,26 @@ const extensionForUrl = (url: string): string => {
   return match ? `.${match[1].toLowerCase()}` : '.img';
 };
 
+class ZeroFilledContent extends Error {}
+const isZeroFilled = (data: string) => {
+  for (let i = 0; i < data.length; i++) if (data.charCodeAt(i) !== 0) return false;
+  return data.length > 0;
+};
+
 const invalidContent = () => new Error('OFFLINE_ASSET_CONTENT_INVALID');
 
 const header = (headers: Record<string, string> | undefined, name: string) =>
   Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === name)?.[1]?.trim() ?? '';
 
-async function validateAssetContent(uri: string, size: number, response: FileSystem.FileSystemDownloadResult) {
+async function validateAssetContent(uri: string, size: number, response?: FileSystem.FileSystemDownloadResult) {
   const ext = uri.split('.').pop()?.toLowerCase();
   const kind = ext === 'pdf' ? 'pdf' : ext === 'json' ? 'json' : 'image';
-  const mime = header(response.headers, 'content-type').split(';')[0].trim().toLowerCase();
-  const encoding = header(response.headers, 'content-encoding').toLowerCase();
-  const length = header(response.headers, 'content-length');
+  const mime = header(response?.headers, 'content-type').split(';')[0].trim().toLowerCase();
+  const encoding = header(response?.headers, 'content-encoding').toLowerCase();
+  const length = header(response?.headers, 'content-length');
   // Offline sources request complete files, never a Range. A partial HTTP
   // response cannot represent a valid complete generation.
-  if (response.status === 206) throw invalidContent();
+  if (response?.status === 206) throw invalidContent();
   // A compressed transfer describes wire bytes, not the decoded file.
   if ((!encoding || encoding === 'identity') && /^\d+$/.test(length)
       && Number.isSafeInteger(Number(length)) && Number(length) !== size) throw invalidContent();
@@ -38,7 +46,9 @@ async function validateAssetContent(uri: string, size: number, response: FileSys
   if (kind === 'json') {
     // Game payloads are subsequently parsed and validated against their exact
     // activity schema. Check for malformed transfer content at this boundary.
-    try { JSON.parse(await FileSystem.readAsStringAsync(uri)); }
+    const raw = await FileSystem.readAsStringAsync(uri).catch(() => { throw invalidContent(); });
+    if (!response && raw.length === size && isZeroFilled(raw)) throw new ZeroFilledContent();
+    try { JSON.parse(raw); }
     catch { throw invalidContent(); }
     return;
   }
@@ -50,6 +60,9 @@ async function validateAssetContent(uri: string, size: number, response: FileSys
     } catch { throw invalidContent(); }
   };
   const prefix = await read(0, Math.min(1024, size));
+  // A full read of the expected header returned only zero bytes. Short or
+  // rejected reads above are inconclusive and cannot invalidate a ready copy.
+  if (!response && isZeroFilled(prefix)) throw new ZeroFilledContent();
   const tail = async (length: number) => size <= prefix.length
     ? prefix.slice(-length)
     : read(size - length, length);
@@ -177,10 +190,7 @@ async function validateAssetContent(uri: string, size: number, response: FileSys
     if (!['!', ','].includes(prefix.charAt(firstBlock))) throw invalidContent();
     return;
   }
-  const recognized = (prefix.slice(4, 8) === 'ftyp' && /(?:avif|avis|heic|heix|mif1|msf1)/.test(prefix.slice(8, 128)))
-    || /^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(prefix)
-    || prefix.startsWith('BM') || prefix.startsWith('II\x2a\x00') || prefix.startsWith('MM\x00\x2a');
-  if (!recognized) throw invalidContent();
+  if (!await hasAdditionalImageStructure(prefix, size, read)) throw invalidContent();
 }
 
 // Only generated game/travel files can reach the share and print APIs.
@@ -257,6 +267,24 @@ const downloadAsset = async (
 };
 
 const offlineAssets: OfflineAssetStore = {
+  async verifyStored(packageKey, assets) {
+    const owned = ownedRemovalAssets(packageKey, assets);
+    if (owned.length !== assets.length || new Set(owned.map(asset => asset.uri)).size !== assets.length
+      || owned.some(asset => asset.bytes <= 0)) return 'unknown';
+    try {
+      for (const { uri, bytes } of owned) {
+        const info = await FileSystem.getInfoAsync(uri);
+        if (info.exists === false) return 'corrupt';
+        if (info.exists !== true || info.isDirectory !== false || !Number.isSafeInteger(info.size)
+          || info.size < 0 || info.size > bytes) return 'unknown';
+        if (info.size < bytes) return 'corrupt';
+        await validateAssetContent(uri, bytes);
+      }
+      return 'verified';
+    } catch (error) {
+      return error instanceof ZeroFilledContent ? 'corrupt' : 'unknown';
+    }
+  },
   async download(packageKey, sources, options = {}) {
     if (!sources.length) return [];
     const directory = `${ROOT}${encodeURIComponent(packageKey)}/${Date.now()}-${Math.random().toString(36).slice(2)}/`;

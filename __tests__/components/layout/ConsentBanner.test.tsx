@@ -1,12 +1,10 @@
 /**
  * @jest-environment jsdom
  */
-import fs from 'node:fs'
-import path from 'node:path'
 
 import { act, fireEvent, render } from '@testing-library/react-native'
 import { createContext, type ComponentType } from 'react'
-import { Platform } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 import { resources } from '@/i18n/resources'
 import { readConsent, writeConsent } from '@/utils/consent'
@@ -17,31 +15,14 @@ import {
   setCriticalBottomChromeOwner,
 } from '@/utils/bottomChromeReserve'
 
-// #3894: сообщение короткое во всех пяти локалях, две строки остаются
-// запасом для увеличенного шрифта и узкого окна.
-const MAX_BANNER_TEXT_LENGTH = 42
+// At 320 px the analytics link shares a single row with both decisions.
+const MAX_BANNER_TEXT_LENGTH = 21
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'] as const
 
 type NavigationBundle = Record<string, string>
 
 const navigationOf = (locale: (typeof LOCALES)[number]): NavigationBundle =>
   resources[locale].navigation as NavigationBundle
-
-// Ключ читается из самого компонента: тест следует за сменой ключа и не даёт
-// подставить в компактный баннер длинную строку мимо порога.
-const readBannerTextKey = (): string => {
-  const source = fs.readFileSync(
-    path.join(process.cwd(), 'components/layout/ConsentBanner.tsx'),
-    'utf8',
-  )
-  const match = source.match(
-    /numberOfLines=\{isMobile \? 2 : undefined\}[\s\S]*?i18nT\('navigation:([^']+)'\)/,
-  )
-  if (!match) {
-    throw new Error('ConsentBanner: не найден текст с numberOfLines={isMobile ? 2 : undefined}')
-  }
-  return match[1]
-}
 
 const MockPathnameContext = createContext('/')
 
@@ -80,12 +61,13 @@ afterEach(() => {
 })
 
 describe('ConsentBanner text (#2135)', () => {
-  const bannerTextKey = readBannerTextKey()
+  const bannerTextKey = 'components.layout.ConsentBanner.analyticsCookies'
 
   it.each(LOCALES)('fits the compact two-line banner at 320 px (%s)', (locale) => {
     const value = navigationOf(locale)[bannerTextKey]
 
     expect(typeof value).toBe('string')
+    expect(navigationOf(locale)[bannerTextKey + 'Label']).toContain(value)
     expect(value.trim()).not.toBe('')
     expect({ locale, value, fits: value.length <= MAX_BANNER_TEXT_LENGTH }).toEqual({
       locale,
@@ -111,7 +93,7 @@ describe('ConsentBanner text (#2135)', () => {
       Platform.OS = originalPlatform
     })
 
-    it('renders the short text under the two-line clamp at 320 px', async () => {
+    it('puts the unclipped purpose link and equal choices in the same row at 320 px', async () => {
       // `isWeb` в компоненте вычисляется при загрузке модуля: модуль грузится
       // здесь, уже под web, а не статическим импортом наверху файла.
       Platform.OS = 'web'
@@ -121,9 +103,18 @@ describe('ConsentBanner text (#2135)', () => {
       const expected = navigationOf('ru')[bannerTextKey]
       const textNode = screen.getByText(expected)
 
-      expect(screen.getByTestId('consent-banner')).toBeTruthy()
-      expect(textNode).toBeDefined()
-      expect(textNode?.props.numberOfLines).toBe(2)
+      const banner = screen.getByTestId('consent-banner')
+      const row = banner.children[0]
+      expect(banner.children).toHaveLength(1)
+      if (typeof row === 'string') throw new Error('Missing consent actions')
+      expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row')
+      expect(textNode.props.numberOfLines).toBeUndefined()
+      const link = screen.getByRole('link', { name: navigationOf('ru')[bannerTextKey + 'Label'] })
+      expect(StyleSheet.flatten(link.children[0].props.style).minHeight).toBeGreaterThanOrEqual(44)
+      for (const id of ['consent-decline', 'consent-accept']) {
+        const button = screen.getByTestId(id)
+        expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(44)
+      }
     })
   })
 })
@@ -192,7 +183,7 @@ describe('ConsentBanner measured bottom reserve', () => {
   it('replaces the estimate with the rendered height so another panel can stack above consent', async () => {
     const ConsentBanner: ComponentType = require('@/components/layout/ConsentBanner').default
     const screen = await render(<ConsentBanner />)
-    expect(getBottomChromeReserve()).toBe(112)
+    expect(getBottomChromeReserve()).toBe(8 + 54 + 8)
 
     await fireEvent(screen.getByTestId('consent-banner'), 'layout', {
       nativeEvent: { layout: { height: 156, width: 288, x: 0, y: 0 } },
@@ -218,7 +209,7 @@ describe('ConsentBanner measured bottom reserve', () => {
     await fireEvent(screen.getByTestId('consent-banner'), 'layout', {
       nativeEvent: { layout: { height: 0, width: 0, x: 0, y: 0 } },
     })
-    expect(getBottomChromeReserve()).toBe(112)
+    expect(getBottomChromeReserve()).toBe(8 + 54 + 8)
 
     await screen.unmount()
     expect(getBottomChromeReserve()).toBe(0)

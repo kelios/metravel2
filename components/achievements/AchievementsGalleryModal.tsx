@@ -84,6 +84,7 @@ function AchievementsGalleryModal({ visible, onClose, data, ownerName }: Props) 
 
   return (
     <BottomSheet
+      ownScroll
       visible={visible}
       onClose={onClose}
       title={i18nT('achievements:components.achievements.AchievementsGalleryModal.dostizheniya_b8ede63f')}

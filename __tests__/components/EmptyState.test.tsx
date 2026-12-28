@@ -287,21 +287,26 @@ describe('EmptyState', () => {
     expect(flat(createEmptyStateStyles(colors, 'full', true))).not.toEqual(flat(createEmptyStateStyles(colors, 'full', false)));
   });
 
-  // #5406: заголовок общего EmptyState держит запас ширины. На 320 dp Android
-  // измеряет «У вас пока нет точек» в одну строку и рисует шире — слово «точек»
-  // пропадает. 96% — тот же запас, что у семьи NATIVE-TEXT-MEASURE-001.
-  it('reserves title width so a near-full line can wrap instead of clipping', async () => {
+  // #5406: на 320 dp у «У вас пока нет точек» пропадало последнее слово. Коробка заголовка
+  // шире собственного замера текста; процент от ширины блока запрещён — в центрирующем
+  // родителе (пустая панель сообщений) он переносил последнее слово на любой ширине.
+  it('gives the title the full block width and a fixed reserve instead of a percentage', async () => {
     const { getByText } = await render(
       <EmptyState density="compact" icon="map-pin" title="У вас пока нет точек" />,
     );
-    expect(StyleSheet.flatten(getByText('У вас пока нет точек').props.style).maxWidth).toBe('96%');
-
     const { createEmptyStateStyles } = require('@/components/ui/EmptyState');
     const { getThemedColors } = require('@/hooks/useTheme');
     const colors = getThemedColors(false);
-    expect(StyleSheet.flatten(createEmptyStateStyles(colors, 'compact', true).title).maxWidth).toBe('96%');
-    expect(StyleSheet.flatten(createEmptyStateStyles(colors, 'full', true).title).maxWidth).toBe('96%');
-    expect(StyleSheet.flatten(createEmptyStateStyles(colors, 'full', false).title).maxWidth).toBe('96%');
+    const titles = [
+      getByText('У вас пока нет точек').props.style,
+      createEmptyStateStyles(colors, 'compact', true).title,
+      createEmptyStateStyles(colors, 'full', true).title,
+      createEmptyStateStyles(colors, 'full', false).title,
+    ].map((style) => StyleSheet.flatten(style));
+    for (const title of titles) {
+      expect(title).toMatchObject({ alignSelf: 'stretch', paddingHorizontal: 4, textAlign: 'center' });
+      expect(title.maxWidth).toBeUndefined();
+    }
   });
 
   // Кнопки компактной заглушки стоят в ряд на любой ширине: узко — делят строку поровну

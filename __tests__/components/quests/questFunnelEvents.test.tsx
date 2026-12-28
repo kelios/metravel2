@@ -78,7 +78,10 @@ jest.mock('@/components/quests/questWizardSections', () => ({
   QuestDesktopMapPanel: () => null,
   QuestExcursionsInline: () => null,
   QuestExcursionsColumns: ({ children }: { children: React.ReactNode }) => children,
-  QuestFinalePanel: () => null,
+  QuestFinalePanel: ({ onContinue }: { onContinue: () => void }) => {
+    const { Pressable } = require('react-native')
+    return <Pressable testID="return-for-correction" onPress={onContinue} />
+  },
 }))
 jest.mock('@/components/quests/useQuestFinaleMedia', () => ({
   useQuestFinaleMedia: () => ({
@@ -231,6 +234,31 @@ describe('quest funnel events (#1498)', () => {
     ])
   })
 
+  it('accepts a correction once after a live rejection and counts the next run independently', async () => {
+    const save = jest.fn()
+    const props = { title: 'Quest', steps: [steps[0]], finale, questId: 'live-rejection',
+      storageKey: 'live_rejection__u81', onProgressChange: save }
+    const row = { currentIndex: 0, unlockedIndex: 0, answers: {}, attempts: {}, hints: {}, showMap: true, serverId: 71 }
+    const screen = await render(<QuestWizard {...props} initialProgress={row} />)
+    await act(() => mockCurrentStepSubmit!('initial', true))
+    expect(mockAuthenticatedServerAnswer).toHaveBeenCalledTimes(1)
+    const rejected = { ...row, completionRejected: true, answers: { s1: 'initial' } }
+    await screen.rerender(<QuestWizard {...props} initialProgress={rejected} />)
+    await fireEvent.press(screen.getByTestId('return-for-correction'))
+    const correct = mockCurrentStepSubmit!
+    await act(() => {
+      correct('second', true)
+      correct('duplicate', true)
+    })
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ answers: { s1: 'second' }, completed: true }))
+    expect(mockAuthenticatedServerAnswer).toHaveBeenCalledTimes(1)
+    expect(eventsNamed('quest_point_done')).toHaveLength(1)
+    await screen.rerender(<QuestWizard {...props} initialProgress={{ ...row, serverId: 72 }} />)
+    await act(() => mockCurrentStepSubmit!('next run', true))
+    expect(mockAuthenticatedServerAnswer).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ answers: { s1: 'next run' }, serverId: 72 }))
+  })
+
   it('claims a confirmed step synchronously and drops an old account callback (#4337)', async () => {
     const props = { title: 'Тест-квест', steps, finale, intro, questId: 'test-quest' }
     const key = `funnel_owner_${storageKeySeq}`
@@ -246,6 +274,7 @@ describe('quest funnel events (#1498)', () => {
       first('test-fixture', true)
     })
     expect(mockAuthenticatedServerAnswer.mock.calls).toEqual([['test-quest']])
+    expect(eventsNamed('quest_point_done')).toEqual([{ quest_id: 'test-quest', step_index: 0 }])
 
     const oldAccountNextStep = mockCurrentStepSubmit!
     await screen.rerender(<QuestWizard {...props} storageKey={b} />)

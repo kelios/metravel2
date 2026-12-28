@@ -175,18 +175,14 @@ export const PointsListHeader: React.FC<PointsListHeaderProps> = ({
           </View>
         ) : null}
 
-        {/*
-          Действия экрана — подписанные кнопки с иконкой в один ряд на любой
-          платформе (#1414: подпись обязательна). Кнопка не уже своей подписи:
-          не хватает ряда — она переносится на следующую строку целиком.
-        */}
         <View style={local.actionsBlock}>
           <ButtonGroup>
             <Button
               label={i18nT('map:components.UserPoints.PointsListHeader.upravlenie_tochkami_f2146a1d')}
               onPress={onOpenActions}
               variant="secondary"
-              icon={<Feather name="settings" size={16} color={colors.text} />}
+              labelStyle={canShowMapSettings ? undefined : local.pairLabel}
+              icon={canShowMapSettings ? <Feather name="settings" size={16} color={colors.text} /> : undefined}
               testID="userpoints-actions-open"
             />
             {canShowMapSettings ? (
@@ -204,7 +200,8 @@ export const PointsListHeader: React.FC<PointsListHeaderProps> = ({
               onPress={onOpenRecommendations}
               disabled={!canRecommend}
               variant={showingRecommendations ? 'primary' : 'secondary'}
-              icon={<Feather name="shuffle" size={16} color={showingRecommendations ? colors.textOnPrimary : colors.text} />}
+              labelStyle={canShowMapSettings ? undefined : local.pairLabel}
+              icon={canShowMapSettings ? <Feather name="shuffle" size={16} color={showingRecommendations ? colors.textOnPrimary : colors.text} /> : undefined}
               testID="userpoints-recommendations-open"
             />
           </ButtonGroup>
@@ -331,6 +328,7 @@ const createLocalStyles = (colors: ReturnType<typeof useThemedColors>) => StyleS
   statValue: {
     fontSize: DESIGN_TOKENS.typography.scale.body.fontSize,
   },
+  pairLabel: { fontSize: DESIGN_TOKENS.typography.sizes.xs },
   actionsBlock: {
     gap: DESIGN_TOKENS.spacing.xs,
   },

@@ -165,6 +165,31 @@ const PDF_COVER_VENDOR = path.resolve(__dirname, 'services/book/readyBooks/pdfCo
 const PDF_LIB_STANDALONE_ESM = path.resolve(path.dirname(require.resolve('@cantoo/pdf-lib')), '../dist/pdf-lib.esm.min.js')
 const PDF_LIB_CULORI_STUB = path.resolve(__dirname, 'metro-stubs/pdf-lib-culori.js')
 const CULORI_DIR = path.dirname(require.resolve('culori/package.json'))
+// The production client already has entities/decode through sanitize-html's
+// htmlparser2. Keep the legacy html-entities matching/encoding behavior for
+// only its three audited browser consumers, without a second HTML5 table.
+const HTML_ENTITIES_WEB_STUB = path.resolve(__dirname, 'metro-stubs/html-entities-web.js')
+const HTML_ENTITIES_WEB_IMPORTERS = new Set([
+  path.resolve(__dirname, 'utils/editorVisibleText.ts'),
+  path.resolve(__dirname, 'services/offline/offlineAssetHelpers.ts'),
+  require.resolve('node-html-better-parser'),
+])
+const isHtmlEntitiesWebImporter = (origin) => {
+  if (HTML_ENTITIES_WEB_IMPORTERS.has(origin)) return true
+  try { return HTML_ENTITIES_WEB_IMPORTERS.has(fs.realpathSync(origin)) } catch { return false }
+}
+// Keep the full original fallback for native, dev and SSR; only the audited
+// browser loadCampaign consumer receives the deterministic packed replica.
+const ADVENT_CAMPAIGN_IMPORTER = path.resolve(__dirname, 'services/advent/loadCampaign.ts')
+// babel-plugin-module-resolver rewrites the @ alias before Metro collects
+// dependencies; accept that exact, tested relative spelling as well.
+const ADVENT_CAMPAIGN_REQUESTS = new Set(['@/data/advent/2026.json', '../../data/advent/2026.json'])
+const ADVENT_CAMPAIGN_WEB = path.resolve(__dirname, 'metro-stubs/advent-campaign-web.js')
+let adventBrowserPackingVerified = false
+const isAdventCampaignImporter = origin => {
+  if (origin === ADVENT_CAMPAIGN_IMPORTER) return true
+  try { return fs.realpathSync(origin) === fs.realpathSync(ADVENT_CAMPAIGN_IMPORTER) } catch { return false }
+}
 const WEB_SINGLE_COPY_PACKAGES = new Map([
   ['@react-native/normalize-colors', require.resolve('@react-native/normalize-colors')],
   // #4403: quill-delta requires lodash 4's standalone per-method packages, while
@@ -196,6 +221,14 @@ config.resolver.resolveRequest = ((orig) => {
     if (platform === 'web' && !isWebServerEnvironment && context.dev === false
         && moduleName === '@cantoo/pdf-lib' && context.originModulePath === PDF_COVER_VENDOR) {
       return { filePath: PDF_LIB_STANDALONE_ESM, type: 'sourceFile' }
+    }
+    if (platform === 'web' && !isWebServerEnvironment && context.dev === false
+        && ADVENT_CAMPAIGN_REQUESTS.has(moduleName) && isAdventCampaignImporter(context.originModulePath)) {
+      if (!adventBrowserPackingVerified) {
+        require('./scripts/lib/advent-campaign-packing').assertPackedCampaign(__dirname)
+        adventBrowserPackingVerified = true
+      }
+      return { filePath: ADVENT_CAMPAIGN_WEB, type: 'sourceFile' }
     }
     // Decode compact export metadata at async use, while Expo keeps loading/readiness semantics.
     const asyncRequireAdapter = path.resolve(__dirname, 'metro-stubs/expoAsyncRequire.web.js')
@@ -322,6 +355,14 @@ config.resolver.resolveRequest = ((orig) => {
     // корневую 0.88, и обе ехали в eager entry (7.3 + 7.7 KB raw). У пакета один
     // CommonJS-экспорт `normalizeColor`, 0.88 — надмножество 0.74 (добавлен разбор
     // современного синтаксиса), поэтому web берёт одну корневую копию.
+    if (platform === 'web' && !isWebServerEnvironment && context.dev === false) {
+      if (moduleName === 'html-entities' && isHtmlEntitiesWebImporter(context.originModulePath)) {
+        return { filePath: HTML_ENTITIES_WEB_STUB, type: 'sourceFile' }
+      }
+      if (moduleName === 'entities/decode' && context.originModulePath === HTML_ENTITIES_WEB_STUB) {
+        return { filePath: require.resolve('entities/decode'), type: 'sourceFile' }
+      }
+    }
     if (platform === 'web' && WEB_SINGLE_COPY_PACKAGES.has(moduleName)) {
       return { filePath: WEB_SINGLE_COPY_PACKAGES.get(moduleName), type: 'sourceFile' }
     }

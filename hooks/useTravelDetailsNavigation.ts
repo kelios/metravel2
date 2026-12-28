@@ -64,7 +64,7 @@ export function useTravelDetailsNavigation({
   nativeSectionReady,
   startTransition: _startTransition,
 }: UseTravelDetailsNavigationArgs): UseTravelDetailsNavigationReturn {
-  const { anchors: rawAnchors, scrollTo, scrollRef, cancelNativeScroll } = useScrollNavigation()
+  const { anchors: rawAnchors, scrollTo, scrollRef, cancelNativeScroll, cancelPendingWebScroll } = useScrollNavigation()
   const anchors = rawAnchors as AnchorsMap
 
   const [scrollRootEl, setScrollRootEl] = useState<HTMLElement | null>(null)
@@ -358,6 +358,7 @@ export function useTravelDetailsNavigation({
     const followLayout = forceOpenKey === 'comments' || forceOpenKey === 'map' || forceOpenKey === 'points'
     const ctrl = new AbortController()
     const startedAt = Date.now()
+    const generation = permalinkGen.current
     let parked: { scroller: HTMLElement | null; top: number; goal: number } | null = null
 
     const cancel = () => {
@@ -376,18 +377,23 @@ export function useTravelDetailsNavigation({
 
     for (let delay = 0; delay <= 750; delay += 150) {
       timeouts.push(setTimeout(() => {
-        if (window.location.href !== href) return cancel()
-        if (followLayout) {
+        if (window.location.href !== href || generation !== permalinkGen.current) return cancel()
+        // Finish the eager smooth phase with an instant park. Measure the
+        // position afterwards: a pre-scroll sample can be a transient crossing
+        // of the goal while the browser is still animating.
+        if (followLayout && delay === 750) scrollTo(forceOpenKey, undefined, 'instant')
+        else scrollTo(forceOpenKey)
+        if (followLayout && delay === 750) {
           const owner = readScrollNode()
           const box = owner?.querySelector?.(`[data-section-key="${forceOpenKey}"]`)?.getBoundingClientRect()
           const scroller = owner ? findScrollableContainer(owner) : null
           const offset = (scroller?.getBoundingClientRect().top ?? 0) + resolveSectionScrollOffset(scroller)
           if (box && box.width > 0 && box.height > 0) {
             const top = scroller?.scrollTop ?? window.scrollY
-            parked = { scroller, top, goal: Math.max(0, top + box.top - offset) }
+            const goal = Math.max(0, top + box.top - offset)
+            parked = { scroller, top, goal: scroller ? Math.min(goal, Math.max(0, scroller.scrollHeight - scroller.clientHeight)) : goal }
           }
         }
-        scrollTo(forceOpenKey)
         if (delay === 750 && !followLayout) cancel()
       }, delay))
     }
@@ -398,12 +404,20 @@ export function useTravelDetailsNavigation({
       // Initial retries above retain lazy mounting; the tracker only follows late drift.
       void Promise.resolve(loadTravelDetailsDeferred()).then(mod => {
         mod.followArticlePermalink({ key: forceOpenKey, href, focus: false, layoutOnly: true, startedAt,
-          signal: ctrl.signal, readScrollNode, findScrollableContainer, headerOffset: headerOffsetRef, parked: () => parked })
+          signal: ctrl.signal, readScrollNode, findScrollableContainer, headerOffset: headerOffsetRef, parked: () => parked,
+          takeOver: () => {
+            if (ctrl.signal.aborted || generation !== permalinkGen.current) return false
+            // A missing section at the final eager retry can still own an inner
+            // lazy retry. Once geometry exists, the follower is the sole writer.
+            cancelPendingWebScroll?.()
+            return true
+          },
+        })
       }).catch(() => undefined)
     }
 
     return cancel
-  }, [forceOpenKey, webSectionRequest, findScrollableContainer, readScrollNode, scrollTo])
+  }, [forceOpenKey, webSectionRequest, findScrollableContainer, readScrollNode, scrollTo, cancelPendingWebScroll])
 
   useEffect(() => {
     const handler =

@@ -262,10 +262,10 @@ function QuestsSidebar({
 }: QuestsSidebarProps) {
     const styles = useMemo(() => getQuestsSidebarStyles(colors, screenWidth), [colors, screenWidth]);
     const { overlay: isMobile } = getQuestCatalogSidebarGeometry(screenWidth);
-    // На native панель доходит до низа экрана, и док лежит поверх списка.
+    // На native и шторка, и колонка планшета доходят до низа экрана, а док лежит поверх.
     // На web низ панели уже `var(--mt-dock-h)`, второй резерв был бы двойным (#5402).
     const dockScrollPadding = useScrollBottomPadding(spacingMd);
-    const listBottomPadding = Platform.OS !== 'web' && isMobile ? dockScrollPadding : spacingMd;
+    const listBottomPadding = Platform.OS === 'web' ? spacingMd : dockScrollPadding;
     const iconSize = isMobile ? 16 : 18;
     const hasCountryGroups = citiesByCountry.length > 0;
     const isNearbySelected = selectedCityId === nearbyId;

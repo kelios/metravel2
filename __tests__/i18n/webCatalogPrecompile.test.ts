@@ -42,7 +42,7 @@ const packedParts = (code: string) => {
   const declarations = ast.statements.flatMap(node => ts.isVariableStatement(node) ? [...node.declarationList.declarations] : [])
   const root = declarations.find(node => ts.isIdentifier(node.name) && /^[a-z]{2}Catalog$/.test(node.name.text))
   const call = root?.initializer
-  if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression) || call.expression.text !== 'unpackDeferredCatalog' || call.arguments.length !== 2) throw new Error('Expected packed catalog')
+  if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression) || !['unpackDeferredCatalog', 'unpackDeferredCatalogWithCyrillic'].includes(call.expression.text) || call.arguments.length !== 2) throw new Error('Expected packed catalog')
   const [encoded, values] = call.arguments
   if (!ts.isStringLiteral(encoded) || !ts.isArrayLiteralExpression(values)) throw new Error('Expected literal packed data')
   const bytes = Buffer.from(encoded.text, 'base64')
@@ -260,6 +260,35 @@ describe('production web locale catalog compilation', () => {
     expect(code.split(value)).toHaveLength(3) // scoped shared copy + unscoped colliding entry
     expect(packedValueSource(code, 'gamesStatic:other:key')).toBe(`"${value} Last value."`)
     expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
+  })
+
+  it.each(['be', 'uk'] as const)('round-trips mixed Unicode, literal markers and independent plural/pooled records in %s', locale => {
+    const mixed = 'ABC~~ЁЇ Ж~ў~~ї ґ~<b>{{count}}</b>\n\r\t\0🥾e\u0301\uD800\uDC00\uDFFF'
+    const values = [mixed, '~А', 'А~', 'А~Б', 'А~~Б', 'А Б', '~~А~~', 'А', '', 'A~~~', '\u0400\u04FF', '\uD800', '\uDC00']
+    const alphabet = Array.from({ length: 0x100 }, (_, index) => String.fromCharCode(0x400 + index))
+    let seed = 12345
+    const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0)
+    const random = Array.from({ length: 1000 }, () => Array.from({ length: next() % 24 }, () => {
+      const unit = next()
+      return String.fromCharCode(unit % 2 ? 0x400 + ((unit >>> 1) % 256) : (unit >>> 1) % 65536)
+    }).join(''))
+    const source = { common: Object.fromEntries([...values, ...alphabet, ...random].map((value, index) => [`v${index}`, value])),
+      gamesStatic: { first: mixed, second: mixed, noun: mixed, noun_one: 'А~~Б', noun_other: 'Ёї' } }
+    const code = emit(locale, source)
+    expect(code).toContain('function unpackDeferredCatalogWithCyrillic(')
+    expectSameRuntimeCatalog(evaluateRoot(code, locale), compileLocaleCatalog(source), locale)
+    const map = evaluateRoot(code, locale)
+    const first = map.get(hashTranslationKey('gamesStatic:first'))!
+    const second = map.get(hashTranslationKey('gamesStatic:second'))!
+    expect(first).not.toBe(second)
+    first.value = 'changed'
+    expect(second.value).toBe(mixed)
+    const { ast, values: packed } = packedParts(code)
+    expect(ast.statements.some(ts.isImportDeclaration)).toBe(false)
+    const index = [...compileLocaleCatalog(source).keys()].indexOf(hashTranslationKey('common:v1'))
+    const original = packed.elements[index]
+    const bad = code.slice(0, original.getStart()) + JSON.stringify('~\u0000') + code.slice(original.getEnd())
+    expect(() => evaluateRoot(bad, locale)).toThrow('Invalid packed catalog text')
   })
 
   it('rejects malformed length, alphabet, padding and duplicate packed keys in the emitted decoder', () => {

@@ -7,10 +7,15 @@
  * возврат, но не новый сеанс (новый экземпляр визарда) и не попадает в прогресс.
  */
 import React from 'react'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { mergeQuestUpgradeDrafts, readQuestUpgradeDrafts } from '@/utils/questUpgradeDraft'
+import { questCooldownRegistry } from '@/components/quests/questCooldownRegistry'
+import { questPlayerGeneration } from '@/hooks/useQuestSessionGeneration'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 const mockQueueAnalyticsEvent = jest.fn()
 const mockCheckStep = jest.fn()
+let mockHeaderInScreenRow = true
 
 jest.mock('@/api/questAnswerCheck', () => ({
   ...jest.requireActual('@/api/questAnswerCheck'),
@@ -24,6 +29,7 @@ jest.mock('@/utils/analytics', () => ({
 jest.mock('@/components/quests/questWizardHelpers', () => ({
   ...jest.requireActual('@/components/quests/questWizardHelpers'),
   notifyQuest: jest.fn(),
+  confirmQuestAsync: jest.fn(async () => true),
 }))
 jest.mock('@/utils/consent', () => ({
   CONSENT_KEY: 'metravel_consent_v1',
@@ -40,7 +46,7 @@ jest.mock('@/components/quests/hooks/useQuestWizardResponsiveModel', () => ({
     screenW: 390,
     screenH: 844,
     isMobile: true,
-    headerInScreenRow: true,
+    headerInScreenRow: mockHeaderInScreenRow,
     compactNav: true,
     compactDesktopLayout: false,
     useWideInlineLayout: false,
@@ -51,7 +57,10 @@ jest.mock('@/components/quests/questWizardSections', () => ({
   QuestDesktopMapPanel: () => null,
   QuestExcursionsInline: () => null,
   QuestExcursionsColumns: ({ children }: { children: React.ReactNode }) => children,
-  QuestFinalePanel: () => null,
+  QuestFinalePanel: ({ onContinue }: { onContinue: () => void }) => {
+    const { Pressable } = require('react-native')
+    return <Pressable testID="return-to-answers" onPress={onContinue} />
+  },
 }))
 jest.mock('@/components/quests/useQuestFinaleMedia', () => ({
   useQuestFinaleMedia: () => ({
@@ -149,6 +158,7 @@ const lastAnswers = (onProgressChange: jest.Mock) =>
 
 describe('QuestWizard: необязательная остановка (#3727)', () => {
   beforeEach(() => {
+    mockHeaderInScreenRow = true
     jest.clearAllMocks()
     storageKeySeq += 1
     window.localStorage.clear()
@@ -183,9 +193,149 @@ describe('QuestWizard: необязательная остановка (#3727)',
 
 describe('QuestWizard: черновики ответа в сеансе (#3701)', () => {
   beforeEach(() => {
+    mockHeaderInScreenRow = true
     jest.clearAllMocks()
     storageKeySeq += 1
     window.localStorage.clear()
+  })
+
+  const checked = { ...steps[0], numericId: 31, answerInput: { mode: 'checked' } }
+  const row = (serverId: number | null) => ({
+    currentIndex: 0, unlockedIndex: 0, serverId, answers: {}, attempts: {}, hints: {}, showMap: true,
+  })
+
+  it('saves a corrected server answer after rejected completion without recounting the point', async () => {
+    const save = jest.fn()
+    const rejected = { ...row(71), answers: { s1: 'first' }, completionRejected: true }
+    const screen = await render(
+      <QuestWizard title="Quest" steps={[checked]} finale={finale} questNumericId={4242}
+        questId="rejected" storageKey="rejected__u81" onProgressChange={save} initialProgress={rejected} />,
+    )
+    await settle()
+    await fireEvent.press(screen.getByTestId('return-to-answers'))
+    mockCheckStep.mockResolvedValueOnce(true)
+    await fireEvent.changeText(screen.getByPlaceholderText(placeholder()), 'corrected')
+    await act(async () => screen.getByPlaceholderText(placeholder()).props.onSubmitEditing())
+    await settle()
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      answers: { s1: 'corrected' }, completed: true, serverId: 71,
+    }))
+    expect(pointDoneIndexes()).toEqual([])
+  })
+
+  it.each([72, null])('retires old checks, drafts and pauses on a confirmed 71 → %s', async (serverId) => {
+    const key = 'remote_reset_' + storageKeySeq + '__u81'
+    let finish!: (ok: boolean) => void
+    mockCheckStep.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    const save = jest.fn()
+    const route = [checked, ...steps.slice(1)]
+    const wizard = (id: number | null) => (
+      <QuestWizard title="Quest" steps={route} finale={finale} questNumericId={4242}
+        questId="remote-reset" storageKey={key} initialProgress={row(id)} onProgressChange={save} />
+    )
+    const screen = await render(wizard(0))
+    await settle()
+    await fireEvent.changeText(screen.getByPlaceholderText(placeholder()), 'draft 71')
+    await screen.rerender(wizard(71))
+    await settle()
+    expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('draft 71')
+    await act(() => { void screen.getByPlaceholderText(placeholder()).props.onSubmitEditing() })
+    const signal = mockCheckStep.mock.calls[0][2]
+    const cooldown = questCooldownRegistry.get(questPlayerGeneration(), key, 'remote-reset')
+    cooldown.reject('s1')
+    expect((await readQuestUpgradeDrafts(key)).get('4242:s1')).toBe('draft 71')
+    await screen.rerender(wizard(serverId))
+    await settle()
+    expect(signal.aborted).toBe(true)
+    expect(cooldown.until('s1')).toBe(0)
+    expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('')
+    expect((await readQuestUpgradeDrafts(key)).size).toBe(0)
+    await act(async () => finish(true))
+    expect(JSON.stringify(save.mock.calls)).not.toContain('draft 71')
+    expect(pointDoneIndexes()).toEqual([])
+    mockCheckStep.mockResolvedValueOnce(true)
+    await fireEvent.changeText(screen.getByPlaceholderText(placeholder()), 'new run')
+    await act(async () => screen.getByPlaceholderText(placeholder()).props.onSubmitEditing())
+    await settle()
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      answers: { s1: 'new run' }, serverId: serverId ?? 0,
+    }))
+    expect(pointDoneIndexes()).toEqual([0])
+  })
+
+  it('does not clear new input twice when the same old row arrives late from storage', async () => {
+    const key = 'slow_reset__u81'
+    const route = [checked, ...steps.slice(1)]
+    const wizard = (id: number) => (
+      <QuestWizard title="Quest" steps={route} finale={finale} questNumericId={4242}
+        questId="slow-reset" storageKey={key} initialProgress={row(id)} />
+    )
+    const screen = await render(wizard(71))
+    await settle()
+    const get = AsyncStorage.getItem
+    let finish!: (value: string) => void
+    const pending = new Promise<string>((resolve) => { finish = resolve })
+    AsyncStorage.getItem = (name) => name === key ? pending : get(name)
+    try {
+      await screen.rerender(wizard(72))
+      await settle()
+      await fireEvent.changeText(screen.getByPlaceholderText(placeholder()), 'draft 72')
+      await act(async () => finish(JSON.stringify({ index: 0, unlocked: 0, serverId: 71 })))
+      await settle()
+      expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('draft 72')
+      expect((await readQuestUpgradeDrafts(key)).get('4242:s1')).toBe('draft 72')
+    } finally {
+      AsyncStorage.getItem = get
+    }
+  })
+
+  it('discards the ended run during storage hydration, including a failed upgrade draft removal', async () => {
+    const key = 'hydrate_reset__u81'
+    await AsyncStorage.setItem(key, JSON.stringify({ ...row(71), index: 0, unlocked: 0 }))
+    await mergeQuestUpgradeDrafts(key, new Map(), '4242:s1', 'stale')
+    const remove = AsyncStorage.removeItem
+    AsyncStorage.removeItem = jest.fn().mockRejectedValue(new Error('disk'))
+    try {
+      const screen = await render(
+        <QuestWizard title="Quest" steps={[checked]} finale={finale} questNumericId={4242}
+          questId="hydrate-reset" storageKey={key} initialProgress={row(72)} />,
+      )
+      await settle()
+      expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('')
+      expect((await readQuestUpgradeDrafts(key)).size).toBe(0)
+    } finally {
+      AsyncStorage.removeItem = remove
+    }
+    expect((await readQuestUpgradeDrafts(key)).size).toBe(0)
+  })
+
+  it('keeps unsent text across locale changes, then drops the pending check immediately on reset', async () => {
+    let finish!: (ok: boolean) => void
+    mockCheckStep.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    const save = jest.fn()
+    mockHeaderInScreenRow = false
+    const wizard = (locale: string) => (
+      <QuestWizard title="Quest" steps={[{ ...steps[0], contentLocale: locale, numericId: 31,
+        answerInput: { mode: 'checked' } }, ...steps.slice(1)]}
+        finale={finale} questId="locale-reset" storageKey="locale_reset__u81" onProgressChange={save} />
+    )
+    const screen = await render(wizard('ru'))
+    await settle()
+    await fireEvent.changeText(screen.getByPlaceholderText(placeholder()), 'draft 81')
+    for (const locale of ['be', 'uk', 'pl', 'en']) {
+      await screen.rerender(wizard(locale))
+      await settle()
+      expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('draft 81')
+    }
+    await act(() => { void screen.getByPlaceholderText(placeholder()).props.onSubmitEditing() })
+    const signal = mockCheckStep.mock.calls[0][2]
+    await fireEvent.press(screen.getAllByLabelText(i18nT('quests:components.quests.questWizardShell.sbrosit_progress_5f45dc36'))[0])
+    await settle()
+    expect(signal.aborted).toBe(true)
+    await act(async () => finish(true))
+    expect(screen.getByPlaceholderText(placeholder()).props.value).toBe('')
+    expect(JSON.stringify(save.mock.calls)).not.toContain('draft 81')
+    expect(pointDoneIndexes()).toEqual([])
   })
 
   it('isolates a public answer and an in-flight check when the owner changes on the same step', async () => {

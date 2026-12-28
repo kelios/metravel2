@@ -178,9 +178,8 @@ function BottomDock({ onDockHeight, renderDock = true }: BottomDockProps) {
       }
       return true;
     }
-    // BottomDock — единственный (последним зарегистрированный) глобальный
-    // back-handler, поэтому именно он первым получает Back. На экране карты
-    // первый Back должен СВЕРНУТЬ открытую шторку карты, а не уводить с экрана.
+    // На экране карты первый Back должен СВЕРНУТЬ открытую шторку карты, а не
+    // уводить с экрана. Порядок слоёв держит `useAndroidBackHandler`.
     if (Platform.OS !== 'web') {
       const onMap = pathname === '/map' || String(pathname).startsWith('/map/');
       if (onMap) {

@@ -135,7 +135,7 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40": "Запоўніце назву",
   "components.travel.TravelWizardStepDetails.dlya_kogo_eto_puteshestvie_c1ebae55": "Для каго гэта падарожжа",
   "components.travel.TravelWizardStepDetails.iz_c59b2d5a": "{{value1}} з {{value2}}",
-  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Лакальны чарнавік не захаваны. Не закрывайце рэдактар, пакуль захаванне не адновіцца.",
+  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Чарнавік не захаваны. Копія тэксту без фота, відэа і спасылак.",
   "components.travel.TravelWizardStepDetails.minusy_df05ea35": "Мінусы",
   "components.travel.TravelWizardStepDetails.opishite_plyusy_i_minusy_marshruta_vashi_rek_6bb57742": "Апішыце плюсы і мінусы маршруту, вашыя рэкамендацыі і лайфхакі. Усе палі неабавязковыя, але падвышаюць каштоўнасць вандравання для чытачоў.",
   "components.travel.TravelWizardStepDetails.plyusy_bed5f443": "Плюсы",

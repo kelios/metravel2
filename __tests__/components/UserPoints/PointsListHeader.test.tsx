@@ -9,6 +9,7 @@ import React from 'react'
 import { PixelRatio, Platform, StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
+import { i18n } from '@/i18n'
 import { PointsListHeader } from '@/components/UserPoints/PointsListHeader'
 
 // Платформу пиним точечно, как в `tripRouteExportMenu.test.tsx`: подменять
@@ -144,23 +145,34 @@ describe('PointsListHeader — вкладка «Фильтры» (#3134)', () =>
     expect(onResetFilters).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the phone actions side by side with the 44dp touch floor', async () => {
-    // Jest-окружение RN отдаёт масштаб шрифта 2; ширины ниже — для обычного масштаба.
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('fits both filter actions in a 320/360/390 row (%s)', async locale => {
     const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1)
-    const { getByTestId } = await renderHeader()
-
-    const widths = ['userpoints-actions-open', 'userpoints-recommendations-open'].map((testID) => {
-      const style = StyleSheet.flatten(getByTestId(testID).props.style)
-      expect(style).toMatchObject({ flexGrow: 1, width: 'auto' })
-      expect(style.minHeight).toBeGreaterThanOrEqual(44)
-      // Перенос ряда решает большее из доли (#5348) и нижней границы по слову.
-      return Math.max(style.flexBasis, style.minWidth)
-    })
-    fontScale.mockRestore()
-    // Телефон 390: панель отнимает 40, карточка — 34, ряду остаётся 316.
-    expect(widths[0] + 8 + widths[1]).toBeLessThanOrEqual(316)
-    const row = getByTestId('userpoints-actions-open').parent
-    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexDirection: 'row' })
-    expect(getByTestId('userpoints-recommendations-open').parent).toBe(row)
+    try {
+      await i18n.changeLanguage(locale)
+      for (const os of ['ios', 'android', 'web'] as const) {
+        setPlatformOS(os)
+        const screen = await renderHeader()
+        const buttons = ['userpoints-actions-open', 'userpoints-recommendations-open'].map(id => screen.getByTestId(id))
+        const widths = buttons.map(button => {
+          const style = StyleSheet.flatten(button.props.style)
+          expect(style).toMatchObject({ flexGrow: 1, width: 'auto', paddingLeft: 4, paddingRight: 4 })
+          expect(style.minHeight).toBeGreaterThanOrEqual(44)
+          if (os === 'web') expect(style.minWidth).toBe('min-content')
+          else expect(style.flexBasis).toBeGreaterThanOrEqual(style.minWidth)
+          return style.flexBasis
+        })
+        expect(buttons[0].parent).toBe(buttons[1].parent)
+        const row = StyleSheet.flatten(buttons[0].parent?.props.style)
+        expect(row.flexDirection).toBe('row')
+        for (const available of [246, 286, 316]) {
+          expect(widths[0] + row.gap + widths[1]).toBeLessThanOrEqual(available)
+        }
+        await screen.unmount()
+      }
+    } finally {
+      setPlatformOS('ios')
+      fontScale.mockRestore()
+      await i18n.changeLanguage('ru')
+    }
   })
 })

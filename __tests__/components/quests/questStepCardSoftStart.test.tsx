@@ -7,7 +7,7 @@
  */
 import { cleanup, fireEvent, render } from '@testing-library/react-native'
 
-import { QuestStepCard, clearQuestCooldowns } from '@/components/quests/questWizardStepCard'
+import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
 import { getThemedColors } from '@/constants/designSystem'
 import { translate as i18nT } from '@/i18n'
@@ -69,7 +69,6 @@ const renderCard = async (overrides: Record<string, unknown> = {}) => {
 
 afterEach(async () => {
   await cleanup()
-  clearQuestCooldowns()
 })
 
 it('на мягком старте ссылка «Пропустить» — это «Открыть ответ и идти дальше»', async () => {

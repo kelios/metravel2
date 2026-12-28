@@ -1,4 +1,8 @@
+export type GalleryFailure = 'retry' | 'replace' | 'unknown' | 'failed'
+
 export interface GalleryItem {
+  failure?: GalleryFailure
+  uploadTravelId?: string
   id: string
   stableKey?: string
   url: string

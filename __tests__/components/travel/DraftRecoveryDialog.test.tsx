@@ -34,7 +34,8 @@ describe('DraftRecoveryDialog', () => {
 
     expect(getByText('Есть несохранённые изменения')).toBeTruthy();
     expect(getByText(/локальный черновик этого путешествия/i)).toBeTruthy();
-    expect(getByLabelText('Открыть сохранённую версию')).toBeTruthy();
+    expect(getByText(/Можно восстановить до/)).toBeTruthy();
+    expect(getByLabelText('Удалить локальный черновик')).toBeTruthy();
     expect(getByLabelText('Продолжить с локального черновика')).toBeTruthy();
   });
 
@@ -50,8 +51,12 @@ describe('DraftRecoveryDialog', () => {
       />,
     );
 
-    await fireEvent.press(getByLabelText('Открыть сохранённую версию'));
+    await fireEvent.press(getByLabelText('Удалить локальный черновик'));
+    expect(onDiscard).not.toHaveBeenCalled();
+    await fireEvent.press(getByLabelText('Отмена'));
     await fireEvent.press(getByLabelText('Продолжить с локального черновика'));
+    await fireEvent.press(getByLabelText('Удалить локальный черновик'));
+    await fireEvent.press(getByLabelText('Удалить'));
 
     expect(onDiscard).toHaveBeenCalledTimes(1);
     expect(onRecover).toHaveBeenCalledTimes(1);

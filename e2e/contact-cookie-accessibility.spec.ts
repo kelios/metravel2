@@ -6,6 +6,7 @@ test.use({storageState:{cookies:[],origins:[]}})
 
 for (const { width, locale, analytics } of [
   { width: 320, locale: 'pl', analytics: false },
+  { width: 360, locale: 'uk', analytics: false },
   { width: 390, locale: 'ru', analytics: true },
 ]) {
   test.describe(`mobile map consent at ${width}px`, () => {
@@ -31,9 +32,12 @@ for (const { width, locale, analytics } of [
       const [bannerBox, dockBox, acceptBox, declineBox] = await Promise.all([
         notice.boundingBox(), dock.boundingBox(), accept.boundingBox(), decline.boundingBox(),
       ])
-      // The 390px baseline was 98px. At 320px the details link may take
-      // an extra row: two 44px rows, two 15px text lines and 30px of gaps/padding.
-      expect(bannerBox!.height).toBeLessThan(width === 320 ? 149 : 98)
+      const settings = await notice.locator('a[href="/cookies"]').boundingBox()
+      expect(bannerBox!.height).toBeLessThan(81)
+      expect(settings!.height).toBeGreaterThanOrEqual(44)
+      expect(settings!.width).toBeGreaterThanOrEqual(44)
+      expect(settings!.x + settings!.width).toBeLessThanOrEqual(declineBox!.x)
+      expect(Math.abs(settings!.y - declineBox!.y)).toBeLessThanOrEqual(1)
       expect(bannerBox!.y + bannerBox!.height).toBeLessThanOrEqual(dockBox!.y + 1)
       expect(acceptBox!.height).toBeGreaterThanOrEqual(44)
       expect(declineBox!.height).toBe(acceptBox!.height)

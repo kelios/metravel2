@@ -8,12 +8,21 @@ type Storage = {
   write: (key: string, value: string) => Promise<void>;
   remove: (key: string) => Promise<void>;
 };
-type Snapshot = ({ readonly data: string } | { readonly error: Error }) & { readonly lifetime?: object };
+export type DraftRetention = 1 | 7;
+export const DRAFT_DAY_MS = 24 * 60 * 60 * 1000;
+export const retentionOf = (days: unknown): DraftRetention => days === 7 ? 7 : 1;
+export function isDraftExpired(timestamp: number, days: unknown, now = Date.now()) {
+  const age = now - timestamp;
+  return !Number.isSafeInteger(timestamp) || age < 0 || age >= retentionOf(days) * DRAFT_DAY_MS;
+}
+
+type Edit = { readonly timestamp: number; readonly retentionDays: DraftRetention };
+type Snapshot = ({ readonly data: string; readonly edit?: Edit } | { readonly error: Error }) & { readonly lifetime?: object };
 type Options = {
   storage: Storage;
   now: () => number;
   debounceMs: number;
-  record: (key: string, data: string, timestamp: number) => string;
+  record: (key: string, data: string, timestamp: number, retentionDays?: DraftRetention) => string;
   onWrite: (key: string, error: Error | null, lifetime?: object) => void;
 };
 
@@ -24,6 +33,7 @@ export function createDraftJournal({ storage, now, debounceMs, record, onWrite }
   if (!lane) { lane = { tail: Promise.resolve() }; lanes.set(storage, lane); }
   const queue = lane;
   const pending = new Map<string, Snapshot>();
+  const durable = new WeakMap<object, string>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const draining = new Map<string, { revision: number; promise: Promise<boolean> }>();
   const revisions = new Map<string, number>();
@@ -43,7 +53,9 @@ export function createDraftJournal({ storage, now, debounceMs, record, onWrite }
   const write = async (key: string, snapshot: Snapshot): Promise<boolean> => {
     try {
       if ('error' in snapshot) throw snapshot.error;
-      await storage.write(key, record(key, snapshot.data, now()));
+      const bytes = record(key, snapshot.data, snapshot.edit?.timestamp ?? now(), snapshot.edit?.retentionDays);
+      await storage.write(key, bytes);
+      if (snapshot.lifetime) durable.set(snapshot.lifetime, bytes);
       if (pending.get(key) === snapshot) pending.delete(key);
       onWrite(key, null, snapshot.lifetime);
       return true;
@@ -86,16 +98,62 @@ export function createDraftJournal({ storage, now, debounceMs, record, onWrite }
       });
     }, debounceMs));
   };
-  const clear = (key: string, current = () => true) => {
+  // Reactivating an unchanged dirty form must not create another edit. Rebind
+  // only this hook's own bytes. Old callbacks still require their old lifetime.
+  const resume = (key: string, previous: object, lifetime: object) => {
+    const snapshot = pending.get(key);
+    if (snapshot?.lifetime === previous) {
+      scheduleSnapshot(key, { ...snapshot, lifetime });
+    }
+    void run(async () => {
+      const expected = durable.get(previous);
+      if (expected && !durable.has(lifetime)) durable.set(lifetime, expected);
+    });
+  };
+  // Keep the edit time even when changing the policy during a debounced or
+  // in-flight write. Only rewrite bytes last saved by this editor lifetime.
+  const changeRetention = (key: string, lifetime: object, retentionDays: DraftRetention, current: () => boolean) => {
+    const snapshot = pending.get(key);
+    if (snapshot?.lifetime === lifetime && 'data' in snapshot && snapshot.edit) {
+      scheduleSnapshot(key, { ...snapshot, edit: { ...snapshot.edit, retentionDays } });
+      return flush(key);
+    }
+    return run(async () => {
+      const expected = durable.get(lifetime);
+      if (!current() || !expected) return true;
+      try {
+        if (await storage.read(key) !== expected || !current()) return false;
+        const saved = JSON.parse(expected);
+        if (isDraftExpired(saved.timestamp, saved.retentionDays, now()) ||
+            isDraftExpired(saved.timestamp, retentionDays, now())) {
+          await storage.remove(key);
+          durable.delete(lifetime);
+          return true;
+        }
+        const bytes = JSON.stringify({ ...saved, retentionDays });
+        await storage.write(key, bytes);
+        durable.set(lifetime, bytes);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  };
+  const clear = (key: string, current = () => true, lifetime?: object) => {
     cancelTimer(key);
     pending.delete(key);
     revisions.set(key, revision(key) + 1);
-    return run(async ({ remove }) => { if (current()) await remove(key); });
+    return run(async ({ remove }) => {
+      if (!current()) return;
+      await remove(key);
+      if (lifetime) durable.delete(lifetime);
+    });
   };
   const flushAll = () => Promise.all(Array.from(pending.keys(), flush));
   return {
-    schedule: (key: string, data: string, lifetime?: object) => scheduleSnapshot(key, { data, lifetime }),
+    schedule: (key: string, data: string, lifetime?: object, edit?: Edit) => scheduleSnapshot(key, { data, lifetime, edit }),
     scheduleFailure: (key: string, error: Error, lifetime?: object) => scheduleSnapshot(key, { error, lifetime }),
-    flush, flushAll, clear, run,
+    rememberRecovered: (lifetime: object, bytes: string) => { durable.set(lifetime, bytes); },
+    flush, flushAll, clear, run, resume, changeRetention,
   };
 }

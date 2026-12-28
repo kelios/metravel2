@@ -6,6 +6,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 
 import { routeBuilderCta } from '@/components/trips/planning/routeBuilderCta';
+import { translate as i18nT } from '@/i18n';
 import Button from '@/components/ui/Button';
 import type { createStyles } from './RouteBuilder.styles';
 import type { createRoutePanelStyles } from './routePanelStyles';
@@ -24,6 +25,7 @@ interface Props {
   routeSavePending: boolean;
   /** Перестроение маршрута ещё летит: кнопку оно тоже гасит. */
   transportPending: boolean;
+  currencyBlocked?: boolean;
   error: string | null;
   onSave: () => void;
 }
@@ -41,7 +43,8 @@ export default function RouteSaveSection({
   hasPendingOriginal,
   routeSavePending,
   transportPending,
-  error: visibleRouteSaveError,
+  currencyBlocked,
+  error,
   onSave,
 }: Props) {
   const cta = routeBuilderCta({
@@ -52,13 +55,15 @@ export default function RouteSaveSection({
     pending: routeSavePending || transportPending,
   });
 
+  const blocked = currencyBlocked && hasUnsavedChanges;
+  const visibleRouteSaveError = blocked ? i18nT('tripsStatic:plan.overnight.blocked') : error;
   return cta.visible ? (
     <View style={panelStyles.ctaBlock}>
       <Button
         label={cta.label}
         onPress={onSave}
         loading={routeSavePending}
-        disabled={cta.disabled}
+        disabled={cta.disabled || blocked}
         fullWidth
         testID="route-builder-save"
       />

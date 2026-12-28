@@ -371,6 +371,8 @@ export const mapGenerated3 = {
   "routeFileExport.offline": "Offline. Connect to download the calculated route.",
   "routeFileExport.pending": "Files are available after an exact route calculation.",
   "routeFileExport.failed": "Could not save the file.",
+  "categoryDictionary.error": "Categories did not load, so this filter is not working yet.",
+  "categoryDictionary.retry": "Load again",
   "staleUrlCategory.notice": "Category {{id}} no longer exists in the list. It remains in the filter from the link.",
   "staleUrlCategory.remove": "Remove outdated category {{id}}",
   "nearbyWalk.action": "Walk to point",

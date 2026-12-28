@@ -11,7 +11,7 @@ import { fetchFiltersMap, type MapFiltersResponse } from '@/api/map';
 import { DEFAULT_RADIUS_KM, RADIUS_OPTIONS } from '@/constants/mapConfig';
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
-import { resolveMapCategorySelection, type MapCategoryDictionaryState } from '@/utils/mapCategorySelection'
+import { hasUnresolvedCategoryId, resolveMapCategorySelection, type MapCategoryDictionaryState } from '@/utils/mapCategorySelection'
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
 import { isMapUrlSyncPath, readMapUrlState, repairMapUrlRadius, type MapUrlState } from './useMapUrlStateSync';
@@ -30,6 +30,11 @@ export interface FiltersData {
   categoryTravelAddress: MapPointCategory[];
   categoryDictionaryState?: MapCategoryDictionaryState;
   staleUrlCategoryIds?: string[];
+  /**
+   * Словарь не загрузился, и ID категории из ссылки нечем сопоставить с местами: пустая
+   * карта здесь — сбой, а не «ничего не нашлось» (#4820). Вызов повторяет загрузку.
+   */
+  retryCategoryDictionary?: () => void;
   radius: { id: string; name: string }[];
   address: string;
 }
@@ -219,6 +224,9 @@ export function useMapFilters({
     });
   }, [filters.categoryTravelAddress, incomingRouterKey, initialCategories, initialRadius, initialRadiusToken, initialSearchQuery, restoredUrlState, syncIncomingUrl]);
 
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoadFilters = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
+
   // Загрузка фильтров с сервера; подписи словаря зависят от языка (#3864), поэтому
   // смена языка перезапрашивает его, а выбор остаётся на тех же русских ключах.
   useEffect(() => {
@@ -228,9 +236,15 @@ export function useMapFilters({
     const loadFilters = async () => {
       setIsLoading(true);
       setError(null);
+      // Повтор после сбоя — снова загрузка, а не пустая выдача (#4820).
+      setFilters((previous) => previous.categoryDictionaryState === 'error'
+        ? { ...previous, categoryDictionaryState: 'loading' }
+        : previous);
 
       try {
-        const data = await fetchFiltersMap({ signal: controller.signal, lang: locale });
+        // Без throwOnError сбой приходит пустым словарём и неотличим от «категории
+        // больше нет»: действующие ID из ссылки назывались устаревшими (#4820).
+        const data = await fetchFiltersMap({ signal: controller.signal, lang: locale, throwOnError: true });
 
         if (!isMounted) return;
 
@@ -265,7 +279,7 @@ export function useMapFilters({
       isMounted = false;
       controller.abort();
     };
-  }, [locale]);
+  }, [locale, loadAttempt]);
 
   // Сохранение значений фильтров в localStorage
   useEffect(() => {
@@ -323,14 +337,18 @@ export function useMapFilters({
   // Classify only numeric tokens originating in the URL and only after the
   // authoritative dictionary has loaded. Keep them applied until explicit removal.
   const filtersWithStaleUrlCategories = useMemo(() => {
-    const unresolved = new Set(resolveMapCategorySelection(
-      filterValues.categoryTravelAddress, filters.categoryTravelAddress,
-    ).unresolvedTokens);
+    const selection = resolveMapCategorySelection(filterValues.categoryTravelAddress, filters.categoryTravelAddress);
+    const unresolved = new Set(selection.unresolvedTokens);
     const staleUrlCategoryIds = !isLoading && filters.categoryDictionaryState === 'ready'
       ? [...new Set(urlCategoryTokens)].filter(token => /^\d+$/.test(token) && unresolved.has(token))
       : [];
-    return { ...filters, staleUrlCategoryIds };
-  }, [filterValues.categoryTravelAddress, filters, isLoading, urlCategoryTokens]);
+    const dictionaryFailed = filters.categoryDictionaryState === 'error' && hasUnresolvedCategoryId(selection);
+    return {
+      ...filters,
+      staleUrlCategoryIds,
+      retryCategoryDictionary: dictionaryFailed ? retryLoadFilters : undefined,
+    };
+  }, [filterValues.categoryTravelAddress, filters, isLoading, retryLoadFilters, urlCategoryTokens]);
 
   return useMemo(() => ({
     filters: filtersWithStaleUrlCategories,

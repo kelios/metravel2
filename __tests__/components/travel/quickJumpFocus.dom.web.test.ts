@@ -152,3 +152,58 @@ it('preserves the disclosure target for collapsible sections without a heading',
   expect(document.activeElement).toBe(disclosure);
   cancel?.();
 });
+
+it('takes over an aligned frame of the initial comments Enter animation and follows later reflow without reclaiming a reader scroll', () => {
+  jest.useFakeTimers();
+  const { owner, title } = fixture();
+  const section = title.parentElement!;
+  owner.getBoundingClientRect = () => ({ top: 54, bottom: 844, width: 390, height: 790 }) as DOMRect;
+  Object.defineProperties(owner, { clientHeight: { value: 790 }, scrollHeight: { configurable: true, value: 18000 } });
+  const rail = document.createElement('div'); rail.dataset.travelQuickJumps = 'true'; owner.prepend(rail);
+  rail.getBoundingClientRect = () => ({ top: 54, bottom: 107, width: 370, height: 53 }) as DOMRect;
+  let absolute = 15800;
+  section.getBoundingClientRect = () => ({ top: absolute - owner.scrollTop, bottom: absolute - owner.scrollTop + 620, width: 370, height: 620 }) as DOMRect;
+  title.getBoundingClientRect = () => ({ top: absolute - owner.scrollTop + 26.5, bottom: absolute - owner.scrollTop + 49.5, width: 174, height: 23, left: 71, right: 245 }) as DOMRect;
+  const origin = document.createElement('button'); owner.prepend(origin); origin.focus();
+  owner.scrollTop = absolute - 107 - 500;
+  const goal = absolute - 107;
+  setTimeout(() => { owner.scrollTop = goal; }, 1150);
+  // The earlier smooth/lazy request crosses the final reading line, then
+  // writes another destination under the rail. The tracker must take over
+  // on the crossing frame rather than classify the later write as the reader.
+  const pending = setTimeout(() => { owner.scrollTop = goal + 76; }, 1250);
+  const takeover = jest.fn(() => { clearTimeout(pending); return true; });
+  const nativeScroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo');
+  const instant = jest.fn(function (this: Element, options: ScrollToOptions) {
+    expect(options.behavior).toBe('instant');
+    owner.scrollTop = options.top ?? 0;
+  });
+  Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: instant });
+  const ctrl = new AbortController();
+  const focusCancel = focusQuickJumpTarget('comments', 'Enter');
+  const cancel = followArticlePermalink({ key: 'comments', href: window.location.href, focus: false, layoutOnly: true,
+    signal: ctrl.signal, startedAt: Date.now(), readScrollNode: () => owner, findScrollableContainer: () => owner,
+    headerOffset: { current: 54 }, parked: () => ({ scroller: owner, top: goal - 500, goal }), takeOver: takeover });
+  try {
+    jest.advanceTimersByTime(1800);
+    expect(takeover).toHaveBeenCalledTimes(1);
+    expect(instant).toHaveBeenCalledWith({ top: goal, behavior: 'instant' });
+    expect(title.getBoundingClientRect().top).toBe(133.5);
+    expect(document.activeElement).toBe(title);
+    absolute += 320;
+    Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 18320 });
+    jest.advanceTimersByTime(900);
+    expect(title.getBoundingClientRect().top).toBe(133.5);
+    expect(document.activeElement).toBe(title);
+    owner.scrollTop -= 300; // silent reader movement after a completed park
+    const readerTop = owner.scrollTop;
+    absolute += 200;
+    jest.advanceTimersByTime(3000);
+    expect(owner.scrollTop).toBe(readerTop);
+  } finally {
+    ctrl.abort(); cancel(); focusCancel?.();
+    if (nativeScroll) Object.defineProperty(Element.prototype, 'scrollTo', nativeScroll);
+    else Reflect.deleteProperty(Element.prototype, 'scrollTo');
+    jest.useRealTimers();
+  }
+});

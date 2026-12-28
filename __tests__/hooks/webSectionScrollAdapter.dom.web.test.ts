@@ -37,3 +37,16 @@ it('supports legacy signatures and assignment when no native method is available
   expect(performSectionElementScroll(node, 20)).toBe(true);
   expect(node.scrollTop).toBe(20);
 });
+
+it('interrupts an earlier smooth animation even when its current frame equals the instant goal', () => {
+  const node = document.createElement('div');
+  node.scrollTop = 90;
+  let pending = true;
+  const nativeScrollTo = jest.fn(function (this: Element, options: ScrollToOptions) {
+    if (options.behavior === 'instant') pending = false;
+    node.scrollTop = options.top ?? 0;
+  });
+  expect(performSectionElementScroll(node, 90, nativeScrollTo, 'instant')).toBe(true);
+  expect(nativeScrollTo).toHaveBeenCalledWith({ top: 90, behavior: 'instant' });
+  expect(pending).toBe(false);
+});

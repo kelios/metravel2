@@ -173,6 +173,17 @@ describe('ConfirmDialog', () => {
     }
   })
 
+  // Paper: marginVertical 44 → панель 0,85H − 88. Заголовок, две строки и кнопки
+  // занимают около 180dp и помещаются только при H ≥ 316.
+  it('scrolls the whole dialog on Android until the fixed rows fit between the Paper margins', () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android' })
+    expect(confirmDialogUsesWholeScroll(260, false)).toBe(true)
+    expect(confirmDialogUsesWholeScroll(315, false)).toBe(true)
+    expect(confirmDialogUsesWholeScroll(360, false)).toBe(false)
+    Object.defineProperty(Platform, 'OS', { value: 'ios' })
+    expect(confirmDialogUsesWholeScroll(260, false)).toBe(false)
+  })
+
   it('makes warning and actions one scroll owner in an extremely low native window', async () => {
     expect(confirmDialogUsesWholeScroll(240, false)).toBe(true)
     expect(confirmDialogUsesWholeScroll(360, false)).toBe(false)

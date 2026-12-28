@@ -31,6 +31,8 @@ beforeAll(() => {
   jest.doMock('@/components/ui/SkeletonLoader', () => ({ SkeletonLoader: () => null }))
   jest.doMock('@/components/layout', () => ({ ResponsiveContainer: ({ children }: { children: React.ReactNode }) => createElement('div', null, children), ResponsiveStack: ({ children }: { children: React.ReactNode }) => createElement('div', null, children) }))
   jest.doMock('@/components/common/ContributionBanner', () => () => null)
+  // Jest's native resolver would otherwise import the native resume query during SSR.
+  jest.doMock('@/components/home/HomeUnfinishedQuest', () => jest.requireActual('@/components/home/HomeUnfinishedQuest.tsx'))
   jest.doMock('@/components/home/HomeHero', () => () => null)
   jest.doMock('@/components/home/HomeQuickActions', () => () => null)
   jest.doMock('@/utils/analytics', () => ({ queueAnalyticsEvent: () => {} }))

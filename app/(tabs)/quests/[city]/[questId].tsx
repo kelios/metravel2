@@ -59,6 +59,7 @@ import { hasPublicQuestRating } from '@/api/questRating';
 import { startImport } from '@/utils/syncImport';
 import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { buildActiveQuestHref } from '@/utils/activeQuestResume';
+import { useUnfinishedQuestProgress } from '@/hooks/useUnfinishedQuestProgress';
 import { useRememberActiveQuestRoute } from '@/hooks/useRememberActiveQuestRoute';
 import {
   createStyles,
@@ -200,6 +201,11 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     cityId,
     isAuthenticated,
     enabled: shouldLoadQuest && !progressUpgradeRequired,
+  });
+  const { onProgressChange, onProgressReset } = useUnfinishedQuestProgress({
+    bundle: usableBundle, questId, focused: isFocused, isAuthenticated, userId,
+    onProgressChange: isAuthenticated ? saveProgress : guestFlow.persistGuestProgress,
+    onProgressReset: isAuthenticated ? resetProgress : guestFlow.resetGuestProgress,
   });
   const [reviewsVisible, setReviewsVisible] = useState(false);
   const ratingMeta = useQuestRatingMeta(shouldLoadQuest ? questId : undefined, bundle?.id);
@@ -600,8 +606,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
               storageKey={guestStorageKey}
               city={bundle.city}
               coverUrl={bundle.coverUrl}
-              onProgressChange={guestFlow.persistGuestProgress}
-              onProgressReset={guestFlow.resetGuestProgress}
+              onProgressChange={onProgressChange}
+              onProgressReset={onProgressReset}
               initialProgress={initialProgress}
               relatedTravelsSlot={relatedTravelsSlot}
               subscribeSlot={subscribeSlot}
@@ -637,8 +643,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             storageKey={guestStorageKey}
             city={bundle.city}
             coverUrl={bundle.coverUrl}
-            onProgressChange={guestFlow.persistGuestProgress}
-            onProgressReset={guestFlow.resetGuestProgress}
+            onProgressChange={onProgressChange}
+            onProgressReset={onProgressReset}
             initialProgress={initialProgress}
             relatedTravelsSlot={relatedTravelsSlot}
               subscribeSlot={subscribeSlot}
@@ -725,8 +731,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             storageKey={progressStorageKey}
             city={bundle.city}
             coverUrl={bundle.coverUrl}
-            onProgressChange={saveProgress}
-            onProgressReset={resetProgress}
+            onProgressChange={onProgressChange}
+            onProgressReset={onProgressReset}
             initialProgress={initialProgress}
             onFinaleVideoRetry={refetch}
             showIntroPrint={!offlinePrefix}
@@ -759,8 +765,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
           storageKey={progressStorageKey}
           city={bundle.city}
           coverUrl={bundle.coverUrl}
-          onProgressChange={saveProgress}
-          onProgressReset={resetProgress}
+          onProgressChange={onProgressChange}
+          onProgressReset={onProgressReset}
           initialProgress={initialProgress}
           onFinaleVideoRetry={refetch}
           relatedTravelsSlot={relatedTravelsSlot}

@@ -52,7 +52,41 @@ const walk = (dir: string, out: string[] = []): string[] => {
   return out
 }
 
+/**
+ * Лист прокручивает тело сам (#4635). Вертикальный список внутри второй прокрутки
+ * вырастает до полной высоты, и его `scrollTo` и виртуализация перестают работать.
+ * Поэтому свой список — только в `BottomSheet` с `ownScroll`; у `ActionListSheet`
+ * и `InfoSheet` такого режима нет. Каждый лист судится отдельно. Список, который
+ * приходит в лист переменной или из дочернего компонента, страж не видит.
+ */
+const SCROLLER = /<(?:ScrollView|FlatList|SectionList|FlashList)\b(?![^>]*\shorizontal\b)/
+export const nestsScrollInSheet = (source: string): boolean => {
+  const code = stripComments(source)
+  const actionSheets = code.match(/<(ActionListSheet|InfoSheet)\b[\s\S]*?<\/\1>/g) ?? []
+  if (actionSheets.some((body) => SCROLLER.test(body))) return true
+  const sheets = code.match(/<BottomSheet\b[\s\S]*?<\/BottomSheet>/g) ?? []
+  return sheets.some((sheet) => SCROLLER.test(sheet) && !/^<BottomSheet\b[^]*?\bownScroll\b/.test(sheet))
+}
+
 describe('нижний лист — один владелец', () => {
+  it('свой список в теле листа — только с ownScroll (#4635)', () => {
+    expect(nestsScrollInSheet('<BottomSheet visible><ScrollView /></BottomSheet>')).toBe(true)
+    expect(nestsScrollInSheet('<BottomSheet ownScroll visible><ScrollView /></BottomSheet>')).toBe(false)
+    expect(nestsScrollInSheet('<BottomSheet visible><ScrollView horizontal /></BottomSheet>')).toBe(false)
+    expect(
+      nestsScrollInSheet('<BottomSheet ownScroll><ScrollView /></BottomSheet><BottomSheet visible><FlatList /></BottomSheet>'),
+    ).toBe(true)
+    expect(nestsScrollInSheet('<ActionListSheet visible><FlatList /></ActionListSheet>')).toBe(true)
+
+    const nested = SRC_DIRS.flatMap((dir) => {
+      const full = path.join(ROOT, dir)
+      return fs.existsSync(full) ? walk(full) : []
+    })
+      .map((file) => path.relative(ROOT, file).split(path.sep).join('/'))
+      .filter((file) => file !== SHEET_OWNER && nestsScrollInSheet(fs.readFileSync(path.join(ROOT, file), 'utf8')))
+    expect(nested).toEqual([])
+  })
+
   it('страж видит синтетическую копию листа и не путает её с соседями', () => {
     expect(
       ownsModalWithOwnGesture("import {\n  Modal,\n  PanResponder,\n  View,\n} from 'react-native'\n"),

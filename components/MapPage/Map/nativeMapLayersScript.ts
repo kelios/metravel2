@@ -499,7 +499,8 @@ ${buildNativeCatalogPointClusterScript()}
               if (originalTrackSegments.length) {
                 originalTrackSegments.forEach(function(segment) {
                   L.polyline(segment, {
-                    color: ORIGINAL_TRACK_COLOR,
+                    color: mapTheme.track,
+                    metravelStroke: 'track',
                     weight: 3,
                     opacity: 0.95,
                     lineCap: 'round',

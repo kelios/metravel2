@@ -16,7 +16,7 @@
 import fs from 'fs'
 import path from 'path'
 
-import { runNodeCli } from './cli-test-utils'
+import { makeTempDir, runNodeCli } from './cli-test-utils'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const NODE_MODULES = path.join(ROOT, 'node_modules')
@@ -54,6 +54,72 @@ describe('web vendor single-copy stubs (#4403)', () => {
   })
   const pdfLibColors = path.join(PDF_LIB_DIR, 'es', 'api', 'colors.js')
   const culoriStub = path.join(ROOT, CULORI_STUB_REL)
+
+  describe('exact packed Advent fallback for production browser only', () => {
+    const owner = path.join(ROOT, 'services/advent/loadCampaign.ts')
+    const moduleName = '@/data/advent/2026.json'
+    const browser = { ...ctxFrom(owner), dev: false }
+
+    it('replaces only the audited browser importer and preserves source values and property order', () => {
+      expect(resolveRequest(browser, moduleName, 'web').filePath).toBe(path.join(ROOT, 'metro-stubs/advent-campaign-web.js'))
+      expect(resolveRequest({ ...browser, dev: true }, moduleName, 'web').filePath).toBe(`ORIG:${moduleName}`)
+      for (const environment of ['node', 'react-server']) {
+        expect(resolveRequest({ ...browser, customResolverOptions: { environment } }, moduleName, 'web').filePath).toBe(`ORIG:${moduleName}`)
+      }
+      for (const platform of ['android', 'ios']) expect(resolveRequest(browser, moduleName, platform).filePath).toBe(`ORIG:${moduleName}`)
+      expect(resolveRequest({ ...ctxFrom(path.join(ROOT, 'app/+html.tsx')), dev: false }, moduleName, 'web').filePath).toBe(`ORIG:${moduleName}`)
+      const canonical = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/advent/2026.json'), 'utf8'))
+      const unpacked = require('../../metro-stubs/advent-campaign-web.js')
+      expect(unpacked).toEqual(canonical)
+      expect(JSON.stringify(unpacked)).toBe(JSON.stringify(canonical))
+      const { assertPackedCampaign } = require('../../scripts/lib/advent-campaign-packing.js')
+      expect(() => assertPackedCampaign(ROOT)).not.toThrow()
+    })
+
+    it('routes the actual production Babel-rewritten request, not just its source alias', () => {
+      const { transformSync } = require('@babel/core')
+      const transformed = transformSync(fs.readFileSync(owner, 'utf8'), {
+        cwd: ROOT, filename: owner, configFile: path.join(ROOT, 'babel.config.js'), babelrc: false,
+        envName: 'production', caller: { name: 'metro', platform: 'web', supportsStaticESM: true },
+      })?.code ?? ''
+      const request = transformed.match(/from\s*["']([^"']+\/advent\/2026\.json)["']/)?.[1]
+      expect(request).toBe('../../data/advent/2026.json')
+      if (request !== '../../data/advent/2026.json') throw new Error('Unexpected production Advent dependency')
+      expect(resolveRequest(browser, request, 'web').filePath).toBe(path.join(ROOT, 'metro-stubs/advent-campaign-web.js'))
+      expect(resolveRequest({ ...browser, dev: true }, request, 'web').filePath).toBe(`ORIG:${request}`)
+      for (const environment of ['node', 'react-server']) {
+        expect(resolveRequest({ ...browser, customResolverOptions: { environment } }, request, 'web').filePath).toBe(`ORIG:${request}`)
+      }
+      for (const platform of ['android', 'ios']) expect(resolveRequest(browser, request, platform).filePath).toBe(`ORIG:${request}`)
+      const unknownOwner = { ...ctxFrom(path.join(ROOT, 'services/advent/unknown.ts')), dev: false }
+      expect(resolveRequest(unknownOwner, request, 'web').filePath).toBe(`ORIG:${request}`)
+      expect(resolveRequest(browser, '../../data/advent/2026.browser-packed.json', 'web').filePath).toBe('ORIG:../../data/advent/2026.browser-packed.json')
+    })
+
+    it('round-trips Unicode, keeps answer property order, and rejects stale source or data', () => {
+      const { generatePackedCampaign, assertPackedCampaign } = require('../../scripts/lib/advent-campaign-packing.js')
+      const { unpackCampaign } = require('../../metro-stubs/advent-campaign-codec.js')
+      const raw = { doors: [{ answer: 'Ёї~~ А~Б — «текст»\n\0🥾\uD800', answer_pattern: ['~Ё', 'Ё~', 'A~~Б', '\u0400\u04FF'], day: 1 }] }
+      const bytes = Buffer.from(JSON.stringify(raw))
+      const result = generatePackedCampaign(bytes)
+      expect(generatePackedCampaign(bytes)).toBe(result)
+      expect(JSON.stringify(unpackCampaign(JSON.parse(result).payload))).toBe(JSON.stringify(raw))
+      expect(() => generatePackedCampaign(Buffer.from('{"__proto__":{"a":1}}'))).toThrow('Unsupported packed Advent object key')
+      const temp = makeTempDir('advent-packed-')
+      try {
+        fs.mkdirSync(path.join(temp, 'data/advent'), { recursive: true })
+        fs.writeFileSync(path.join(temp, 'data/advent/2026.json'), bytes)
+        const packed = path.join(temp, 'data/advent/2026.browser-packed.json')
+        fs.writeFileSync(packed, result)
+        expect(() => assertPackedCampaign(temp)).not.toThrow()
+        fs.appendFileSync(packed, ' ')
+        expect(() => assertPackedCampaign(temp)).toThrow('Stale packed Advent fallback')
+        fs.writeFileSync(packed, result)
+        fs.appendFileSync(path.join(temp, 'data/advent/2026.json'), '\n')
+        expect(() => assertPackedCampaign(temp)).toThrow('Stale packed Advent fallback')
+      } finally { fs.rmSync(temp, { recursive: true, force: true }) }
+    })
+  })
 
   describe('pdf cover standalone production browser build (#5275)', () => {
     const owner = path.join(ROOT, 'services/book/readyBooks/pdfCoverVendor.ts')
@@ -242,6 +308,31 @@ describe('web vendor single-copy stubs (#4403)', () => {
         expect(resolveRequest(ctxFrom(origin), 'html-entities', 'web').filePath).toBe(cjsEntry)
         expect(resolveRequest(ctxFrom(origin), 'html-entities', 'android').filePath).toBe('ORIG:html-entities')
       }
+    })
+
+    it('uses the exact production browser shim only for its three audited importers', () => {
+      const shim = path.join(ROOT, 'metro-stubs/html-entities-web.js')
+      const importers = [parserEntry, path.join(ROOT, 'utils/editorVisibleText.ts'),
+        path.join(ROOT, 'services/offline/offlineAssetHelpers.ts')]
+      for (const origin of importers) {
+        const ctx = { ...ctxFrom(origin), dev: false }
+        expect(resolveRequest(ctx, 'html-entities', 'web').filePath).toBe(shim)
+        expect(resolveRequest({ ...ctx, dev: true }, 'html-entities', 'web').filePath).toBe(cjsEntry)
+        for (const environment of ['node', 'react-server']) {
+          expect(resolveRequest({ ...ctx, customResolverOptions: { environment } }, 'html-entities', 'web').filePath).toBe(cjsEntry)
+        }
+        expect(resolveRequest(ctx, 'html-entities', 'android').filePath).toBe('ORIG:html-entities')
+        expect(resolveRequest(ctx, 'html-entities', 'ios').filePath).toBe('ORIG:html-entities')
+      }
+      expect(resolveRequest({ ...ctxFrom(path.join(ROOT, 'utils/other.ts')), dev: false }, 'html-entities', 'web').filePath).toBe(cjsEntry)
+      expect(resolveRequest({ ...ctxFrom(shim), dev: false }, 'entities/decode', 'web').filePath).toBe(require.resolve('entities/decode'))
+    })
+
+    it('preserves actual legacy HTML entity consumer behavior, including the complete named table and malformed/numeric cases', () => {
+      const result = runNodeCli([path.join(ROOT, 'scripts/verify-html-entities-web-shim.js')], {}, { cwd: ROOT })
+      expect(result.stderr).toBe('')
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('Exact html-entities production-browser consumer parity')
     })
 
     it('exports from the CommonJS build every name the ESM importers use', () => {

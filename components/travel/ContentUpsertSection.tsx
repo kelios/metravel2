@@ -602,7 +602,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                             <Modal
                                 visible={isDescriptionFullscreen}
                                 animationType="slide"
-                                presentationStyle="fullScreen"
+                                presentationStyle="overFullScreen" // #5434: iOS `fullScreen` drops theme changes.
                                 onRequestClose={() => setIsDescriptionFullscreen(false)}
                             >
                                 <ModalSafeArea testID="description-fullscreen-safe-area">

@@ -625,7 +625,7 @@ export default function TravelStatusButton({
       </Pressable>
     </Modal>
   ) : (
-    <BottomSheet visible={modalOpen} onClose={closeModal} title={sheetTitle}>
+    <BottomSheet ownScroll visible={modalOpen} onClose={closeModal} title={sheetTitle}>
       {sheetBody}
     </BottomSheet>
   )

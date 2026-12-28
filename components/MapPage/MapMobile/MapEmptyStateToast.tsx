@@ -13,6 +13,7 @@
  *
  * С `onRetry` та же плашка сообщает о сбое поиска мест вдоль маршрута: без неё
  * упавший `travels/near-route` выглядел пустой картой, как «по пути ничего нет».
+ * `failure` выбирает, что именно не загрузилось: поиск или справочник категорий (#4820).
  */
 import React from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -24,13 +25,25 @@ import type { MapRadiusOption } from '@/components/MapPage/mapEmptyState'
 import { translate as i18nT } from '@/i18n'
 import { formatRadiusValue } from '@/constants/mapConfig'
 
+const FAILURE = {
+  'route-search': {
+    toastID: 'map-route-search-error-toast', retryID: 'map-route-search-retry',
+    title: 'map:placeSearch.error', retry: 'map:placeSearch.retry',
+  },
+  'category-dictionary': {
+    toastID: 'map-category-dictionary-error-toast', retryID: 'map-category-dictionary-retry',
+    title: 'map:categoryDictionary.error', retry: 'map:categoryDictionary.retry',
+  },
+} as const
+
 interface MapEmptyStateToastProps {
   colors: ThemedColors
   /** Следующий пресет радиуса или null, если текущий уже максимальный. */
   nextRadiusOption?: MapRadiusOption | null
   onExpandRadius?: (radiusId: string) => void
-  /** Сбой запроса вместо пустой выдачи: заголовок об ошибке и одна кнопка «Повторить поиск». */
+  /** Сбой запроса вместо пустой выдачи: заголовок об ошибке и одна кнопка повтора. */
   onRetry?: () => void
+  failure?: keyof typeof FAILURE
   /** Показываем «Сбросить фильтры» только когда есть что сбрасывать. */
   hasActiveFilters?: boolean
   onResetFilters?: () => void
@@ -45,6 +58,7 @@ const MapEmptyStateToastInner: React.FC<MapEmptyStateToastProps> = ({
   hasActiveFilters,
   onResetFilters,
   onRetry,
+  failure = 'route-search',
   bottom,
 }) => {
   const styles = getStyles(colors)
@@ -54,14 +68,14 @@ const MapEmptyStateToastInner: React.FC<MapEmptyStateToastProps> = ({
   return (
     <View
       style={[styles.toast, { bottom } as any]}
-      testID={onRetry ? 'map-route-search-error-toast' : 'map-empty-state-toast'}
+      testID={onRetry ? FAILURE[failure].toastID : 'map-empty-state-toast'}
       accessibilityLiveRegion="polite"
     >
       <View style={styles.titleRow}>
         <Feather name={onRetry ? 'alert-circle' : 'map-pin'} size={14} color={colors.textMuted} />
         <Text style={styles.title} numberOfLines={2}>
           {onRetry
-            ? i18nT('map:placeSearch.error')
+            ? i18nT(FAILURE[failure].title)
             : i18nT('map:components.MapPage.MapEmptyStateToast.v_etoy_oblasti_nichego_ne_nashlos_5b1c0a74')}
         </Text>
       </View>
@@ -69,13 +83,13 @@ const MapEmptyStateToastInner: React.FC<MapEmptyStateToastProps> = ({
       {onRetry && (
         <View style={styles.actions}>
           <Pressable
-            testID="map-route-search-retry"
+            testID={FAILURE[failure].retryID}
             onPress={onRetry}
             accessibilityRole="button"
             style={({ pressed }) => [styles.actionPrimary, pressed && styles.actionPressed]}
           >
             <Text style={styles.actionPrimaryText} numberOfLines={1}>
-              {i18nT('map:placeSearch.retry')}
+              {i18nT(FAILURE[failure].retry)}
             </Text>
           </Pressable>
         </View>

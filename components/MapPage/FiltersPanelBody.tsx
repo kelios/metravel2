@@ -43,6 +43,7 @@ interface FiltersPanelBodyProps {
   filters: {
     categories: CategoryOption[]
     staleUrlCategoryIds?: string[]
+    retryCategoryDictionary?: () => void
     categoryTravelAddress: CategoryOption[]
     radius: { id: string; name: string }[]
     address: string
@@ -189,8 +190,9 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
     [filterValue.radius, filters.radius],
   )
 
-  const noPointsInRadius = mode === 'radius' && totalPoints === 0
-  const showEmptyState = !placeSearch?.status && shouldShowMapEmptyState({ mode, totalPoints, isBusy })
+  const dictionaryRetry = mode === 'radius' ? filters.retryCategoryDictionary : undefined
+  const noPointsInRadius = mode === 'radius' && totalPoints === 0 && !dictionaryRetry
+  const showEmptyState = !placeSearch?.status && !dictionaryRetry && shouldShowMapEmptyState({ mode, totalPoints, isBusy })
 
   const mobileQuickChips = useMemo(() => {
     if (!isMobile || mode !== 'radius') return []
@@ -228,6 +230,14 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
             onPress={() => onFilterChange('categoryTravelAddress', filterValue.categoryTravelAddress.map(getCategoryName).filter(name => name !== id))} />
         </View>
       ))}
+      {dictionaryRetry && (
+        <View testID="map-category-dictionary-error">
+          <Text accessibilityLiveRegion="polite" style={styles.sectionHint}>
+            {i18nT('map:categoryDictionary.error')}
+          </Text>
+          <Button variant="outline" label={i18nT('map:categoryDictionary.retry')} onPress={dictionaryRetry} />
+        </View>
+      )}
       {showMobileQuickRow && (
         <View testID="filters-mobile-context">
           <View style={styles.mobileFiltersQuickRow} testID="filters-mobile-quick-row">

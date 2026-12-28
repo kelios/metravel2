@@ -130,3 +130,124 @@ it('rejects cleanup-only retry from an actual successful run without undoing the
   expect(disk).toEqual([]);
   expect(ops.get(meta.key)).toBeNull();
 });
+
+jest.mock('@/services/offline/packageStore', () => jest.requireActual('@/services/offline/packageStore.ts'));
+jest.mock('expo-file-system/legacy', () => ({
+  documentDirectory: 'file:///docs/', getInfoAsync: jest.fn(), readAsStringAsync: jest.fn(),
+}));
+
+async function afterCommitBeforeCleanup() {
+  const { offlineCatalog } = await import('@/services/offline/offlineCatalog');
+  const fs = await import('expo-file-system/legacy');
+  const bytes = Buffer.from('%PDF-1.6\ncontent\n%%EOF');
+  const asset = { id: 'pdf', uri: 'file:///docs/offline-content/v1/assets/travel%3A42/1700000000000-abc/0.pdf', bytes: bytes.length };
+  jest.mocked(fs.getInfoAsync).mockResolvedValue({ exists: true, isDirectory: false, size: bytes.length } as import('expo-file-system/legacy').FileInfo);
+  jest.mocked(fs.readAsStringAsync).mockResolvedValue(bytes.toString('base64'));
+  const operations = new OfflineOperations(journal);
+  // Capture storage at the exact boundary, before run() clears its entry.
+  const interrupted = await operations.run(meta, async (_signal, _report, operationId) => {
+    const ready = await offlineCatalog.save({ ...meta, operationId, pinned: true, snapshot: { id: 42 }, assets: [asset] });
+    const entries = await journal.read();
+    expect(entries[0].operationId).toBeTruthy();
+    expect(ready.operationId).toBe(entries[0].operationId);
+    return entries;
+  });
+  await journal.write(interrupted);
+  return { fs, interrupted, bytes, offlineCatalog };
+}
+
+it('retires only the exact committed public save after restart (#4522)', async () => {
+  const { interrupted } = await afterCommitBeforeCleanup();
+  const other = { ...interrupted[0], key: 'travel:43', sourceId: '43', route: '/travels/43' };
+  await journal.write([...interrupted, other]);
+  const recovered = new OfflineOperations(journal);
+  await recovered.hydrate();
+  expect(recovered.get(meta.key)).toBeNull();
+  expect(recovered.get(other.key)?.errorCode).toBe('OFFLINE_OPERATION_INTERRUPTED');
+  expect(await journal.read()).toEqual([other]);
+});
+
+it.each(['manifest', 'payload', 'photos', 'catalog-error', 'foreign-uri', 'info-error', 'read-error',
+  'unknown-size', 'short-read', 'unknown-format'] as const)(
+  'keeps the resume offer and avoids invalidating an uncertain copy at %s (#4522)', async reason => {
+    const { fs, interrupted, bytes, offlineCatalog } = await afterCommitBeforeCleanup();
+    const manifest = 'offline-catalog:manifest:v1';
+    if (reason === 'catalog-error') await AsyncStorage.setItem(manifest, '{');
+    if (reason === 'payload' || reason === 'manifest') {
+      const key = reason === 'payload' ? 'offline-package:v1:' + meta.key : manifest;
+      const data = (await AsyncStorage.getItem(key))!;
+      await AsyncStorage.setItem(key, data.replace(interrupted[0].operationId!, 'different'));
+    }
+    if (reason === 'photos') await journal.write([{ ...interrupted[0], includePhotos: false }]);
+    if (reason === 'foreign-uri') {
+      const key = 'offline-package:v1:' + meta.key;
+      await AsyncStorage.setItem(key, (await AsyncStorage.getItem(key))!.replace('travel%3A42', 'travel%3A43'));
+    }
+    if (reason === 'info-error') jest.mocked(fs.getInfoAsync).mockRejectedValueOnce(new Error('busy'));
+    if (reason === 'read-error') jest.mocked(fs.readAsStringAsync).mockRejectedValueOnce(new Error('busy'));
+    if (reason === 'unknown-size') jest.mocked(fs.getInfoAsync).mockResolvedValueOnce({
+      exists: true, isDirectory: false, size: NaN,
+    } as import('expo-file-system/legacy').FileInfo);
+    if (reason === 'short-read') jest.mocked(fs.readAsStringAsync).mockResolvedValueOnce(Buffer.alloc(2).toString('base64'));
+    if (reason === 'unknown-format') jest.mocked(fs.readAsStringAsync).mockResolvedValueOnce(Buffer.alloc(bytes.length, 1).toString('base64'));
+    const before = await AsyncStorage.getItem(manifest);
+    const recovered = new OfflineOperations(journal);
+    await recovered.hydrate();
+    expect(recovered.get(meta.key)?.errorCode).toBe('OFFLINE_OPERATION_INTERRUPTED');
+    expect(await journal.read()).toHaveLength(1);
+    expect(await AsyncStorage.getItem(manifest)).toBe(before);
+    if (reason !== 'catalog-error') expect((await offlineCatalog.get(meta.key))?.status).toBe('ready');
+  });
+
+it.each(['missing', 'short', 'sparse'])('persists failed for this exact %s file without discarding bytes (#4522)', async reason => {
+  const { fs, bytes, offlineCatalog, interrupted } = await afterCommitBeforeCleanup();
+  const before = await offlineCatalog.get(meta.key);
+  const payload = await AsyncStorage.getItem('offline-package:v1:' + meta.key);
+  const other = await offlineCatalog.save({ ...meta, key: 'travel:43', sourceId: 43, route: '/travels/43',
+    pinned: true, snapshot: { id: 43 } });
+  if (reason === 'missing') jest.mocked(fs.getInfoAsync).mockResolvedValueOnce({ exists: false, isDirectory: false, uri: 'file:///missing' });
+  if (reason === 'short') jest.mocked(fs.getInfoAsync).mockResolvedValueOnce({
+    exists: true, isDirectory: false, size: bytes.length - 1,
+  } as import('expo-file-system/legacy').FileInfo);
+  if (reason === 'sparse') jest.mocked(fs.readAsStringAsync).mockResolvedValueOnce(Buffer.alloc(bytes.length).toString('base64'));
+  const notify = jest.fn();
+  const unsubscribe = offlineCatalog.subscribe(notify);
+  try {
+    for (let restart = 0; restart < 2; restart++) {
+      const recovered = new OfflineOperations(journal);
+      await recovered.hydrate();
+      expect(recovered.get(meta.key)?.errorCode).toBe('OFFLINE_OPERATION_INTERRUPTED');
+      expect(await journal.read()).toEqual(interrupted);
+      expect(await offlineCatalog.list()).toContainEqual({ ...before, status: 'failed' });
+      expect((await offlineCatalog.get(meta.key))?.status).toBe('failed');
+      expect(await offlineCatalog.read(meta.key)).toBeNull();
+      expect(await offlineCatalog.get(other.key)).toEqual(other);
+      expect(await AsyncStorage.getItem('offline-package:v1:' + meta.key)).toBe(payload);
+    }
+    expect(notify).toHaveBeenCalledTimes(1);
+  } finally { unsubscribe(); }
+});
+
+it('preserves the journal and ready row when recording the failure is unavailable (#4522)', async () => {
+  const { fs, offlineCatalog, interrupted } = await afterCommitBeforeCleanup();
+  jest.mocked(fs.getInfoAsync).mockResolvedValueOnce({ exists: false, isDirectory: false, uri: 'file:///missing' });
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+  const recovered = new OfflineOperations(journal);
+  await recovered.hydrate();
+  expect(recovered.get(meta.key)?.errorCode).toBe('OFFLINE_OPERATION_INTERRUPTED');
+  expect(await journal.read()).toEqual(interrupted);
+  expect((await offlineCatalog.get(meta.key))?.status).toBe('ready');
+});
+
+it('retries only cleanup if the verified save cannot be retired on restart', async () => {
+  await afterCommitBeforeCleanup();
+  const write = jest.spyOn(journal, 'write').mockRejectedValueOnce(new Error('offline'));
+  try {
+    const recovered = new OfflineOperations(journal);
+    await recovered.hydrate();
+    expect(recovered.get(meta.key)?.errorCode).toBe('OFFLINE_JOURNAL_CLEANUP_FAILED');
+    await recovered.retry(meta.key);
+    expect(await journal.read()).toEqual([]);
+    expect(recovered.get(meta.key)).toBeNull();
+  } finally { write.mockRestore(); }
+});

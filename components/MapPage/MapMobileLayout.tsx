@@ -533,7 +533,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
   const {
     radiusBadge, listBadge, listHeaderSummaryText, handleRadiusSelect,
     nextRadiusOption, showEmptyStateToast, handleExpandRadiusFromToast,
-    showAllPlacesButton, routeSearchRetry,
+    showAllPlacesButton, routeSearchRetry, dictionaryRetry,
   } = useMapMobilePointSummary({
     activeRadius, radiusSummary, totalCount, loadedCount: travelsData.length, filtersContextProps,
     routeMode, hasRouteCorridor: Boolean(routeStart), sheetState, hasSelectedPlace, activePopover, activeFilterItems,
@@ -740,14 +740,16 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
 
         {/* Плашка «В этой области ничего не нашлось» — над «Искать в этой
             области» / FAB «Маршрут», чтобы не перекрывать ни их, ни нижний док. */}
-        {(routeSearchRetry || (showEmptyStateToast && (!filtersContextProps?.placeSearch?.status || filtersContextProps.placeSearch.status === 'empty'))) && (
+        {(routeSearchRetry || dictionaryRetry || (showEmptyStateToast && (!filtersContextProps?.placeSearch?.status || filtersContextProps.placeSearch.status === 'empty'))) && (
           <MapEmptyStateToast
             colors={colors}
             nextRadiusOption={nextRadiusOption}
             onExpandRadius={handleExpandRadiusFromToast}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={onResetFilters}
-            bottom={emptyStateToastBottom} onRetry={routeSearchRetry}
+            bottom={emptyStateToastBottom}
+            onRetry={routeSearchRetry ?? dictionaryRetry}
+            failure={routeSearchRetry ? 'route-search' : 'category-dictionary'}
           />
         )}
 

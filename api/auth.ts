@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { createPushTokenRegistration, PUSH_TOKEN } from '@/api/pushTokenRegistration';
 
 import { FormValues } from '@/types/types';
 import { devError, devWarn } from '@/utils/logger';
@@ -53,7 +53,6 @@ const GOOGLE_LOGIN = `${URLAPI}/user/google-login/`;
 const FACEBOOK_LOGIN = `${URLAPI}/user/facebook-login/`;
 const FACEBOOK_COMPLETION_START = `${URLAPI}/user/facebook-login/complete/start/`;
 const FACEBOOK_COMPLETION_CONFIRM = `${URLAPI}/user/facebook-login/complete/confirm/`;
-const PUSH_TOKEN = `${URLAPI}/user/push-token/`;
 
 const getStoredAuthToken = async (): Promise<string | null> =>
     shouldUseStoredAuthToken() ? getSecureItem(ACCESS_TOKEN_STORAGE_KEY) : null;
@@ -774,29 +773,11 @@ export const confirmFacebookEmailCompletionApi = async (
  * Silently fails — push token registration is non-critical.
  */
 export const registerPushTokenApi = async (pushToken: string): Promise<boolean> => {
-    try {
-        const token = await getStoredAuthToken();
-        if (!hasUsableAuthCredential(token)) return false;
-
-        const response = await fetchWithTimeout(PUSH_TOKEN, {
-            method: 'POST',
-            ...getApiRequestCredentials(),
-            headers: {
-                ...(token ? { Authorization: `Token ${token}` } : {}),
-                'Content-Type': 'application/json',
-                ...getCsrfHeader(),
-            },
-            body: JSON.stringify({
-                push_token: pushToken,
-                platform: Platform.OS,
-            }),
-        }, DEFAULT_TIMEOUT);
-
-        return response.ok;
-    } catch {
-        devWarn('Push token registration unavailable');
-        return false;
-    }
+    const revision = getAuthTransitionRevision();
+    const mark = getSessionWriteMark();
+    const register = createPushTokenRegistration(() =>
+        revision === getAuthTransitionRevision() && mark === getSessionWriteMark());
+    return (await register(pushToken)) === 'registered';
 };
 
 /**
@@ -806,9 +787,11 @@ export const registerPushTokenApi = async (pushToken: string): Promise<boolean> 
  * serializer. Non-2xx is never reported as success.
  */
 export const deletePushTokenApi = async (pushToken: string): Promise<boolean> => {
+    const revision = getAuthTransitionRevision();
+    const mark = getSessionWriteMark();
     try {
         const token = await getStoredAuthToken();
-        if (!hasUsableAuthCredential(token) || !pushToken) return false;
+        if (!hasUsableAuthCredential(token) || !pushToken || revision !== getAuthTransitionRevision() || mark !== getSessionWriteMark()) return false;
 
         const response = await fetchWithTimeout(PUSH_TOKEN, {
             method: 'DELETE',
@@ -823,7 +806,7 @@ export const deletePushTokenApi = async (pushToken: string): Promise<boolean> =>
             }),
         }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'logout-cleanup' });
 
-        return response.status === 204 || response.ok;
+        return revision === getAuthTransitionRevision() && mark === getSessionWriteMark() && (response.status === 204 || response.ok);
     } catch {
         devWarn('Push token removal unavailable');
         return false;

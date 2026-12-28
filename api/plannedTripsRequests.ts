@@ -13,6 +13,7 @@ import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
 import { serializeTripEnd, serializeTripStart } from '@/utils/tripDateTime';
+import { assertRouteReceipt, currencyBaseline, versionedRouteWrite, type RouteWrite } from './plannedTripRouteWrite';
 import { overnightBookingPayload } from '@/utils/overnightBooking';
 import { dayNumberPayload } from '@/utils/routePointDay';
 import { arrivalModePayload } from '@/utils/routePointArrivalMode';
@@ -45,7 +46,6 @@ import type {
   RsvpInput,
   SubmitReportInput,
   SuggestPointInput,
-  UpdateRouteInput,
   UpdateTripBikeTypeInput,
   UpdateTripInput,
   UpdateTripTransportInput,
@@ -116,7 +116,7 @@ export const ROUTE_POINT_PUT_KEYS = {
   description: ['description'],
   coordinates: ['lat', 'lng'],
   placeId: ['place_id'],
-  booking: ['address', 'booking_url', 'price', 'checkin_time'],
+  booking: ['address', 'booking_url', 'price', 'checkin_time', 'currency'],
   dayNumber: ['day_number'],
   arrivalMode: ['arrival_mode'],
 } as const satisfies Record<keyof RoutePoint, readonly string[]>;
@@ -191,6 +191,25 @@ const remoteRepository: PlannedTripRepository = {
     // `unique_together (trip, order)` — маршрут из двух и более точек не
     // сохранялся вовсе. Версия из origin/master клиентский order игнорирует и
     // нумерует сама с единицы, так что 1-based безопасен для обеих.
+    const versioned = versionedRouteWrite(input);
+    const guard = {
+      scopedMutation: true as const,
+      headers: expectedOwnerHeaders(input.scope.owner),
+      beforeFetch: input.scope.beforeFetch,
+    };
+    if (versioned) {
+      // A stale local snapshot may outlive a tab switch or an ambiguous previous PUT.
+      const current = await apiClient.request<PlannedTripDto>(`/trips/planned/${input.tripId}/`, {
+        ...guard, method: 'GET', cache: 'no-store',
+      });
+      input.scope.beforeFetch();
+      assertRouteReceipt(current, input, input.source.route.map((point, index) => ({
+        point_type: pointTypeToBe(point.type), order: index + 1, ...overnightBookingPayload(point, true),
+      })), true, 'GET');
+      if (currencyBaseline(mapTrip(current)) !== currencyBaseline(input.source)) {
+        throw new Error('Trip currency state changed');
+      }
+    }
     const points = input.route.map((p, i) => ({
       place_id: p.placeId,
       point_type: pointTypeToBe(p.type),
@@ -201,17 +220,19 @@ const remoteRepository: PlannedTripRepository = {
       lng: p.coordinates ? p.coordinates[0] : null,
       // #1843: поля брони уезжают только у ночёвки — у остальных типов
       // `overnightBookingPayload` отдаёт пустой объект и ключей не добавляет.
-      ...overnightBookingPayload(p),
+      ...overnightBookingPayload(p, versioned),
       // #1845: день уходит всегда. Пропуск ключа на полном PUT обнуляет день
       // на бэкенде (#1841), и группировка списка после сохранения пропала бы.
       ...dayNumberPayload(p),
       // #2055: без ключа полный PUT стёр бы переезды (поезд, перелёт, автобус).
       ...arrivalModePayload(p, i),
     }));
-    const dto = await apiClient.put<PlannedTripDto>(
-      `/trips/planned/${input.tripId}/route/`,
-      { points },
-    );
+    const dto = await apiClient.request<PlannedTripDto>(`/trips/planned/${input.tripId}/route/`, {
+      method: 'PUT',
+      body: JSON.stringify(versioned ? { points, overnight_currency_version: 1 } : { points }),
+      ...guard,
+    });
+    assertRouteReceipt(dto, input, points, versioned);
     return mapTrip(dto);
   },
   async setRsvp(input) {
@@ -323,8 +344,21 @@ export async function updatePlannedTrip(input: UpdateTripInput) {
 export const updatePlannedTripTransport = (input: UpdateTripTransportInput) => run(repo => repo.updatePlannedTripTransport(input));
 export const updatePlannedTripBikeType = (input: UpdateTripBikeTypeInput) => run(repo => repo.updatePlannedTripBikeType(input));
 export const deletePlannedTrip = (tripId: number | string) => run(repo => repo.deletePlannedTrip(tripId));
-export const updateTripRoute = (input: UpdateRouteInput) =>
-  run(repo => repo.updateTripRoute(input), { label: 'route', preserveMissingError: true });
+const pendingRouteWrites = new Set<string>();
+
+export const updateTripRoute = async (input: RouteWrite) => {
+  input.scope.beforeFetch();
+  const key = `${input.scope.owner}:${input.tripId}`;
+  if (pendingRouteWrites.has(key)) throw new Error('Trip route save already in progress');
+  pendingRouteWrites.add(key);
+  try {
+    const trip = await run(repo => repo.updateTripRoute(input));
+    input.session.beforeFetch();
+    return trip;
+  } finally {
+    pendingRouteWrites.delete(key);
+  }
+};
 export const setRsvp = (input: RsvpInput) =>
   run(repo => repo.setRsvp(input), { label: 'rsvp', preserveMissingError: true, run: repo => repo.setRsvpFallback(input) });
 export const inviteParticipants = async (input: InviteInput, scope: SettingsOwnerScope) => {

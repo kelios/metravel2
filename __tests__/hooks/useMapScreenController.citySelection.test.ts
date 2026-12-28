@@ -12,6 +12,8 @@ import { Platform } from 'react-native'
 const mockFilterChange = jest.fn()
 const mockFilterValues = { categories: [], categoryTravelAddress: [], radius: '60', address: '', searchQuery: 'Kraków' }
 const mockAnchors: unknown[] = []
+const mockRetryPlaceSearch = jest.fn()
+const mockRetryCategoryDictionary = jest.fn()
 let mockCurrentLocation: { latitude: number; longitude: number } | null = null
 let mockIsLocationLoading = false
 const mockRefreshLocation = jest.fn(() => { mockIsLocationLoading = true })
@@ -41,7 +43,7 @@ jest.mock('@/hooks/map/useMapCoordinates', () => ({
 
 jest.mock('@/hooks/map/useMapFilters', () => ({
   useMapFilters: () => ({
-    filters: { categories: [], categoryTravelAddress: [], radius: [], address: [] },
+    filters: { categories: [], categoryTravelAddress: [], radius: [], address: [], retryCategoryDictionary: mockRetryCategoryDictionary },
     filterValues: mockFilterValues,
     handleFilterChangeForPanel: mockFilterChange,
     resetFilters: jest.fn(),
@@ -90,7 +92,7 @@ jest.mock('@/hooks/map/useMapDataController', () => ({
       refetchMapData: jest.fn(),
       invalidateTravelsQuery: jest.fn(),
       placeSearchStatus: 'empty',
-      retryPlaceSearch: jest.fn(),
+      retryPlaceSearch: mockRetryPlaceSearch,
       radiusQuery: { radius: '60', source: 'default' },
     }
   },
@@ -234,6 +236,14 @@ describe('useMapScreenController — выбор города на карте', (
       source: 'origin',
       originName: 'Kraków',
     }))
+  })
+
+  it('повтор поиска заново загружает и места, и справочник категорий (#4820)', async () => {
+    const { result } = await renderHook(() => useMapScreenController())
+    const placeSearch = (result.current.filtersPanelProps.contextValue as { placeSearch?: { retry: () => void } }).placeSearch
+    await act(() => { placeSearch?.retry() })
+    expect(mockRetryPlaceSearch).toHaveBeenCalledTimes(1)
+    expect(mockRetryCategoryDictionary).toHaveBeenCalledTimes(1)
   })
 
   it('выбор города снимает якорь текущей ссылки, но не следующего перехода «На карте»', async () => {

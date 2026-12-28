@@ -93,7 +93,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.primary,
-      shadowColor: colors.primary,
+      shadowColor: colors.accentShadow,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.35,
       shadowRadius: 8,

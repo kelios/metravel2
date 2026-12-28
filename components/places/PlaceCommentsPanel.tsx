@@ -151,6 +151,7 @@ export default function PlaceCommentsPanel({ pointId, placeTitle, onClose, onLea
 
   return (
     <BottomSheet
+      ownScroll
       visible
       onClose={onClose}
       title={t('sharedStatic:placeComments.title', { place: placeTitle })}

@@ -327,6 +327,7 @@ function ShareQuestResultSheet({ visible, onClose, subject }: Props) {
 
   return (
     <BottomSheet
+      ownScroll
       visible={visible}
       onClose={onClose}
       title={t('questShareStatic:finaleShare.sheetTitle')}

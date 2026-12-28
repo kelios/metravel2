@@ -18,6 +18,7 @@ import { RouteDayGroups } from '@/components/trips/planning/RouteDayGroupHeader'
 import RoutePointsSection from '@/components/trips/planning/RoutePointsSection';
 import RouteSaveSection from '@/components/trips/planning/RouteSaveSection';
 import RouteTransportSection from '@/components/trips/planning/RouteTransportSection';
+import { overnightSummaryLines } from './routeOvernightBooking';
 import RouteSummaryBar from '@/components/trips/planning/RouteSummaryBar';
 import TripPlanRouteMap from '@/components/trips/planning/TripPlanRouteMap';
 import TripRouteDownloadButtons from '@/components/trips/planning/TripRouteDownloadButtons';
@@ -125,7 +126,7 @@ function RouteBuilder({
     }),
     [panelStyles],
   );
-  const updateTripRoute = useUpdateTripRoute();
+  const updateTripRoute = useUpdateTripRoute(trip);
   const templatesQuery = useRouteTemplates();
   // #1824: у сохранения маршрута лока не было вовсе. `disabled` кнопки держится
   // на `isPending`, а он появляется только со следующим рендером — повтор в
@@ -509,6 +510,13 @@ function RouteBuilder({
     />
   );
 
+  const costs = overnightSummaryLines(route);
+  const overnightSummary = costs.length ? (
+    <View testID="route-overnight-summary" accessibilityLiveRegion="polite">
+      {costs.map(line => <Text key={line} style={styles.overnightMetaText}>{line}</Text>)}
+    </View>
+  ) : null;
+
   if (!trip.isOwner) {
     return (
       <View style={styles.wrap} testID="route-builder">
@@ -542,6 +550,7 @@ function RouteBuilder({
           <Text style={styles.hint}>{i18nT('trips:components.trips.planning.RouteBuilder.marshrut_poka_ne_postroen_fbdcf5ed')}</Text>
         )}
         <RouteSummaryBar summary={summary} routingState={routingState} transport={trip.transport} />
+        {overnightSummary}
         {routeDownloadSection}
       </View>
     );
@@ -619,6 +628,7 @@ function RouteBuilder({
       lng={editLng}
       description={editDescription}
       booking={editBooking}
+      currencyCodes={updateTripRoute.currencyBlocked ? undefined : trip.overnightCurrencyCodes}
       dayNumber={editDayNumber}
       arrival={editArrival}
       dayChips={routeDayChipValues(route)}
@@ -710,6 +720,7 @@ function RouteBuilder({
       testID="route-builder-step-summary"
     >
       <RouteSummaryBar summary={summary} routingState={routingState} transport={trip.transport} />
+      {overnightSummary}
     </RouteStepBlock>
   );
 
@@ -738,6 +749,7 @@ function RouteBuilder({
       hasPendingOriginal={pendingOriginalName != null}
       routeSavePending={updateTripRoute.isPending || originalUploadPending}
       transportPending={transportPending}
+      currencyBlocked={updateTripRoute.currencyBlocked}
       error={visibleRouteSaveError}
       onSave={handleSave}
     />

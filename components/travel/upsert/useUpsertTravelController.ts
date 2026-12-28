@@ -10,6 +10,7 @@ import { useTravelFilters } from '@/hooks/useTravelFilters';
 import { useTravelFormData } from '@/hooks/useTravelFormData';
 import { useTravelWizard, type WizardExitOutcome } from '@/hooks/useTravelWizard';
 import { useThemedColors } from '@/hooks/useTheme';
+import { restoreDraftText, serializeDraftText, type DraftText } from '@/components/travel/upsert/draftTextCopy';
 import { useDraftRecovery } from '@/hooks/useDraftRecovery';
 import { usePendingPointPhotoSession } from '@/components/travel/upsert/PendingPointPhotoSession';
 import { useEndEditorSession } from '@/components/travel/upsert/EditorSession';
@@ -81,14 +82,11 @@ export interface UpsertTravelController {
   handleCountrySelect: ReturnType<typeof useTravelFormData>['handleCountrySelect'];
   handleCountryDeselect: ReturnType<typeof useTravelFormData>['handleCountryDeselect'];
 
-  draftRecovery: {
-    hasPendingDraft: boolean;
-    draftTimestamp: number | null;
-    isRecovering: boolean;
+  draftRecovery: Omit<ReturnType<typeof useDraftRecovery>, 'recoverDraft' | 'saveDraft' | 'clearDraft' | 'storageError'> & {
     recoverDraft: () => Promise<void>;
-    dismissDraft: () => Promise<void>;
-    flushDraft: () => Promise<boolean>;
     localSaveError: Error | null;
+    exportText: () => string | null;
+    applyText: (fields: DraftText) => void;
   };
 }
 
@@ -212,6 +210,7 @@ export function useUpsertTravelController(placeRequestContext?: PlaceRequestEdit
     initialPrefill: placeRequestPrefill ?? articlePrefill.value,
     prefillPending: articlePrefill.pending,
     initialPublicationFormat: requestedPublicationMode,
+    creationContextKey: createHref,
     onAuthRequired: async () => {
       // Clear app auth state so header/menu doesn't keep showing a stale user.
       await logout();
@@ -250,7 +249,7 @@ export function useUpsertTravelController(placeRequestContext?: PlaceRequestEdit
   });
 
   const { saveDraft, clearDraft, recoverDraft, flushDraft } = draft;
-  const { setFormData, setMarkers, handleManualSave, getFormData } = form;
+  const { setFormData, setMarkers, handleManualSave, getFormData, isOwnCreation } = form;
   const photoSession = usePendingPointPhotoSession();
   const previousMarkers = useRef(form.markers);
   useEffect(() => {
@@ -447,8 +446,27 @@ export function useUpsertTravelController(placeRequestContext?: PlaceRequestEdit
     }
   }, [isNew, placeRequestContext, recoverDraft, setFormData, setMarkers, getFormData]);
 
-  const draftRecovery = useMemo(
-    () => ({
+  const draftRecovery = useMemo(() => {
+    const currentForm = () => {
+      if (!draft.isCurrent()) return null;
+      const data = getFormData();
+      const id = normalizeTravelId(data.id);
+      if (isNew) return id === null ? data : null;
+      if (!userId || id == null || id !== routeTravelId) return null;
+      // The first successful create keeps the same form without a GET (F-09).
+      // Once a GET exists its owner always takes precedence, including for admins.
+      if (form.travelDataOld) {
+        return moderationFeedbackContextKey && checkTravelEditAccess(form.travelDataOld, userId, false) ? data : null;
+      }
+      return isOwnCreation(userId, id) ? data : null;
+    };
+    return {
+      activation: draft.activation,
+      isCurrent: () => currentForm() !== null,
+      retentionDays: draft.retentionDays,
+      changeRetention: draft.changeRetention,
+      retentionFailed: draft.retentionFailed,
+      recoveryFailed: draft.recoveryFailed,
       hasPendingDraft: draft.hasPendingDraft,
       draftTimestamp: draft.draftTimestamp,
       isRecovering: draft.isRecovering,
@@ -456,17 +474,16 @@ export function useUpsertTravelController(placeRequestContext?: PlaceRequestEdit
       dismissDraft: draft.dismissDraft,
       flushDraft: draft.flushDraft,
       localSaveError: draft.storageError,
-    }),
-    [
-      draft.hasPendingDraft,
-      draft.draftTimestamp,
-      draft.isRecovering,
-      draft.dismissDraft,
-      draft.flushDraft,
-      draft.storageError,
-      recoverAndApplyDraft,
-    ]
-  );
+      exportText: () => {
+        const data = currentForm();
+        return data && draft.storageError ? serializeDraftText(data) : null;
+      },
+      applyText: (fields: DraftText) => {
+        const data = currentForm();
+        if (data) setFormData(restoreDraftText(data, fields));
+      },
+    };
+  }, [draft, getFormData, setFormData, isNew, moderationFeedbackContextKey, routeTravelId, recoverAndApplyDraft, form.travelDataOld, isOwnCreation, userId]);
 
   const autosaveBadge = getAutosaveBadge(form.autosave, autosaveClock);
 

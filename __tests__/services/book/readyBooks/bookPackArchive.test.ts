@@ -2,6 +2,10 @@
 import {createHash} from 'node:crypto';
 import JSZip from 'jszip';
 import {buildBookPackArchive} from '@/services/book/readyBooks/bookPackArchive';
+import {extractBookPages} from '@/services/book/readyBooks/pageExtract';
+import * as actions from '@/services/book/readyBooks/bookGenerationActions';
+import fs from 'node:fs';
+import path from 'node:path';
 import {readBoundedBookAsset} from '@/services/book/readyBooks/readBoundedBookAsset';
 import {withBookGeneration} from '@/services/book/readyBooks/bookGenerationLease';
 import type {BookPackPlan} from '@/services/book/readyBooks/bookPackPlan';
@@ -9,6 +13,28 @@ import type {PublishedArtifact} from '@/services/book/readyBooks/publication';
 const fixtures=[new TextEncoder().encode('%PDF-fixture-body'),new TextEncoder().encode('%PDF-fixture-cover'),new TextEncoder().encode('%PDF-fixture-instructions')];
 const entries:BookPackPlan['entries']=fixtures.map((bytes,index)=>({name:`${['body','cover','instructions'][index]}.pdf`,file:{uri:`https://metravel.by/book/${index}.pdf`,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),mime:'application/pdf'} as PublishedArtifact}));
 afterEach(()=>jest.restoreAllMocks());
+it('shares the two click-only export entries without eagerly loading PDF or starting CRC work',async()=>{
+  expect(actions.extractBookPages).toBe(extractBookPages);
+  expect(actions.buildBookPackArchive).toBe(buildBookPackArchive);
+  const root=path.resolve(__dirname,'../../../..');
+  for(const name of ['components/books/edition/BookPackAction.web.tsx','components/books/preview/BookPageExtract.web.tsx']){
+    const source=fs.readFileSync(path.join(root,name),'utf8');
+    const match=source.indexOf("import('@/services/book/readyBooks/bookGenerationActions')");
+    expect(match).toBeGreaterThan(source.indexOf('const start=async()=>'));
+    expect(source).not.toMatch(/from\s+['"][^'"]*bookGenerationActions['"]/);
+  }
+  const pageSource=fs.readFileSync(path.join(root,'services/book/readyBooks/pageExtract.ts'),'utf8');
+  expect(pageSource).toContain("await import('./pdfCoverVendor')");
+  expect(pageSource).not.toMatch(/from\s+['"]\.\/pdfCoverVendor['"]/);
+  const archiveSource=fs.readFileSync(path.join(root,'services/book/readyBooks/bookPackArchive.ts'),'utf8');
+  expect(archiveSource.indexOf('Uint32Array.from')).toBeGreaterThan(archiveSource.indexOf('function updateCrc'));
+  let finish!:()=>void;const original=withBookGeneration(()=>new Promise<void>(resolve=>{finish=resolve;}));
+  const fetchMock=jest.spyOn(globalThis,'fetch').mockRejectedValue(new Error('unexpected fetch'));
+  const signal=new AbortController().signal;
+  await expect(actions.buildBookPackArchive({entries,bytes:0,filename:'fixture.zip'},signal,()=>{})).rejects.toThrow('BOOK_GENERATION_BUSY');
+  await expect(actions.extractBookPages({source:{...entries[0].file,pageCount:1},pages:[1],filename:'fixture.pdf'},signal)).rejects.toThrow('BOOK_GENERATION_BUSY');
+  expect(fetchMock).not.toHaveBeenCalled();finish();await original;
+});
 it('verifies exact bytes before producing a real ZIP with unmodified entries and ordered progress',async()=>{
   const fetchMock=jest.spyOn(globalThis,'fetch').mockImplementation(async input=>{const index=entries.findIndex(entry=>entry.file.uri===input);return new Response(fixtures[index],{headers:{'content-length':String(fixtures[index].length)}});});
   const progress=jest.fn();const plan={entries,bytes:fixtures.reduce((sum,bytes)=>sum+bytes.length,0),filename:'fixture.zip'};

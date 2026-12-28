@@ -1,5 +1,9 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as fs from 'expo-file-system/legacy';
 import store from '@/services/offline/packageStore.native';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const mockFiles = new Map<string, string>();
 const root = 'file:///docs/offline-content/v1/';
@@ -16,7 +20,7 @@ jest.mock('expo-file-system/legacy', () => ({
   getInfoAsync: jest.fn(async (uri: string) => uri === root
     ? { exists: true, isDirectory: true }
     : mockFiles.has(uri) ? { exists: true, isDirectory: false, size: mockFiles.get(uri)!.length } : { exists: false }),
-  readDirectoryAsync: jest.fn(async () => [...mockFiles.keys()].map(uri => uri.slice(root.length))),
+  readDirectoryAsync: jest.fn(async () => [...mockFiles.keys()].map(uri => decodeURIComponent(uri.slice(root.length)))),
   makeDirectoryAsync: jest.fn(async () => undefined),
   readAsStringAsync: jest.fn(async (uri: string) => { if (!mockFiles.has(uri)) throw new Error('missing'); return mockFiles.get(uri); }),
   writeAsStringAsync: jest.fn(async (uri: string, value: string) => { mockFiles.set(uri, value); }),
@@ -27,7 +31,7 @@ jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: jest.fn(async (uri: string) => { mockFiles.delete(uri); }),
 }));
 
-beforeEach(() => { mockFiles.clear(); jest.clearAllMocks(); });
+beforeEach(async () => { mockFiles.clear(); jest.clearAllMocks(); await AsyncStorage.clear(); });
 
 it('recovers the old verified backup from the exact process-kill window (#4471)', async () => {
   mockFiles.set(oldBackup, JSON.stringify(previous));
@@ -72,4 +76,30 @@ it('preserves the old package if the replacement move and rollback both fail', a
   await store.write(key, next);
   await expect(store.read(key)).resolves.toEqual(next);
   expect([...mockFiles.keys()]).toEqual([destination]);
+});
+
+it('distinguishes literal percent escapes and treats other catalog keys as canonical (#4471)', async () => {
+  const otherKey = 'travel:1.3000-abc.backup';
+  const other = root + encodeURIComponent(otherKey) + '.json';
+  const percent = root + encodeURIComponent('travel:1%3A') + '.5000-abc.backup.json';
+  await AsyncStorage.setItem('offline-catalog:manifest:v1', JSON.stringify([{
+    key: otherKey, sourceId: '1.3000-abc.backup', type: 'travel', schemaVersion: 1, title: 'other',
+    route: '/travels/other', status: 'ready', authScope: 'public', pinned: true, includePhotos: false,
+    savedAt: 1, updatedAt: null, lastOpenedAt: 1, bytes: 42, assetCount: 0, etag: null,
+  }]));
+  mockFiles.set(other, JSON.stringify(next));
+  mockFiles.set(percent, JSON.stringify(next));
+  mockFiles.set(oldBackup, JSON.stringify(previous));
+  await expect(store.read(key)).resolves.toEqual(previous);
+  await store.remove(key);
+  await expect(store.read(otherKey)).resolves.toEqual(next);
+  await expect(store.read('travel:1%3A')).resolves.toEqual(next);
+});
+
+it('does not move or discard ambiguous backups if the catalog cannot be verified', async () => {
+  await AsyncStorage.setItem('offline-catalog:manifest:v1', '[{}]');
+  mockFiles.set(oldBackup, JSON.stringify(previous));
+  await expect(store.read(key)).resolves.toBeNull();
+  await expect(store.remove(key)).rejects.toThrow('OFFLINE_MANIFEST_INVALID');
+  expect(mockFiles.has(oldBackup)).toBe(true);
 });

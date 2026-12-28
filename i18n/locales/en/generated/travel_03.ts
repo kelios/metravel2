@@ -351,6 +351,7 @@ export const travelGenerated3 = {
   "moderationFeedback.more": "More details",
   "moderationFeedback.decidedAt": "Decision on {{date}}",
   "moderationFeedback.correctAndResubmit": "Correct and submit again",
+  "components.listTravel.QuickFilterChips.withChildren": "With children",
   "components.listTravel.QuickFilterChips.withDog": "With a dog",
   "components.listTravel.QuickFilterChips.halfDay": "Half a day",
   "components.listTravel.QuickFilterChips.day": "One day",

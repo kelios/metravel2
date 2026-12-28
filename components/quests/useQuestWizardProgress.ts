@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Platform } from 'react-native'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { QuestStep } from './types'
 
@@ -27,6 +28,8 @@ import {
   type QuestProgressSnapshot,
 } from '@/utils/questProgressMerge'
 
+const useCommitLayoutEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 type QuestProgressStep = {
   id: string
   pointRole?: QuestPointRole
@@ -49,19 +52,8 @@ type QuestWizardProgressPayload = {
   serverId?: number
 }
 
-type InitialQuestProgress = {
-  currentIndex: number
-  unlockedIndex: number
-  answers: Record<string, string>
-  attempts: Record<string, number>
-  hints: Record<string, boolean>
-  showMap: boolean
-  completed?: boolean
+type InitialQuestProgress = Omit<QuestWizardProgressPayload, 'serverId'> & {
   completionRejected?: boolean
-  skipped?: Record<string, boolean>
-  earlyFinish?: boolean
-  updatedAt?: number
-  answeredAt?: Record<string, number>
   /**
    * `id` серверной строки. `null` — сервер подтвердил, что строки нет;
    * 0/нет поля — неизвестно (чтение упало, гость). Разница решает, можно ли
@@ -78,19 +70,9 @@ type InitialQuestProgress = {
 // чтобы пропуск переживал офлайн до ближайшего PATCH. serverId — поколение
 // копии (#2033): `id` строки, с которой она согласована; в записях до #2033 его
 // нет, и они доливаются по-старому.
-type StoredProgressRecord = {
+type StoredProgressRecord = Omit<QuestWizardProgressPayload, 'currentIndex' | 'unlockedIndex'> & {
   index: number
   unlocked: number
-  answers: Record<string, string>
-  attempts: Record<string, number>
-  hints: Record<string, boolean>
-  showMap: boolean
-  completed?: boolean
-  skipped?: Record<string, boolean>
-  earlyFinish?: boolean
-  updatedAt?: number
-  answeredAt?: Record<string, number>
-  serverId?: number
 }
 
 const snapshotFromRecord = (record: Partial<StoredProgressRecord> | null | undefined): QuestProgressSnapshot =>
@@ -208,7 +190,6 @@ export function useQuestWizardProgress({
   onProgressReset,
 }: UseQuestWizardProgressParams) {
   const openingStepsRef = useRef(allSteps)
-  openingStepsRef.current = allSteps
   const identity = progressIdentity(storageKey)
   const pendingOwner = identity.owner === 'pending'
   // Первый кадр рисуется уже по известному прогрессу: роут монтирует визард,
@@ -237,7 +218,7 @@ export function useQuestWizardProgress({
   const [earlyFinish, setEarlyFinish] = useState(initialSnapshot.earlyFinish)
   // Смена владельца того же квеста прохождение продолжает (#1906). Эпоха
   // растёт только когда снимок заменяется, чтобы визард сбросил свои метки.
-  const [progressResetEpoch, setProgressResetEpoch] = useState(0)
+  const [reset, setReset] = useState<{ epoch: number; remote?: { storageKey: string; endedId: number } }>({ epoch: 0 })
   // Timestamp существует только для перехода incomplete → completed в текущей
   // смонтированной сессии. Гидратация уже завершённого прогресса его не ставит,
   // поэтому повторное открытие финала не создаёт новый retention-цикл.
@@ -276,16 +257,35 @@ export function useQuestWizardProgress({
   const hydrationVersionRef = useRef(0)
   const resetVersionRef = useRef(0)
   const mountedRef = useRef(true)
-  const contextRef = useRef({ identity, provenance: pendingOwner ? 'unknown' : identity.owner })
   const quarantinedRef = useRef<{
     scope: string
     snapshot: QuestProgressSnapshot
     finishedAt: number | null
   } | null>(null)
+  // During a transition React may discard the entire render. Keep the candidate
+  // with the React fields and publish it to asynchronous readers only at commit.
+  const [boundary, setBoundary] = useState<{
+    identity: ProgressIdentity
+    provenance: ProgressOwner
+    quarantine: typeof quarantinedRef.current
+    seed: QuestProgressSnapshot | null
+  }>(() => ({ identity, provenance: pendingOwner ? 'unknown' : identity.owner, quarantine: null, seed: null }))
+  const contextRef = useRef(boundary)
+  const changing = boundary !== contextRef.current
   const initialOwnersRef = useRef(new WeakMap<InitialQuestProgress, string>())
   const serverOwnersRef = useRef(new Map<number, string>())
   const resetInputsRef = useRef(new WeakSet<InitialQuestProgress>())
   const resetRowsRef = useRef(new Set<number>())
+  // The same old row can reach us first via live state and again from disk.
+  // Never clear the replacement game's new input on the second observation.
+  const retireRemoteRun = useCallback((endedId: number) => {
+    setReset(previous => previous.remote?.storageKey === storageKey && previous.remote.endedId === endedId
+      ? previous
+      : { epoch: previous.epoch + 1, remote: { storageKey, endedId } })
+  }, [storageKey])
+  useEffect(() => {
+    if (reset.remote) resetRowsRef.current.add(reset.remote.endedId)
+  }, [reset.remote])
 
   useEffect(() => {
     mountedRef.current = true
@@ -306,25 +306,25 @@ export function useQuestWizardProgress({
     setShowMap(snapshot.showMap)
   }, [])
 
-  const applySnapshot = useCallback((snapshot: QuestProgressSnapshot, markSeeded: boolean) => {
+  const publishSnapshot = useCallback((snapshot: QuestProgressSnapshot, markSeeded: boolean) => {
     answeredAtRef.current = snapshot.answeredAt
     lastAnswersRef.current = snapshot.answers
     updatedAtRef.current = snapshot.updatedAt
     serverIdRef.current = snapshot.serverId
     completionClaimRef.current = snapshot.completed
     seededSnapshotRef.current = markSeeded ? stateFingerprint(snapshot) : null
-    applyProgressState(snapshot)
-  }, [applyProgressState])
+  }, [])
 
   // Состояние принадлежит квесту, а не хуку: на другом квесте оно обнуляется
   // тем же рендером, ДО save-эффекта. Иначе эффект успевал отправить ответы
   // прошлого квеста уже под новым ключом, а монотонный `completed` дарил новому
   // квесту чужой «Пройден» (#1906). Вход продолжает только текущую анонимную
   // сессию; pending не превращает известного владельца в нового гостя (#2850).
-  const previousContext = contextRef.current
+  const previousContext = boundary
   const sameQuest = previousContext.identity.questKey === identity.questKey
-  const claimAnonymous = previousContext.identity.storageKey !== storageKey && sameQuest
-    && previousContext.provenance === 'guest' && identity.owner.startsWith('user:')
+  const committed = contextRef.current
+  const claimAnonymous = committed.identity.storageKey !== storageKey && committed.identity.questKey === identity.questKey
+    && committed.provenance === 'guest' && identity.owner.startsWith('user:')
 
   // Старый server input может пережить pending и остаться тем же объектом при
   // новом аккаунте. Положительный id строки тоже адресован только своему owner.
@@ -337,23 +337,21 @@ export function useQuestWizardProgress({
     const permits = (owner: string | undefined) => !owner || owner === scope || (claimAnonymous && owner === anonymousScope)
     if (resetInputsRef.current.has(acceptedInitial) || resetRowsRef.current.has(Number(acceptedInitial.serverId))
       || !permits(objectOwner) || !permits(rowOwner)) acceptedInitial = undefined
-    else {
-      initialOwnersRef.current.set(acceptedInitial, scope)
-      if (Number(acceptedInitial.serverId) > 0) serverOwnersRef.current.set(Number(acceptedInitial.serverId), scope)
-    }
   }
 
+  const serverId = (changing ? boundary.seed?.serverId : undefined) ?? serverIdRef.current
   if (previousContext.identity.storageKey !== storageKey) {
     const continueAnonymous = sameQuest && previousContext.provenance === 'guest'
       && (identity.owner === 'guest' || pendingOwner || claimAnonymous)
     const restore = sameQuest && identity.owner.startsWith('user:')
       && quarantinedRef.current?.scope === identityScope(identity) ? quarantinedRef.current : null
 
+    let quarantine = quarantinedRef.current
     if (sameQuest && previousContext.identity.owner.startsWith('user:') && pendingOwner) {
       const now = Date.now()
       const currentState = { currentIndex, unlockedIndex, answers, attempts, hints, showMap, skipped, earlyFinish }
       const changed = stateFingerprint(currentState) !== stateFingerprint(liveSnapshotRef.current)
-      quarantinedRef.current = {
+      quarantine = {
         scope: identityScope(previousContext.identity),
         snapshot: normalizeQuestProgressSnapshot({
           ...currentState,
@@ -364,37 +362,42 @@ export function useQuestWizardProgress({
         }),
         finishedAt: completionFinishedAt,
       }
-    } else if (!pendingOwner || !sameQuest) quarantinedRef.current = null
+    } else if (!pendingOwner || !sameQuest) quarantine = null
 
-    awaitingCreditRef.current = null
-    rejectedRef.current = null
-    hydrationVersionRef.current += 1
-    resetVersionRef.current += 1
-    backendSeededKey.current = null
-    if (!continueAnonymous) {
-      applySnapshot(restore?.snapshot ?? normalizeQuestProgressSnapshot(null), true)
+    const seed = continueAnonymous ? null : restore?.snapshot ?? normalizeQuestProgressSnapshot(null)
+    if (seed) {
+      applyProgressState(seed)
       setCompletionFinishedAt(restore?.finishedAt ?? null)
-      setProgressResetEpoch(progressResetEpoch + 1)
+      setReset(previous => ({ epoch: previous.epoch + 1 }))
     }
-    contextRef.current = {
-      identity,
-      provenance: pendingOwner && sameQuest ? previousContext.provenance : identity.owner,
-    }
+    setBoundary({ identity, provenance: pendingOwner && sameQuest ? previousContext.provenance : identity.owner,
+      quarantine, seed })
+  } else if (acceptedInitial && isQuestProgressRunEnded(
+    { serverId }, acceptedInitial.serverId === null ? null : acceptedInitial.serverId ?? 0,
+  )) {
+    // A confirmed reset wins even over a restored quarantine.
+    const seed = normalizeQuestProgressSnapshot(acceptedInitial)
+    retireRemoteRun(serverId)
+    applyProgressState(seed)
+    setCompletionFinishedAt(null)
+    setBoundary({ ...boundary, quarantine: null, seed })
   }
 
-  // Подтверждённый reset сильнее quarantine даже до завершения storage-чтения.
-  if (acceptedInitial && isQuestProgressRunEnded(
-    { serverId: serverIdRef.current },
-    acceptedInitial.serverId === null ? null : acceptedInitial.serverId ?? 0,
-  )) {
+  useCommitLayoutEffect(() => {
+    openingStepsRef.current = allSteps
+    if (acceptedInitial) {
+      initialOwnersRef.current.set(acceptedInitial, scope)
+      if (Number(acceptedInitial.serverId) > 0) serverOwnersRef.current.set(Number(acceptedInitial.serverId), scope)
+    }
+    if (contextRef.current === boundary) return
+    contextRef.current = boundary
+    quarantinedRef.current = boundary.quarantine
     awaitingCreditRef.current = null
-    rejectedRef.current = null
     hydrationVersionRef.current += 1
     resetVersionRef.current += 1
     backendSeededKey.current = null
-    applySnapshot(normalizeQuestProgressSnapshot({ ...acceptedInitial, serverId: acceptedInitial.serverId ?? undefined }), true)
-    setCompletionFinishedAt(null)
-  }
+    if (boundary.seed) publishSnapshot(boundary.seed, true)
+  })
 
   /**
    * Применить снапшот как собственный сид хука.
@@ -402,9 +405,10 @@ export function useQuestWizardProgress({
    * их не надо гнать обратно; иначе save-эффект отправит слитое на сервер.
    */
   const seedProgressState = useCallback((snapshot: QuestProgressSnapshot, markSeeded: boolean): Promise<void> => {
-    applySnapshot(snapshot, markSeeded)
+    publishSnapshot(snapshot, markSeeded)
+    applyProgressState(snapshot)
     return AsyncStorage.setItem(storageKey, serializeRecord(snapshot)).catch(() => {})
-  }, [applySnapshot, storageKey])
+  }, [applyProgressState, publishSnapshot, storageKey])
 
   useEffect(() => {
     const version = ++hydrationVersionRef.current
@@ -443,6 +447,9 @@ export function useQuestWizardProgress({
           // экран узнал об этом от сервера. Берём сервер целиком, с курсором —
           // курсор закончившегося прохождения к новому не относится.
           if (isQuestProgressRunEnded(live, confirmedServerId)) {
+            retireRemoteRun(live.serverId)
+            awaitingCreditRef.current = null
+            rejectedRef.current = null
             setCompletionFinishedAt(null)
             seedProgressState(server, true)
             return
@@ -477,7 +484,12 @@ export function useQuestWizardProgress({
           && live.serverId === server.serverId
         const liveEnded = !liveIsServerSeed && isQuestProgressRunEnded(live, confirmedServerId)
         const localEnded = isQuestProgressRunEnded(local, confirmedServerId)
-        if (liveEnded) setCompletionFinishedAt(null)
+        if (liveEnded || localEnded) retireRemoteRun(liveEnded ? live.serverId : local.serverId)
+        if (liveEnded) {
+          awaitingCreditRef.current = null
+          rejectedRef.current = null
+          setCompletionFinishedAt(null)
+        }
         const compatible = mergeQuestProgress(
           liveEnded || liveIsServerSeed ? null : live,
           localEnded ? null : local,
@@ -494,7 +506,7 @@ export function useQuestWizardProgress({
 
     loadProgress()
     return () => { cancelled = true }
-  }, [acceptedInitial, pendingOwner, seedProgressState, storageKey])
+  }, [acceptedInitial, pendingOwner, retireRemoteRun, seedProgressState, storageKey])
 
   // Explicit backend roles own the denominator. An incomplete role contract
   // falls back to every numbered step without inspecting answer behavior.
@@ -548,9 +560,8 @@ export function useQuestWizardProgress({
     && Number(acceptedInitial.serverId) > 0 && identity.owner !== 'guest'
   // A later cursor-only PATCH does not retract the rejection. Keep the affected
   // answers editable until the player changes them, resets or earns credit.
-  if (acceptedInitial?.completionRejected) rejectedRef.current = acceptedInitial
-  if (acceptedInitial?.completed || rejectedRef.current?.serverId !== acceptedInitial?.serverId) rejectedRef.current = null
-  const rejected = rejectedRef.current
+  const rejection = acceptedInitial?.completionRejected ? acceptedInitial : changing ? null : rejectedRef.current
+  const rejected = acceptedInitial?.completed || rejection?.serverId !== acceptedInitial?.serverId ? null : rejection
   const completionRejected = completionEligible && !!rejected
     && Object.entries(answers).every(([id, value]) => rejected.answers[id] === value)
     && Object.keys(skipped).every(id => skipped[id] === rejected.skipped?.[id])
@@ -637,19 +648,15 @@ export function useQuestWizardProgress({
   }, [answers, attempts, completionEligible, currentIndex, earlyFinish, hints, onProgressChange, pendingOwner, showMap, skipped, storageKey, unlockedIndex])
 
   // Живой снимок для слияния серверных обновлений, прилетевших во время сессии.
-  liveSnapshotRef.current = normalizeQuestProgressSnapshot({
-    currentIndex,
-    unlockedIndex,
-    answers,
-    attempts,
-    hints,
-    showMap,
-    completed: !completionRejected && (completionEligible || completionClaimRef.current),
-    skipped,
-    earlyFinish,
-    updatedAt: updatedAtRef.current,
-    answeredAt: answeredAtRef.current,
-    serverId: serverIdRef.current,
+  useCommitLayoutEffect(() => {
+    rejectedRef.current = rejected
+    liveSnapshotRef.current = normalizeQuestProgressSnapshot({
+      currentIndex, unlockedIndex, answers, attempts, hints, showMap, skipped, earlyFinish,
+      completed: !completionRejected && (completionEligible || completionClaimRef.current),
+      updatedAt: updatedAtRef.current,
+      answeredAt: answeredAtRef.current,
+      serverId: serverIdRef.current,
+    })
   })
 
   // #4170: граница — непрерывный префикс отвеченных или официально пропущенных
@@ -718,7 +725,8 @@ export function useQuestWizardProgress({
     setCurrentIndex,
     unlockedIndex,
     setUnlockedIndex,
-    progressResetEpoch,
+    progressResetEpoch: reset.epoch,
+    remoteReset: reset.remote,
     answers,
     setAnswers,
     attempts,

@@ -31,7 +31,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.primary,
+    shadowColor: colors.accentShadow,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -555,7 +555,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
         boxShadow: colors.boxShadows.medium,
       },
       ios: {
-        shadowColor: colors.primary,
+        shadowColor: colors.accentShadow,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,

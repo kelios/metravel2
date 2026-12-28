@@ -1,4 +1,7 @@
 appId: by.metravel.app
+# iOS may display the exported filename without its extension. Avoid matching the GPX menu item.
+env:
+  SHEET_MARKER: '.*(kvest-po-krakovu-vavelskiy-drakon|[.]gpx).*'
 ---
 - runFlow: launch.yaml
 - tapOn: "Профиль"
@@ -13,6 +16,12 @@ appId: by.metravel.app
     timeout: 30000
 - assertVisible:
     id: "quest-intro-start"
+# Land on the map section before centering its count below the title.
+- scrollUntilVisible:
+    element:
+      text: "Карта квеста"
+    direction: DOWN
+    timeout: 25000
 - scrollUntilVisible:
     element:
       text: "11 точек на карте"
@@ -25,7 +34,7 @@ appId: by.metravel.app
     id: "quest-menu-gpx"
 - extendedWaitUntil:
     visible:
-      text: ".*\\.gpx.*"
+      text: "${SHEET_MARKER}"
     timeout: 30000
 - runFlow:
     when:
@@ -36,27 +45,30 @@ appId: by.metravel.app
     when:
       platform: iOS
     commands:
-      - tapOn:
-          text: "^(Закрыть|Отменить|Close|Cancel)$"
+      - swipe:
+          from:
+            text: "${SHEET_MARKER}"
+          direction: DOWN
 - extendedWaitUntil:
-    visible: "11 точек на карте"
+    notVisible:
+      text: "${SHEET_MARKER}"
     timeout: 15000
-- assertNotVisible:
-    text: ".*\\.gpx.*"
+- assertVisible: "11 точек на карте"
 - tapOn: "Ещё действия"
 - tapOn:
     id: "quest-menu-gpx"
 - extendedWaitUntil:
     visible:
-      text: ".*\\.gpx.*"
+      text: "${SHEET_MARKER}"
     timeout: 30000
 - pressKey: home
 - launchApp:
     stopApp: false
+- waitForAnimationToEnd
 - runFlow:
     when:
       visible:
-        text: ".*\\.gpx.*"
+        text: "${SHEET_MARKER}"
     commands:
       - runFlow:
           when:
@@ -67,19 +79,21 @@ appId: by.metravel.app
           when:
             platform: iOS
           commands:
-            - tapOn:
-                text: "^(Закрыть|Отменить|Close|Cancel)$"
+            - swipe:
+                from:
+                  text: "${SHEET_MARKER}"
+                direction: DOWN
 - extendedWaitUntil:
-    visible: "11 точек на карте"
+    notVisible:
+      text: "${SHEET_MARKER}"
     timeout: 15000
-- assertNotVisible:
-    text: ".*\\.gpx.*"
+- assertVisible: "11 точек на карте"
 - tapOn: "Ещё действия"
 - tapOn:
     id: "quest-menu-gpx"
 - extendedWaitUntil:
     visible:
-      text: ".*\\.gpx.*"
+      text: "${SHEET_MARKER}"
     timeout: 30000
 - runFlow:
     when:
@@ -90,10 +104,12 @@ appId: by.metravel.app
     when:
       platform: iOS
     commands:
-      - tapOn:
-          text: "^(Закрыть|Отменить|Close|Cancel)$"
+      - swipe:
+          from:
+            text: "${SHEET_MARKER}"
+          direction: DOWN
 - extendedWaitUntil:
-    visible: "11 точек на карте"
+    notVisible:
+      text: "${SHEET_MARKER}"
     timeout: 15000
-- assertNotVisible:
-    text: ".*\\.gpx.*"
+- assertVisible: "11 точек на карте"

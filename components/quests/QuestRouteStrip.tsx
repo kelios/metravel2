@@ -4,7 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import Chip from '@/components/ui/Chip'
 import Button from '@/components/ui/Button'
-import ActionListSheet from '@/components/ui/ActionListSheet'
+import BottomSheet from '@/components/ui/BottomSheet'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { formatInteger } from '@/i18n/format'
@@ -142,7 +142,7 @@ export default function QuestRouteStrip({ model, onGoToStep, onShowFinale, conte
         </View>
       ) : routeButton}
 
-      <ActionListSheet visible={sheetOpen} onClose={close} title={t('quests:components.quests.questRoute.title')}>
+      <BottomSheet ownScroll visible={sheetOpen} onClose={close} title={t('quests:components.quests.questRoute.title')}>
         <View style={styles.filters} testID="quest-route-filters">
           {filters.map(item=><Chip key={item.key} label={item.label} selected={filter===item.key}
             testID={`quest-route-filter-${item.key}`} webPressableProps={{'aria-pressed':filter===item.key}} onPress={()=>setFilter(item.key)}/>)}
@@ -181,7 +181,7 @@ export default function QuestRouteStrip({ model, onGoToStep, onShowFinale, conte
             </Pressable>
           ))}
         </ScrollView>
-      </ActionListSheet>
+      </BottomSheet>
     </>
   )
 }

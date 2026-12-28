@@ -3,6 +3,7 @@
 // and holds the native splash until it has decided.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { translate as i18nT } from '@/i18n';
 import {
   resetLaunchReadinessForTests,
@@ -32,6 +33,23 @@ jest.mock('@/hooks/useBiometricAuth', () => ({
   useBiometricAuth: () => mockBiometric,
 }));
 
+// Resolve both native runtime layers as Metro does. Leave the actual gate
+// and onboarding in place, isolating unrelated startup effects.
+let mockConsent: 'unknown' | 'denied' = 'unknown';
+jest.mock('@/hooks/useAppTelemetryConsent', () => ({ useAppTelemetryConsent: () => mockConsent }));
+jest.mock('@/hooks/usePushNotifications', () => ({ usePushNotifications: () => undefined }));
+jest.mock('@/hooks/useIncomingAppLinks.native', () => ({ useIncomingAppLinks: () => undefined }));
+jest.mock('@/hooks/useResumeActiveQuest.native', () => ({ useResumeActiveQuest: () => undefined }));
+jest.mock('@/utils/questAnswerTelemetryConsent.native', () => ({}));
+jest.mock('@/services/offline/offlineCatalog', () => ({ offlineCatalog: { runStartupMaintenance: jest.fn() } }));
+jest.mock('@/components/layout/BiometricGate', () => jest.requireActual('@/components/layout/BiometricGate.native'));
+jest.mock('@/components/onboarding/OnboardingScreen', () => jest.requireActual('@/components/onboarding/OnboardingScreen.native'));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+import NativeAppRuntime from '@/components/layout/NativeAppRuntime.native';
+import { ReplayOnboardingButton } from '@/components/onboarding/OnboardingScreen.native';
 import BiometricGate from '@/components/layout/BiometricGate.native';
 
 const LOCKED_TITLE = i18nT('navigation:components.layout.BiometricGate.metravel_zablokirovan_8dcb0074');
@@ -53,6 +71,28 @@ describe('BiometricGate (native)', () => {
     mockLogout.mockReset(); mockCheckAuth.mockReset(); mockRecheck.mockReset(); mockScopeKey = 'A1';
     mockAuth = { isAuthenticated: true, authReady: true, logout: mockLogout, checkAuthentication: mockCheckAuth };
     mockBiometric = { ...mockBiometric, isAvailable: true, isEnrolled: true, isEnabled: true, isChecking: false, preference:'enabled', hardware:'ready' };
+  });
+
+  it('keeps replay in the consent-gated root and leaves the biometric lock in charge', async () => {
+    mockAuthenticate.mockResolvedValueOnce(false);
+    mockConsent = 'unknown';
+    await AsyncStorage.setItem('metravel.onboarding.v1', '1');
+    const app = () => <><NativeAppRuntime /><ReplayOnboardingButton /></>;
+    const ui = await render(app());
+    expect(await screen.findByText(LOCKED_TITLE)).toBeTruthy();
+    expect(screen.queryByTestId('native-onboarding-replay', HIDDEN)).toBeNull();
+    mockConsent = 'denied';
+    await ui.rerender(app());
+    // Simulate a command from behind the lock. A replay cannot release the
+    // opaque modal or push another native modal above it.
+    await fireEvent.press(await screen.findByTestId('native-onboarding-replay', HIDDEN));
+    expect(screen.getByTestId('native-onboarding-overlay', HIDDEN)).toBeTruthy();
+    expect(screen.getByTestId('biometric-native-modal', HIDDEN).props.transparent).toBe(false);
+    expect(screen.getByText(LOCKED_TITLE, HIDDEN)).toBeTruthy();
+    expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+    expect(mockLogout).not.toHaveBeenCalled();
+    await ui.unmount();
+    await AsyncStorage.removeItem('metravel.onboarding.v1');
   });
 
   it('shows the launch cover, not «заблокирован», while the Face ID prompt is open', async () => {

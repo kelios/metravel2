@@ -14,7 +14,7 @@ export default function QuestPrintOptionsSheet({ onClose, onPrint }: { onClose: 
   const navigationLabels = { all: t('common:questPrint.nav.all'), google: t('common:questPrint.nav.google'), yandex: t('common:questPrint.nav.yandex'), organic: t('common:questPrint.nav.organic'), none: t('common:questPrint.nav.none') };
   const textSizeLabels = { standard: t('common:questPrint.text.standard'), large: t('common:questPrint.text.large') };
   const [format, setFormat] = useState(DEFAULT_QUEST_PRINT_FORMAT);
-  return <BottomSheet visible onClose={onClose} title={t('common:questPrint.settings')}>
+  return <BottomSheet visible ownScroll onClose={onClose} title={t('common:questPrint.settings')}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: DESIGN_TOKENS.spacing.sm }}>
       <Text style={{ color: colors.text, fontWeight: '700' }}>{t('common:questPrint.audience')}</Text>
       {QUEST_PRINT_AUDIENCES.map(audience => <Pressable key={audience} testID={`quest-print-audience-${audience}`}

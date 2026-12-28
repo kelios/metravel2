@@ -12,7 +12,7 @@ const mockGetExpoPushTokenAsync = jest.fn().mockResolvedValue({ data: 'ExponentP
 const mockSetNotificationHandler = jest.fn();
 const mockAddNotificationReceivedListener = jest.fn(() => ({ remove: jest.fn() }));
 const mockAddNotificationResponseReceivedListener = jest.fn(() => ({ remove: jest.fn() }));
-const mockAddPushTokenListener = jest.fn(() => ({ remove: jest.fn() }));
+const mockAddPushTokenListener = jest.fn((_handler: (token: { type: string, data: string }) => void) => ({ remove: jest.fn() }));
 const mockGetLastNotificationResponseAsync = jest.fn().mockResolvedValue(null);
 const mockClearLastNotificationResponseAsync = jest.fn().mockResolvedValue(undefined);
 const mockSetBadgeCountAsync = jest.fn().mockResolvedValue(true);
@@ -65,6 +65,38 @@ describe('notifications service', () => {
 
   afterAll(() => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatformOS });
+  });
+
+  it('refuses denied or obsolete checks without prompting or scheduling', async () => {
+    const { checkLocalNotification } = require('@/services/notifications') as typeof import('@/services/notifications');
+    mockGetPermissionsAsync.mockResolvedValueOnce({ status: 'denied', granted: false, ios: { status: 1 } });
+    expect(await checkLocalNotification(() => true)).toBe('denied');
+    let live = true;
+    const attempt = checkLocalNotification(() => live);
+    live = false;
+    expect(await attempt).toBe('expired');
+    expect(mockScheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockGetExpoPushTokenAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(['ios', 'android'])('submits a single local check to %s without data or a remote token', async os => {
+    const { checkLocalNotification } = require('@/services/notifications') as typeof import('@/services/notifications');
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(os === 'ios' ? 1000 : 40000);
+    try {
+      const first = checkLocalNotification(() => true);
+      expect(await checkLocalNotification(() => true)).toBe('limited');
+      expect(await first).toBe('accepted');
+      expect(await checkLocalNotification(() => true)).toBe('limited');
+      expect(mockScheduleNotificationAsync).toHaveBeenCalledTimes(1);
+      expect(mockScheduleNotificationAsync).toHaveBeenCalledWith({
+        content: { title: expect.any(String), body: expect.any(String) },
+        trigger: os === 'ios' ? null : { channelId: 'updates' },
+      });
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+      expect(mockGetExpoPushTokenAsync).not.toHaveBeenCalled();
+    } finally { clock.mockRestore(); }
   });
 
   it('inspects permission passively and requests it only from the explicit entry point', async () => {

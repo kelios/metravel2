@@ -371,6 +371,8 @@ export const mapGenerated3 = {
   "routeFileExport.offline": "Немає мережі. Підключіться, щоб завантажити розрахований маршрут.",
   "routeFileExport.pending": "Файли доступні після точного розрахунку маршруту.",
   "routeFileExport.failed": "Не вдалося зберегти файл.",
+  "categoryDictionary.error": "Категорії не завантажилися, фільтр за ними поки не працює.",
+  "categoryDictionary.retry": "Завантажити ще раз",
   "staleUrlCategory.notice": "Категорії {{id}} більше немає в довіднику. Вона залишилася у фільтрі з посилання.",
   "staleUrlCategory.remove": "Видалити застарілу категорію {{id}}",
   "nearbyWalk.action": "Пішки до точки",

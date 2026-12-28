@@ -37,11 +37,11 @@ export const normalizeCheckinTime = (raw: unknown): string | null => {
  * Бэкенд отдаёт `DecimalField` строкой, поэтому число и строка равноправны.
  */
 export const parseOvernightPrice = (raw: unknown): number | null => {
-  if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? raw : null;
-  const value = typeof raw === 'string' ? raw.trim().replace(',', '.') : '';
-  if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
+  const value = typeof raw === 'number' ? String(raw)
+    : typeof raw === 'string' ? raw.trim().replace(',', '.') : '';
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  return parsed <= 99999999.99 ? parsed : null;
 };
 
 /**
@@ -54,7 +54,7 @@ export const normalizeBookingUrl = (raw: unknown): string | null =>
 
 export const hasOvernightBooking = (booking: OvernightBooking | null | undefined): boolean =>
   Boolean(
-    booking && (booking.address || booking.url || booking.price != null || booking.checkinTime),
+    booking && (booking.address || booking.url || booking.price != null || booking.currency != null || booking.checkinTime),
   );
 
 /**
@@ -80,12 +80,15 @@ export const overnightBookingFromBe = (source: {
   address?: unknown;
   booking_url?: unknown;
   price?: unknown;
+  currency?: unknown;
   checkin_time?: unknown;
 }): OvernightBooking | null => {
   const booking: OvernightBooking = {
     address: trimmedOrNull(source.address),
     url: normalizeBookingUrl(source.booking_url),
     price: parseOvernightPrice(source.price),
+    // Keep an invalid incoming value distinguishable from a legacy null on full PUT.
+    ...(source.currency == null ? {} : { currency: typeof source.currency === 'string' ? source.currency : '' }),
     checkinTime: normalizeCheckinTime(source.checkin_time),
   };
   return hasOvernightBooking(booking) ? booking : null;
@@ -105,7 +108,9 @@ export const overnightBookingFromBe = (source: {
  */
 export const overnightBookingPayload = (
   point: Pick<RoutePoint, 'type' | 'booking'>,
+  versioned = false,
 ): {
+  currency?: string | null;
   address?: string;
   booking_url?: string;
   price?: number | null;
@@ -117,6 +122,44 @@ export const overnightBookingPayload = (
     address: booking?.address ?? '',
     booking_url: booking?.url ?? '',
     price: booking?.price ?? null,
+    ...(versioned ? { currency: booking?.currency ?? null } : {}),
     checkin_time: booking?.checkinTime ?? null,
   };
 };
+
+// #5369 trips/models.py OVERNIGHT_CURRENCY_CODES. Server may offer a subset.
+const overnightCodes = new Set([
+  'AED', 'ALL', 'AMD', 'ARS', 'AUD', 'AZN', 'BAM', 'BRL', 'BYN', 'CAD',
+  'CHF', 'CLP', 'CNY', 'COP', 'CZK', 'DKK', 'EGP', 'EUR', 'GBP', 'GEL',
+  'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JPY', 'KRW', 'MAD', 'MDL',
+  'MKD', 'MXN', 'MYR', 'NOK', 'NZD', 'PEN', 'PLN', 'RON', 'RSD', 'SAR',
+  'SEK', 'SGD', 'THB', 'TND', 'TRY', 'UAH', 'USD', 'VND', 'ZAR',
+]);
+
+export const isCurrencyCode = (code: unknown): code is string =>
+  typeof code === 'string' && overnightCodes.has(code);
+
+export function overnightCurrencyCodes(raw: unknown): string[] | undefined {
+  return Array.isArray(raw) && raw.length > 0 && raw.every(isCurrencyCode) && new Set(raw).size === raw.length
+    ? [...raw] : undefined;
+}
+
+export function incompatibleOvernightCurrency(route: readonly RoutePoint[], codes?: readonly string[]) {
+  return route.some(({ type, booking }) => booking?.currency != null
+    && (type !== 'overnight' || !codes?.includes(booking.currency) || booking.price == null));
+}
+
+export function overnightCosts(route: readonly RoutePoint[]) {
+  const cents = new Map<string, number>();
+  let missingPrice = 0;
+  let missingCurrency = 0;
+  for (const point of route) {
+    if (!isOvernightPoint(point.type)) continue;
+    const price = parseOvernightPrice(point.booking?.price);
+    const code = point.booking?.currency;
+    if (price == null) missingPrice++;
+    else if (!isCurrencyCode(code)) missingCurrency++;
+    else cents.set(code, (cents.get(code) ?? 0) + Math.round(price * 100));
+  }
+  return { cents, missingPrice, missingCurrency };
+}

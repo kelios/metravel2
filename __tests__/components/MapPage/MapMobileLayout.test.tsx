@@ -371,6 +371,36 @@ describe('MapMobileLayout', () => {
     expect(screen.queryByTestId('map-route-search-error-toast')).toBeNull()
   })
 
+  it('names the category list failure instead of an empty area and retries it (#4820)', async () => {
+    const retry = jest.fn()
+    const screen = await render(
+      <MapMobileLayout
+        mapComponent={<View testID="mock-map" />}
+        travelsData={[]}
+        totalCount={0}
+        coordinates={{ latitude: 53.9, longitude: 27.56 }}
+        transportMode="car"
+        buildRouteTo={jest.fn()}
+        onCenterOnUser={jest.fn()}
+        onOpenFilters={jest.fn()}
+        filtersPanelProps={{
+          Component: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+          Panel: () => <View />,
+          contextValue: {
+            mode: 'radius', setMode: jest.fn(), filterValue: { radius: '50' },
+            filters: { radius: [{ id: '100', name: '100' }], retryCategoryDictionary: retry },
+          },
+        } as any}
+      />,
+    )
+
+    expect(screen.getByText('Категории не загрузились, фильтр по ним пока не работает.')).toBeTruthy()
+    expect(screen.queryByTestId('map-empty-state-toast')).toBeNull()
+    expect(screen.queryByTestId('map-empty-state-expand-radius')).toBeNull()
+    await fireEvent.press(screen.getByTestId('map-category-dictionary-retry'))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
   it('hides search-this-area when the map sheet is open', async () => {
     const screen = await render(
       <MapMobileLayout

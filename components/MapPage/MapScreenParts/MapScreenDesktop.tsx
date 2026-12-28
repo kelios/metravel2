@@ -351,6 +351,7 @@ export function MapScreenDesktopChrome({
                     searchCenter={coordinates}
                     routeStart={routeStart}
                     routeSearchRetry={filtersPanelProps?.contextValue?.routeSearch?.retry}
+                    categoryDictionaryRetry={filtersPanelProps?.contextValue?.filters?.retryCategoryDictionary}
                     transportMode={transportMode}
                     onResetFilters={handleClearAllFilters}
                     onExpandRadius={handleExpandRadius}

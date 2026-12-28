@@ -39,12 +39,10 @@ const loadDrawRouteLines = () => {
     'L',
     'map',
     'ROUTE_COLOR',
-    'ROUTE_WARNING',
-    'ROUTE_SURFACE',
-    'ROUTE_START',
+    'mapTheme',
     'escapeHtml',
     `${NATIVE_ROUTE_POINT_MARKERS_SCRIPT}\nreturn drawRouteLines;`,
-  )(L, {}, '#route', '#warning', '#fff', '#start', (value: string) => value) as (
+  )(L, {}, '#route', { warning: '#warning' }, (value: string) => value) as (
     routeLine: unknown,
     approximate: boolean,
     spec: unknown,
@@ -101,6 +99,7 @@ describe('#2056 native transfer lines', () => {
     expect(outline.added).toBe(true);
     expect(outline.options).toEqual({
       color: '#warning',
+      metravelStroke: 'warning',
       weight: 4,
       opacity: 0.58,
       dashArray: '8 8',

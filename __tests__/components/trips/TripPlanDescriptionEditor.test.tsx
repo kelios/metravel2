@@ -53,6 +53,10 @@ describe('TripPlanDescriptionEditor', () => {
 
     const safeArea = getByTestId('trip-plan-description-safe-area');
     expect(within(safeArea).getByTestId('trip-plan-description-fullscreen')).toBeTruthy();
+    // `fullScreen` hides the root view on iOS, and with it every theme change (#5434).
+    let host: any = safeArea;
+    while (host && host.props.presentationStyle === undefined) host = host.parent;
+    expect(host?.props.presentationStyle).toBe('overFullScreen');
     expect(within(safeArea).getByTestId('trip-plan-description-close')).toBeTruthy();
   });
 
@@ -328,7 +332,7 @@ const capturedOriginalModal = captureNative.Modal
 const mockEditorModalProps = new Map<string, any>()
 beforeAll(() => {
   captureNative.Modal = require('react').forwardRef((props: any, ref: any) => {
-    const key = props.presentationStyle === 'fullScreen' ? 'fullscreen' : props.transparent === true ? 'link' : null
+    const key = props.presentationStyle === 'overFullScreen' ? 'fullscreen' : props.transparent === true ? 'link' : null
     if (key) mockEditorModalProps.set(key, props)
     return require('react').createElement(capturedOriginalModal, { ...props, ref })
   })

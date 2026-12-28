@@ -51,6 +51,19 @@ describe('native Quill message origin', () => {
       expect(fresh.root.textContent).toContain('Current authoritative');
     } finally { old.dom.window.close(); fresh.dom.window.close(); }
   });
+  it.each(['document', 'window'] as const)('proves itself only when asked by its own name, over %s', target => {
+    const { dom, root, messages, send, sendRaw } = fixture();
+    try {
+      const { sourceActivation, documentActivation } = messages.find(message => message.type === 'ready');
+      const before = root.innerHTML;
+      sendRaw(target, { type: 'prove-document', nonce: 'n1', sourceActivation, documentActivation: 'replaced' });
+      expect(messages.filter(message => message.type === 'document-proof')).toEqual([]);
+      send(target, { type: 'prove-document', nonce: 'n2' });
+      expect(messages.filter(message => message.type === 'document-proof'))
+        .toEqual([{ type: 'document-proof', nonce: 'n2', sourceActivation, documentActivation }]);
+      expect(root.innerHTML).toBe(before);
+    } finally { dom.window.close(); }
+  });
   it('binds ready, actual toolbar image and user edits to one runtime/source activation', () => {
     const { dom, messages } = fixture();
     try {

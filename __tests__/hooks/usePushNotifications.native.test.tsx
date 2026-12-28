@@ -29,13 +29,11 @@ jest.mock('@react-native-community/netinfo', () => ({
   },
 }));
 
-jest.mock('@/stores/authStore', () => {
-  const useAuthStore = Object.assign(
-    (selector: (state: typeof mockAuthState) => unknown) => selector(mockAuthState),
-    { getState: () => mockAuthState },
-  );
-  return { useAuthStore };
-});
+const mockSession = () => mockAuthState.authReady && mockAuthState.isAuthenticated ? 'session' : null;
+jest.mock('@/utils/verifiedOwnerSession', () => ({
+  getVerifiedOwnerSession: () => mockSession(),
+  useVerifiedOwnerSession: () => mockSession(),
+}));
 
 jest.mock('@/services/notifications', () => ({
   addNotificationReceivedListener: jest.fn((listener) => {
@@ -115,7 +113,7 @@ describe('usePushNotifications native lifecycle', () => {
 
     expect(mockActivatePushRegistrationSession).not.toHaveBeenCalled();
     expect(mockSyncPushRegistration).not.toHaveBeenCalled();
-    expect(mockRotationAuthReady?.()).toBe(false);
+    expect(mockRotationAuthReady).toBeNull();
   });
 
   it('routes a cold-start quest once after navigation is ready and dedupes replay', async () => {

@@ -141,6 +141,20 @@ describe('TravelListPanel (right list on map page)', () => {
     expect(queryByTestId('empty-back-to-map')).toBeNull();
   });
 
+  it('names a failed category list instead of an empty area and retries it (#4820)', async () => {
+    const retry = jest.fn()
+    const panel = (start: { latitude: number; longitude: number } | null) => (
+      <TravelListPanel travelsData={[]} buildRouteTo={jest.fn()} onExpandRadius={jest.fn()} routeStart={start} categoryDictionaryRetry={retry} />
+    )
+    const { getByText, getByTestId, queryByTestId, rerender } = await render(panel({ latitude: 53.9, longitude: 27.56 }))
+    expect(getByTestId('travel-list-category-dictionary-error')).toBeTruthy()
+    await rerender(panel(null))
+    expect(getByText('Категории не загрузились, фильтр по ним пока не работает.')).toBeTruthy()
+    expect(queryByTestId('travel-list-empty')).toBeNull()
+    await fireEvent.press(getByTestId('travel-list-category-dictionary-retry'))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
   it('uses the route start on desktop and reports route search failures without a false empty state', async () => {
     const routeStart = { latitude: 50, longitude: 19 }
     const searchCenter = { latitude: 53.9, longitude: 27.56 }

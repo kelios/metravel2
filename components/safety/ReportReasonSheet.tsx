@@ -77,6 +77,7 @@ function ReportReasonSheet({ visible, target, onClose, onReported }: Props) {
 
   return (
     <BottomSheet
+      ownScroll
       visible={visible}
       onClose={close}
       title={i18nT('sharedStatic:contentSafety.reportTitle')}

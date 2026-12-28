@@ -1,6 +1,6 @@
 import { renderLocalizedText } from '@/i18n/richText'
 import React from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
@@ -9,6 +9,17 @@ import { translate as i18nT } from '@/i18n'
 // RNW переносит в DOM только `dataSet`: сырой `data-*` на `View` до страницы не доходит.
 const DROPZONE_HOVER_MARKER = { dataSet: { galleryDropzone: 'true' } }
 
+
+const swallowDropEvent = (event: React.DragEvent) => {
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+export const DISABLED_DROPZONE_PROPS = {
+  'aria-disabled': true,
+  onDragOver: swallowDropEvent,
+  onDrop: swallowDropEvent,
+}
 
 export type GalleryControlsStyles = {
   container: any
@@ -33,22 +44,59 @@ export type GalleryControlsStyles = {
   batchActionButtonText: any
 }
 
-export const GalleryControls: React.FC<{
+type FileTargetProps = {
   styles: GalleryControlsStyles
   colors: any
-  imagesCount: number
-  maxImages: number
   isMobileWeb: boolean
-  isDragActive: boolean
   isUploading: boolean
+  isDragActive?: boolean
+  dropzone?: { rootProps: React.HTMLAttributes<HTMLDivElement>; tabIndex?: 0 | -1 }
+  inputProps?: React.InputHTMLAttributes<HTMLInputElement>
+}
+
+// Keep the picker separate from the action buttons so resetting file state
+// never remounts the controls an author is using.
+export const GalleryFileTarget = ({
+  styles, colors, isMobileWeb, isUploading, isDragActive, dropzone, inputProps,
+}: FileTargetProps) => isMobileWeb ? <input {...inputProps} /> : (
+  <div
+    {...dropzone?.rootProps}
+    tabIndex={dropzone?.tabIndex}
+    style={{ width: '100%', display: 'flex' }}
+  >
+    <input {...inputProps} />
+    <View
+      style={[
+        styles.dropzone,
+        isDragActive && styles.activeDropzone,
+        {
+          backgroundColor: colors.backgroundSecondary,
+          borderColor: colors.primary,
+        },
+      ]}
+      // Маркер hover-правила зоны в `app/global.css` (#2036); ветка только web.
+      {...(!isUploading && DROPZONE_HOVER_MARKER)}
+    >
+      {isUploading ? <ActivityIndicator color={colors.primary} /> : (
+        <Text style={[styles.dropzoneText, { color: colors.textMuted }]}>
+          {isDragActive ? i18nT('travel:components.travel.gallery.GalleryControls.otpustite_fayly_5db5ec62') : i18nT('travel:components.travel.gallery.GalleryControls.peretaschite_syuda_izobrazheniya_261e6560')}
+        </Text>
+      )}
+    </View>
+  </div>
+)
+
+export const GalleryControls: React.FC<FileTargetProps & {
+  fileTarget?: React.ReactElement
+  imagesCount: number
+  confirmedCount?: number
+  maxImages: number
   /**
    * Занят только выбор файлов, тогда как съёмка доступна. Нужен состоянию, где
    * dropzone-чанк ещё грузится: его input не готов, а камера работает — её
    * input принадлежит ImageGallery. По умолчанию повторяет isUploading.
    */
   isSelectBusy?: boolean
-  dropzone: { rootProps: any; tabIndex?: 0 | -1 }
-  inputProps: any
   batchUploadProgress: { current: number; total: number } | null
   hasErrors: boolean
   selectableCount: number
@@ -62,11 +110,13 @@ export const GalleryControls: React.FC<{
   styles,
   colors,
   imagesCount,
+  confirmedCount,
   maxImages,
   isMobileWeb,
   isDragActive,
   isUploading,
   isSelectBusy,
+  fileTarget,
   dropzone,
   inputProps,
   batchUploadProgress,
@@ -79,6 +129,12 @@ export const GalleryControls: React.FC<{
   onToggleSelectAll,
   onDeleteSelected,
 }) => {
+  const target = fileTarget ?? (
+    <GalleryFileTarget
+      styles={styles} colors={colors} isMobileWeb={isMobileWeb} isUploading={isUploading}
+      isDragActive={isDragActive} dropzone={dropzone} inputProps={inputProps}
+    />
+  )
   return (
     <>
       <View style={[styles.headerContainer, { borderBottomColor: colors.borderLight }]}
@@ -88,7 +144,7 @@ export const GalleryControls: React.FC<{
           <Text style={[styles.galleryTitle, { color: colors.text }]}>{i18nT('travel:components.travel.gallery.GalleryControls.galereya_16f9feaf')}</Text>
         </View>
         <Text style={[styles.imageCount, { color: colors.textMuted }]}>
-          {renderLocalizedText(i18nT('travel:components.travel.gallery.GalleryControls.zagruzheno_4681bcc7'), { value1: <Text style={[styles.highlight, { color: colors.primaryText }]}>{imagesCount}</Text>, value2: maxImages })}</Text>
+          {renderLocalizedText(i18nT('travel:components.travel.gallery.GalleryControls.zagruzheno_4681bcc7'), { value1: <Text style={[styles.highlight, { color: colors.primaryText }]}>{confirmedCount ?? imagesCount}</Text>, value2: maxImages })}</Text>
       </View>
 
       {selectableCount > 0 ? (
@@ -130,7 +186,7 @@ export const GalleryControls: React.FC<{
       {isMobileWeb ? (
         imagesCount < maxImages ? (
           <>
-            <input {...inputProps} />
+            {target}
             <ButtonGroup style={styles.mobileUploadActions}>
               <Button
                 variant="outline"
@@ -153,29 +209,7 @@ export const GalleryControls: React.FC<{
           </>
         ) : null
       ) : (
-        <div
-          {...(dropzone.rootProps as any)}
-          tabIndex={dropzone.tabIndex}
-          style={{ width: '100%', display: 'flex' }}
-        >
-          <input {...inputProps} />
-          <View
-            style={[
-              styles.dropzone,
-              isDragActive && styles.activeDropzone,
-              {
-                backgroundColor: colors.backgroundSecondary,
-                borderColor: colors.primary,
-              },
-            ]}
-            // Маркер hover-правила зоны в `app/global.css` (#2036); ветка только web.
-            {...DROPZONE_HOVER_MARKER}
-          >
-            <Text style={[styles.dropzoneText, { color: colors.textMuted }]}>
-              {isDragActive ? i18nT('travel:components.travel.gallery.GalleryControls.otpustite_fayly_5db5ec62') : i18nT('travel:components.travel.gallery.GalleryControls.peretaschite_syuda_izobrazheniya_261e6560')}
-            </Text>
-          </View>
-        </div>
+        target
       )}
 
       {batchUploadProgress && (

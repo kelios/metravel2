@@ -27,7 +27,11 @@ export const fetchFiltersMap = async (
       if (options?.throwOnError) throw err;
       return emptyFilters;
     }
-    return await safeJsonParse<MapFiltersResponse>(res, emptyFilters);
+    if (!options?.throwOnError) return await safeJsonParse<MapFiltersResponse>(res, emptyFilters);
+    // Оборванное или пустое тело при 200 — тоже отказ, а не подтверждённый пустой словарь (#4820).
+    const payload = await safeJsonParse<MapFiltersResponse | null>(res);
+    if (!Array.isArray(payload?.categories ?? payload?.categoryTravelAddress)) throw new Error('Map filters payload has no categories');
+    return payload as MapFiltersResponse;
   } catch (e: unknown) {
     if (e instanceof Error && e.name === 'AbortError') {
       throw e;

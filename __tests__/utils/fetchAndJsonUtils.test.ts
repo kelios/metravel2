@@ -297,8 +297,16 @@ describe('openBookPreviewWindow', () => {
     openPendingBookPreviewWindow()
 
     const stub = String(write.mock.calls[0][0])
-    expect(stub).toContain('<div class="card">Готовим печатную версию…</div>')
+    expect(stub).toContain('<div class="card" role="status">Готовим печатную версию…</div>')
     expect(stub).not.toContain('карты')
+    expect(stub).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">')
+    expect(stub).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.card::before \{ animation: spin/)
+    expect(stub.match(/animation:/g)).toHaveLength(1)
+    expect(stub).not.toMatch(/aria-valuenow|\d+% Готовим/)
+    const ready = '<html><body>Готово</body></html>'
+    openBookPreviewWindow(ready, pendingWindow)
+    expect(write).toHaveBeenLastCalledWith(ready)
+    expect(pendingWindow.document.open).toHaveBeenCalledTimes(2)
   })
 
   it('#2125: discard закрывает заглушку и забывает её — следующий документ не пишется в мёртвое окно', () => {

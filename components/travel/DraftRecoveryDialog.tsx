@@ -1,11 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Modal } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
-import { formatDate, formatRelativeTime, translate as i18nT } from '@/i18n'
+import { formatDateTime } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
+import { DRAFT_DAY_MS, type DraftRetention } from '@/utils/draftJournal'
 
 
 interface DraftRecoveryDialogProps {
@@ -14,29 +16,8 @@ interface DraftRecoveryDialogProps {
   onRecover: () => void;
   onDiscard: () => void;
   isRecovering?: boolean;
-}
-
-function formatTimestamp(timestamp: number | null): string {
-  if (!timestamp) return i18nT('travel:components.travel.DraftRecoveryDialog.neizvestnoe_vremya_38b61a26');
-
-  const date = new Date(timestamp);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-
-  if (diffMins < 1) return i18nT('travel:components.travel.DraftRecoveryDialog.tolko_chto_a2c21d64');
-  // Число и единица — одна форма из CLDR («2 часа назад», PL «2 godziny temu»),
-  // а не подпись «N ч. назад» в одной форме (#2238).
-  if (diffMins < 60) return formatRelativeTime(-diffMins, 'minute', { numeric: 'always' });
-  if (diffHours < 24) return formatRelativeTime(-diffHours, 'hour', { numeric: 'always' });
-
-  return formatDate(date, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  recoveryFailed?: boolean;
+  retentionDays?: DraftRetention;
 }
 
 export function DraftRecoveryDialog({
@@ -45,11 +26,16 @@ export function DraftRecoveryDialog({
   onRecover,
   onDiscard,
   isRecovering = false,
+  retentionDays = 1,
+  recoveryFailed = false,
 }: DraftRecoveryDialogProps) {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const formattedTime = formatTimestamp(draftTimestamp);
+  const { t } = useTranslation();
+  const [confirming, setConfirming] = useState(false);
+  const formattedTime = draftTimestamp ? formatDateTime(draftTimestamp)
+    : t('travel:components.travel.DraftRecoveryDialog.neizvestnoe_vremya_38b61a26');
 
   return (
     <Modal
@@ -64,35 +50,44 @@ export function DraftRecoveryDialog({
         <View
           style={styles.dialog}
           accessibilityRole="alert"
-          accessibilityLabel={i18nT('travel:components.travel.DraftRecoveryDialog.nayden_lokalnyy_chernovik_0dd4d86c')}
+          accessibilityLabel={t('travel:components.travel.DraftRecoveryDialog.nayden_lokalnyy_chernovik_0dd4d86c')}
         >
           <View style={styles.iconContainer}>
             <Feather name="edit-3" size={30} color={colors.primaryDark} />
           </View>
 
-          <Text style={styles.title}>{i18nT('travel:components.travel.DraftRecoveryDialog.est_nesohranennye_izmeneniya_b2189b41')}</Text>
+          <Text style={styles.title}>{t('travel:components.travel.DraftRecoveryDialog.est_nesohranennye_izmeneniya_b2189b41')}</Text>
           <Text style={styles.message}>
-            {i18nT('travel:components.travel.DraftRecoveryDialog.my_nashli_lokalnyy_chernovik_etogo_puteshest_252112b5', { value1: formattedTime })}</Text>
+            {t('travel:components.travel.DraftRecoveryDialog.found', { date: formattedTime })}</Text>
 
           <View style={styles.note}>
             <Feather name="info" size={16} color={colors.primaryDark} />
             <Text style={styles.noteText}>
-              {i18nT('travel:components.travel.DraftRecoveryDialog.esli_puteshestvie_uzhe_sohranili_vybirayte_s_e5584f3b')}</Text>
+              {confirming ? t('travel:components.travel.DraftRecoveryDialog.confirm')
+                : draftTimestamp && t('travel:components.travel.DraftRecoveryDialog.expires', {
+                  date: formatDateTime(draftTimestamp + retentionDays * DRAFT_DAY_MS),
+                })}
+            </Text>
           </View>
+          {recoveryFailed && <Text accessibilityRole="alert" style={[styles.message, { color: colors.dangerDark }]}>
+            {t('travel:components.travel.DraftRecoveryDialog.failed')}
+          </Text>}
 
           <ButtonGroup align="end">
             <Button
-              label={i18nT('travel:components.travel.DraftRecoveryDialog.otkryt_sohranennuyu_a08fba4f')}
-              variant="outline"
-              onPress={onDiscard}
-              accessibilityLabel={i18nT('travel:components.travel.DraftRecoveryDialog.otkryt_sohranennuyu_versiyu_ad039b1a')}
+              label={confirming ? t('common:action.cancel') : t('common:action.delete')}
+              variant={confirming ? 'outline' : 'danger-outline'}
+              onPress={() => setConfirming(!confirming)}
+              accessibilityLabel={confirming ? t('common:action.cancel') : t('travel:components.travel.DraftRecoveryDialog.discard')}
               disabled={isRecovering}
             />
             <Button
-              label={i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_chernovika_238fa662')}
-              variant="primary"
-              onPress={onRecover}
-              accessibilityLabel={isRecovering ? i18nT('travel:components.travel.DraftRecoveryDialog.vosstanovlenie_9af70ff1') : i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_lokalnogo_chernovika_4e5e67fc')}
+              label={confirming ? t('common:action.delete') : t('travel:components.travel.DraftRecoveryDialog.restore')}
+              variant={confirming ? 'danger' : 'primary'}
+              onPress={confirming ? onDiscard : onRecover}
+              accessibilityLabel={confirming ? t('common:action.delete') : isRecovering
+                ? t('travel:components.travel.DraftRecoveryDialog.vosstanovlenie_9af70ff1')
+                : t('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_lokalnogo_chernovika_4e5e67fc')}
               loading={isRecovering}
             />
           </ButtonGroup>

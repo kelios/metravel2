@@ -4,7 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import type { ApiQuestBundle } from '@/api/questTypes';
 import { ApiError } from '@/api/clientErrors';
-import { QuestClientUpgradeRequiredError, QUEST_UPGRADE_CODE, readQuestUpgradeRequirement } from '@/api/questProtocol';
+import { asQuestUpgradeError, isAuthoritativeQuestBundleDenial, QuestClientUpgradeRequiredError, QUEST_UPGRADE_CODE, readQuestUpgradeRequirement } from '@/api/questProtocol';
 import { offlineCatalog } from './offlineCatalog';
 
 // Package namespace, not locale or account. One bounded, non-secret record per
@@ -159,6 +159,17 @@ export type QuestBundleValidation = {
   transient: () => Promise<void>;
   live: (confirmedQuestId: string, assertCurrent?: () => void) => Promise<void>;
 };
+
+/** Only a live bundle response can revoke the public package. Transport
+ * failures release this attempt's fence while retaining any prior denial. */
+export async function handleQuestBundleFailure(validation: QuestBundleValidation, error: unknown): Promise<void> {
+  const denial = asQuestUpgradeError(error) ?? error;
+  if (isAuthoritativeQuestBundleDenial(denial)) {
+    await validation.denied(denial);
+    throw denial;
+  }
+  await validation.transient();
+}
 
 /** Serialize validation per public package across locale requests. The
  * write-ahead fence protects an existing package if a definitive rejection's

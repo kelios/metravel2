@@ -17,6 +17,7 @@ jest.mock('@/context/AuthContext', () => {
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   useIsFocused: () => true,
+  usePathname: () => '/',
   // ContributionBanner рендерит `Link asChild`; вне ExpoRoot 58 достаточно прозрачной обёртки.
   Link: ({ children }: { children: React.ReactNode }) => children,
 }))

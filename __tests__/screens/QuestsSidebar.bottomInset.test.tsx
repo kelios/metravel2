@@ -1,5 +1,5 @@
 /**
- * #5402: на телефоне последняя страна списка должна прокручиваться выше нижней
+ * #5402: на телефоне и планшете последняя страна списка должна прокручиваться выше нижней
  * навигации. Резерв — useScrollBottomPadding, не локальная высота дока.
  * На web панель уже стоит над доком, поэтому отступ списка не удваивается.
  */
@@ -69,10 +69,14 @@ describe('quest filter list bottom inset (#5402)', () => {
         expect(await paddingBottom(390, 0)).toBeGreaterThan(spacingMd)
     })
 
-    it('does not add dock padding on an embedded tablet sidebar or on web', async () => {
-        (Platform as { OS: string }).OS = 'android'
-        expect(await paddingBottom(1024, 34)).toBe(spacingMd)
-        ;(Platform as { OS: string }).OS = 'web'
+    it.each(['android', 'ios'] as const)('reserves the dock under the embedded tablet sidebar on %s', async (os) => {
+        (Platform as { OS: string }).OS = os
+        expect(await paddingBottom(1024, 34)).toBe(BOTTOM_DOCK_HEIGHT + 34 + spacingMd)
+    })
+
+    it('does not add dock padding on web', async () => {
+        (Platform as { OS: string }).OS = 'web'
         expect(await paddingBottom(390, 0)).toBe(spacingMd)
+        expect(await paddingBottom(1024, 0)).toBe(spacingMd)
     })
 })

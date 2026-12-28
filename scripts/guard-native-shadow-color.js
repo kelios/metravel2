@@ -1,32 +1,63 @@
 #!/usr/bin/env node
 /**
- * Native shadowColor must not come from a themed text color.
- * Dark theme text is light, so `shadowColor: colors.text` draws a light halo.
- * Use NATIVE_SHADOW_COLOR from constants/designSystem.ts.
+ * Native shadowColor must not come from a theme color (#5396).
+ * Dark theme text and accents are light, so they draw a light halo.
+ * Use NATIVE_SHADOW_COLOR from constants/designSystem.ts, or colors.accentShadow
+ * for a tinted shadow under an accent surface.
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const ts = require('typescript')
 
-const ROOTS = ['app', 'components', 'screens']
+const ROOTS = ['app', 'components', 'hooks', 'screens', 'utils']
 const SOURCE = /\.(?:js|jsx|ts|tsx)$/
-const ASSIGNMENT = /shadowColor\s*:\s*([^,\n]+)/g
+const THEME_OBJECTS = new Set(['colors', 'themedColors', 'themeColors'])
+// Theme fields that are dark in the dark theme by contract.
+const DARK_THEME_FIELDS = new Set(['shadows', 'accentShadow'])
+// The static light literal: it does not follow the theme.
+const STATIC_FIELDS = new Set(['text'])
 
-const THEMED_TEXT = /^(?:colors|themedColors|themeColors)\s*\??\s*\.text\b/
+// `(colors as any).primary` and `colors!.primary` read the same theme object.
+const unwrap = (node) => (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)
+  ? unwrap(node.expression)
+  : node)
 
-const findThemedShadowColors = (source) => {
+const nameOf = (node) => {
+  if (ts.isIdentifier(node)) return node.text
+  if (ts.isPropertyAccessExpression(node)) return node.name.text
+  return null
+}
+
+const isForbiddenThemeRead = (node) => {
+  if (!ts.isPropertyAccessExpression(node) && !ts.isElementAccessExpression(node)) return false
+  const owner = unwrap(node.expression)
+  if (!THEME_OBJECTS.has(nameOf(owner))) return false
+  const field = ts.isPropertyAccessExpression(node)
+    ? node.name.text
+    : ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : null
+  const isStatic = ts.isPropertyAccessExpression(owner) && nameOf(owner.expression) === 'DESIGN_TOKENS'
+  return !(isStatic ? STATIC_FIELDS : DARK_THEME_FIELDS).has(field)
+}
+
+const findThemedShadowColors = (source, fileName = 'source.tsx') => {
+  if (!source.includes('shadowColor')) return []
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true)
   const hits = []
-  ASSIGNMENT.lastIndex = 0
-  let match = ASSIGNMENT.exec(source)
-  while (match) {
-    // DESIGN_TOKENS.colors.text is the static light literal and stays dark.
-    // useThemedColors().text flips to a light color in dark theme.
-    const expr = match[1].trim().replace(/^\(+/, '')
-    if (THEMED_TEXT.test(expr)) {
-      const line = source.slice(0, match.index).split('\n').length
-      hits.push(line)
+  const readsTheme = (node) => isForbiddenThemeRead(node) || Boolean(ts.forEachChild(node, readsTheme))
+  const visit = (node) => {
+    const isShadowProperty = ts.isPropertyAssignment(node)
+      && (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name))
+      && node.name.text === 'shadowColor'
+    const isShadowWrite = ts.isBinaryExpression(node)
+      && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && nameOf(node.left) === 'shadowColor'
+    const value = isShadowProperty ? node.initializer : isShadowWrite ? node.right : null
+    if (value && readsTheme(value)) {
+      hits.push(file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1)
     }
-    match = ASSIGNMENT.exec(source)
+    ts.forEachChild(node, visit)
   }
+  visit(file)
   return hits
 }
 
@@ -42,7 +73,7 @@ const scan = (root) => {
         continue
       }
       if (!SOURCE.test(entry.name) || /\.(?:test|spec)\./.test(entry.name)) continue
-      const hits = findThemedShadowColors(fs.readFileSync(full, 'utf8'))
+      const hits = findThemedShadowColors(fs.readFileSync(full, 'utf8'), full)
       for (const line of hits) failures.push(`${full}:${line}`)
     }
   }
@@ -53,7 +84,7 @@ const scan = (root) => {
 if (require.main === module) {
   const failures = scan(path.resolve(__dirname, '..'))
   if (failures.length) {
-    console.error('guard:native-shadow-color failed. shadowColor must not use themed colors.text:')
+    console.error('guard:native-shadow-color failed. Use NATIVE_SHADOW_COLOR or colors.accentShadow, not a theme color:')
     for (const failure of failures) console.error(`- ${failure}`)
     process.exit(1)
   }

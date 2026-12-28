@@ -1,4 +1,5 @@
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
+import { performSectionElementScroll } from '@/utils/webSectionScrollAdapter'
 
 type FollowRequest = {
   key: string
@@ -6,6 +7,7 @@ type FollowRequest = {
   focus: boolean
   layoutOnly?: boolean
   parked?: () => { scroller: HTMLElement | null; top: number; goal: number } | null
+  takeOver?: () => boolean
   startedAt: number
   signal: AbortSignal
   readScrollNode: () => HTMLElement | null
@@ -29,6 +31,7 @@ export function followArticlePermalink(request: FollowRequest): () => void {
   const follow = layoutOnly || key === 'comments'
   let focusedSection: HTMLElement | null = null
   let baselinePending = layoutOnly
+  let handoffPending = layoutOnly
   let previousScroller: HTMLElement | null = null
   let previousGoal: number | null = null
   let previousTop: number | null = null
@@ -81,25 +84,41 @@ export function followArticlePermalink(request: FollowRequest): () => void {
     const moved = previousGoal === null || previousScroller !== scroller || Math.abs(previousGoal - nextTop) > epsilon
     const previouslyParked = previousScroller === scroller && previousGoal !== null && previousTop !== null &&
       Math.abs(previousGoal - previousTop) <= epsilon
+    const handingOff = handoffPending
+    if (handingOff) {
+      // Cancel the eager navigation's pending retries before sampling a stable
+      // destination. A superseding route/section keeps its own writer.
+      if (request.takeOver?.() === false) return stop()
+      handoffPending = false
+    }
+    // If the physical range shrank beneath an already parked position, the
+    // browser necessarily clamped it. That is layout, not silent reader input.
+    const rangeClamped = layoutOnly && previousScroller === scroller && previousTop !== null && maxTop !== null &&
+      previousTop > maxTop + epsilon && Math.abs(currentTop - maxTop) <= epsilon
     if ((!focus || focusedSection) && previouslyParked && previousTop !== null && !aligned &&
-      Math.abs(currentTop - previousTop) > epsilon) return stop()
+      Math.abs(currentTop - previousTop) > epsilon && !rangeClamped) return stop()
     previousScroller = scroller
     previousGoal = nextTop
     // A prior smooth/anchored park may not have landed. The same goal is still
     // ours until actually reached; after it lands the silent-reader guard above
     // wins even if upstream growth changes the goal. No indefinite re-scroll.
     const shouldScroll = !focus && follow
-      ? !aligned && (moved || !previouslyParked)
+      ? handingOff || (!aligned && (moved || !previouslyParked))
       : Math.abs(delta) > 1 && (!focusedSection || moved)
     if (shouldScroll) {
       if (scroller) {
-        // Finish the initial smooth transaction with an actual browser instant
-        // scroll. RN Web's own scrollTo uses y/animated; use its fallback only
-        // if the standard Element method is absent or does not position us.
-        try { (Element.prototype.scrollTo as ((this: Element, options: ScrollToOptions) => void) | undefined)?.call(scroller, { top: nextTop, behavior: 'instant' }) } catch { /* legacy browser */ }
-        if (Math.abs(scroller.scrollTop - nextTop) > 1) scroller.scrollTop = nextTop
-        if (Math.abs(scroller.scrollTop - nextTop) > 1) {
-          scroller.scrollTo({ top: nextTop, y: nextTop, animated: false, behavior: 'instant' } as ScrollToOptions)
+        if (layoutOnly) {
+          // The eager smooth phase can still be crossing an aligned frame.
+          performSectionElementScroll(scroller, nextTop, Element.prototype.scrollTo, 'instant')
+        } else {
+          // Direct permalink requests have no eager smooth writer. Preserve
+          // the native/assignment/legacy order, without redundant wrapper
+          // calls when an ordinary clamped scrollTop assignment succeeds.
+          try { (Element.prototype.scrollTo as ((this: Element, options: ScrollToOptions) => void) | undefined)?.call(scroller, { top: nextTop, behavior: 'instant' }) } catch { /* legacy browser */ }
+          if (Math.abs(scroller.scrollTop - nextTop) > 1) scroller.scrollTop = nextTop
+          if (Math.abs(scroller.scrollTop - nextTop) > 1) {
+            scroller.scrollTo({ top: nextTop, y: nextTop, animated: false, behavior: 'instant' } as ScrollToOptions)
+          }
         }
       } else {
         window.scrollTo({ top: nextTop, behavior: 'instant' })

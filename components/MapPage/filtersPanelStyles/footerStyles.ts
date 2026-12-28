@@ -74,7 +74,7 @@ export const getFooterStyles = ({ colors, isMobile, bottomDockReserve }: Filters
             transition: 'background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease',
           } as any)
         : {
-            shadowColor: colors.primary,
+            shadowColor: colors.accentShadow,
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.3,
             shadowRadius: 12,

@@ -17,7 +17,7 @@ export default function BookPageExtract({book,profileId,page}:{book:PublishedBoo
     if(!plan||operation.current)return;
     const controller=new AbortController();operation.current=controller;setState({status:'working'});
     const current=()=>operation.current===controller&&!controller.signal.aborted;
-    try{const {extractBookPages}=await import('@/services/book/readyBooks/pageExtract');if(!current())return;const blob=await extractBookPages(plan,controller.signal);if(current())setState({status:'ready',blob});}
+    try{const {extractBookPages}=await import('@/services/book/readyBooks/bookGenerationActions');if(!current())return;const blob=await extractBookPages(plan,controller.signal);if(current())setState({status:'ready',blob});}
     catch{if(current())setState({status:'error'});}
     finally{if(operation.current===controller){operation.current=null;if(controller.signal.aborted)setState({status:'idle'});}}
   };

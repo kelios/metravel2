@@ -13,6 +13,7 @@ export type SectionScrollEnvironment = {
   resolveOffset: (container: HTMLElement | null) => number;
   /** Browser-native method, bypassing RNW's own x/y/animated override. */
   nativeScrollTo?: (this: Element, options: ScrollToOptions) => void;
+  behavior?: 'smooth' | 'instant';
 };
 const asRef = (value: unknown): RefLike | null => value !== null && typeof value === 'object' ? value as RefLike : null;
 
@@ -52,7 +53,26 @@ function resolveContainer(target: HTMLElement, scrollRef: unknown, env: SectionS
   return null;
 }
 
-export function performSectionElementScroll(node: HTMLElement, top: number, nativeScrollTo?: SectionScrollEnvironment['nativeScrollTo']): boolean {
+export function performSectionElementScroll(
+  node: HTMLElement, top: number, nativeScrollTo?: SectionScrollEnvironment['nativeScrollTo'], behavior: 'smooth' | 'instant' = 'smooth',
+): boolean {
+  if (behavior === 'instant') {
+    // Even an already aligned position can be one frame of an earlier smooth
+    // animation. An explicit instant park cancels that animation, not just its
+    // pending timers. Do not fall back to another animated RNW scroll.
+    let issued = false;
+    try { if (nativeScrollTo) { nativeScrollTo.call(node, { top, behavior: 'instant' }); issued = true; } } catch { /* legacy browser */ }
+    if (!issued || Math.abs(node.scrollTop - top) > 1) {
+      try { node.scrollTo({ top, behavior: 'instant' }); issued = true; } catch { /* legacy RNW */ }
+    }
+    if (!issued || Math.abs(node.scrollTop - top) > 1) {
+      try { node.scrollTo({ x: 0, y: top, animated: false } as ScrollOptions); issued = true; } catch { /* legacy wrapper */ }
+    }
+    if (!issued || Math.abs(node.scrollTop - top) > 1) {
+      try { node.scrollTop = top; return true; } catch { return issued; }
+    }
+    return issued;
+  }
   // Native smooth scrolling is asynchronous. Do not treat unchanged scrollTop in the same frame as failure.
   if (nativeScrollTo) {
     try { nativeScrollTo.call(node, { top, behavior: 'smooth' }); return true; } catch { /* non-standard implementations */ }
@@ -79,16 +99,17 @@ export function scrollWebSection(key: string, anchor: unknown, scrollRef: unknow
   if (!target) return false;
   const container = resolveContainer(target, scrollRef, env);
   if (container) {
-    const top = Math.max(0, Math.round(container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - env.resolveOffset(container)));
-    return Number.isFinite(top) && performSectionElementScroll(container, top, env.nativeScrollTo);
+    const requestedTop = Math.max(0, Math.round(container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - env.resolveOffset(container)));
+    const top = env.behavior === 'instant' ? Math.min(requestedTop, Math.max(0, container.scrollHeight - container.clientHeight)) : requestedTop;
+    return Number.isFinite(top) && performSectionElementScroll(container, top, env.nativeScrollTo, env.behavior);
   }
   const y = Math.max(0, Math.round((env.window.pageYOffset ?? env.window.scrollY ?? 0) + target.getBoundingClientRect().top - env.resolveOffset(null)));
   if (!Number.isFinite(y)) return false;
   if (typeof env.window.scrollTo === 'function') {
-    try { env.window.scrollTo({ top: y, behavior: 'smooth' }); return true; } catch { /* last resort */ }
+    try { env.window.scrollTo({ top: y, behavior: env.behavior ?? 'smooth' }); return true; } catch { /* last resort */ }
   }
   if (typeof target.scrollIntoView === 'function') {
-    target.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+    target.scrollIntoView({ behavior: env.behavior ?? 'smooth', block: 'start', inline: 'nearest' });
     return true;
   }
   return false;

@@ -60,7 +60,11 @@ export const NOTIFICATION_CHANNELS: NotificationChannel[] = [
 ]
 
 export async function setupNotificationChannels(): Promise<void> {}
-export function normalizeNotificationPermission(): NotificationPermissionState { return 'unavailable' }
+export type LocalNotificationCheck = 'accepted' | 'denied' | 'unavailable' | 'limited' | 'expired'
+export async function checkLocalNotification(_isCurrent: () => boolean): Promise<LocalNotificationCheck> {
+  return 'unavailable'
+}
+export function normalizeNotificationPermission(_permission?: unknown): NotificationPermissionState { return 'unavailable' }
 export function isNotificationPermissionAllowed(
   state: NotificationPermissionState,
 ): state is 'enabled' | 'provisional' {

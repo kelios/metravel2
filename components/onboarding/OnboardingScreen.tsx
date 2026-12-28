@@ -3,3 +3,7 @@
 export default function OnboardingScreen() {
   return null
 }
+
+export function ReplayOnboardingButton() {
+  return null
+}

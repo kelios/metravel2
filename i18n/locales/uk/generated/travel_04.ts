@@ -135,7 +135,7 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40": "Заповніть назву",
   "components.travel.TravelWizardStepDetails.dlya_kogo_eto_puteshestvie_c1ebae55": "Для кого це подорож",
   "components.travel.TravelWizardStepDetails.iz_c59b2d5a": "{{value1}} з {{value2}}",
-  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Локальну чернетку не збережено. Не закривайте редактор, доки збереження не відновиться.",
+  "components.travel.upsert.UpsertTravelView.localDraftSaveFailed": "Чернетку не збережено. Копія тексту без фото, відео й посилань.",
   "components.travel.TravelWizardStepDetails.minusy_df05ea35": "Минуси",
   "components.travel.TravelWizardStepDetails.opishite_plyusy_i_minusy_marshruta_vashi_rek_6bb57742": "Опишіть плюси та мінуси маршруту, ваші рекомендації та лайфхаки. Усі поля є необов'язковими, але підвищують цінність подорожі для читачів.",
   "components.travel.TravelWizardStepDetails.plyusy_bed5f443": "Плюси",

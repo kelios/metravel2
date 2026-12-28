@@ -9,6 +9,7 @@ jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: f
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
+  usePathname: () => '/',
   Link: ({ children }: { children: React.ReactNode }) => children,
 }))
 jest.mock('@/api/travelUserQueries', () => ({

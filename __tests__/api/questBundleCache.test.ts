@@ -15,6 +15,8 @@ jest.mock('@/services/offline/packageStore', () => ({
   },
 }))
 
+import { verifyUnfinishedQuest } from '@/api/questResume'
+import * as resume from '@/utils/lastUnfinishedQuest'
 import packageStore from '@/services/offline/packageStore'
 import { offlineCatalog } from '@/services/offline/offlineCatalog'
 import { __resetQuestBundleDenialProcessForTests, ensureQuestBundleDenialDurable, questBundleDenialKey, withQuestBundleValidation } from '@/services/offline/questBundleDenial'
@@ -35,7 +37,7 @@ import { adaptBundle, adaptMeta } from '@/utils/questAdapters'
 import { filterQuestsCompletedByOthers } from '@/utils/questCatalogSelection'
 
 jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+  apiClient: { request: jest.fn(), get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   ApiError: jest.requireActual('@/api/clientErrors').ApiError,
 }))
 
@@ -211,6 +213,48 @@ describe('questBundleCache offline round-trip', () => {
     const rejection = new ApiError(status, 'ordinary rejection', { code: 'other' })
     mockedGet.mockRejectedValueOnce(rejection)
     await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toBe(rejection)
+  })
+
+  describe('live resume offer against a warm offline package', () => {
+    const verify = () => verifyUnfinishedQuest('user:81', 'ru', new AbortController().signal, () => true)
+    const request = jest.mocked(apiClient.request)
+    beforeEach(async () => {
+      const raw = makeRawBundle()
+      await writeCachedQuestBundle(QUEST_ID, raw)
+      const bundle = adaptBundle(raw)
+      jest.spyOn(resume, 'readUnfinishedQuest').mockResolvedValue({
+        owner: 'user:81', serverId: 71, cityId: '1', questId: QUEST_ID, storageBase: 'quest_minsk_cmok',
+        edition: resume.questResumeEdition(bundle), savedAt: 123,
+      })
+    })
+    afterEach(() => {
+      jest.mocked(resume.readUnfinishedQuest).mockRestore()
+      request.mockReset()
+    })
+
+    it.each([401, 404, 426])('retains a bundle HTTP %i denial across restart and offline reads', async status => {
+      const data = status === 426 ? { code: 'quest_client_upgrade_required', minimum_protocol: 2 } : ''
+      request.mockRejectedValueOnce(new ApiError(status, 'denied', data))
+      await expect(verify()).resolves.toBeNull()
+      __resetQuestBundleDenialProcessForTests()
+      request.mockRejectedValueOnce(new ApiError(401, 'no local token'))
+      await expect(verify()).resolves.toBeNull()
+      mockedGet.mockRejectedValueOnce(new Error('offline'))
+      await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({
+        status, ...(status === 426 ? { name: 'QuestClientUpgradeRequiredError' } : {}),
+      })
+      expect(await readCachedQuestBundle(QUEST_ID)).toBeNull()
+    })
+
+    it.each(['missing token', 'cancel', 'offline', 'missing progress'])('does not deny the bundle on %s', async reason => {
+      if (reason === 'missing progress') request.mockResolvedValueOnce(makeRawBundle()).mockRejectedValueOnce(new ApiError(404, 'missing'))
+      if (reason === 'missing token') request.mockRejectedValueOnce(new ApiError(401, 'no local token'))
+      if (reason === 'cancel') request.mockRejectedValueOnce(Object.assign(new Error('cancel'), { name: 'AbortError' }))
+      if (reason === 'offline') request.mockRejectedValueOnce(new Error('offline'))
+      await expect(verify()).resolves.toBeNull()
+      expect(request).toHaveBeenCalledTimes(reason === 'missing progress' ? 2 : 1)
+      expect(await readCachedQuestBundle(QUEST_ID)).toMatchObject({ quest_id: QUEST_ID })
+    })
   })
 
   it('does not resurrect a denied durable package on a later network failure until a live success', async () => {

@@ -17,6 +17,7 @@ import {
 type QuickFilterChipsProps = {
   presets: QuickFilterPreset[] | undefined
   filter: FilterState
+  childrenTotal?: number
   onSelect: (field: string, value: unknown) => void
   /**
    * Справочник ещё грузится: ряд держит свою высоту, чтобы пришедшие чипы не
@@ -33,7 +34,7 @@ type QuickFilterChipsProps = {
  * Чип — короткий путь к значениям полного фильтра: состояние читается из
  * `filter`, нажатие идёт тем же `onSelect`, что и полный список.
  */
-function QuickFilterChips({ presets, filter, onSelect, pending = false, inline = false, trailing }: QuickFilterChipsProps) {
+function QuickFilterChips({ presets, childrenTotal, filter, onSelect, pending = false, inline = false, trailing }: QuickFilterChipsProps) {
   const colors = useThemedColors()
   const containerStyle = [styles.container, inline && styles.inline]
 
@@ -68,6 +69,8 @@ function QuickFilterChips({ presets, filter, onSelect, pending = false, inline =
           <Chip
             key={preset.id}
             label={getQuickFilterLabel(preset.id)}
+            count={preset.id === 'with_children' ? childrenTotal : undefined}
+            countPending={preset.id === 'with_children' && childrenTotal === undefined}
             selected={isQuickFilterActive(filter, preset)}
             onPress={() => {
               const [field, value] = toggleQuickFilter(filter, preset)

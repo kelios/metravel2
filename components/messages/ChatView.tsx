@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Image,
   Keyboard,
   Platform,
@@ -19,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
-import MessageBubble from '@/components/messages/MessageBubble'
+import ChatHistory from './ChatHistory'
 import IconButton from '@/components/ui/IconButton'
 import Button from '@/components/ui/Button'
 import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet'
@@ -29,14 +28,12 @@ import { makeContentRef } from '@/types/contentSafety'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { useIsScreenHeaderMobile } from '@/components/layout/ScreenHeaderContext'
 import { SCREEN_HEADER_DESKTOP_PROPS } from '@/utils/webProps'
-import SafetyNotice from '@/components/ui/SafetyNotice'
 import type { Message } from '@/api/messages'
 import { routes } from '@/utils/routes'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { optimizeImageUrl } from '@/utils/imageOptimization'
 import { formatInteger, translate as i18nT } from '@/i18n'
-import { type ChatListItem } from './messageTimeline'
-import { useMessageTimeline } from './useMessageTimeline'
+import { useTranslation } from '@/i18n/LocaleProvider'
 
 
 const SEND_COOLDOWN_MS = 300
@@ -176,11 +173,6 @@ function ScopedChatView({
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
   const lastSentAtRef = useRef(0)
-  const currentUserIdNum = useMemo(() => {
-    const n = Number(currentUserId)
-    return Number.isFinite(n) ? n : null
-  }, [currentUserId])
-
   const send = useCallback((draft: string, retry: boolean) => {
     if (sending || pendingRef.current || composerDisabledReason) return
     if (!retry) {
@@ -227,74 +219,35 @@ function ScopedChatView({
     if (otherUserId) router.push(routes.user(otherUserId))
   }, [otherUserId, router])
 
-  const listItems = useMessageTimeline(messages)
-
-  const renderItem = useCallback(
-    ({ item }: { item: ChatListItem }) => {
-      if (item.type === 'dateSeparator') {
-        return <DateSeparator label={item.label} styles={styles} />
-      }
-      const msg = item.data
-      const isOwn = msg.sender === currentUserIdNum
-      return (
-        <MessageBubble
-          message={msg}
-          isOwn={isOwn}
-          onDelete={isOwn && onDeleteMessage ? () => onDeleteMessage(msg.id) : undefined}
-        />
-      )
-    },
-    [currentUserIdNum, onDeleteMessage, styles],
-  )
-
-  const keyExtractor = useCallback(
-    (item: ChatListItem) =>
-      item.type === 'dateSeparator' ? item.key : String(item.data.id),
-    [],
-  )
-
   const busy = sending || pending
   const canSend = text.trim().length > 0 && !busy && !failedDraft
 
   return (
     <View style={styles.container}>
-      <ChatHeader
+      <ChatHistory
         styles={styles}
-        colors={colors}
-        hideBackButton={hideBackButton}
-        onBack={onBack}
-        otherUserName={otherUserName}
-        otherUserAvatar={otherUserAvatar}
-        otherUserId={otherUserId}
-        onOpenProfile={handleOpenProfile}
-        onDeleteThread={onDeleteThread}
+        currentUserId={currentUserId}
+        messages={messages}
+        loading={loading}
+        hasMore={hasMore}
+        historyError={historyError}
+        onLoadMore={onLoadMore}
+        onDeleteMessage={onDeleteMessage}
+        renderHeader={(onSearch) => (
+          <ChatHeader
+            styles={styles}
+            colors={colors}
+            hideBackButton={hideBackButton}
+            onBack={onBack}
+            otherUserName={otherUserName}
+            otherUserAvatar={otherUserAvatar}
+            otherUserId={otherUserId}
+            onOpenProfile={handleOpenProfile}
+            onDeleteThread={onDeleteThread}
+            onSearch={onSearch}
+          />
+        )}
       />
-
-      <SafetyNotice storageKey="messages-contact-exchange" style={styles.safetyNotice} />
-
-      {loading && messages.length === 0 ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primaryDark} />
-        </View>
-      ) : (
-        <FlatList
-          testID="messages-scroll-list"
-          style={styles.messagesScroller}
-          data={listItems}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          inverted
-          contentContainerStyle={styles.messagesList}
-          onEndReached={hasMore && !historyError ? onLoadMore : undefined}
-          onEndReachedThreshold={0.3}
-          ListEmptyComponent={!historyError ? (
-            <View style={styles.emptyChat}>
-              <Text style={styles.emptyChatText}>
-                {i18nT('messages:components.messages.ChatView.nachnite_dialog_napishite_soobschenie_20378a9c')}</Text>
-            </View>
-          ) : undefined}
-        />
-      )}
 
       {historyError ? (
         <View style={styles.failedDraftBox}>
@@ -374,23 +327,8 @@ function ScopedChatView({
   )
 }
 
-type Styles = ReturnType<typeof createStyles>
-
-const DateSeparator = memo(function DateSeparator({
-  label,
-  styles,
-}: {
-  label: string
-  styles: Styles
-}) {
-  return (
-    <View style={styles.dateSeparator}>
-      <View style={styles.dateSeparatorLine} />
-      <Text style={styles.dateSeparatorText}>{label}</Text>
-      <View style={styles.dateSeparatorLine} />
-    </View>
-  )
-})
+export type ChatViewStyles = ReturnType<typeof createStyles>
+type Styles = ChatViewStyles
 
 function ChatHeader({
   styles,
@@ -402,6 +340,7 @@ function ChatHeader({
   otherUserId,
   onOpenProfile,
   onDeleteThread,
+  onSearch,
 }: {
   styles: Styles
   colors: ThemedColors
@@ -410,6 +349,7 @@ function ChatHeader({
   otherUserName: string
   otherUserAvatar?: string | null
   otherUserId?: number | null
+  onSearch?: () => void
   onOpenProfile: () => void
   onDeleteThread?: () => void
 }) {
@@ -421,6 +361,8 @@ function ChatHeader({
   const isPhone = useIsScreenHeaderMobile()
   const [actionsOpen, setActionsOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const { t } = useTranslation()
+  const searchLabel = t('sharedStatic:dialogSearch.open')
   const deleteLabel = i18nT('messages:components.messages.ChatView.udalit_dialog_a1169aef')
   const userRef = useMemo(() => makeContentRef('user', otherUserId, otherUserId), [otherUserId])
   const safety = useContentSafetyActions({
@@ -430,6 +372,10 @@ function ChatHeader({
   })
   const actions = useMemo<ActionListSheetItem[]>(
     () => [
+      ...(onSearch ? [{
+        key: 'search', label: searchLabel, icon: 'search' as const,
+        onPress: onSearch, testID: 'chat-header-search',
+      }] : []),
       ...safety.items,
       ...(onDeleteThread
         ? [
@@ -444,9 +390,9 @@ function ChatHeader({
           ]
         : []),
     ],
-    [deleteLabel, onDeleteThread, safety.items],
+    [deleteLabel, onDeleteThread, onSearch, safety.items, searchLabel],
   )
-  const hasDesktopActions = Boolean(onDeleteThread) || safety.available
+  const hasDesktopActions = Boolean(onDeleteThread || onSearch) || safety.available
   // #3511: шапка ведёт в профиль собеседника — на web это `<a href="/user/<id>">`.
   // Без id собеседника перехода нет: не ссылка.
   const profileLinkProps = otherUserId
@@ -505,6 +451,16 @@ function ChatHeader({
       ) : null}
       {hasDesktopActions && !isPhone ? (
         <View {...SCREEN_HEADER_DESKTOP_PROPS} style={styles.headerDesktopActions}>
+          {onSearch ? (
+            <IconButton
+              icon={<Feather name="search" size={18} color={colors.textSecondary} />}
+              label={searchLabel}
+              size="sm"
+              onPress={onSearch}
+              showTooltip={IS_WEB}
+              testID="chat-header-search"
+            />
+          ) : null}
           <ContentSafetyActions
             contentRef={userRef}
             authorName={otherUserName}

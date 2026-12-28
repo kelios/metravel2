@@ -7,6 +7,15 @@ import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 const mockNotifyQuest = jest.fn()
+let mockLastSubmit: ((answer: string, confirmedByServer?: true) => void) | undefined
+jest.mock('@/components/quests/questWizardStepCard', () => {
+  const actual = jest.requireActual('@/components/quests/questWizardStepCard')
+  const React = require('react')
+  return { ...actual, QuestStepCard: (props: { onSubmit: typeof mockLastSubmit }) => {
+    mockLastSubmit = props.onSubmit
+    return React.createElement(actual.QuestStepCard, props)
+  } }
+})
 
 jest.mock('@/components/quests/questWizardHelpers', () => ({
   ...jest.requireActual('@/components/quests/questWizardHelpers'),
@@ -88,10 +97,12 @@ const renderAndReset = async (onProgressReset: (serverId: number) => Promise<boo
   await act(async () => {
     await Promise.resolve()
   })
+  const oldSubmit = mockLastSubmit
   await act(async () => {
     await fireEvent.press(view.getAllByLabelText(i18nT('quests:components.quests.questWizardShell.sbrosit_progress_5f45dc36'))[0])
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
+  return { view, oldSubmit }
 }
 
 describe('QuestWizard: тост после «Сбросить» (#2043)', () => {
@@ -106,6 +117,21 @@ describe('QuestWizard: тост после «Сбросить» (#2043)', () => 
     expect(mockNotifyQuest).toHaveBeenCalledWith(
       i18nT('quests:components.quests.QuestWizard.progressClearedServerPending'),
     )
+  })
+
+  it('starts the new run after local reset while server deletion is pending, ignoring the retired card callback', async () => {
+    let release!: (pending: boolean) => void
+    const deletion = new Promise<boolean>(resolve => { release = resolve })
+    const { view, oldSubmit } = await renderAndReset(() => deletion)
+    expect(oldSubmit).toBeDefined()
+    expect(mockLastSubmit).not.toBe(oldSubmit)
+    await act(async () => { oldSubmit?.('start'); await Promise.resolve() })
+    expect(view.getByText('Начать квест')).toBeTruthy()
+    await act(async () => { await fireEvent.press(view.getByText('Начать квест')); await Promise.resolve() })
+    expect(view.queryByText('Начать квест')).toBeNull()
+    expect(mockNotifyQuest).not.toHaveBeenCalled()
+    await act(async () => { release(false); await deletion })
+    expect(mockNotifyQuest).toHaveBeenCalledWith(i18nT('quests:components.quests.QuestWizard.progress_ochischen_54659954'))
   })
 
   it('подтверждённый сброс и гость видят прежнее «Прогресс очищен»', async () => {

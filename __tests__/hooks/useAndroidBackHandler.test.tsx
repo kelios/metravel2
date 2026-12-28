@@ -109,6 +109,70 @@ describe('useAndroidBackHandler (NAV-1: focus-scoped subscription)', () => {
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
+  // #5433: после /login нижний док монтируется заново и получает «Назад» раньше экрана.
+  it('closes a panel of an older layer before the newest layer navigates back', async () => {
+    let open = true;
+    const closePanel = jest.fn(() => {
+      const wasOpen = open;
+      open = false;
+      return wasOpen;
+    });
+    await render(<Screen onDismiss={closePanel} />);
+    await render(<Screen onDismiss={() => false} />);
+    const dockHandler = lastHandler();
+
+    expect(dockHandler()).toBe(true);
+    expect(closePanel).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+
+    expect(dockHandler()).toBe(true);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  // Android walks the subscribers from the newest one until somebody returns true.
+  it('asks every layer once per press and lets the second press on home exit', async () => {
+    const handlers: BackPressHandler[] = [];
+    addListener.mockImplementation((_event: string, handler: BackPressHandler) => {
+      handlers.push(handler);
+      return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+    });
+    const press = () => [...handlers].reverse().some((handler) => handler());
+    mockPathname = '/';
+    const resolveBack = jest.fn(() => false);
+    await render(<Screen resolveBack={resolveBack} />);
+    const dock = await render(<Screen onDismiss={() => false} />);
+    expect(handlers).toHaveLength(2);
+
+    expect(press()).toBe(true);
+    expect(ToastAndroid.show).toHaveBeenCalledTimes(1);
+    expect(press()).toBe(false);
+    expect(ToastAndroid.show).toHaveBeenCalledTimes(1);
+    expect(resolveBack).toHaveBeenCalledTimes(2);
+
+    // The older layer takes over once the newest one is gone.
+    await dock.unmount();
+    mockPathname = '/profile';
+    await render(<React.Fragment />);
+    expect(press()).toBe(true);
+  });
+
+  it('uses the explicit target of an older layer and ignores a hidden one', async () => {
+    const resolveBack = jest.fn(() => true);
+    const { rerender } = await render(<Screen resolveBack={resolveBack} />);
+    await render(<Screen />);
+    const dockHandler = lastHandler();
+
+    expect(dockHandler()).toBe(true);
+    expect(resolveBack).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+
+    mockFocus.focused = false;
+    await rerender(<Screen resolveBack={resolveBack} />);
+    expect(dockHandler()).toBe(true);
+    expect(resolveBack).toHaveBeenCalledTimes(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
   it('removes the subscription on unmount', async () => {
     const { unmount } = await render(<Screen />);
     await unmount();

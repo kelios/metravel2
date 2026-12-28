@@ -13,13 +13,17 @@ import { clearAnalyticsIdentity } from '@/utils/analyticsContext';
 import { clearQuestFunnelRuns } from '@/utils/questFunnelAnalytics';
 import { getCriticalBottomChromeOwner, releaseBottomChromeReserve, setBottomChromeReserve, subscribeBottomChromeReserve } from '@/utils/bottomChromeReserve';
 import { useFooterOverlayOpen, useWebKeyboardInset } from '@/hooks/useWebKeyboardInset';
-import { translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider';
 
 
 const isWeb = Platform.OS === 'web';
+const MOBILE_PADDING = DESIGN_TOKENS.spacing.xxs;
+const TARGET_HEIGHT = 44;
+const MOBILE_BANNER_HEIGHT = TARGET_HEIGHT + 2 * MOBILE_PADDING + 2;
 
 function ConsentBanner() {
   const colors = useThemedColors();
+  const { t } = useTranslation();
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
@@ -68,7 +72,7 @@ function ConsentBanner() {
     }
     // Keep an estimate until onLayout measures the current wrapping/font size.
     // Other bottom chrome can stack above this reserve without covering consent.
-    const bannerH = measuredHeight ?? (isMobile ? 96 : 64);
+    const bannerH = measuredHeight ?? (isMobile ? MOBILE_BANNER_HEIGHT : 64);
     setBottomChromeReserve('consent-banner', bottomOffset + bannerH + 8);
     return () => {
       releaseBottomChromeReserve('consent-banner');
@@ -164,13 +168,13 @@ function ConsentBanner() {
           !isMobile && styles.containerDesktop,
         ]}
       >
-        <View style={[styles.textBlock, !isMobile && styles.textBlockDesktop]}>
-          <Text
-            numberOfLines={isMobile ? 2 : undefined}
-            style={[styles.text, isMobile && styles.textMobile, { color: colors.textMuted }]}
-          >
-            {i18nT('navigation:components.layout.ConsentBanner.analitika_bez_reklamy_dannye_dlya_reklamy_ne_615618ed')}</Text>
-        </View>
+        {!isMobile && (
+          <View style={styles.textBlockDesktop}>
+            <Text style={[styles.text, { color: colors.textMuted }]}>
+              {t('navigation:components.layout.ConsentBanner.analitika_bez_reklamy_dannye_dlya_reklamy_ne_615618ed')}
+            </Text>
+          </View>
+        )}
         <View
           style={[
             styles.buttonsRow,
@@ -179,8 +183,10 @@ function ConsentBanner() {
         >
           <LinkPressable
             href="/cookies"
-            accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.podrobnee_o_cookies_caf7ecdc')}
-            style={styles.detailsLink}
+            accessibilityLabel={isMobile
+              ? t('navigation:components.layout.ConsentBanner.analyticsCookiesLabel')
+              : t('navigation:components.layout.ConsentBanner.podrobnee_o_cookies_caf7ecdc')}
+            style={[styles.detailsLink, isMobile && styles.detailsLinkMobile]}
           >
             {({ pressed }) => (
               <View
@@ -192,22 +198,25 @@ function ConsentBanner() {
                 ]}
               >
                 <Text style={[styles.detailsLinkText, { color: colors.primaryText }]}>
-                  {i18nT('navigation:components.layout.ConsentBanner.podrobnee_1db70e5c')}</Text>
+                  {isMobile
+                    ? t('navigation:components.layout.ConsentBanner.analyticsCookies')
+                    : t('navigation:components.layout.ConsentBanner.podrobnee_1db70e5c')}
+                </Text>
               </View>
             )}
           </LinkPressable>
           <ButtonGroup fill={false} style={styles.choices}>
             <Button
-              label={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
+              label={t('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
               onPress={handleNecessaryOnly}
               variant="outline"
               size="sm"
               style={[styles.button, isMobile && styles.buttonMobile, outlineSurface]}
-              accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
+              accessibilityLabel={t('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
               testID="consent-decline"
             />
             <Button
-              label={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
+              label={t('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
               onPress={handleAcceptAll}
               variant={isMobile ? 'outline' : 'primary'}
               size="sm"
@@ -216,7 +225,7 @@ function ConsentBanner() {
                 isMobile && styles.buttonMobile,
                 isMobile ? outlineSurface : { backgroundColor: colors.primary },
               ]}
-              accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
+              accessibilityLabel={t('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
               testID="consent-accept"
             />
           </ButtonGroup>
@@ -236,6 +245,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   wrapperMobile: {
+    left: DESIGN_TOKENS.spacing.xs,
+    right: DESIGN_TOKENS.spacing.xs,
     alignItems: 'stretch',
   },
   wrapperDesktop: {
@@ -289,12 +300,8 @@ const styles = StyleSheet.create({
   containerMobile: {
     flexDirection: 'column',
     alignItems: 'stretch',
-    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
-    paddingVertical: 6,
-    gap: DESIGN_TOKENS.spacing.xs,
-  },
-  textBlock: {
-    flexShrink: 1,
+    paddingHorizontal: DESIGN_TOKENS.spacing.xs,
+    paddingVertical: MOBILE_PADDING,
   },
   textBlockDesktop: {
     flex: 1,
@@ -305,10 +312,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '500',
   },
-  textMobile: {
-    fontSize: 11,
-    lineHeight: 15,
-  },
   buttonsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -316,12 +319,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   buttonsRowMobile: {
+    gap: DESIGN_TOKENS.spacing.xxs,
     flexWrap: 'wrap',
   },
-  // Пара кнопок не сжимается уже своего текста: с базой 176 и `flexShrink: 1`
-  // на 360–390 ей доставалось ~200 px, и «Отклонить» ломалось посреди слова
-  // («Отклонит / ь»). Ширина по содержимому (`fill={false}`): не влезает рядом с
-  // «Подробнее» — ряд (`buttonsRowMobile`, wrap) уносит пару целиком на свою строку.
+  // At large font sizes the pair can move below the link as a single unit.
   choices: {
     alignSelf: 'auto',
     flexShrink: 0,
@@ -330,13 +331,16 @@ const styles = StyleSheet.create({
     borderRadius: DESIGN_TOKENS.radii.pill,
     paddingVertical: 5,
     paddingHorizontal: DESIGN_TOKENS.spacing.md,
-    // D-010 / WCAG 2.5.5: the consent buttons use Button size="sm" (minHeight 36);
-    // bump only these two to a ≥44px tap target without touching the shared sm variant.
-    minHeight: 44,
+    minHeight: TARGET_HEIGHT,
   },
   buttonMobile: {
     minWidth: 44,
-    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+    paddingHorizontal: DESIGN_TOKENS.spacing.xs,
+  },
+  detailsLinkMobile: {
+    flexBasis: 72,
+    flexGrow: 1,
+    minWidth: 44,
   },
   detailsLink: {
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -346,7 +350,7 @@ const styles = StyleSheet.create({
   // всю высоту ссылки, когда ряд кнопок выше.
   detailsLinkPill: {
     flexGrow: 1,
-    minHeight: 44,
+    minHeight: TARGET_HEIGHT,
     paddingHorizontal: DESIGN_TOKENS.spacing.md,
     borderRadius: DESIGN_TOKENS.radii.pill,
     borderWidth: 1,
@@ -357,9 +361,11 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
   detailsLinkPillMobile: {
-    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+    paddingHorizontal: 0,
+    borderWidth: 0,
   },
   detailsLinkText: {
+    textAlign: 'center',
     fontSize: 12,
     fontWeight: '700',
     textDecorationLine: 'underline',

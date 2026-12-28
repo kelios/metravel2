@@ -197,6 +197,7 @@ export async function saveTravelOffline(
   const persist = async (
     signal: AbortSignal | undefined,
     onProgress: ((done: number, total: number) => void) | undefined,
+    operationId?: string,
   ) => {
     const photos = options.includePhotos ? buildTravelAssetSources(publicSnapshot) : [];
     onProgress?.(0, Math.max(1, photos.length));
@@ -215,6 +216,7 @@ export async function saveTravelOffline(
       }
       const manifest = await offlineCatalog.save({
         key,
+        operationId,
         type: 'travel',
         sourceId,
         authScope: 'public',

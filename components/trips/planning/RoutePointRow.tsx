@@ -168,7 +168,7 @@ function RoutePointRow({
   // и строка не решает заново, чья это точка.
   const booking = pointOvernightBooking(point);
   const bookingLink = booking?.url ? resolveTripPlanLink(booking.url) : null;
-  const bookingPrice = formatOvernightPrice(booking?.price);
+  const bookingPrice = formatOvernightPrice(booking?.price, booking?.currency);
   const isFirst = index === 0;
   const isLast = index === total - 1;
   const coordinatesLabel = formatRoutePointCoordinates(point.coordinates);

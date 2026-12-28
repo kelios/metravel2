@@ -16,12 +16,13 @@ const ONBOARDING_KEY = 'metravel_map_onboarding_completed'
 const necessaryOnly = { necessary: true, analytics: false, date: '2026-12-11T00:00:00.000Z' }
 
 jest.mock('react-native', () => ({ ...jest.requireActual('react-native'), Platform: { ...jest.requireActual('react-native').Platform, OS: 'web' } }))
+let mockPlace: { id: number } | null = null
 let mockIsFocused = true
 let mockMapError: string | null = null
 const mockMapCanvasMount = jest.fn()
 const mockMapCanvasUnmount = jest.fn()
 jest.mock('@/hooks/useMapScreenController', () => ({ useMapScreenController: () => ({
-  isMobile: true, isFocused: mockIsFocused, canonical: '/map', travelsData: [],
+  isMobile: true, selectedPlace: mockPlace, isFocused: mockIsFocused, canonical: '/map', travelsData: [],
   styles: {}, themedColors: {}, routingSlice: { mode: 'radius' },
   filtersPanelProps: {}, locationState: { status: 'current' }, mapError: mockMapError,
 }) }))
@@ -55,6 +56,7 @@ jest.mock('@/components/MapPage/MapPageHeading', () => ({ MapPageHeading: () => 
 beforeEach(() => {
   expect(cachedRN.Platform.OS).toBe('web')
   jest.useFakeTimers()
+  mockPlace = null
   mockIsFocused = true
   mockMapError = null
   mockMapCanvasMount.mockClear()
@@ -191,4 +193,24 @@ it('keeps the painted map across the first auth resolution and remounts it for a
       authReady: initialAuth.authReady, isAuthenticated: initialAuth.isAuthenticated, userId: initialAuth.userId,
     }))
   }
+})
+
+it('defers a first tour behind the selected place, even when its timer is already pending', async () => {
+  localStorage.removeItem(ONBOARDING_KEY)
+  const screen = await render(<MapScreen />)
+  await settle(600)
+  mockPlace = { id: 1 }
+  await screen.rerender(<MapScreen />)
+  await settle(2000)
+  expect(screen.queryByTestId('onboarding-card')).toBeNull()
+  expect(localStorage.getItem(ONBOARDING_KEY)).toBeNull()
+  expect(document.body.hasAttribute('data-map-onboarding-open')).toBe(false)
+  mockPlace = null
+  await screen.rerender(<MapScreen />)
+  await settle(1500)
+  expect(screen.getAllByTestId('onboarding-card')).toHaveLength(1)
+  mockPlace = { id: 2 }
+  await screen.rerender(<MapScreen />)
+  expect(screen.queryByTestId('onboarding-card')).toBeNull()
+  expect(mockMapCanvasMount).toHaveBeenCalledTimes(1)
 })

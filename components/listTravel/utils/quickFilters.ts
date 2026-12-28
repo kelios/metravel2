@@ -12,10 +12,11 @@
  * чип и полный фильтр синхронны в обе стороны, а выдача и счётчик совпадают.
  */
 import { translate as i18nT } from '@/i18n'
+import { travelCompanionKinds } from '@/utils/travelCompanions'
 import type { FilterState } from './listTravelTypes'
 
 export const QUICK_FILTER_IDS = ['with_dog', 'half_day', 'day', 'without_car', 'walking'] as const
-export type QuickFilterId = (typeof QUICK_FILTER_IDS)[number]
+export type QuickFilterId = (typeof QUICK_FILTER_IDS)[number] | 'with_children'
 
 export const QUICK_FILTER_DURATION_VALUES = ['half_day', 'day'] as const
 export type QuickFilterDuration = (typeof QUICK_FILTER_DURATION_VALUES)[number]
@@ -67,11 +68,13 @@ const parseWhere = (raw: unknown): QuickFilterWhere | null => {
 }
 
 /** Разбор `quick_filters` справочника: незнакомое и битое отбрасывается, порядок — как у бэкенда. */
-export function normalizeQuickFilters(raw: unknown): QuickFilterPreset[] {
-  if (!Array.isArray(raw)) return []
+export function normalizeQuickFilters(
+  raw: unknown,
+  companions: readonly { id: string }[] = [],
+): QuickFilterPreset[] {
   const seen = new Set<QuickFilterId>()
   const presets: QuickFilterPreset[] = []
-  for (const item of raw) {
+  for (const item of Array.isArray(raw) ? raw : []) {
     if (!item || typeof item !== 'object') continue
     const { id, where } = item as { id?: unknown; where?: unknown }
     if (!isQuickFilterId(id) || seen.has(id)) continue
@@ -79,6 +82,13 @@ export function normalizeQuickFilters(raw: unknown): QuickFilterPreset[] {
     if (!parsed) continue
     seen.add(id)
     presets.push({ id, where: parsed })
+  }
+  // #5473: the dictionary has age options but no combined preset. Use the same
+  // public IDs as the travel badges, restricted to available options in any locale.
+  const ids = toIdList(companions.filter(({ id }) => travelCompanionKinds([id]).child).map(({ id }) => id))
+  if (ids.length) {
+    const afterDog = presets.findIndex(preset => preset.id === 'with_dog') + 1
+    presets.splice(afterDog, 0, { id: 'with_children', where: { kind: 'ids', key: 'companions', ids } })
   }
   return presets
 }
@@ -128,6 +138,8 @@ export function toggleQuickFilter(filter: FilterState, preset: QuickFilterPreset
 // Веб-компилятор встраивает только литеральные ключи перевода.
 export function getQuickFilterLabel(id: QuickFilterId): string {
   switch (id) {
+    case 'with_children':
+      return i18nT('travel:components.listTravel.QuickFilterChips.withChildren')
     case 'with_dog':
       return i18nT('travel:components.listTravel.QuickFilterChips.withDog')
     case 'half_day':

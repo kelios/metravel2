@@ -27,12 +27,15 @@ import {
 import { useNativeTileBridge } from './Map/nativeTileBridgeController';
 import { useNativeMapChannels, type NativeMapRoutePayload } from './Map/nativeMapChannelController';
 import { normalizeRoutePointsWithMarkers, type NativeRoutePointMarkersPayload } from './Map/nativeRoutePointMarkersScript';
+import { buildNativeThemeCommand, withAlpha } from './Map/nativeMapTheme';
 import { buildNativeMapHtml } from './Map/nativeMapHtml';
 import { openNativeMapLink } from './Map/openNativeMapLink';
+import { useNativeCenterCommand } from './Map/useNativeCenterCommand';
 import { useNativeWeatherLabels } from './Map/useNativeWeatherLabels';
 import {
   buildNativeMapUiApi,
   buildNativeSetOverlayCommand,
+  buildNativeUserLocationCommand,
   collectNativeResultCoords,
 } from './Map/nativeMapUiApi';
 import { devLog } from '@/utils/logger';
@@ -162,21 +165,6 @@ const EMPTY_TRACK_SEGMENTS: [number, number][][] = [];
 /** #1773 — предел ожидания первого тайла, после которого индикатор снимаем. */
 const FIRST_TILE_LOADER_TIMEOUT_MS = 3000;
 
-
-const withAlpha = (color: string, alpha: number) => {
-  if (!color || color.startsWith('rgba') || color.startsWith('rgb')) {
-    return color;
-  }
-
-  if (color.startsWith('#')) {
-    const raw = color.replace('#', '');
-    const hex = raw.length === 3 ? raw.split('').map((ch) => ch + ch).join('') : raw;
-    const alphaHex = Math.round(alpha * 255).toString(16).padStart(2, '0');
-    return `#${hex}${alphaHex}`;
-  }
-
-  return color;
-};
 
 const Map: React.FC<TravelProps> = ({
   travel,
@@ -353,6 +341,8 @@ const Map: React.FC<TravelProps> = ({
     }
   }, []);
 
+  const centerCommand = useNativeCenterCommand(injectMapCommand, isReadyRef);
+
   // #1773 — пока не приехал первый тайл, WebView показывает пустой холст Leaflet
   // (#ddd). На «Моих точках» это читалось как «карта не открылась». Держим
   // индикатор загрузки до первого тайла (или короткого таймаута ниже).
@@ -445,6 +435,7 @@ const Map: React.FC<TravelProps> = ({
     onMapUiApiReady(
       buildNativeMapUiApi({
         injectMapCommand,
+        injectCenterCommand: centerCommand.send,
         setOverlayEnabled,
         weatherProvenance: weatherLabels.weatherProvenance,
         getResultCoords: () => resultCoordsRef.current,
@@ -457,7 +448,7 @@ const Map: React.FC<TravelProps> = ({
       }),
     );
     return () => onMapUiApiReady(null);
-  }, [canFitToResults, injectMapCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
+  }, [canFitToResults, centerCommand, injectMapCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
 
   // F-17b — на чистой установке при первом открытии «Карты» сверху висят
   // онбординг-коачмарки + системный диалог геолокации, пока WebView инициализируется.
@@ -545,26 +536,16 @@ const Map: React.FC<TravelProps> = ({
     const target = live
       ? { lat: live.latitude, lng: live.longitude }
       : userLocationLatLng;
-    if (target) {
-      injectMapCommand(
-        `window.__metravelRenderUserLocation && window.__metravelRenderUserLocation(${target.lat}, ${target.lng})`,
-      );
-    } else {
-      injectMapCommand('window.__metravelClearUserLocation && window.__metravelClearUserLocation()');
-    }
+    injectMapCommand(buildNativeUserLocationCommand(target));
   }, [injectMapCommand, userLocationLatLng]);
 
   // Маркер «вы здесь» в WebView двигаем императивно — без ререндера RN-дерева.
   useEffect(() => {
     return subscribeLiveUserPosition((position) => {
       if (!isReadyRef.current) return;
-      if (position) {
-        injectMapCommand(
-          `window.__metravelRenderUserLocation && window.__metravelRenderUserLocation(${position.latitude}, ${position.longitude})`,
-        );
-        return;
-      }
-      injectMapCommand('window.__metravelClearUserLocation && window.__metravelClearUserLocation()');
+      injectMapCommand(buildNativeUserLocationCommand(
+        position ? { lat: position.latitude, lng: position.longitude } : null,
+      ));
     });
   }, [injectMapCommand]);
 
@@ -599,8 +580,23 @@ const Map: React.FC<TravelProps> = ({
     autoCenterOnTrustedUserIfNeeded();
   }, [autoCenterOnTrustedUserIfNeeded, shouldAutoCenterOnTrustedUser]);
 
+  // #5409 — one page per mount. Changing source.html would recreate Leaflet
+  // at zoom 10, losing even a gesture still inside the viewport debounce.
+  const [webViewSource] = useState(() => ({
+    html: buildNativeMapHtml({ themeColors, markerShadowColor }),
+    baseUrl: 'https://metravel.by/',
+  }));
+  const themeCommand = useMemo(
+    () => buildNativeThemeCommand(themeColors, markerShadowColor),
+    [themeColors, markerShadowColor],
+  );
+  useEffect(() => {
+    if (isReadyRef.current) injectMapCommand(themeCommand);
+  }, [injectMapCommand, themeCommand]);
+
   const handleReady = useCallback(() => {
     isReadyRef.current = true;
+    injectMapCommand(themeCommand);
     // F-17 — если контейнер уже разложился до готовности WebView, DOM-resize не
     // сработает; форсим пересчёт размера сразу после ready (без ожидания re-render).
     injectMapCommand('window.__metravelScheduleInvalidate && window.__metravelScheduleInvalidate("ready")');
@@ -617,6 +613,8 @@ const Map: React.FC<TravelProps> = ({
     pushMapChannels();
     pushUserLocationRef.current();
     autoCenterOnTrustedUserIfNeeded();
+    // Явное нажатие важнее автоцентра, поэтому последним.
+    centerCommand.flush();
     // Переприменяем включённые оверлеи после (ре)загрузки WebView.
     const enabled = enabledOverlaysRef.current;
     Object.keys(enabled).forEach((id) => {
@@ -626,28 +624,9 @@ const Map: React.FC<TravelProps> = ({
       );
     });
     weatherLabels.onRendererReady();
-  }, [autoCenterOnTrustedUserIfNeeded, handleTileReady, injectMapCommand, pushMapChannels, weatherLabels]);
+  }, [autoCenterOnTrustedUserIfNeeded, centerCommand, handleTileReady, injectMapCommand, pushMapChannels, themeCommand, weatherLabels]);
 
-  // Статичный HTML-каркас: карта + функция window.__metravelRenderPoints.
-  // Мемоизирован по теме — стабилен между обновлениями данных, поэтому WebView
-  // не перезагружается при каждом приходе точек.
-  const htmlContent = useMemo(
-    () => buildNativeMapHtml({ themeColors, markerShadowColor }),
-    [themeColors, markerShadowColor],
-  );
-
-  // #2452 — объект source мемоизирован: литерал на каждый рендер со строкой
-  // ~190 КБ заставлял WebView сравнивать HTML на каждом обновлении данных.
-  const webViewSource = useMemo(
-    () => ({ html: htmlContent, baseUrl: 'https://metravel.by/' }),
-    [htmlContent],
-  );
-
-  // #1773 — пересборка HTML (смена темы) ПЕРЕЗАГРУЖАЕТ страницу WebView: она
-  // теряет и маркеры, и тайлы. Сбрасываем кэш отправленного payload и защёлку
-  // первого тайла, иначе дедупликация не даст переслать точки в свежую страницу
-  // (там, где payload не зависит от вьюпорта — каталог квестов, режим маршрута,
-  // офлайн — карта осталась бы пустой), а индикатор загрузки не вернулся бы.
+  // #1773 — a real reload or renderer loss still invalidates all sent data.
   const resetRenderer = useCallback(() => {
     resetMapChannels();
     resetTilePage();
@@ -655,19 +634,19 @@ const Map: React.FC<TravelProps> = ({
     // Свежая страница ещё не готова: инъекции до её onLoadEnd уходят в мёртвый
     // документ, но занимали бы кэш отправки.
     isReadyRef.current = false;
+    centerCommand.reset();
     weatherLabels.onRendererReset();
     if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
     firstTileTimerRef.current = null;
     setIsLoading(true);
-  }, [resetMapChannels, resetTilePage, weatherLabels]);
+  }, [centerCommand, resetMapChannels, resetTilePage, weatherLabels]);
   useEffect(() => {
     resetRenderer();
     return () => {
       if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
       firstTileTimerRef.current = null;
     };
-    // Колбэки сброса стабильны: эффект срабатывает на пересборку HTML.
-  }, [htmlContent, resetRenderer]);
+  }, [resetRenderer]);
 
   return (
     <View
@@ -703,6 +682,7 @@ const Map: React.FC<TravelProps> = ({
           if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
           firstTileTimerRef.current = setTimeout(markFirstTileSettled, FIRST_TILE_LOADER_TIMEOUT_MS);
           handleReady();
+          centerCommand.settle();
         }}
         onMessage={async (event) => {
           const raw = String(event?.nativeEvent?.data ?? '');

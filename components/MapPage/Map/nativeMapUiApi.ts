@@ -38,6 +38,8 @@ export const collectNativeResultCoords = (
 
 type BuildNativeMapUiApiArgs = {
   injectMapCommand: (script: string) => void;
+  /** Центрирование ждёт готовности страницы (#5407). */
+  injectCenterCommand?: (script: string) => void;
   setOverlayEnabled: (id: string, enabled: boolean) => void;
   /** Читается в момент вызова: функция стабильна, пока не сменилась возможность. */
   getResultCoords: () => ReadonlyArray<{ lat: number; lng: number }>;
@@ -50,6 +52,7 @@ const noop = () => {};
 
 export const buildNativeMapUiApi = ({
   injectMapCommand,
+  injectCenterCommand = injectMapCommand,
   setOverlayEnabled,
   getResultCoords,
   canFitToResults,
@@ -63,7 +66,7 @@ export const buildNativeMapUiApi = ({
     const lng = Number(target?.lng);
     const hasValidTarget =
       Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-    injectMapCommand(
+    injectCenterCommand(
       hasValidTarget
         ? `window.__metravelMapCenterOnUser && window.__metravelMapCenterOnUser(${lat}, ${lng})`
         : 'window.__metravelMapCenterOnUser && window.__metravelMapCenterOnUser()',
@@ -96,6 +99,12 @@ export const buildNativeMapUiApi = ({
     canExportRoute: false,
   },
 });
+
+/** Маркер «вы здесь»: `null` убирает его. */
+export const buildNativeUserLocationCommand = (position: { lat: number; lng: number } | null): string =>
+  position
+    ? `window.__metravelRenderUserLocation && window.__metravelRenderUserLocation(${position.lat}, ${position.lng})`
+    : 'window.__metravelClearUserLocation && window.__metravelClearUserLocation()';
 
 /** Скрипт включения оверлея — общий для API и переприменения после reload WebView. */
 export const buildNativeSetOverlayCommand = (id: string, enabled: boolean): string =>

@@ -19,6 +19,12 @@ type Props = {
   title: string
   placement?: 'bottom' | 'center'
   children?: React.ReactNode
+  /**
+   * Тело само содержит `ScrollView`/список (свой ref, индикатор, порядок фокуса).
+   * Без флага нижний лист прокручивает тело сам: панель ограничена по высоте, и
+   * всё, что ниже края экрана, иначе недоступно (#4635).
+   */
+  ownScroll?: boolean
   /** Actions or a form kept outside the scrollable body. */
   footer?: React.ReactNode
   /** Retain a body's height limit without letting consumers replace panel layout/insets. */
@@ -39,7 +45,7 @@ const WEB_ROOT_PROPS = { dataSet: { cardAction: 'true' } }
 /**
  * Единственный нижний лист приложения: Modal, затемнение, панель с ручкой,
  * заголовком и ✕. Списки действий (`ActionListSheet`), пояснения (`InfoSheet`) и
- * выбор статуса путешествия кладут в него только тело. Три контракта живут здесь
+ * выбор статуса путешествия кладут в него только тело. Пять контрактов живут здесь
  * и больше нигде:
  *
  * 1. Свайп вниз по шапке закрывает лист (native, #2159/#2230). Шапка берёт
@@ -66,12 +72,14 @@ const WEB_ROOT_PROPS = { dataSet: { cardAction: 'true' } }
  *    шапка с ✕ всегда оставалась в экране (#4387). Native: Modal лежит поверх
  *    дока, поэтому отступа от края нет, а низ панели резервирует home
  *    indicator / навигационную панель; верх корня — safe-area выреза.
- * 4. Web: окно — `dialog` с именем из заголовка (`aria-labelledby`). Фокус
+ * 4. Тело прокручивает сам лист, шапка с ✕ и `footer` остаются на месте. Свой
+ *    `ScrollView` в теле — с `ownScroll` (#4635).
+ * 5. Web: окно — `dialog` с именем из заголовка (`aria-labelledby`). Фокус
  *    встаёт на первый элемент панели, Escape закрывает, фокус возвращается к
  *    кнопке открытия — это делает RNW Modal для активного окна (#4082).
  *    Подложка только для указателя.
  */
-const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, footer, placement = 'bottom', onDismiss, panelStyle, keyboardAware = false, modalContent }) => {
+const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, footer, placement = 'bottom', onDismiss, panelStyle, keyboardAware = false, modalContent, ownScroll = false }) => {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const isWeb = Platform.OS === 'web'
@@ -138,8 +146,8 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
           </CardActionPressable>
         </View>
       </View>
-      {centered ? (
-        <ScrollView style={styles.dialogBody} keyboardShouldPersistTaps="handled">
+      {centered || !ownScroll ? (
+        <ScrollView style={styles.scrollBody} keyboardShouldPersistTaps="handled" testID="bottom-sheet-body">
           {children}
         </ScrollView>
       ) : children}
@@ -278,7 +286,7 @@ const createStyles = (colors: ThemedColors) =>
     },
     dialogBackdrop: { backgroundColor: colors.overlay },
     dialogTitle: { fontSize: 18, lineHeight: 24 },
-    dialogBody: { flexGrow: 0, flexShrink: 1 },
+    scrollBody: { flexGrow: 0, flexShrink: 1 },
     header: {
       flexShrink: 0,
       paddingBottom: 4,

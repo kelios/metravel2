@@ -16,7 +16,7 @@ export default function BookPackAction({plan}:{plan:BookPackPlan}){
     const controller=new AbortController();operation.current=controller;setState({status:'working',done:0});
     const current=()=>operation.current===controller&&!controller.signal.aborted;
     try{
-      const {buildBookPackArchive}=await import('@/services/book/readyBooks/bookPackArchive');
+      const {buildBookPackArchive}=await import('@/services/book/readyBooks/bookGenerationActions');
       if(!current())return;
       const blob=await buildBookPackArchive(plan,controller.signal,done=>{if(current())setState({status:'working',done});});
       if(current())setState({status:'ready',blob});

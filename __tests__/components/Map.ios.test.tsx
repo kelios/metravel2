@@ -1,3 +1,4 @@
+import { checkNativeMapTheme } from '@/__tests__/helpers/nativeMapTheme'
 import { getAllHosts } from '@/__tests__/helpers/hostQueries'
 // __tests__/components/Map.ios.test.tsx
 import React from 'react';
@@ -49,8 +50,7 @@ jest.mock('react-native-webview', () => {
   };
 });
 
-// #1773 — смена темы пересобирает HTML карты и перезагружает страницу WebView.
-// Мутируемый цвет позволяет воспроизвести именно этот путь.
+// #5409 — меняем палитру существующего экрана без перемонтирования.
 let mockThemeSurface = '#ffffff';
 
 jest.mock('@/hooks/useTheme', () => {
@@ -334,6 +334,7 @@ describe('Map.ios Component', () => {
     );
 
     const api = onMapUiApiReady.mock.calls.find(([value]) => value)?.[0];
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
     mockInjectJavaScript.mockClear();
     await act(() => {
       api.centerOnUser({ lat: 50.0680351, lng: 19.849518 });
@@ -669,6 +670,65 @@ describe('Map.ios Component', () => {
     expect(reconnectScripts[0]).toContain('window.__metravelSetTileNetwork(true, true)');
   });
 
+  // #5407 — «Моё местоположение» нажали, пока страница карты ещё грузится.
+  it('delivers the latest centre once when the page becomes ready', async () => {
+    let api: any = null;
+    const rendered = await render(
+      <Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={(next: any) => { api = next; }} />
+    );
+    const centers = () => mockInjectJavaScript.mock.calls
+      .map(([script]) => String(script)).filter((script) => /CenterOnUser\(-?\d/.test(script));
+    api.centerOnUser({ lat: 50.06, lng: 19.94 });
+    api.centerOnUser({ lat: 52.23, lng: 21.01 });
+    expect(centers()).toHaveLength(0);
+
+    const ready = () => act(() => {
+      getWebView(rendered).props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'READY' }) } });
+    });
+    await ready();
+    expect(centers()).toHaveLength(1);
+    expect(centers()[0]).toContain('(52.23, 21.01)');
+
+    // The second readiness of the same load sends nothing twice.
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(centers()).toHaveLength(1);
+
+    api.centerOnUser({ lat: 53.9, lng: 27.56 });
+    expect(centers()).toHaveLength(2);
+
+    // A later reload keeps its own view: the old press is not replayed.
+    await act(() => { getWebView(rendered).props.onLoadStart(); });
+    await ready();
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(centers()).toHaveLength(2);
+  });
+
+  // Android delivers READY past the event queue, so load-start of the same page may come second.
+  // The full marker set is then sent again and the page fits the view to it, so the centre has
+  // to follow that set, whether it was pressed before READY or right after it.
+  it.each(['before', 'after'] as const)('keeps a centre pressed %s READY when load-start comes late', async (moment) => {
+    let api: any = null;
+    const rendered = await render(
+      <Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly onMapUiApiReady={(next: any) => { api = next; }} />
+    );
+    const press = () => api.centerOnUser({ lat: 52.23, lng: 21.01 });
+    if (moment === 'before') press();
+    await act(() => {
+      getWebView(rendered).props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'READY' }) } });
+    });
+    if (moment === 'after') press();
+    mockInjectJavaScript.mockClear();
+    await act(() => { getWebView(rendered).props.onLoadStart(); });
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+
+    const scripts = mockInjectJavaScript.mock.calls.map(([script]) => String(script));
+    const refit = scripts.findIndex((script) => script.includes('__metravelSetMarkers(') && script.includes('"reset":true'));
+    const centers = scripts.flatMap((script, index) => (script.includes('CenterOnUser(52.23, 21.01)') ? [index] : []));
+    expect(refit).toBeGreaterThan(-1);
+    expect(centers).toHaveLength(1);
+    expect(centers[0]).toBeGreaterThan(refit);
+  });
+
   // #2172 — collapsing the tablet panel, Split View, Stage Manager and rotation
   // change the map WIDTH at the same height; Leaflet must re-measure then too.
   it('re-measures Leaflet when only the container width changes', async () => {
@@ -749,26 +809,18 @@ describe('Map.ios Component', () => {
     expect(channelCalls('__metravelRenderPoints')).toHaveLength(0);
   });
 
-  it('пересылает точки заново после перезагрузки страницы WebView', async () => {
-    const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} />);
-    const renderPointsCalls = () => channelCalls('__metravelSetMarkers');
-
-    await act(() => {
-      getWebView(rendered).props.onLoadEnd();
+  it('#5409 keeps the panned Leaflet viewport across two light/dark round trips', async () => {
+    const screen = () => <Map travel={{ data: [] }} coordinates={mockCoordinates} />;
+    const rendered = await render(screen());
+    await checkNativeMapTheme({
+      inject: mockInjectJavaScript,
+      html: () => getWebViewHtml(rendered),
+      load: () => act(() => getWebView(rendered).props.onLoadEnd()),
+      switchTheme: async (surface) => {
+        mockThemeSurface = surface;
+        await rendered.rerender(screen());
+      },
     });
-    expect(renderPointsCalls()).toHaveLength(1);
-
-    // Смена темы пересобирает HTML → WKWebView грузит страницу заново и теряет
-    // маркеры. Дедупликация payload не должна оставить свежую страницу пустой.
-    const htmlBefore = getWebViewHtml(rendered);
-    mockThemeSurface = '#101014';
-    await rendered.rerender(<Map travel={mockTravel} coordinates={mockCoordinates} />);
-    expect(getWebViewHtml(rendered)).not.toBe(htmlBefore);
-
-    await act(() => {
-      getWebView(rendered).props.onLoadEnd();
-    });
-    expect(renderPointsCalls()).toHaveLength(2);
   });
 
   it('resets the renderer on a same-HTML WebView reload or process termination', async () => {
@@ -778,8 +830,12 @@ describe('Map.ios Component', () => {
     await act(() => { getWebView(rendered).props.onLoadEnd(); });
     expect(renderPointsCalls()).toHaveLength(1);
     await act(() => { getWebView(rendered).props.onLoadStart(); });
+    mockThemeSurface = '#101014';
+    await rendered.rerender(<Map travel={mockTravel} coordinates={mockCoordinates} />);
     expect(getWebViewHtml(rendered)).toBe(html);
+    expect(channelCalls('__metravelSetTheme').at(-1)).toContain('#ffffff');
     await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(channelCalls('__metravelSetTheme').at(-1)).toContain('"surface":"#101014"');
     expect(renderPointsCalls()).toHaveLength(2);
     await act(() => { getWebView(rendered).props.onContentProcessDidTerminate(); });
     await act(() => { getWebView(rendered).props.onLoadEnd(); });

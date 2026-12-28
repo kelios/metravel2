@@ -16,6 +16,7 @@ type MapScreenShellProps = {
    * never unmounts/remounts) the map. #217.
    */
   mapComponent: React.ReactNode
+  statusBarBackdrop?: { height: number; backgroundColor: string }
   /**
    * Breakpoint-specific chrome (panel/collapsed strip on desktop; top overlay +
    * bottom sheet + FABs on mobile). Rendered as a SIBLING of the stable map
@@ -45,6 +46,7 @@ export function MapScreenShell({
   seoBlock,
   header,
   mapComponent,
+  statusBarBackdrop,
   chrome,
   overlays,
   cornerHeading,
@@ -108,6 +110,13 @@ export function MapScreenShell({
           <View style={styles.mapHost}>
             {cornerHeading}
             {mapComponent}
+            {isMobile && statusBarBackdrop && statusBarBackdrop.height > 0 && (
+              <View
+                testID="map-status-bar-backdrop"
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, ...statusBarBackdrop }}
+              />
+            )}
           </View>
           {isMobile && chrome}
         </View>

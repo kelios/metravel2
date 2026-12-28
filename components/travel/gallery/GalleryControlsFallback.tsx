@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { GalleryControls } from './GalleryControls'
+import { GalleryControls, DISABLED_DROPZONE_PROPS } from './GalleryControls'
 import type { GalleryControlsStyles } from './GalleryControls'
 
 // #1148: состояние контролов галереи, пока грузится ленивый dropzone-чанк.
@@ -15,6 +15,7 @@ type GalleryControlsFallbackProps = {
   styles: GalleryControlsStyles
   colors: any
   imagesCount: number
+  confirmedCount?: number
   maxImages: number
   isMobileWeb: boolean
   batchUploadProgress: { current: number; total: number } | null
@@ -27,12 +28,11 @@ type GalleryControlsFallbackProps = {
   onDeleteSelected: () => void
 }
 
-const swallowDropEvent = (event: any) => event?.preventDefault?.()
-
 export const GalleryControlsFallback: React.FC<GalleryControlsFallbackProps> = ({
   styles,
   colors,
   imagesCount,
+  confirmedCount,
   maxImages,
   isMobileWeb,
   batchUploadProgress,
@@ -48,12 +48,13 @@ export const GalleryControlsFallback: React.FC<GalleryControlsFallbackProps> = (
     styles={styles}
     colors={colors}
     imagesCount={imagesCount}
+    confirmedCount={confirmedCount}
     maxImages={maxImages}
     isMobileWeb={isMobileWeb}
     isDragActive={false}
     isUploading={batchUploadProgress !== null}
     isSelectBusy
-    dropzone={{ rootProps: { onDragOver: swallowDropEvent, onDrop: swallowDropEvent } }}
+    dropzone={{ rootProps: DISABLED_DROPZONE_PROPS }}
     inputProps={{ type: 'file', style: { display: 'none' }, tabIndex: -1 }}
     batchUploadProgress={batchUploadProgress}
     hasErrors={hasErrors}

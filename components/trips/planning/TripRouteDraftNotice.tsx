@@ -35,7 +35,8 @@ export function useTripRouteDraftSave(
   onCreated: ((trip: PlannedTrip, routeSaved: boolean) => void) | undefined,
 ): TripRouteDraftSave {
   const updateRoute = useUpdateTripRoute();
-  const [createdTrip, setCreatedTrip] = useState<PlannedTrip | null>(null);
+  const [failed, setFailed] = useState<{ trip: PlannedTrip; lease: typeof updateRoute.lease } | null>(null);
+  const createdTrip = failed && failed.lease === updateRoute.lease && failed.lease.getScope() ? failed.trip : null;
   const count = routeDraft?.length ?? 0;
 
   const finish = useCallback(
@@ -49,19 +50,20 @@ export function useTripRouteDraftSave(
         { tripId: trip.id, route: [...(trip.route ?? []), ...routeDraft] },
         {
           onSuccess: (saved) => onCreated?.(saved, true),
-          onError: () => setCreatedTrip(trip),
+          onError: () => setFailed({ trip, lease: updateRoute.lease }),
         },
+        trip,
       );
     },
     [onCreated, routeDraft, updateRoute],
   );
 
   const retry = useCallback(() => {
-    if (createdTrip) finish(createdTrip);
-  }, [createdTrip, finish]);
+    if (createdTrip && failed?.lease.getScope()) finish(createdTrip);
+  }, [createdTrip, failed, finish]);
   const skip = useCallback(() => {
-    if (createdTrip) onCreated?.(createdTrip, false);
-  }, [createdTrip, onCreated]);
+    if (createdTrip && failed?.lease.getScope()) onCreated?.(createdTrip, false);
+  }, [createdTrip, failed, onCreated]);
 
   return { count, finish, createdTrip, pending: updateRoute.isPending, retry, skip };
 }

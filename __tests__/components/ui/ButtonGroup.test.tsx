@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react'
-import { render } from '@testing-library/react-native'
-import { PixelRatio, Platform, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
+import { act, render } from '@testing-library/react-native'
+import { AccessibilityInfo, Dimensions, PixelRatio, Platform, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
 
+import { HeroBanner } from '@/components/about/HeroBanner'
 import Button from '@/components/ui/Button'
 import ButtonGroup, { BUTTON_GROUP_MAX_ITEM_WIDTH, BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
 import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
@@ -263,6 +264,55 @@ describe('ui/ButtonGroup', () => {
     const custom = flat(getByTestId('custom').props.style)
     expect(custom).toMatchObject({ opacity: 1, flexGrow: 1, flexBasis: BUTTON_MIN_TARGET, minWidth: BUTTON_GROUP_MIN_ITEM_WIDTH })
     expect(custom.paddingLeft).toBeUndefined()
+  })
+
+  it('reflows an already mounted iOS link pair on Dynamic Type changes in both directions', async () => {
+    const original = Dimensions.get('window')
+    const ui = await render(<HeroBanner isWide={false} />)
+    const width = (name: string) => flat(ui.getByRole('link', { name }).props.style).minWidth as number
+    const total = () => width('Смотреть маршруты') + 8 + width('Открыть карту')
+    // 375 pt minus page insets (2 × 16) and banner padding + borders (2 × 25).
+    const available = 375 - 2 * (16 + 25)
+    const initial = total()
+    const changeScale = async (value: number) => {
+      fontScale.mockReturnValue(value)
+      await act(async () => { Dimensions.set({ window: { ...original, fontScale: value } }) })
+    }
+    try {
+      expect(initial).toBeLessThanOrEqual(available)
+      await changeScale(1.786)
+      expect(total()).toBeGreaterThan(available)
+      await changeScale(1)
+      expect(total()).toBe(initial)
+    } finally {
+      await ui.unmount()
+      Dimensions.set({ window: original })
+    }
+  })
+
+  it('keeps the most recent bold text event even when the initial iOS query resolves late', async () => {
+    let finish!: (value: boolean) => void
+    let notify!: (value: boolean) => void
+    const { isBoldTextEnabled, addEventListener } = AccessibilityInfo
+    AccessibilityInfo.isBoldTextEnabled = () => new Promise(resolve => { finish = resolve })
+    AccessibilityInfo.addEventListener = (name, listener) => {
+      if (name === 'boldTextChanged') notify = listener as typeof notify
+      return { remove: jest.fn() }
+    }
+    try {
+      const ui = await render(<ButtonGroup><Button testID="register" label="Зарегистрироваться" /><Button label="Войти" /></ButtonGroup>)
+      const width = () => flat(ui.getByTestId('register').props.style).minWidth as number
+      const regular = width()
+      await act(async () => { notify(true) })
+      expect(width()).toBeGreaterThan(regular)
+      expect(width()).toBeGreaterThanOrEqual(155 + 16 + 2)
+      await act(async () => { finish(false) })
+      expect(width()).toBeGreaterThan(regular)
+      await act(async () => { notify(false) })
+      expect(width()).toBe(regular)
+    } finally {
+      Object.assign(AccessibilityInfo, { isBoldTextEnabled, addEventListener })
+    }
   })
 
   it('sizes a wrapper from groupLabel at font scale 1.3 and widens iOS bold text', async () => {

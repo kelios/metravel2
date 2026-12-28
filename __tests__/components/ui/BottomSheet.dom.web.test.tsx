@@ -117,6 +117,33 @@ describe('нижний лист в настоящем DOM react-native-web (#223
     expect(inPage('bottom-sheet-touch-boundary')).toBeNull()
   })
 
+  // #4635: панель ограничена по высоте, поэтому пункты ниже края экрана обязаны
+  // лежать в прокручиваемом теле, а шапка с ✕ — оставаться вне его.
+  it('длинный список действий лежит в прокручиваемом теле, шапка — вне его', async () => {
+    await renderCardWithSheet(jest.fn(), jest.fn())
+    const body = inPage('bottom-sheet-body') as HTMLElement
+    expect(window.getComputedStyle(body).overflowY).toBe('auto')
+    expect(window.getComputedStyle(body).flexShrink).toBe('1')
+    expect(body.contains(inPage('row-edit'))).toBe(true)
+    expect(body.contains(document.body.querySelector('[role="heading"]'))).toBe(false)
+  })
+
+  it('footer остаётся вне прокрутки, а тело со своим списком не заворачивается второй раз', async () => {
+    const render = (ownScroll: boolean) => act(async () => {
+      root.render(createElement(BottomSheet, {
+        visible: true, title: 'Лист', onClose: jest.fn(), ownScroll,
+        footer: createElement(RN.View, { testID: 'sheet-footer' }),
+        children: createElement(RN.View, { testID: 'sheet-content' }),
+      }))
+    })
+    await render(false)
+    expect(inPage('bottom-sheet-body')!.contains(inPage('sheet-content'))).toBe(true)
+    expect(inPage('bottom-sheet-body')!.contains(inPage('sheet-footer'))).toBe(false)
+    await render(true)
+    expect(inPage('bottom-sheet-body')).toBeNull()
+    expect(inPage('bottom-sheet-panel')!.contains(inPage('sheet-content'))).toBe(true)
+  })
+
   it('announces the centered dialog by title and keeps the backdrop pointer-only', async () => {
     const onClose = jest.fn()
     await act(async () => {

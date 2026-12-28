@@ -2,12 +2,13 @@ import type {
   OfflineContentType,
   OfflinePackageOperation,
 } from './types';
+import { createUuidV4 } from '@/utils/uuid';
 import defaultJournal from './offlineOperationJournal';
 import type { OfflineOperationJournal, OfflineResumeEntry } from './offlineOperationJournal.types';
 
 type OperationListener = () => void;
 type ProgressReporter = (done: number, total: number) => void;
-type OperationRunner<T> = (signal: AbortSignal, report: ProgressReporter) => Promise<T>;
+type OperationRunner<T> = (signal: AbortSignal, report: ProgressReporter, operationId?: string) => Promise<T>;
 
 type OperationMeta = {
   key: string;
@@ -49,15 +50,21 @@ class OfflineOperations {
   hydrate(): Promise<void> {
     if (!this.journal) return Promise.resolve();
     if (!this.hydration) {
-      this.hydration = this.journal.read().then(entries => {
-        // A ready legacy manifest does not prove that the exact interrupted
-        // operation committed its payload and required assets. Preserve every
-        // durable resume entry until explicit cancellation or a successful run.
+      this.hydration = this.journal.read().then(async entries => {
         for (const entry of entries) {
           if (!this.operations.has(entry.key)) this.journalEntries.set(entry.key, entry);
         }
         for (const entry of [...this.journalEntries.values()]) {
           if (this.operations.has(entry.key) || this.journalEntries.get(entry.key) !== entry) continue;
+          // Never infer completion from an older ready copy or a timestamp.
+          if (entry.operationId && this.journal?.reconcile) {
+            const committed = await this.journal.reconcile(entry).catch(() => false);
+            if (this.journalEntries.get(entry.key) !== entry || this.operations.has(entry.key)) continue;
+            if (committed) {
+              await this.forgetJournal(entry.key).catch(() => undefined);
+              continue;
+            }
+          }
           this.operations.set(entry.key, {
             key: entry.key, type: entry.type, sourceId: entry.sourceId,
             route: entry.route, title: entry.title, startedAt: entry.startedAt,
@@ -152,8 +159,10 @@ class OfflineOperations {
       startedAt: Date.now(),
     });
     this.emit();
-    if (this.journal && meta.publicResume) {
+    const operationId = this.journal && meta.publicResume ? createUuidV4() : undefined;
+    if (operationId) {
       this.journalEntries.set(meta.key, {
+        operationId,
         key: meta.key, type: meta.type, sourceId: String(meta.sourceId), route: meta.route,
         title: meta.title.slice(0, 240), startedAt: this.operations.get(meta.key)!.startedAt,
         includePhotos: Boolean(meta.includePhotos),
@@ -177,7 +186,7 @@ class OfflineOperations {
       if (controller.signal.aborted) {
         throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' });
       }
-      const result = await runner(controller.signal, report);
+      const result = await runner(controller.signal, report, operationId);
       if (controller.signal.aborted) {
         throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' });
       }

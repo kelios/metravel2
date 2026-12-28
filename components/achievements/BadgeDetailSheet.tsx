@@ -159,6 +159,7 @@ function BadgeDetailSheet({ visible, onClose, detail, ownerName }: Props) {
 
   return (
     <BottomSheet
+      ownScroll
       visible={visible}
       onClose={onClose}
       title={badge.name}

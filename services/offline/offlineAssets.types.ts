@@ -16,5 +16,6 @@ export interface OfflineAssetStore {
     sources: OfflineAssetSource[],
     options?: OfflineAssetDownloadOptions,
   ): Promise<OfflineStoredAsset[]>;
+  verifyStored?(packageKey: string, assets: OfflineStoredAsset[]): Promise<'verified' | 'corrupt' | 'unknown'>;
   remove(assets: OfflineStoredAsset[]): Promise<void>;
 }

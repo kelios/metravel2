@@ -182,6 +182,7 @@ interface UseTravelFormPersistenceParams {
   formState: ReturnType<typeof useFormState<TravelFormData>>;
   initialFormData: TravelFormData;
   stableTravelId: number | null;
+  onCreated?: (id: number) => void;
   queryClient: QueryClient | null | undefined;
   userId: string | null;
   isAuthenticated: boolean;
@@ -219,6 +220,7 @@ export function useTravelFormPersistence(params: UseTravelFormPersistenceParams)
     formState,
     initialFormData,
     stableTravelId,
+    onCreated,
     queryClient,
     userId,
     isAuthenticated,
@@ -373,18 +375,14 @@ export function useTravelFormPersistence(params: UseTravelFormPersistenceParams)
         throw new Error('Request aborted');
       }
 
-      void invalidateTravelDetails(
-        queryClient,
-        resolvedId,
-        result?.id,
-        result?.slug,
-        mergedData.slug,
-      );
+      const id = normalizeTravelId(result?.id);
+      if (resolvedId == null && id != null && id > 0 && Number.isSafeInteger(id)) onCreated?.(id);
+      void invalidateTravelDetails(queryClient, resolvedId, result?.id, result?.slug, mergedData.slug);
 
       refreshConfirmedCollections();
       return result;
     });
-  }, [queryClient, stableTravelId, mountedRef, saveAbortControllerRef, refreshConfirmedCollections]);
+  }, [queryClient, stableTravelId, mountedRef, saveAbortControllerRef, refreshConfirmedCollections, onCreated]);
 
   /**
    * Узкий путь фонового сохранения (#1516): уходят только изменившиеся текстовые

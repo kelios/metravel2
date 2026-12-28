@@ -67,9 +67,15 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(async (
 jest.mock('react-native-webview', () => {
   const React = require('react'); const { View } = require('react-native')
   return { WebView: React.forwardRef((props: any, ref: any) => {
-    React.useImperativeHandle(ref, () => ({ postMessage: mockNativeEditorPost }));
     const documentActivation = React.useRef(`native-runtime-${++mockNativeRuntimeSequence}`).current;
     const sourceActivation = /var SOURCE_ACTIVATION = "([^"]+)"/.exec(props.source.html)?.[1];
+    React.useImperativeHandle(ref, () => ({ postMessage: (raw: string) => {
+      mockNativeEditorPost(raw);
+      const command = JSON.parse(raw);
+      if (command.type === 'prove-document' && command.documentActivation === documentActivation) {
+        props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'document-proof', nonce: command.nonce, sourceActivation, documentActivation }) } });
+      }
+    } }));
     return React.createElement(View, { ...props, testID: 'native-real-editor', sourceActivation, documentActivation,
       onMessage: (event: any) => props.onMessage({ nativeEvent: { data: JSON.stringify({ ...JSON.parse(event.nativeEvent.data), sourceActivation, documentActivation }) } }),
     });
@@ -565,6 +571,10 @@ describe('ContentUpsertSection — derived display logic', () => {
 
     const safeArea = getByTestId('description-fullscreen-safe-area')
     expect(within(safeArea).getByTestId('description-fullscreen-keyboard-frame')).toBeTruthy()
+    // `fullScreen` hides the root view on iOS, and with it every theme change (#5434).
+    let host: any = safeArea
+    while (host && host.props.presentationStyle === undefined) host = host.parent
+    expect(host?.props.presentationStyle).toBe('overFullScreen')
   })
 
   it('shrinks the fullscreen editor by the real Android IME height', async () => {

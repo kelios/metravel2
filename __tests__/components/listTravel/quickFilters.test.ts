@@ -142,3 +142,38 @@ describe('условия чипов в адресе и в сводке ката�
     expect(onSelect).toHaveBeenCalledWith('without_car', undefined)
   })
 })
+
+describe('все возраста (#5473)', () => {
+  const raw = {
+    quick_filters: RAW_QUICK_FILTERS,
+    companions: [9, 8, 10, 4, 5, 3, 5].map(id => ({ id, name: id === 9 ? 'Dog' : String(id) })),
+  }
+  const options = normalizeFilterOptions(raw, true)!
+  const children = options.quick_filters![1]
+
+  it('uses the available age IDs regardless of names, excluding pets and duplicate rows', () => {
+    expect(normalizeFilterOptions(raw)?.quick_filters).toEqual(presets)
+    expect(options.quick_filters!.map(item => item.id).slice(0, 3)).toEqual(['with_dog', 'with_children', 'half_day'])
+    expect(children.where).toEqual({ kind: 'ids', key: 'companions', ids: [3, 4, 5, 8] })
+    expect(normalizeQuickFilters([], [{ id: '9' }, { id: '42' }])).toEqual([])
+    expect(normalizeQuickFilters([], [{ id: '3' }])[0].where).toMatchObject({ ids: [3] })
+    expect(isQuickFilterActive({ companions: [3, 4, 8] }, children)).toBe(false)
+    expect(toggleQuickFilter({ companions: [9, 3] }, children)).toEqual(['companions', [9, 3, 4, 5, 8]])
+  })
+
+  it('restores all ages and lets each active condition be removed independently', () => {
+    const params = new URLSearchParams()
+    applyCatalogStateToSearchParams(params, { filter: { companions: [9, 3, 4, 5, 8], transports: [2] }, search: '' })
+    const filter = buildListTravelInitialFilter(Object.fromEntries(params.entries()))!
+    expect(filter.transports).toEqual([2])
+    expect(isQuickFilterActive(filter, children)).toBe(true)
+    expect(toggleQuickFilter(filter, children)).toEqual(['companions', [9]])
+    const onSelect = jest.fn()
+    const active = buildActiveConditionChips({ filter, options, debSearch: '', onSelect, setSearch: jest.fn() })
+    active.find(item => item.label === 'С детьми')!.onRemove()
+    expect(onSelect).toHaveBeenLastCalledWith('companions', [9])
+    active.find(item => item.label.includes('Dog'))!.onRemove()
+    expect(onSelect).toHaveBeenLastCalledWith('companions', [3, 4, 5, 8])
+    expect(toggleQuickFilter({ companions: [3, 4, 5, 8] }, children)).toEqual(['companions', undefined])
+  })
+})

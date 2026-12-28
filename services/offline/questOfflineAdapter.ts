@@ -76,6 +76,7 @@ export async function saveQuestOffline(
   const persist = async (
     signal: AbortSignal | undefined,
     onProgress: ((done: number, total: number) => void) | undefined,
+    operationId?: string,
   ) => {
     const snapshot = publicQuestSnapshot(bundle);
     return commitOfflinePackageTransaction({
@@ -90,6 +91,7 @@ export async function saveQuestOffline(
         if (await readQuestBundleDenial(questId)) throw new Error('OFFLINE_QUEST_VALIDATION_REQUIRED');
         return offlineCatalog.saveWithDisposition({
         key,
+        operationId,
         type: 'quest',
         sourceId: questId,
         authScope: 'public',

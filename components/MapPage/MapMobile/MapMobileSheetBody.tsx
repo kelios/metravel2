@@ -89,6 +89,7 @@ const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
         searchCenter={coordinates}
         routeStart={routeStart}
                     routeSearchRetry={filtersContextProps?.routeSearch?.retry}
+                    categoryDictionaryRetry={filtersContextProps?.filters?.retryCategoryDictionary}
         transportMode={transportMode}
         onToggleFavorite={onToggleFavorite}
         favorites={favorites}

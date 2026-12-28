@@ -12,6 +12,7 @@ import { Platform } from 'react-native'
 const mockMutate = jest.fn()
 // #3298: точки черновика маршрута сохраняются вторым запросом после создания поездки.
 const mockRouteMutate = jest.fn()
+const mockLease = { getScope: jest.fn((): { owner: string } | null => ({ owner: '7' })) }
 
 jest.mock('@/hooks/usePlannedTripsApi', () => ({
   useCreateTrip: () => ({
@@ -20,6 +21,7 @@ jest.mock('@/hooks/usePlannedTripsApi', () => ({
   }),
   useUpdateTripRoute: () => ({
     mutate: mockRouteMutate,
+    lease: mockLease,
     isPending: false,
   }),
 }))
@@ -595,6 +597,21 @@ describe('TripCreateForm — черновик маршрута', () => {
     const start = { id: 'start', type: 'place' as const, name: 'Минск', description: null, coordinates: [27.56, 53.9] as [number, number], placeId: null }
     await act(async () => mockMutate.mock.calls[0][1].onSuccess({ ...trip, route: [start] }))
     expect(mockRouteMutate.mock.calls[0][0]).toEqual({ tripId: 77, route: [start, ...routeDraft] })
+  })
+
+  it('после выхода из сессии блокирует прежние повтор и вход без точек', async () => {
+    const onCreated = jest.fn()
+    const view = await render(<TripCreateForm onCreated={onCreated} routeDraft={routeDraft} />)
+    await submit(view)
+    await act(async () => mockMutate.mock.calls[0][1].onSuccess(trip))
+    await act(async () => mockRouteMutate.mock.calls[0][1].onError(new Error('500')))
+    mockLease.getScope.mockReturnValue(null)
+    try {
+      await fireEvent.press(view.getByTestId('trip-create-route-draft-retry'))
+      await fireEvent.press(view.getByTestId('trip-create-route-draft-skip'))
+      expect(mockRouteMutate).toHaveBeenCalledTimes(1)
+      expect(onCreated).not.toHaveBeenCalled()
+    } finally { mockLease.getScope.mockReturnValue({ owner: '7' }) }
   })
 
   it('маршрут не сохранился: вторая поездка не создаётся — повтор сохранения точек либо вход без точек', async () => {

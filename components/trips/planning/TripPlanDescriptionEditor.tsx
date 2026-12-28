@@ -300,7 +300,9 @@ export default function TripPlanDescriptionEditor({
       <Modal
         visible={fullscreenVisible}
         animationType="slide"
-        presentationStyle="fullScreen"
+        // iOS reports a theme change through the root view, and `fullScreen` takes that
+        // view out of the window until the editor closes (#5434).
+        presentationStyle="overFullScreen"
         statusBarTranslucent
         onRequestClose={handleFullscreenRequestClose}
       >

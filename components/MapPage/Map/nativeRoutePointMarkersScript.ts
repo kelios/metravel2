@@ -148,7 +148,7 @@ export const NATIVE_ROUTE_POINT_MARKERS_SCRIPT = `        const ROUTE_POINT_WEIG
           var half = size / 2;
           var style = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;'
             + 'box-sizing:border-box;background:' + fillColor + ';'
-            + 'border:' + ROUTE_POINT_WEIGHT + 'px solid ' + ROUTE_SURFACE + ';';
+            + 'border:' + ROUTE_POINT_WEIGHT + 'px solid var(--map-surface);';
           return L.divIcon({
             className: 'metravel-route-point',
             html: '<div aria-hidden="true" style="' + style + '"></div>',
@@ -177,7 +177,7 @@ export const NATIVE_ROUTE_POINT_MARKERS_SCRIPT = `        const ROUTE_POINT_WEIG
           var label = spec && Array.isArray(spec.labels) ? spec.labels[index] : null;
           var icon = spec && (isActive && spec.activeIcon ? spec.activeIcon : spec.icon);
           if (!label || !icon || typeof icon.html !== 'string') {
-            return makeRoutePointIcon(isStart || isEnd ? 8 : 6, isStart ? ROUTE_START : ROUTE_COLOR);
+            return makeRoutePointIcon(isStart || isEnd ? 8 : 6, isStart ? 'var(--map-start)' : ROUTE_COLOR);
           }
           var text = String(label);
           var sizes = Array.isArray(spec.fontSizes) && spec.fontSizes.length ? spec.fontSizes : [8];
@@ -194,7 +194,8 @@ export const NATIVE_ROUTE_POINT_MARKERS_SCRIPT = `        const ROUTE_POINT_WEIG
             var warn = style === 'approximate';
             var transfer = style === 'transfer';
             return {
-              color: transfer ? spec.transferColor : (warn ? ROUTE_WARNING : ROUTE_COLOR),
+              color: transfer ? spec.transferColor : (warn ? mapTheme.warning : ROUTE_COLOR),
+              metravelStroke: warn ? 'warning' : null,
               weight: warn ? 4 : (transfer ? 3 : 5),
               opacity: warn ? 0.58 : 0.9,
               dashArray: transfer ? spec.transferDashArray : (warn ? '8 8' : null),

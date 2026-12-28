@@ -58,7 +58,6 @@ export const UserPointsMapCanvas: React.FC<Props> = ({
 }) => {
   // #5407: карта уходит под нижнюю панель. Зазор — extra хелпера, высота панели — не константа.
   const locateBottom = useScrollBottomPadding(DESIGN_TOKENS.spacing.lg)
-  const overlayBottom = useScrollBottomPadding(0)
   return (
     <View style={styles.mapInner} {...SCREEN_CONTENT_FIRST_PROPS}>
       <UserPointsMap
@@ -84,7 +83,7 @@ export const UserPointsMapCanvas: React.FC<Props> = ({
         style={[styles.locateFab, { bottom: asBottomDimension(locateBottom) }, isLocating && styles.locateFabDisabled]}
       />
 
-      {geocode ? <UserPointsGeocodeNotice geocode={geocode} bottomInset={overlayBottom} /> : null}
+      {geocode ? <UserPointsGeocodeNotice geocode={geocode} /> : null}
     </View>
   )
 }

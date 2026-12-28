@@ -26,7 +26,7 @@ beforeAll(() => {
   jest.doMock('@/utils/consent', () => ({ readConsent: () => null, writeConsent: jest.fn() }))
   jest.doMock('@/utils/analyticsContext', () => ({ clearAnalyticsIdentity: jest.fn() }))
   jest.doMock('@/utils/questFunnelAnalytics', () => ({ clearQuestFunnelRuns: jest.fn() }))
-  jest.doMock('@/i18n', () => ({ translate: (key: string) => key }))
+  jest.doMock('@/i18n/LocaleProvider', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
   jest.doMock('@/components/ui/Button', () => ({ __esModule: true, default: ({ label }: { label: string }) => createElement('button', null, label) }))
   jest.doMock('@/components/ui/LinkPressable', () => ({ __esModule: true, default: ({ children }: { children: (state: { pressed: boolean }) => unknown }) => children({ pressed: false }) }))
   ;({ createElement, act } = require('react'))

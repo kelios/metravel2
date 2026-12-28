@@ -1,3 +1,4 @@
+import { readManifestStrict } from './offlineManifest';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { OfflinePackagePayload } from './types';
 import type { OfflinePackageStore } from './packageStore.types';
@@ -41,13 +42,18 @@ const ensureRoot = async (): Promise<void> => {
 async function transactionFiles(key: string) {
   const info = await FileSystem.getInfoAsync(ROOT);
   if (!info.exists) return [];
-  const prefix = `${safeKey(key)}.`;
-  return (await FileSystem.readDirectoryAsync(ROOT))
+  // Expo lists literal filenames. Escape them only when creating a file URI.
+  const prefix = `${key}.`;
+  const candidates = (await FileSystem.readDirectoryAsync(ROOT))
     .filter(name => name.startsWith(prefix))
     .flatMap(name => {
       const match = /^(\d+)-[a-z0-9]+\.(backup|staging)\.json$/.exec(name.slice(prefix.length));
-      return match ? [{ path: `${ROOT}${name}`, timestamp: Number(match[1]), kind: match[2] }] : [];
+      return match ? [{ name, path: `${ROOT}${encodeURIComponent(name)}`, timestamp: Number(match[1]), kind: match[2] }] : [];
     });
+  if (!candidates.length) return [];
+  // A different source ID may itself end in a transaction-shaped suffix.
+  const canonical = new Set((await readManifestStrict()).map(item => `${item.key}.json`));
+  return candidates.filter(file => !canonical.has(file.name));
 }
 
 async function readVerified<T>(path: string): Promise<OfflinePackagePayload<T> | null> {

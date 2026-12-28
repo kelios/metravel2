@@ -460,6 +460,63 @@ function unpackDeferredCatalog(encoded, values) {
   return result
 }
 
+// Production BE/UK catalogues contain long Cyrillic runs. A fixed reversible
+// ASCII alphabet reduces UTF-8 transfer overhead without changing text, hash,
+// Map order, plural records, or introducing a new runtime module/request.
+// A tilde opens/closes a run; a literal tilde in plain text is doubled.
+// Characters outside the explicit alphabet (including arbitrary Unicode and
+// lone UTF-16 surrogates) keep their original code units.
+const CYRILLIC_TEXT = 'ЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєіїўґ'
+const CYRILLIC_DIGITS = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghij"
+function packDeferredCyrillicText(text) {
+  let packed = '', run = false
+  for (const char of text) {
+    const index = CYRILLIC_TEXT.indexOf(char)
+    if (index >= 0) {
+      if (!run) { packed += '~'; run = true }
+      packed += CYRILLIC_DIGITS[index]
+    } else {
+      if (run) { packed += '~'; run = false }
+      packed += char === '~' ? '~~' : char
+    }
+  }
+  return packed
+}
+
+// Emitted as a closed local function only for these two locale modules. Fast
+// path for unchanged non-Cyrillic strings; otherwise one linear pass with no
+// decompressor, browser globals, or additional resource allocation beyond the
+// decoded string itself. A final unterminated run ends at the string boundary.
+function decodeDeferredCyrillicText(packed) {
+  if (!packed.includes('~')) return packed
+  let text = '', run = false
+  for (let index = 0; index < packed.length; index++) {
+    const char = packed[index]
+    if (char === '~') {
+      if (!run && packed[index + 1] === '~') { text += '~'; index++ }
+      else run = !run
+    } else if (run) {
+      const digit = CYRILLIC_DIGITS.indexOf(char)
+      if (digit < 0) throw new Error('Invalid packed catalog text')
+      text += CYRILLIC_TEXT[digit]
+    } else text += char
+  }
+  return text
+}
+
+// Hash validation and independent object allocation remain in the original
+// decoder. Decode its private records in place before exposing the Map.
+function unpackDeferredCatalogWithCyrillic(encoded, values) {
+  const result = unpackDeferredCatalog(encoded, values)
+  for (const entry of result.values()) {
+    entry.value = decodeDeferredCyrillicText(entry.value)
+    if (entry.plurals) {
+      for (const key of Object.keys(entry.plurals)) entry.plurals[key] = decodeDeferredCyrillicText(entry.plurals[key])
+    }
+  }
+  return result
+}
+
 // Game, quest and map labels (including explicit plural suffixes) often carry
 // identical copy. Share immutable repeated strings in the deferred module
 // while preserving the exact Map order and every independent plural object.
@@ -498,13 +555,18 @@ const buildDeferredCatalogBody = (t, locale, resources, estimateReferenceCost = 
   ).map(([value]) => value)
   const indices = new Map(values.map((value, index) => [value, index]))
   const pool = t.identifier('sharedText')
+  const useCyrillicPacking = locale === 'be' || locale === 'uk'
+  const packText = useCyrillicPacking ? packDeferredCyrillicText : value => value
+  const literalValue = value => t.valueToNode(packText(value))
   const literal = (value) => indices.has(value)
     ? t.memberExpression(t.cloneNode(pool), t.numericLiteral(indices.get(value)), true)
-    : t.valueToNode(value)
+    : literalValue(value)
   const emit = ([hash, entry]) => {
-    if (!entry.plurals) return sharedKeys.has(hash) ? literal(entry.value) : t.valueToNode(entry.value)
+    if (!entry.plurals) return sharedKeys.has(hash) ? literal(entry.value) : literalValue(entry.value)
     if (!sharedKeys.has(hash) || ![entry.value, ...Object.values(entry.plurals || {})].some(value => indices.has(value))) {
-      return t.valueToNode(entry)
+      return useCyrillicPacking ? t.valueToNode({ value: packText(entry.value), plurals: Object.fromEntries(
+        Object.entries(entry.plurals).map(([key, value]) => [key, packText(value)]),
+      ) }) : t.valueToNode(entry)
     }
     return t.objectExpression([
       t.objectProperty(t.identifier('value'), literal(entry.value)),
@@ -514,13 +576,21 @@ const buildDeferredCatalogBody = (t, locale, resources, estimateReferenceCost = 
     ])
   }
   const body = values.length
-    ? [t.variableDeclaration('const', [t.variableDeclarator(pool, t.valueToNode(values))])]
+    ? [t.variableDeclaration('const', [t.variableDeclarator(pool, t.valueToNode(values.map(packText)))])]
     : []
   // The decoder body is fixed compiler-owned source, not a resource string.
   // Reparse it as a new AST per transform so Babel/Metro may minify normally.
   body.push(...parse(unpackDeferredCatalog.toString()).program.body)
+  if (useCyrillicPacking) {
+    body.push(t.variableDeclaration('const', [
+      t.variableDeclarator(t.identifier('CYRILLIC_TEXT'), t.stringLiteral(CYRILLIC_TEXT)),
+      t.variableDeclarator(t.identifier('CYRILLIC_DIGITS'), t.stringLiteral(CYRILLIC_DIGITS)),
+    ]))
+    body.push(...parse(decodeDeferredCyrillicText.toString()).program.body)
+    body.push(...parse(unpackDeferredCatalogWithCyrillic.toString()).program.body)
+  }
   body.push(t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(
-    t.identifier(`${locale}Catalog`), t.callExpression(t.identifier('unpackDeferredCatalog'), [
+    t.identifier(`${locale}Catalog`), t.callExpression(t.identifier(useCyrillicPacking ? 'unpackDeferredCatalogWithCyrillic' : 'unpackDeferredCatalog'), [
       t.stringLiteral(encodeDeferredCatalogHashes(entries)), t.arrayExpression(entries.map(emit)),
     ]),
   )])))

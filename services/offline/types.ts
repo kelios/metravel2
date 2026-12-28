@@ -12,12 +12,14 @@ export interface OfflineStoredAsset {
 
 export interface OfflinePackagePayload<T = unknown> {
   schemaVersion: 1;
+  operationId?: string;
   snapshot: T;
   assets: OfflineStoredAsset[];
 }
 
 export interface OfflinePackageManifest {
   schemaVersion: 1;
+  operationId?: string;
   key: string;
   type: OfflineContentType;
   sourceId: string;
@@ -39,6 +41,7 @@ export interface OfflinePackageManifest {
 }
 
 export interface SaveOfflinePackageInput<T = unknown> {
+  operationId?: string;
   key: string;
   type: OfflineContentType;
   sourceId: string | number;

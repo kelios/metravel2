@@ -13,7 +13,8 @@ import { listenForSectionNavigation, scrollWebSection } from '@/utils/webSection
 
 export interface UseScrollNavigationReturn {
   anchors: Record<string, React.RefObject<ViewInstance | null>>;
-  scrollTo: (key: string, nativeTarget?: React.RefObject<ViewInstance | null>) => void;
+  scrollTo: (key: string, nativeTarget?: React.RefObject<ViewInstance | null>, webBehavior?: 'smooth' | 'instant') => void;
+  cancelPendingWebScroll?: () => void;
   scrollRef: React.RefObject<ScrollViewInstance | null>;
   cancelNativeScroll: () => void;
 }
@@ -53,7 +54,8 @@ const cancelNativeScroll = () => {};
 export function useScrollNavigation(): UseScrollNavigationReturn {
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const pendingWebCancel = useRef<(() => void) | null>(null);
-  useEffect(() => () => pendingWebCancel.current?.(), []);
+  const cancelPendingWebScroll = useCallback(() => pendingWebCancel.current?.(), []);
+  useEffect(() => cancelPendingWebScroll, [cancelPendingWebScroll]);
 
   const anchors = useMemo(() => {
     const result: Record<string, React.RefObject<ViewInstance | null>> = {};
@@ -61,12 +63,13 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
     return result;
   }, []);
 
-  const scrollTo = useCallback((key: string) => {
+  const scrollTo = useCallback((key: string, _nativeTarget?: React.RefObject<ViewInstance | null>, webBehavior: 'smooth' | 'instant' = 'smooth') => {
     const tryScrollWeb = (k: string): boolean => {
       if (typeof document === 'undefined' || typeof window === 'undefined') return false;
       return scrollWebSection(k, anchors[k]?.current, scrollRef.current, {
         document, window, resolveOffset: resolveSectionScrollOffset,
         nativeScrollTo: typeof Element !== 'undefined' ? Element.prototype.scrollTo : undefined,
+        behavior: webBehavior,
       });
     };
     pendingWebCancel.current?.();
@@ -100,5 +103,5 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
     });
   }, [anchors]);
 
-  return useMemo(() => ({ anchors, scrollTo, scrollRef, cancelNativeScroll }), [anchors, scrollTo]);
+  return useMemo(() => ({ anchors, scrollTo, scrollRef, cancelNativeScroll, cancelPendingWebScroll }), [anchors, scrollTo, cancelPendingWebScroll]);
 }
