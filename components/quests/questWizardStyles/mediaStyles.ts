@@ -1,4 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
+import { NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { type QuestColors, SPACING, QUEST_DESIGN } from './shared';
 
 export const createMediaStyles = (colors: QuestColors, isMobile: boolean, screenW: number) => ({
@@ -117,9 +118,9 @@ export const createMediaStyles = (colors: QuestColors, isMobile: boolean, screen
             } as any,
             ios: {
                 backgroundColor: colors.success,
-                shadowColor: colors.success,
+                shadowColor: NATIVE_SHADOW_COLOR,
                 shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.35,
+                shadowOpacity: 0.2,
                 shadowRadius: 20,
             },
             android: {

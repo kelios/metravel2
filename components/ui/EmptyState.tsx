@@ -242,11 +242,12 @@ function EmptyState({
   );
 }
 
-// #5406, семья NATIVE-TEXT-MEASURE-001: на Android 320 dp заголовок «У вас пока нет
-// точек» рисуется шире, чем его измерили. Коробка остаётся в одну строку, слово
-// «точек» срезается без многоточия; на 360 dp строка уже входит. Запас 96%
-// заставляет замер перенести строку раньше отрисовки.
-const TITLE_INK_RESERVE = '96%' as const;
+// #5406, предположительно семья NATIVE-TEXT-MEASURE-001 (замера `onTextLayout` нет):
+// на Android 320 dp у «У вас пока нет точек» пропадало последнее слово. Коробка
+// заголовка занимает всю ширину блока, а не собственный замер текста, и держит
+// запас числом. Процентный `maxWidth` здесь нельзя: в родителе с `alignItems: 'center'`
+// он считается от ширины самого заголовка и переносит последнее слово всегда.
+const TITLE_BOX = { alignSelf: 'stretch', paddingHorizontal: 4 } as const;
 
 const fullStyleSpec = (
   colors: ReturnType<typeof useThemedColors>,
@@ -274,7 +275,7 @@ const fullStyleSpec = (
         boxShadow: `0 4px 12px ${colors.primaryAlpha30}`,
       },
       ios: {
-        shadowColor: colors.primary,
+        shadowColor: colors.accentShadow,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.15,
         shadowRadius: 12,
@@ -290,7 +291,7 @@ const fullStyleSpec = (
     marginBottom: 16,
     textAlign: 'center',
     letterSpacing: -0.5,
-    maxWidth: TITLE_INK_RESERVE,
+    ...TITLE_BOX,
   },
   description: {
     fontSize: Platform.select({
@@ -456,7 +457,7 @@ const createCompactStyles = (colors: ReturnType<typeof useThemedColors>) => {
       fontWeight: '700',
       marginBottom: 6,
       textAlign: 'center',
-      maxWidth: TITLE_INK_RESERVE,
+      ...TITLE_BOX,
     },
     description: {
       fontSize: 14,

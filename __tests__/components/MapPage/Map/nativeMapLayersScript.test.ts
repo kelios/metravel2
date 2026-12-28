@@ -216,6 +216,15 @@ describe('#2453 nativeMapLayersScript — keyed channels', () => {
     expect(h.map.__userCenter).toEqual([50.06, 19.94]);
   });
 
+  // #5407 — why Map.ios sends the user centre again after a repeated full marker set.
+  it('fits personal points again when the same full set is sent twice', () => {
+    const h = createHarness();
+    const full = { add: [point('a', '53.9,27.5')], removeKeys: [], reset: true, pointsOnly: true };
+    h.channels.__metravelSetMarkers(full);
+    h.channels.__metravelSetMarkers(full);
+    expect(h.fitBounds).toHaveBeenCalledTimes(2);
+  });
+
   it('delivers pending markers even if initial positioning throws', () => {
     const h = createHarness();
     h.fitBounds.mockImplementationOnce(() => { throw new Error('camera failed'); });

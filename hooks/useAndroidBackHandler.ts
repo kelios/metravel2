@@ -28,6 +28,16 @@ type AndroidBackHandlerOptions = {
   resolveBack?: () => boolean;
 };
 
+type BackLayer = { dismiss: () => boolean; resolve: () => boolean };
+
+// Все подписчики хука на видимых экранах, новые в конце. Android зовёт первым
+// последнего подписчика, а нижний док монтируется заново после /login и встаёт
+// новее экрана. Поэтому решает не порядок подписки, а порядок шагов: сначала
+// панели всех слоёв, потом явные цели, и только затем переход назад (#5433).
+// Обходит слои только верхний подписчик. Если он вернул false (второе нажатие на
+// главной — выход), Android зовёт следующих, и они обязаны промолчать.
+const activeLayers: BackLayer[] = [];
+
 /**
  * Hook that manages Android hardware back button behavior.
  *
@@ -63,14 +73,15 @@ export function useAndroidBackHandler(
     resolveBackRef.current = resolveBack;
   });
 
-  const handleBackPress = useCallback((): boolean => {
-    // 1. Try to dismiss active modal/sheet first
-    const dismiss = onDismissRef.current;
-    if (dismiss && dismiss()) return true;
+  const handleBackPress = useCallback((own: BackLayer): boolean => {
+    if (activeLayers[activeLayers.length - 1] !== own) return false;
+    const layers = [...activeLayers].reverse();
+
+    // 1. Try to dismiss the active modal/sheet of any visible layer first
+    if (layers.some((layer) => layer.dismiss())) return true;
 
     // 2. Explicit back target (e.g. Профиль для экранов, открытых из профиля).
-    const resolve = resolveBackRef.current;
-    if (resolve && resolve()) return true;
+    if (layers.some((layer) => layer.resolve())) return true;
 
     // 3. On home screen — double-tap to exit
     const normalized = pathnameRef.current.replace(/^\/\(tabs\)/, '') || '/';
@@ -105,8 +116,16 @@ export function useAndroidBackHandler(
     useCallback(() => {
       if (Platform.OS !== 'android') return undefined;
 
-      const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
-      return () => subscription.remove();
+      const layer: BackLayer = {
+        dismiss: () => onDismissRef.current?.() ?? false,
+        resolve: () => resolveBackRef.current?.() ?? false,
+      };
+      activeLayers.push(layer);
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => handleBackPress(layer));
+      return () => {
+        activeLayers.splice(activeLayers.indexOf(layer), 1);
+        subscription.remove();
+      };
     }, [handleBackPress]),
   );
 }

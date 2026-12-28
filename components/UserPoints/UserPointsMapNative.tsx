@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 
+import type { MapUiApi } from '@/types/mapUi';
 import type { UserPointsMapProps } from './UserPointsMap';
 import { nearestWorldLongitude, wrappedBoundsReference, wrapLongitude } from '@/utils/circularLongitude';
 import { buildUserPointsTravelData, getUserPointsCenter, getUserPointsFocusBounds, normalizeUserPoints } from './userPointsMapData';
@@ -53,6 +54,18 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
     return { latitude: c.lat, longitude: c.lng };
   }, [center, initialView, hasRouteLine, safePoints]);
 
+  // #5407: карта с точками ставит вид по точкам и на новый центр сама не едет, поэтому
+  // новая позиция — явная команда. Повторное нажатие приносит новый объект и срабатывает снова.
+  const mapUiApiRef = React.useRef<MapUiApi | null>(null);
+  const handleMapUiApiReady = React.useCallback((api: MapUiApi | null) => { mapUiApiRef.current = api; }, []);
+  // Позиция, известная ещё до открытия карты, — не нажатие: вид остаётся по точкам.
+  const appliedCenterRef = React.useRef(center);
+  React.useEffect(() => {
+    if (appliedCenterRef.current === center) return;
+    appliedCenterRef.current = center;
+    if (center) mapUiApiRef.current?.centerOnUser(center);
+  }, [center]);
+
   const activeCoordinates = React.useMemo(() => {
     const activeId = Number(activePointId);
     if (!Number.isFinite(activeId)) return null;
@@ -101,6 +114,7 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
         mode={routePoints.length >= 2 ? 'route' : 'radius'}
         onMapClick={handleMapClick}
         onMarkerSelect={handleMarkerSelect}
+        onMapUiApiReady={handleMapUiApiReady}
       />
     </View>
   );

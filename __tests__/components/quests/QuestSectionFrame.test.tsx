@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
-import { Platform, Text } from 'react-native'
+import { BackHandler, Platform, Text } from 'react-native'
 
 import { QuestSectionFrame } from '@/components/quests/QuestSectionFrame'
 
 let mockWidth = 390
 const originalPlatform = Platform.OS
+const mockRouter = { canGoBack: () => true, back: jest.fn(), replace: jest.fn() }
 
+jest.mock('expo-router', () => ({
+  usePathname: () => '/quests/scenario',
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => undefined | (() => void)) => require('react').useEffect(effect, [effect]),
+}))
 jest.mock('@/hooks/useResponsive', () => ({
   useBreakpoints: () => ({ width: mockWidth, isMobile: mockWidth < 768 }),
 }))
@@ -138,4 +144,23 @@ it('unmounts the closed native drawer instead of keeping a hidden Yoga subtree',
   expect(queryByText('Drawer navigation')).toBeTruthy()
   await rerender(page(false, jest.fn()))
   expect(queryByText('Drawer navigation', { includeHiddenElements: true })).toBeNull()
+})
+
+it('closes the drawer on Android Back and navigates only once it is closed (#5433)', async () => {
+  ;(Platform as { OS: string }).OS = 'android'
+  mockRouter.back.mockClear()
+  const listen = jest.spyOn(BackHandler, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }))
+  const close = jest.fn()
+  const { rerender } = await render(page(true, close))
+  const back = listen.mock.calls[0][1]
+
+  expect(back()).toBe(true)
+  expect(close).toHaveBeenCalledTimes(1)
+  expect(mockRouter.back).not.toHaveBeenCalled()
+
+  await rerender(page(false, close))
+  expect(back()).toBe(true)
+  expect(close).toHaveBeenCalledTimes(1)
+  expect(mockRouter.back).toHaveBeenCalledTimes(1)
+  listen.mockRestore()
 })

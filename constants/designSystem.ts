@@ -977,6 +977,9 @@ export function getThemedColors(isDark: boolean, season: SeasonalThemeId | null 
 
     // Shadows
     shadows: shadowsNative,
+    // Tinted native shadow under an accent surface. The dark accent is lighter than
+    // the background and would glow (#5396); web shadows are always black.
+    accentShadow: Platform.OS === 'web' || isDark ? NATIVE_SHADOW_COLOR : seasonal?.primary ?? MODERN_MATTE_PALETTE.primary,
     boxShadows: {
       light: themedShadow(
         'light',

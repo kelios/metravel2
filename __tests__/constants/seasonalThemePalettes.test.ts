@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { Platform } from 'react-native'
-import { getThemedColors } from '@/constants/designSystem'
+import { getThemedColors, NATIVE_SHADOW_COLOR } from '@/constants/designSystem'
 import { SEASONAL_THEMES } from '@/constants/seasonalThemes'
 import { getSeasonalThemePalette, SEASONAL_THEME_PALETTES } from '@/constants/seasonalThemePalettes'
 
@@ -25,6 +25,16 @@ describe('native seasonal palettes', () => {
   it('covers exactly the registry themes with both schemes', () => {
     expect(Object.keys(SEASONAL_THEME_PALETTES).sort()).toEqual(SEASONAL_THEMES.map(theme => theme.id).sort())
     expect(getSeasonalThemePalette(null, false)).toBeNull()
+  })
+
+  // #5396: акцент тёмной темы светлее фона и давал бы свечение вместо тени.
+  it.each([null, ...SEASONAL_THEMES.map(theme => theme.id)])('keeps the accent shadow dark in the dark theme: %s', season => {
+    for (const os of ['ios', 'android']) {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: os })
+      const light = getThemedColors(false, season)
+      expect(light.accentShadow).toBe(light.primary)
+      expect(getThemedColors(true, season).accentShadow).toBe(NATIVE_SHADOW_COLOR)
+    }
   })
 
   describe.each(SEASONAL_THEMES.map(theme => theme.id))('%s', season => {

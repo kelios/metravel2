@@ -102,7 +102,7 @@ function Chip({
     },
     selected: {
       backgroundColor: colors.primarySoft,
-      shadowColor: colors.primary,
+      shadowColor: colors.accentShadow,
       shadowOpacity: 0.15,
       shadowOffset: { width: 0, height: 4 },
       shadowRadius: 10,

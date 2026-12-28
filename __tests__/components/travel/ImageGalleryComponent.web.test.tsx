@@ -749,6 +749,26 @@ describe('ImageGalleryComponent.web', () => {
     expect(queryAllByTestId('gallery-image')).toHaveLength(0)
   })
 
+  it('removes the tile when a save replaces its gallery url while the confirm dialog is open', async () => {
+    let finish!: (value: any) => void
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const onChange = jest.fn()
+    const gallery = (initialImages: GalleryValueItem[]) => (
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={initialImages} maxImages={5} onChange={onChange} />
+    )
+    const { getByTestId, getAllByTestId, queryAllByTestId, rerender } = await renderSafe(gallery([]))
+    await runDropNoWait([new File(['data'], 'saved-url-4760.jpg', { type: 'image/jpeg' })])
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1))
+    await fireEvent.press(getAllByTestId('delete-image-button')[0])
+    await act(async () => { finish({ id: '911', url: '/uploads/saved-url-4760.jpg' }) })
+    // The save response owns `gallery`: same record id, another public url.
+    await rerender(gallery([{ id: '911', url: 'https://example.com/gallery/911/saved-url-4760.webp' }]))
+    await fireEvent.press(getByTestId('confirm-delete'))
+    await waitFor(() => expect(deleteImageMock).toHaveBeenCalledWith('911'))
+    expect(queryAllByTestId('gallery-image')).toHaveLength(0)
+    expect(onChange).toHaveBeenLastCalledWith([])
+  })
+
   it('does not delete an existing distinct tile when a cancelled duplicate upload returns its id', async () => {
     let finish!: (value: any) => void;
     uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));

@@ -33,9 +33,6 @@ jest.mock('react-native-webview', () => {
       React.useEffect(() => {
         mockWebViewMounts.count += 1;
       }, []);
-      React.useImperativeHandle(ref, () => ({
-        postMessage: mockWebViewPostMessage,
-      }));
       
       // Fixture messages originate in the selected document by default, just as
       // the real inline Quill bridge does. Adversarial tests use rawOnMessage.
@@ -44,8 +41,17 @@ jest.mock('react-native-webview', () => {
       const deliver = (data: any) => props.onMessage({ nativeEvent: { data: JSON.stringify({
         ...data, sourceActivation, documentActivation: runtime.current.document,
       }) } });
+      // Like the real page, only the document on screen answers a command addressed to it.
+      React.useImperativeHandle(ref, () => ({
+        postMessage: (raw: string) => {
+          mockWebViewPostMessage(raw);
+          const data = JSON.parse(raw);
+          if (data.type === 'prove-document' && runtime.current.ready && data.sourceActivation === sourceActivation
+            && data.documentActivation === runtime.current.document) deliver({ type: 'document-proof', nonce: data.nonce });
+        },
+      }));
       return React.createElement(View, {
-        testID: 'editor-webview', ...props, rawOnMessage: props.onMessage,
+        testID: 'editor-webview', ...props, rawOnMessage: props.onMessage, rawOnLoadStart: props.onLoadStart,
         fixtureSourceActivation: sourceActivation,
         fixtureDocumentActivation: runtime.current.document,
         onMessage: (event: any) => {
@@ -58,7 +64,7 @@ jest.mock('react-native-webview', () => {
         },
         onLoadStart: (event: any) => {
           runtime.current = { document: `fixture-${++mockDocumentCounter}`, ready: false };
-          props.onLoadStart(event);
+          props.onLoadStart?.(event);
         },
       });
     }),
@@ -446,6 +452,25 @@ describe('ArticleEditor.ios Component', () => {
     theme.__setThemedColors(getThemedColors(false));
   });
 
+  // The reloaded document is painted from the mount-time HTML, and `isReady` stays true.
+  it('repaints a reloaded document with the theme chosen after mount', async () => {
+    const { getThemedColors } = require('@/constants/designSystem');
+    const theme = require('@/hooks/useTheme');
+    theme.__setThemedColors(getThemedColors(false));
+    const { getByTestId, rerender } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    theme.__setThemedColors(getThemedColors(true));
+    await rerender(<ArticleEditor content="" onChange={mockOnChange} idTravel="123" />);
+    const beforeReload = getByTestId('editor-webview').props.fixtureDocumentActivation;
+    await fireEvent(getByTestId('editor-webview'), 'loadStart', { nativeEvent: {} });
+    mockWebViewPostMessage.mockClear();
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    const repaint = mockWebViewPostMessage.mock.calls.map(([raw]) => JSON.parse(raw)).find(({ type }) => type === 'set-theme');
+    expect(repaint?.theme.surfaceColor).toBe(getThemedColors(true).surface);
+    expect(repaint?.documentActivation).not.toBe(beforeReload);
+    theme.__setThemedColors(getThemedColors(false));
+  });
+
   it('ignores a stale crashed-generation callback and image requests before ready', async () => {
     const { getByTestId, getByLabelText } = await renderComponent({ content: '<p>Initial</p>' });
     const original = getByTestId('editor-webview');
@@ -547,6 +572,111 @@ describe('ArticleEditor.ios Component', () => {
     await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })));
     expect(uploadImage).not.toHaveBeenCalled();
     logger.mockRestore();
+  });
+
+  const rawMessage = (target: any, data: any) =>
+    target.props.rawOnMessage({ nativeEvent: { data: JSON.stringify({ sourceActivation: target.props.fixtureSourceActivation, ...data }) } });
+  const postedTo = (document: string) => mockWebViewPostMessage.mock.calls
+    .map(([raw]) => JSON.parse(raw)).filter(({ documentActivation }) => documentActivation === document);
+  const ready = { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } };
+
+  // Android delivers `ready` and the native load-start event through different
+  // channels, so load-start of the same document may arrive second.
+  it('keeps the editor connected when load-start arrives after ready', async () => {
+    const onChange = jest.fn();
+    const { getByTestId, getByLabelText } = await renderComponent({ onChange });
+    const webView = getByTestId('editor-webview');
+    await fireEvent(webView, 'message', ready);
+    mockWebViewPostMessage.mockClear();
+    await act(async () => { webView.props.rawOnLoadStart({ nativeEvent: {} }); });
+
+    // Asked once, answered once, and nothing in the document was replaced.
+    expect(postedTo(webView.props.fixtureDocumentActivation).map(({ type }) => type)).toEqual(['prove-document']);
+    expect(getByLabelText('Отменить').props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', source: 'user', html: '<p>Kept</p>' }) },
+    });
+    expect(onChange).toHaveBeenCalledWith('<p>Kept</p>');
+  });
+
+  it('stops commands from load-start until the new document answers, and keeps the text already sent', async () => {
+    const onChange = jest.fn();
+    let finish!: (value: { url: string }) => void;
+    (uploadImage as jest.Mock).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { getByTestId, getByLabelText } = await renderComponent({ onChange });
+    const webView = getByTestId('editor-webview');
+    await fireEvent(webView, 'message', ready);
+    const before = webView.props.fixtureDocumentActivation;
+    await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1));
+
+    await fireEvent(webView, 'loadStart', { nativeEvent: {} });
+    expect(getByLabelText('Отменить').props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => { rawMessage(webView, { type: 'request-image-upload', documentActivation: before }); });
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+    await act(async () => { rawMessage(webView, { type: 'content-change', source: 'user', html: '<p>Last words</p>', documentActivation: before }); });
+    expect(onChange).toHaveBeenCalledWith('<p>Last words</p>');
+
+    const reloaded = getByTestId('editor-webview');
+    await fireEvent(reloaded, 'message', ready);
+    const after = reloaded.props.fixtureDocumentActivation;
+    expect(after).not.toBe(before);
+    expect(postedTo(after)).toContainEqual(expect.objectContaining({ type: 'set-content', html: '<p>Last words</p>' }));
+    expect(getByLabelText('Отменить').props.accessibilityState).toMatchObject({ disabled: false });
+    // The picture chosen for the replaced document reaches neither of them.
+    await act(async () => { finish({ url: 'https://example.com/late.jpg' }); });
+    expect(mockWebViewPostMessage).not.toHaveBeenCalledWith(expect.stringContaining('insert-image'));
+  });
+
+  it('does not hand the editor to a replaced document whose first ready arrives late', async () => {
+    const onChange = jest.fn();
+    const { getByTestId, getByLabelText } = await renderComponent({ onChange });
+    const live = getByTestId('editor-webview');
+    await fireEvent(live, 'message', ready);
+    const document = live.props.fixtureDocumentActivation;
+    await act(async () => {
+      rawMessage(live, { type: 'ready', documentActivation: 'never-seen' });
+      rawMessage(live, { type: 'document-proof', nonce: 'guess', documentActivation: 'never-seen' });
+      rawMessage(live, { type: 'content-change', source: 'user', html: '<p>Stale</p>', documentActivation: 'never-seen' });
+      rawMessage(live, { type: 'request-image-upload', documentActivation: 'never-seen' });
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    mockWebViewPostMessage.mockClear();
+    await fireEvent.press(getByLabelText('Отменить'));
+    expect(postedTo(document)).toEqual([expect.objectContaining({ type: 'undo' })]);
+    await fireEvent(live, 'message', { nativeEvent: { data: JSON.stringify({ type: 'content-change', source: 'user', html: '<p>Live</p>' }) } });
+    expect(onChange).toHaveBeenCalledWith('<p>Live</p>');
+  });
+
+  it('still hands the editor to the new document when the old one answers first', async () => {
+    const { getByTestId } = await renderComponent();
+    const webView = getByTestId('editor-webview');
+    await act(async () => {
+      rawMessage(webView, { type: 'ready', documentActivation: 'old' });
+      rawMessage(webView, { type: 'ready', documentActivation: 'new' });
+    });
+    const answer = (document: string) =>
+      rawMessage(webView, { type: 'document-proof', nonce: postedTo(document)[0].nonce, documentActivation: document });
+    await act(async () => { answer('old'); });
+    await act(async () => { answer('new'); });
+    await act(async () => { rawMessage(webView, { type: 'request-image-upload', documentActivation: 'old' }); });
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    await act(async () => { rawMessage(webView, { type: 'request-image-upload', documentActivation: 'new' }); });
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a proof once and drops the ones left from before the handover', async () => {
+    const { getByTestId } = await renderComponent();
+    const live = getByTestId('editor-webview');
+    await act(async () => { rawMessage(live, { type: 'ready', documentActivation: 'first' }); });
+    const { nonce } = postedTo('first')[0];
+    await fireEvent(live, 'message', ready);
+    mockWebViewPostMessage.mockClear();
+    await act(async () => { rawMessage(live, { type: 'document-proof', nonce, documentActivation: 'first' }); });
+    await act(async () => { rawMessage(live, { type: 'request-image-upload', documentActivation: 'first' }); });
+    expect(mockWebViewPostMessage).not.toHaveBeenCalled();
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
   });
 
   it('rejects a previous raw runtime from the same HTML after native reload', async () => {

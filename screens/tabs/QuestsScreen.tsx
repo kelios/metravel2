@@ -20,7 +20,6 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { buildCanonicalUrl, buildOgImageUrl, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
 import { rIC } from '@/utils/rIC';
 import { useIsFocused } from 'expo-router';
-import QuestFilterDrawerBack from './QuestFilterDrawerBack';
 import { useBreakpoints } from '@/hooks/useResponsive';
 import { useQuestCatalogResponsiveModel } from '@/hooks/useQuestCatalogResponsiveModel';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
@@ -709,9 +708,6 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     return (
         <QuestCatalogLocaleContext.Provider value={localeHub}>
-        {Platform.OS === 'android' ? (
-            <QuestFilterDrawerBack open={filterDrawerOpen && usesFilterDrawer} onClose={closeFilterDrawer} />
-        ) : null}
         <QuestSectionFrame drawerOpen={filterDrawerOpen} onCloseDrawer={closeFilterDrawer}
             sidebarPreview={sidebarPreview}
             sidebar={usesFilterDrawer ? null : sidebar}

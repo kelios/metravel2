@@ -442,6 +442,12 @@ export function buildArticleEditorNativeHtml({
         var data = JSON.parse(e.data);
         if (!data || data.sourceActivation !== SOURCE_ACTIVATION || data.documentActivation !== DOCUMENT_ACTIVATION) return;
 
+        // Only the document on screen receives this command, so its answer proves it is live.
+        if (data.type === 'prove-document') {
+          postNativeMessage({ type: 'document-proof', nonce: data.nonce });
+          return;
+        }
+
         if (data.type === 'set-theme' && data.theme && typeof data.theme === 'object') {
           // Updating paint only preserves Quill selection, history and live content.
           var themeKeys = ['borderColor', 'codeBackgroundColor', 'linkColor', 'surfaceColor', 'surfaceElevatedColor', 'textColor', 'textSecondaryColor'];

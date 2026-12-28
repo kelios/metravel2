@@ -135,7 +135,9 @@ function IconButton({
       disabled={disabled}
       onPress={handlePress}
       testID={testID}
-      android_ripple={!disabled ? { color: 'rgba(0,0,0,0.12)', borderless: true } : undefined}
+      // A borderless ripple is projected onto the parent and drops this button's own
+      // fill over a map WebView (#5407); only the transparent frame may use it.
+      android_ripple={!disabled ? { color: 'rgba(0,0,0,0.12)', borderless: hasVisualFrame } : undefined}
       onHoverIn={Platform.OS === 'web' ? () => setHovered(true) : undefined}
       onHoverOut={Platform.OS === 'web' ? () => setHovered(false) : undefined}
       style={({ pressed }) => [

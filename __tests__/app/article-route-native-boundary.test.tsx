@@ -3,6 +3,7 @@ import { render, waitFor } from '@testing-library/react-native'
 import NativeArticle from '@/app/(tabs)/article/[id].native'
 import SharedNativeArticle from '@/components/article/ArticleRouteFallback.native'
 import { fetchArticle } from '@/api/articles'
+import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler'
 import type { Article } from '@/types/types'
 
 let mockId = '8'
@@ -38,6 +39,8 @@ it('shares the actual native component and preserves detail loading/history acro
   try {
     expect(await view.findByText('Old story')).toBeTruthy()
     expect(mockHistory).toHaveBeenCalledWith(expect.objectContaining({ url: '/article/old-8' }))
+    // A plain handler would leave the article while the bottom sheet is open instead of closing the sheet.
+    expect(useAndroidBackHandler).toHaveBeenLastCalledWith(undefined, { resolveBack: expect.any(Function) })
     mockId = 'new-9'
     await view.rerender(<NativeArticle />)
     await waitFor(() => expect(detail).toHaveBeenCalledWith(9, expect.objectContaining({ throwOnError: true })))

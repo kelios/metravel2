@@ -80,7 +80,7 @@ export default function ArticleDetails() {
     return true
   }, [returnHref, router])
 
-  useAndroidBackHandler(handleAndroidBack)
+  useAndroidBackHandler(undefined, { resolveBack: handleAndroidBack })
 
   useEffect(() => {
     let cancelled = false

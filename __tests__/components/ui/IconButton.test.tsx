@@ -40,6 +40,16 @@ describe('IconButton', () => {
     expect(getByLabelText('Test icon button')).toBeTruthy()
   })
 
+  // #5407: проецируемый ripple стирал заливку кнопки поверх карты на Android.
+  it('keeps the ripple inside a filled button and lets only the transparent frame overflow', async () => {
+    const filled = await renderIconButton()
+    expect(filled.getByRole('button').props.android_ripple).toMatchObject({ borderless: false })
+    await filled.unmount()
+
+    const framed = await renderIconButton({ visualSize: 32 })
+    expect(framed.getByRole('button').props.android_ripple).toMatchObject({ borderless: true })
+  })
+
   it('calls onPress when pressed', async () => {
     const onPress = jest.fn()
     const { getByRole } = await renderIconButton({ onPress })

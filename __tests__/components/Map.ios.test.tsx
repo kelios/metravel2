@@ -334,6 +334,7 @@ describe('Map.ios Component', () => {
     );
 
     const api = onMapUiApiReady.mock.calls.find(([value]) => value)?.[0];
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
     mockInjectJavaScript.mockClear();
     await act(() => {
       api.centerOnUser({ lat: 50.0680351, lng: 19.849518 });
@@ -667,6 +668,65 @@ describe('Map.ios Component', () => {
     // Страница могла набрать серых клеток в онлайн-режиме до готовности:
     // redraw принудительный, даже если флаг слоя уже «онлайн».
     expect(reconnectScripts[0]).toContain('window.__metravelSetTileNetwork(true, true)');
+  });
+
+  // #5407 — «Моё местоположение» нажали, пока страница карты ещё грузится.
+  it('delivers the latest centre once when the page becomes ready', async () => {
+    let api: any = null;
+    const rendered = await render(
+      <Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={(next: any) => { api = next; }} />
+    );
+    const centers = () => mockInjectJavaScript.mock.calls
+      .map(([script]) => String(script)).filter((script) => /CenterOnUser\(-?\d/.test(script));
+    api.centerOnUser({ lat: 50.06, lng: 19.94 });
+    api.centerOnUser({ lat: 52.23, lng: 21.01 });
+    expect(centers()).toHaveLength(0);
+
+    const ready = () => act(() => {
+      getWebView(rendered).props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'READY' }) } });
+    });
+    await ready();
+    expect(centers()).toHaveLength(1);
+    expect(centers()[0]).toContain('(52.23, 21.01)');
+
+    // The second readiness of the same load sends nothing twice.
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(centers()).toHaveLength(1);
+
+    api.centerOnUser({ lat: 53.9, lng: 27.56 });
+    expect(centers()).toHaveLength(2);
+
+    // A later reload keeps its own view: the old press is not replayed.
+    await act(() => { getWebView(rendered).props.onLoadStart(); });
+    await ready();
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(centers()).toHaveLength(2);
+  });
+
+  // Android delivers READY past the event queue, so load-start of the same page may come second.
+  // The full marker set is then sent again and the page fits the view to it, so the centre has
+  // to follow that set, whether it was pressed before READY or right after it.
+  it.each(['before', 'after'] as const)('keeps a centre pressed %s READY when load-start comes late', async (moment) => {
+    let api: any = null;
+    const rendered = await render(
+      <Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly onMapUiApiReady={(next: any) => { api = next; }} />
+    );
+    const press = () => api.centerOnUser({ lat: 52.23, lng: 21.01 });
+    if (moment === 'before') press();
+    await act(() => {
+      getWebView(rendered).props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'READY' }) } });
+    });
+    if (moment === 'after') press();
+    mockInjectJavaScript.mockClear();
+    await act(() => { getWebView(rendered).props.onLoadStart(); });
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+
+    const scripts = mockInjectJavaScript.mock.calls.map(([script]) => String(script));
+    const refit = scripts.findIndex((script) => script.includes('__metravelSetMarkers(') && script.includes('"reset":true'));
+    const centers = scripts.flatMap((script, index) => (script.includes('CenterOnUser(52.23, 21.01)') ? [index] : []));
+    expect(refit).toBeGreaterThan(-1);
+    expect(centers).toHaveLength(1);
+    expect(centers[0]).toBeGreaterThan(refit);
   });
 
   // #2172 — collapsing the tablet panel, Split View, Stage Manager and rotation

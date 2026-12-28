@@ -39,9 +39,12 @@ export const CONFIRM_DIALOG_SHORT_WINDOW_HEIGHT = 520
 export const confirmDialogUsesShortChrome = (windowHeight: number) =>
   windowHeight > 0 && windowHeight <= CONFIRM_DIALOG_SHORT_WINDOW_HEIGHT
 
-/** When the fixed title/message floor/buttons do not fit, scroll the whole dialog. */
+/**
+ * When the fixed title/message floor/buttons do not fit, scroll the whole dialog.
+ * Android needs a taller window: Paper takes 88dp of vertical margins from the panel.
+ */
 export const confirmDialogUsesWholeScroll = (windowHeight: number, web: boolean) =>
-  windowHeight > 0 && windowHeight <= (web ? 180 : 240)
+  windowHeight > 0 && windowHeight <= (web ? 180 : Platform.OS === 'android' ? 320 : 240)
 
 export const confirmDialogMessageFloor = (contentHeight: number) => {
   if (contentHeight <= 0) return CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT

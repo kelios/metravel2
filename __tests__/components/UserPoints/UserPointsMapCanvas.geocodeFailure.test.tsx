@@ -1,12 +1,14 @@
 import React from 'react'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
+import { BottomChromeInsetProvider, webBottomChromeInset } from '@/components/layout/bottomChromeInset'
+import { BOTTOM_DOCK_HEIGHT } from '@/components/layout/bottomDockItemDefs'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { UserPointsGeocodeState } from '@/components/UserPoints/useUserPointsGeocode'
 
-jest.mock('@/components/layout/bottomChromeInset', () => ({
-  useScrollBottomPadding: (extra = 0) => 80 + extra,
-  asBottomDimension: (value: number) => value,
+jest.mock('@/hooks/useSafeAreaInsetsSafe', () => ({
+  useSafeAreaInsetsSafe: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }))
 
 jest.mock('@/components/UserPoints/UserPointsMap', () => {
@@ -81,16 +83,27 @@ describe('UserPointsMapCanvas: поиск места на карте', () => {
     expect(coolingRetry).not.toHaveBeenCalled()
   })
 
-  it('кнопка «Моё местоположение» и плашка поиска стоят над доком, а не на spacing.lg', async () => {
-    const { DESIGN_TOKENS } = require('@/constants/designSystem')
-    const view = await render(<UserPointsMapCanvas {...props(geocodeState())} />)
-    const locate = view.getByLabelText('map:components.UserPoints.PointsListGrid.moe_mestopolozhenie_852e92f2')
-    const locateStyle = StyleSheet.flatten(
-      typeof locate.props.style === 'function' ? locate.props.style({ pressed: false }) : locate.props.style,
-    )
-    expect(locateStyle.bottom).toBe(80 + DESIGN_TOKENS.spacing.lg)
-    expect(locateStyle.bottom).toBeGreaterThan(DESIGN_TOKENS.spacing.lg)
-    expect(StyleSheet.flatten(view.getByTestId('userpoints-geocode-safe').props.style).bottom).toBe(80)
+  // #5407: резерв берётся из настоящего bottomChromeInset — мок примитива скрыл бы расхождение.
+  it.each([
+    ['замер дока', 'android', 90, 90 + DESIGN_TOKENS.spacing.lg],
+    ['замера ещё нет', 'ios', null, BOTTOM_DOCK_HEIGHT + 34 + DESIGN_TOKENS.spacing.lg],
+    ['док скрыт', 'android', 0, DESIGN_TOKENS.spacing.lg],
+    ['web', 'web', null, webBottomChromeInset(DESIGN_TOKENS.spacing.lg)],
+  ] as const)('кнопка «Моё местоположение» стоит над доком: %s', async (_case, os, measuredHeight, bottom) => {
+    const originalOS = Platform.OS
+    ;(Platform as { OS: string }).OS = os
+    try {
+      const view = await render(
+        <BottomChromeInsetProvider measuredHeight={measuredHeight}>
+          <UserPointsMapCanvas {...props(geocodeState())} />
+        </BottomChromeInsetProvider>,
+      )
+      const locate = view.getByLabelText('map:components.UserPoints.PointsListGrid.moe_mestopolozhenie_852e92f2')
+      const style = typeof locate.props.style === 'function' ? locate.props.style({ pressed: false }) : locate.props.style
+      expect(StyleSheet.flatten(style).bottom).toBe(bottom)
+    } finally {
+      ;(Platform as { OS: string }).OS = originalOS
+    }
   })
 
   it('найдено, нечего искать или без геокода — плашки нет', async () => {

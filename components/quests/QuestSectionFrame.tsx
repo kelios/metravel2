@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Platform, Pressable, View, type ViewInstance } from 'react-native'
 
+import AndroidBackDismiss from '@/components/ui/AndroidBackDismiss'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useBreakpoints } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -69,6 +70,7 @@ export function QuestSectionFrame({ sidebar, sidebarPreview, drawerSidebar, draw
 
   return (
     <View {...breakpointLayoutProps(QUEST_FILTER_FRAME_LAYOUT, 'root')} style={styles.root} testID="quests-root">
+      <AndroidBackDismiss open={showDrawer} onClose={onCloseDrawer} />
       {showDrawer ? (
         <Pressable
           style={styles.sidebarOverlay}

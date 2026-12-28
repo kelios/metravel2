@@ -73,4 +73,26 @@ describe('patchWebShadowStyles', () => {
     expect(styles.title.textShadowOffset).toBeUndefined()
     expect(styles.title.textShadowRadius).toBeUndefined()
   })
+
+  // #5396: перевод тени с цвета темы на чёрный не меняет вид на web.
+  it('draws the same black web shadow for a theme variable and for #000', async () => {
+    jest.doMock('react-native', () => ({
+      Platform: { OS: 'web' },
+      StyleSheet: { create: (styles: unknown) => styles, flatten: (style: unknown) => style },
+    }))
+
+    const { patchWebShadowStyles } = await import('@/utils/patchWebShadowStyles')
+    const { StyleSheet } = await import('react-native')
+
+    patchWebShadowStyles()
+
+    const shadow = { shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12 }
+    const styles = StyleSheet.create({
+      variable: { ...shadow, shadowColor: 'var(--color-primary, #4a7c68)' },
+      black: { ...shadow, shadowColor: '#000' },
+    }) as Record<string, { boxShadow?: string }>
+
+    expect(styles.black.boxShadow).toEqual(expect.stringContaining('rgba('))
+    expect(styles.variable.boxShadow).toBe(styles.black.boxShadow)
+  })
 })

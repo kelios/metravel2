@@ -29,10 +29,12 @@ import { useNativeMapChannels, type NativeMapRoutePayload } from './Map/nativeMa
 import { normalizeRoutePointsWithMarkers, type NativeRoutePointMarkersPayload } from './Map/nativeRoutePointMarkersScript';
 import { buildNativeMapHtml } from './Map/nativeMapHtml';
 import { openNativeMapLink } from './Map/openNativeMapLink';
+import { useNativeCenterCommand } from './Map/useNativeCenterCommand';
 import { useNativeWeatherLabels } from './Map/useNativeWeatherLabels';
 import {
   buildNativeMapUiApi,
   buildNativeSetOverlayCommand,
+  buildNativeUserLocationCommand,
   collectNativeResultCoords,
 } from './Map/nativeMapUiApi';
 import { devLog } from '@/utils/logger';
@@ -353,6 +355,8 @@ const Map: React.FC<TravelProps> = ({
     }
   }, []);
 
+  const centerCommand = useNativeCenterCommand(injectMapCommand, isReadyRef);
+
   // #1773 — пока не приехал первый тайл, WebView показывает пустой холст Leaflet
   // (#ddd). На «Моих точках» это читалось как «карта не открылась». Держим
   // индикатор загрузки до первого тайла (или короткого таймаута ниже).
@@ -445,6 +449,7 @@ const Map: React.FC<TravelProps> = ({
     onMapUiApiReady(
       buildNativeMapUiApi({
         injectMapCommand,
+        injectCenterCommand: centerCommand.send,
         setOverlayEnabled,
         weatherProvenance: weatherLabels.weatherProvenance,
         getResultCoords: () => resultCoordsRef.current,
@@ -457,7 +462,7 @@ const Map: React.FC<TravelProps> = ({
       }),
     );
     return () => onMapUiApiReady(null);
-  }, [canFitToResults, injectMapCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
+  }, [canFitToResults, centerCommand, injectMapCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
 
   // F-17b — на чистой установке при первом открытии «Карты» сверху висят
   // онбординг-коачмарки + системный диалог геолокации, пока WebView инициализируется.
@@ -545,26 +550,16 @@ const Map: React.FC<TravelProps> = ({
     const target = live
       ? { lat: live.latitude, lng: live.longitude }
       : userLocationLatLng;
-    if (target) {
-      injectMapCommand(
-        `window.__metravelRenderUserLocation && window.__metravelRenderUserLocation(${target.lat}, ${target.lng})`,
-      );
-    } else {
-      injectMapCommand('window.__metravelClearUserLocation && window.__metravelClearUserLocation()');
-    }
+    injectMapCommand(buildNativeUserLocationCommand(target));
   }, [injectMapCommand, userLocationLatLng]);
 
   // Маркер «вы здесь» в WebView двигаем императивно — без ререндера RN-дерева.
   useEffect(() => {
     return subscribeLiveUserPosition((position) => {
       if (!isReadyRef.current) return;
-      if (position) {
-        injectMapCommand(
-          `window.__metravelRenderUserLocation && window.__metravelRenderUserLocation(${position.latitude}, ${position.longitude})`,
-        );
-        return;
-      }
-      injectMapCommand('window.__metravelClearUserLocation && window.__metravelClearUserLocation()');
+      injectMapCommand(buildNativeUserLocationCommand(
+        position ? { lat: position.latitude, lng: position.longitude } : null,
+      ));
     });
   }, [injectMapCommand]);
 
@@ -617,6 +612,8 @@ const Map: React.FC<TravelProps> = ({
     pushMapChannels();
     pushUserLocationRef.current();
     autoCenterOnTrustedUserIfNeeded();
+    // Явное нажатие важнее автоцентра, поэтому последним.
+    centerCommand.flush();
     // Переприменяем включённые оверлеи после (ре)загрузки WebView.
     const enabled = enabledOverlaysRef.current;
     Object.keys(enabled).forEach((id) => {
@@ -626,7 +623,7 @@ const Map: React.FC<TravelProps> = ({
       );
     });
     weatherLabels.onRendererReady();
-  }, [autoCenterOnTrustedUserIfNeeded, handleTileReady, injectMapCommand, pushMapChannels, weatherLabels]);
+  }, [autoCenterOnTrustedUserIfNeeded, centerCommand, handleTileReady, injectMapCommand, pushMapChannels, weatherLabels]);
 
   // Статичный HTML-каркас: карта + функция window.__metravelRenderPoints.
   // Мемоизирован по теме — стабилен между обновлениями данных, поэтому WebView
@@ -655,11 +652,12 @@ const Map: React.FC<TravelProps> = ({
     // Свежая страница ещё не готова: инъекции до её onLoadEnd уходят в мёртвый
     // документ, но занимали бы кэш отправки.
     isReadyRef.current = false;
+    centerCommand.reset();
     weatherLabels.onRendererReset();
     if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
     firstTileTimerRef.current = null;
     setIsLoading(true);
-  }, [resetMapChannels, resetTilePage, weatherLabels]);
+  }, [centerCommand, resetMapChannels, resetTilePage, weatherLabels]);
   useEffect(() => {
     resetRenderer();
     return () => {
@@ -703,6 +701,7 @@ const Map: React.FC<TravelProps> = ({
           if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
           firstTileTimerRef.current = setTimeout(markFirstTileSettled, FIRST_TILE_LOADER_TIMEOUT_MS);
           handleReady();
+          centerCommand.settle();
         }}
         onMessage={async (event) => {
           const raw = String(event?.nativeEvent?.data ?? '');

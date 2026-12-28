@@ -802,8 +802,8 @@ const OwnedImageGallery: React.FC<ImageGalleryComponentProps> = ({
       }
       // Confirmed cancellation also fences a response that has not yet committed.
       deletedKeysRef.current.add(stableKey)
-      setImages(prev => prev.filter(img => keyOfImage(img) !== stableKey
-        && !(resolved && sameIdentity(img, resolved))))
+      // The id is the record: a save response can echo it under another URL.
+      setImages(prev => prev.filter(img => keyOfImage(img) !== stableKey && String(img.id) !== resolved?.id))
       if (resolved) {
         const cleaned = await cleanupCancelledUpload(resolved)
         if (!cleaned) refresh(resolved.travelId)
