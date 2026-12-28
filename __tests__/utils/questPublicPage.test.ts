@@ -137,6 +137,15 @@ describe('public quest route and selected projection', () => {
     },
   );
 
+  // #5430: a long landing list continues in the next section; the bound equals the backend's `MAX_PAGE_SECTIONS`.
+  it('accepts as many sections as the backend publishes and no more', () => {
+    const raw = projection(), route = parseQuestPublicRoute(raw.canonical_path)!;
+    const withSections = (length: number) => validateQuestPublicProjection({ ...raw, page: { ...raw.page,
+      sections: Array.from({ length }, () => ({ heading: '', paragraphs: [], items: [] })) } }, route);
+    expect(withSections(256)?.page.sections).toHaveLength(256);
+    expect(withSections(257)).toBeNull();
+  });
+
   it('rejects control characters while preserving ordinary prose whitespace', () => {
     const raw = projection(), route = parseQuestPublicRoute(raw.canonical_path)!;
     raw.page = { ...raw.page, lead: 'Line one\nLine two\tmore text' };

@@ -2,16 +2,18 @@
 
 const fs = require('node:fs');
 const { projectQuestWeb, LOCALES: LOCALE_KEYS } = require('./questWebProjection');
+const { pageSpool } = require('./questPageSpool');
 const { streamProjection, STREAM_FORMAT } = require('./questWebProjectionOutput');
 
 // Input bounds are per unit (#4199): the builder holds one locale at a time, so
 // the header (everything outside `bundles`) and each locale's bundles section
 // (its `{…}` value) are bounded on their own and the file by their sum. The
 // backend writer measures the same sections. A non-file stream is resident and
-// keeps the single 64 MiB bound.
+// keeps the single 64 MiB bound. They stop a corrupt snapshot, not a growing
+// catalog (#5294): 474 quests use 3 MiB of the header and 13 MiB of a locale.
 const DEFAULT_LIMITS = Object.freeze({
-  header: 16 * 1024 * 1024,
-  locale: 64 * 1024 * 1024,
+  header: 64 * 1024 * 1024,
+  locale: 256 * 1024 * 1024,
   stream: 64 * 1024 * 1024,
 });
 const MAX_INPUT_BYTES = DEFAULT_LIMITS.header + LOCALE_KEYS.length * DEFAULT_LIMITS.locale;
@@ -197,7 +199,7 @@ async function runProjectionCli(catalogs, {
   try {
     if (format !== undefined && format !== STREAM_FORMAT) throw new Error('Unsupported quest projection output');
     const source = indexSnapshot(await readSource(input, limits), limits);
-    const project = (emitPage) => projectQuestWeb(source, catalogs, emitPage);
+    const project = (emitPage) => projectQuestWeb(source, catalogs, emitPage, pageSpool());
     if (format === STREAM_FORMAT) streamProjection(output, project, outputLimits);
     else writeDocument(output, project);
     return true;

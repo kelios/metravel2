@@ -30,6 +30,9 @@ function nextLinkKind(section, route) {
   return undefined;
 }
 
+// A long landing list continues in the next section, so sections grow with the catalog (#5294).
+const MAX_PAGE_SECTIONS = 256;
+
 function safePublicPath(value) {
   return typeof value === 'string' && value.length <= 512 && /^\/(?!\/)[^\s?#\\]*$/.test(value)
     && !hasControlCharacters(value);
@@ -118,7 +121,7 @@ function validateQuestPublicProjection(raw, route) {
       || !safePublicText(page.meta.description, 1000) || page.meta.canonical !== 'https://metravel.by' + raw.canonical_path
       || (page.meta.image != null && !safePublicImageUrl(page.meta.image))
       || !safePublicText(page.heading, 500) || !safePublicText(page.lead)
-      || !safePublicText(page.kicker, 500) || !Array.isArray(page.sections) || page.sections.length > 40
+      || !safePublicText(page.kicker, 500) || !Array.isArray(page.sections) || page.sections.length > MAX_PAGE_SECTIONS
       || !Array.isArray(page.facts) || page.facts.length > 20 || !page.facts.every((value) => safePublicText(value, 2000))
       || !Array.isArray(page.paragraphs) || page.paragraphs.length > 100 || !page.paragraphs.every((value) => safePublicText(value))
       || (route.kind === 'detail' && (!safePublicText(page.meta.tourist_type, 500) || !safePublicText(page.meta.city_name, 500)))) return null;

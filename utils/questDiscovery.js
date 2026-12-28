@@ -78,17 +78,18 @@ function projectQuestHubRow(raw, locale) {
   return { ...row, content_locale: locale, served_locales: [...served] };
 }
 
+/** The number of quests, cities and countries is not limited (#5294): every row is checked, none is cut. */
 function validateQuestDiscovery(raw, view, locale = 'ru') {
   if (!raw || typeof raw !== 'object' || raw.schema_version !== 2 || raw.state !== 'available'
       || !LOCALES.includes(locale) || (locale !== 'ru' && view !== 'catalog')
       || raw.locale !== locale || raw.view !== view || !VIEWS.includes(view)
       || (view === 'catalog' && (!Array.isArray(raw.cities) || !Array.isArray(raw.countries)))
       || ![raw.publication_id, raw.corpus_revision, raw.source_revision, raw.content_revision].every((value) => typeof value === 'string' && HASH.test(value))
-      || !Array.isArray(raw.quests) || raw.quests.length > (view === 'home' ? 8 : 500)) return null;
+      || !Array.isArray(raw.quests) || (view === 'home' && raw.quests.length > 8)) return null;
   const quests = raw.quests.map((row) => (locale === 'ru' ? projectQuestDiscoveryRow(row) : projectQuestHubRow(row, locale)));
   if (quests.some((quest) => !quest) || new Set(quests.map((quest) => quest.quest_id)).size !== quests.length) return null;
   const cities = raw.cities ?? [], countries = raw.countries ?? [];
-  const safeLinks = (links) => Array.isArray(links) && links.length <= 500 && links.every((link) =>
+  const safeLinks = (links) => Array.isArray(links) && links.every((link) =>
     typeof link?.title === 'string' && link.title.length <= 500 && safePublicPath(link.path));
   if (!safeLinks(cities) || !safeLinks(countries)) return null;
   return { schema_version: 2, state: 'available', locale, view,

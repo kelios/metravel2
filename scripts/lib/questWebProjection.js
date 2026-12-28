@@ -8,11 +8,12 @@ const { buildQuestCityFirstChoices, QUEST_CITY_WALK_LEAD,
 const { buildQuestPointFacts, getQuestIntro, getQuestSteps } = require('../../utils/questStoryText');
 const { buildQuestCityAliasMap, buildQuestCityLandingGroups, findNearbyQuestCityGroups, questRouteKey } = require('../../utils/questCityAlias');
 const { buildQuestCountryLandingGroups, questCountryHubIndexVerdict, questCountryLandingIsLinkable, questIsoCountryCode } = require('../../utils/questCountryLanding');
-const { buildQuestCityWalkModel } = require('../../utils/questCityWalk');
+const { buildQuestCityWalkModel, questCityWalkQuestIds, questWalkKey } = require('../../utils/questCityWalk');
 const { findQuestCityTravelLinks, findQuestCountryTravelLinks } = require('../../utils/questTravelLinks');
 const { buildQuestLocalePath } = require('../../utils/questLocaleRouting');
 const { buildQuestRouteDigest, findQuestSpoilerLeaks } = require('./questSpoilerGuard');
-const { scoreQuestPageLevel } = require('./questPageDepth');
+const { measureQuestPage, scoreMeasuredQuestPages } = require('./questPageDepth');
+const { memorySpool } = require('./questPageSpool');
 const { createSsgTranslator, assertCatalogMatchesReceipt } = require('./questLocalePackage');
 const { projectQuestDiscoveryRow } = require('../../utils/questDiscovery');
 const { selectPopularQuests } = require('../../utils/questPopularity');
@@ -30,8 +31,6 @@ const QUEST_POINT_FACT_KEYS = {
   price: 'quests:app.tabs.quests.city.index.walkPrice',
 };
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'];
-// Private backend/builder admission, separate from title-cache and page/byte limits (#5294).
-const MAX_PUBLICATION_QUESTS = 700;
 const FALLBACK_IMAGE = ORIGIN + '/og-home.jpg';
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const paragraphList = (text) => String(text || '').split(/\n{2,}/).map((value) => value.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -208,11 +207,13 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
     ? ssg.t('seoSsg:questCity.helHubLead')
     : walkIntent ? QUEST_CITY_WALK_LEAD
     : ssg.t(city.quests.some((quest) => hasBikeQuestTag(quest.tags)) ? 'seoSsg:questCity.leadWithBike' : 'seoSsg:questCity.leadWalk', { value1: name }),
-  paragraphs: [], facts: [], sections };
+  paragraphs: [], facts: [], sections: continueLongSections(sections) };
   const entry = { kind: 'city', locale: 'ru', city_id: Number(city.cityId), city_ids: city.cityIds,
     aliases: [...(city.legacyAliases || []), ...(city.legacyCityIds || []).map(String), ...city.cityIds.map(String)],
     canonical_path: path, source_revision: hash(city.quests.map((quest) => quest.quest_id)), content_revision: hash(page), page };
-  metaInputs.set(entry, { ...metaInput, countryName: city.countryName || city.countryCode || '' });
+  // Only a colliding title reads this again, and it names places, not their notes.
+  metaInputs.set(entry, { ...metaInput, places: detached(walk.places.map(({ title, location }) => ({ title, location }))),
+    countryName: city.countryName || city.countryCode || '' });
   return entry;
 }
 
@@ -242,28 +243,36 @@ function assertDistinctCityLandingMeta(cities, metaInputs) {
 }
 
 // Секция публикации держит не больше 256 пунктов (бэкенд `validate_page`):
-// длинный список статей страны продолжается следующими секциями без заголовка.
-const COUNTRY_TRAVELS_PER_SECTION = 200;
+// длинный список посадочной (квесты, города, статьи) продолжается следующими
+// секциями без заголовка, сколько бы квестов ни было в стране или городе.
+const LANDING_ITEMS_PER_SECTION = 200;
+
+function continueLongSections(sections) {
+  return sections.flatMap((part) => {
+    if (part.items.length <= LANDING_ITEMS_PER_SECTION) return [part];
+    const parts = [];
+    for (let start = 0; start < part.items.length; start += LANDING_ITEMS_PER_SECTION) {
+      const items = part.items.slice(start, start + LANDING_ITEMS_PER_SECTION);
+      parts.push(start ? { ...part, heading: '', paragraphs: [], items } : { ...part, items });
+    }
+    return parts;
+  });
+}
 
 // Бэкенд отклоняет весь выпуск, если хоть одна страница длиннее `MAX_PAGE_BYTES`
 // (`quests/services/web_publication.py`: UTF-8 компактного JSON `page`). Длину
 // JSON сортировка ключей и `ensure_ascii=False` не меняют, поэтому мерим здесь.
-const MAX_PUBLIC_PAGE_BYTES = 256 * 1024;
+const MAX_PUBLIC_PAGE_BYTES = 2 * 1024 * 1024;
 
 function assertPublicPageWithinBound(entry) {
   const bytes = Buffer.byteLength(JSON.stringify(entry.page), 'utf8');
   if (bytes > MAX_PUBLIC_PAGE_BYTES) {
-    throw new Error(`Quest public page ${entry.locale}:${entry.canonical_path} is ${bytes} bytes, above the ${MAX_PUBLIC_PAGE_BYTES}-byte publication bound`);
+    throw Object.assign(new Error(`Quest public page ${entry.locale}:${entry.canonical_path} is ${bytes} bytes, above the ${MAX_PUBLIC_PAGE_BYTES}-byte publication bound`), { unit: 'page' });
   }
 }
 
 function buildCountryTravelSections(name, links) {
-  const sections = [];
-  for (let start = 0; start < links.length; start += COUNTRY_TRAVELS_PER_SECTION) {
-    sections.push(section(start ? '' : `Статьи и путешествия: ${name}`, [],
-      links.slice(start, start + COUNTRY_TRAVELS_PER_SECTION).map((link) => item(link.title, link.path))));
-  }
-  return sections;
+  return links.length ? [section(`Статьи и путешествия: ${name}`, [], links.map((link) => item(link.title, link.path)))] : [];
 }
 
 function buildCountry(country, travels) {
@@ -275,14 +284,14 @@ function buildCountry(country, travels) {
     description: clampMetaDescription(`${name}: ${questLabel} в городах страны. Городов с маршрутами: ${cities}. Выберите прогулку с заданиями и откройте её на телефоне.`),
     canonical: ORIGIN + path, image: absoluteImage(coverQuest?.cover_url || coverQuest?.coverUrl), tourist_type: '', city_name: '' },
   heading: `Квесты страны: ${name}`, kicker: '',
-  lead: `${name}: на одной странице собраны ${questLabel} с заданиями по реальным местам. Выберите город или маршрут и поделитесь подборкой.`, paragraphs: [], facts: [], sections: [
+  lead: `${name}: на одной странице собраны ${questLabel} с заданиями по реальным местам. Выберите город или маршрут и поделитесь подборкой.`, paragraphs: [], facts: [], sections: continueLongSections([
     section(`Квесты и города: ${name}`, [`На этой странице собраны ${questLabel} в стране ${name}. Маршруты распределены по городам; городов с квестами: ${cities}. Можно сравнить варианты и отправить одну общую ссылку попутчикам.`]),
     section('Города с квестами', ['Откройте страницу города, чтобы увидеть его маршруты и практические советы.'], country.cities.map((city) => item(city.cityName, `/quests/${city.cityAlias}`, '', `${city.questCount} ${ruPlural(city.questCount, 'квест', 'квеста', 'квестов')}`))),
     section('Как выбрать маршрут', [`Сначала выберите город в стране ${name}, затем сравните длительность и число точек. Большинство маршрутов можно проходить без гида в своём темпе.`, 'Перед поездкой проверьте погоду и дорогу до стартовой точки, зарядите телефон и оставьте время на остановки.']),
     section(`Все квесты страны: ${name}`, [], country.quests.map((quest) => item(quest.title, questRouteKey(quest).path, '', quest.city_name || ''))),
     ...buildCountryTravelSections(name, findQuestCountryTravelLinks(country, travels)),
     section('', [], [item('Все городские квесты', '/quests')]),
-  ] };
+  ]) };
   return { kind: 'country', locale: 'ru', country_code: country.countryCode, country_alias: country.countryAlias,
     canonical_path: path, source_revision: hash(country.quests.map((quest) => quest.quest_id)), content_revision: hash(page), page };
 }
@@ -295,9 +304,36 @@ function publicPageText(page, includeLinks = false) {
   ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-function scoreCohort(cohort, kind, locale, countries) {
-  const scores = scoreQuestPageLevel(cohort.map((entry) => ({ path: entry.canonical_path, kind: `quest-${kind}`, text: publicPageText(entry.page) })));
-  scores.forEach((score, index) => { cohort[index].quality = { indexable: score.issues.length === 0,
+/** A copy that shares no memory with the texts its strings were cut from. */
+const detached = (value) => JSON.parse(JSON.stringify(value));
+
+/**
+ * A finished page waits for its cohort's verdict in the spool (#5430): memory
+ * holds one page's prose at a time, so the catalog may grow without the builder's
+ * memory growing with its texts. `meta` stays readable, a city landing resolves
+ * title collisions across its cohort.
+ */
+function holdPage(spool, entry) {
+  const measured = measureQuestPage({ path: entry.canonical_path, kind: `quest-${entry.kind}`, text: publicPageText(entry.page) });
+  const { meta, ...body } = entry.page;
+  entry.page = { meta: detached(meta) };
+  const { path, kind, words, shingleCount } = measured;
+  const shingles = spool.put(Buffer.from(measured.shingles.buffer, measured.shingles.byteOffset, measured.shingles.byteLength));
+  const text = spool.put(Buffer.from(JSON.stringify(body), 'utf8'));
+  return { entry, body: () => JSON.parse(spool.get(text).toString('utf8')),
+    measured: { path, kind, words, shingleCount, get shingles() {
+      const bytes = spool.get(shingles);
+      return new Float64Array(bytes.buffer, bytes.byteOffset, shingleCount);
+    } } };
+}
+
+function releasePage({ entry, body }) {
+  return { ...entry, page: { ...entry.page, ...body() } };
+}
+
+function scoreCohort(held, kind, locale, countries) {
+  const cohort = held.map(({ entry }) => entry);
+  scoreMeasuredQuestPages(held.map(({ measured }) => measured)).forEach((score, index) => { cohort[index].quality = { indexable: score.issues.length === 0,
     word_count: score.words, own_fivegram_ratio: score.ratio === null ? (score.words > 0 ? 1 : 0) : score.ratio }; });
   // #3259: страна — хаб ссылок; её index/noindex решает одно правило
   // `questCountryHubIndexVerdict`, независимо от прозовых порогов.
@@ -309,20 +345,34 @@ function scoreCohort(cohort, kind, locale, countries) {
   if (kind !== 'country' && cohort.length && !cohort.some((entry) => entry.quality.indexable)) throw new Error(`No ${locale} ${kind} page clears the public content floors`);
 }
 
+/** The RU bundles the city model reads, by quest id: a read parses, so the city's other quests stay unread. */
+function cityBundles(city, localeBundles) {
+  const read = new Set(questCityWalkQuestIds(city.quests));
+  return new Map(city.quests.filter((quest) => read.has(questWalkKey(quest))).map((quest) => {
+    const { cityId, questId } = questRouteKey(quest);
+    return [questId, localeBundles[`${cityId}/${questId}`]];
+  }));
+}
+
+/** `buildQuestPromoMeta` reads a bundle's identity and its number of steps, never the prose. */
+function travelPromoBundle(bundle) {
+  const { id, quest_id, title, city, cover_url, coverUrl, duration_min } = bundle;
+  return detached({ id, quest_id, title, city, cover_url, coverUrl, duration_min, steps: getQuestSteps(bundle).map(() => ({})) });
+}
+
 /**
  * Emits pages in publication order (RU details, RU landings, then the details of
  * every other locale), releasing each cohort once it is written: the builder runs
- * under a fixed heap, so the corpus is never resident. `source.bundles(locale)`
- * loads that locale on demand (the CLI parses one bundle per read); returns the discovery.
+ * under a fixed heap, so the corpus is never resident. The number of quests is not
+ * limited (#5294); resources are bounded in bytes. `source.bundles(locale)`
+ * loads that locale on demand (the CLI parses one bundle per read); `spool` keeps
+ * the pages of a cohort until its verdict. Returns the discovery.
  */
-function projectQuestWeb(source, catalogs, emitPage) {
+function projectQuestWeb(source, catalogs, emitPage, spool = memorySpool()) {
   const emit = (entry) => { assertPublicPageWithinBound(entry); emitPage(entry); };
   const snapshot = source.header;
   if (!snapshot || snapshot.schema_version !== 2 || !Array.isArray(snapshot.catalog)
       || !snapshot.source_snapshot || !Array.isArray(snapshot.source_snapshot.quests)) throw new Error('Invalid private quest publication snapshot');
-  if (snapshot.catalog.length > MAX_PUBLICATION_QUESTS || snapshot.source_snapshot.quests.length > MAX_PUBLICATION_QUESTS) {
-    throw Object.assign(new Error('Quest projection exceeds its quest count limit'), { unit: 'quests' });
-  }
   const byIdentity = assertCatalogMatchesReceipt(snapshot.catalog, snapshot.source_snapshot, questRouteKey);
   if (byIdentity.size !== snapshot.source_snapshot.quests.length
       || new Set(snapshot.catalog.map((quest) => questRouteKey(quest)?.path)).size !== snapshot.catalog.length) throw new Error('Duplicate quest publication identity');
@@ -338,7 +388,7 @@ function projectQuestWeb(source, catalogs, emitPage) {
     // retain a private bundle backing buffer. The map dies with this locale.
     const titles = new Map();
     const rememberTitle = (key, bundle) => {
-      if (typeof bundle?.title === 'string' && bundle.title.length <= 1024 && titles.size < 500) {
+      if (typeof bundle?.title === 'string' && bundle.title.length <= 1024) {
         titles.set(key, { title: Buffer.from(bundle.title, 'utf16le').toString('utf16le') });
       }
     };
@@ -351,6 +401,8 @@ function projectQuestWeb(source, catalogs, emitPage) {
     const localeContext = { ...context, siblingBundleTitle };
     const ssg = createSsgTranslator(catalogs, locale);
     const details = [];
+    // What the travel graph reads of a RU bundle, kept from the one pass that parses it.
+    const promoBundles = {};
     for (const quest of snapshot.catalog) {
       const route = questRouteKey(quest);
       if (!route) throw new Error('Unroutable published quest');
@@ -361,30 +413,30 @@ function projectQuestWeb(source, catalogs, emitPage) {
       if (bundle.quest_id != null && bundle.quest_id !== route.questId) throw new Error('Private bundle identity mismatch');
       if (locale !== 'ru' && bundle.content_locale !== locale) throw new Error('Private locale bundle fell back to another language');
       if (locale !== 'ru') rememberTitle(key, bundle);
-      details.push(buildDetail(quest, bundle, route, record, locale, cityGroups.find((group) => group.cityIds.includes(String(route.cityId))), localeContext, ssg));
+      details.push(holdPage(spool, buildDetail(quest, bundle, route, record, locale, cityGroups.find((group) => group.cityIds.includes(String(route.cityId))), localeContext, ssg)));
+      if (locale === 'ru') promoBundles[key] = travelPromoBundle(bundle);
     }
     scoreCohort(details, 'detail', locale, countries);
     // The builder runs under a fixed V8 heap (backend `run_builder`): a scored
-    // cohort is written out and released before the next allocation, so the
-    // peak holds one locale's pages, never the RU pages beside the landings.
-    details.forEach(emit);
+    // cohort is written out page by page and released before the next allocation.
+    details.forEach((held) => emit(releasePage(held)));
     details.length = 0;
+    spool.clear();
     if (locale === 'ru') {
-      // Landings and the travel graph read every RU bundle: parsed once, after the
-      // RU pages are written out, and shared by both.
-      const ruBundles = Object.fromEntries(Object.entries(localeBundles));
-      const bundles = new Map(Object.entries(ruBundles).map(([key, bundle]) => [key.split('/').slice(1).join('/'), bundle]));
       const ru = createSsgTranslator(catalogs, 'ru');
       const metaInputs = new Map();
-      const cities = cityGroups.map((city) => buildCity(city, bundles, context.travel_links, { groups: countries, cityGroups }, ru, metaInputs));
-      assertDistinctCityLandingMeta(cities, metaInputs);
-      const countryPages = countries.map((country) => buildCountry(country, context.travel_links));
+      // A landing reads the few bundles its city model needs, and lets them go.
+      const cities = cityGroups.map((city) => holdPage(spool, buildCity(city, cityBundles(city, localeBundles), context.travel_links,
+        { groups: countries, cityGroups }, ru, metaInputs)));
+      assertDistinctCityLandingMeta(cities.map(({ entry }) => entry), metaInputs);
+      const countryPages = countries.map((country) => holdPage(spool, buildCountry(country, context.travel_links)));
       scoreCohort(cities, 'city', 'ru', countries);
       scoreCohort(countryPages, 'country', 'ru', countries);
       const landings = [...cities, ...countryPages];
       // A landing's source identity includes its selected quest revisions. Content
       // hashes also include the cohort verdict; a sibling edit can change robots.
-      for (const page of landings) {
+      for (const held of landings) {
+        const page = held.entry;
         const selected = page.kind === 'city'
           ? cityGroups.find((city) => `/quests/${city.segment}` === page.canonical_path).quests
           : countries.find((country) => country.countryCode === page.country_code).quests;
@@ -392,17 +444,18 @@ function projectQuestWeb(source, catalogs, emitPage) {
           const route = questRouteKey(quest);
           return byIdentity.get(`${route.cityId}/${route.questId}`).source_revision;
         }));
-        page.content_revision = hash({ page: page.page, quality: page.quality });
+        page.content_revision = hash({ page: releasePage(held).page, quality: page.quality });
       }
       const catalog = snapshot.catalog.map(projectQuestDiscoveryRow);
       if (catalog.some((quest) => !quest)) throw new Error('Invalid public discovery metadata');
       discovery = { catalog, preview: selectPopularQuests(catalog, 8),
-        travel_graph: buildTravelLinkGraphs(context.travel_links, snapshot.catalog, ruBundles),
+        travel_graph: buildTravelLinkGraphs(context.travel_links, snapshot.catalog, promoBundles),
         cities: cityGroups.map((city) => ({ title: city.cityName, path: `/quests/${city.segment}` })),
         countries: countries.filter(questCountryLandingIsLinkable).map((country) => ({ title: country.countryName, path: `/quests/country/${country.countryAlias}` })) };
       // Landings are complete here; holding them through four more locale passes
       // kept ~20 MB live and pushed the builder past its heap (OOM, 05.12.2026).
-      landings.forEach(emit);
+      landings.forEach((held) => emit(releasePage(held)));
+      spool.clear();
     }
   }
   return discovery;

@@ -53,8 +53,8 @@ describe('quest web builder CLI', () => {
     }
   });
 
-  // #5294: 501 and 700 actual valid identities are allowed. The byte and
-  // page controls remain independent; overflow is named before a page emits.
+  // #5430: the number of quests is not limited, so 501 and 701 distinct
+  // identities both build. The byte and page controls remain independent.
   function capacityProse(seed: number) {
     let state = seed;
     return Array.from({ length: 5 }, () => Array.from({ length: 18 }, () => {
@@ -96,20 +96,13 @@ describe('quest web builder CLI', () => {
     return snapshot;
   }
 
-  it.each([501, 700])('accepts %i distinct quests under unchanged page and byte bounds', async (count) => {
+  it.each([501, 701])('accepts %i distinct quests under unchanged page and byte bounds', async (count) => {
     const result = await project(JSON.stringify(canonical(boundedCorpus(count))), undefined, { format: 'ndjson-v1' });
     expect(result.ok).toBe(true);
     const records = result.stdout.trim().split('\n').map((line) => JSON.parse(line));
     expect(records.at(-1).discovery.catalog).toHaveLength(count);
     expect(records.filter((row) => row.kind === 'detail')).toHaveLength(count);
   }, 120_000);
-
-  it('fails closed at quest 701, naming the bound and emitting no pages', async () => {
-    const result = await project(JSON.stringify(canonical(boundedCorpus(701))), undefined, { format: 'ndjson-v1' });
-    expect(result.ok).toBe(false);
-    expect(result.stderr).toBe('Quest public projection bound exceeded: quests\nQuest public projection rejected the private snapshot\n');
-    expect(result.stdout.trim().split('\n')).toHaveLength(1);
-  });
 
   // #4199: the header and each locale's bundles section are bounded on their own,
   // measured as the backend writer measures them.

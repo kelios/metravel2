@@ -3,7 +3,9 @@
 const { LOCALES } = require('./questWebProjection');
 
 const STREAM_FORMAT = 'ndjson-v1';
-const STREAM_LIMITS = Object.freeze({ locale: 16 * 1024 * 1024, discovery: 8 * 1024 * 1024, pages: 4096 });
+// Fuses against a runaway projection, equal to the backend's `web_projection_output`.
+// They are not a catalog size (#5294): 474 quests use 2,778 pages and 10 MiB of RU.
+const STREAM_LIMITS = Object.freeze({ locale: 128 * 1024 * 1024, discovery: 32 * 1024 * 1024, pages: 65536 });
 
 // A refused bound names its fixed unit (no content) for the backend's capacity record.
 function exceeded(unit) {
