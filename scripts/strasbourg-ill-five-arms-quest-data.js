@@ -1,4 +1,4 @@
-// Городской квест: Страсбург, Франция. Разбор источников и точек — research.md рядом.
+// Городской квест: Страсбург, Франция.
 const u = (lat, lng) => `https://maps.google.com/?q=${lat},${lng}`;
 const any = (...words) => ({ type: 'exact_any', value: JSON.stringify(words) });
 const at = (lat, lng, point_role) => ({ lat, lng, mapsUrl: u(lat, lng), point_role });

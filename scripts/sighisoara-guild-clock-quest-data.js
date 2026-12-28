@@ -1,4 +1,4 @@
-// Городской квест: Сигишоара, Румыния. Разбор источников и точек — research.md рядом.
+// Городской квест: Сигишоара, Румыния.
 const u = (lat, lng) => `https://maps.google.com/?q=${lat},${lng}`;
 const any = (...words) => ({ type: 'exact_any', value: JSON.stringify(words) });
 const p = (...parts) => parts.join('\n\n');

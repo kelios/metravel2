@@ -1,4 +1,4 @@
-// Городской квест: Логойск, Беларусь. Разбор источников и точек — research.md рядом.
+// Городской квест: Логойск, Беларусь.
 const u = (lat, lng) => `https://maps.google.com/?q=${lat},${lng}`;
 const any = (...words) => ({ type: 'exact_any', value: JSON.stringify(words) });
 

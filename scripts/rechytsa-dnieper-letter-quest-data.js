@@ -1,4 +1,4 @@
-// Городской квест: Речица, Беларусь. Разбор источников и точек — research.md рядом.
+// Городской квест: Речица, Беларусь.
 const u = (lat, lng) => `https://maps.google.com/?q=${lat},${lng}`;
 const any = (...words) => ({ type: 'exact_any', value: JSON.stringify(words) });
 const at = (lat, lng) => ({ lat, lng, mapsUrl: u(lat, lng) });
