@@ -72,6 +72,7 @@ test('actual browser-supported static encoding uses exact production sidecar byt
 test.each([
   ['gzip', 'gzip'], ['br;q=0, gzip', 'gzip'], ['br;q=0, gzip;q=0', null],
   ['identity', null], [undefined, null], ['br;q=0.1,gzip;q=1', 'gzip'],
+  ['br ; q=0, *;q=1', 'gzip'], ['br ;q=1, identity;q=0', 'br'],
   ['br;q=0, *;q=1', 'gzip'], ['br;q=0.5, identity;q=1', null],
 ])('negotiates %s without returning unacceptable content', async (header, expected) => {
   check(await request(staticPath, header ?? undefined), expected, js, 'application/javascript')

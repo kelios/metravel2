@@ -155,7 +155,7 @@ const suitePasses = (suite, workers) => {
 const emptySummary = () => ({ tests: 0, passed: 0, failed: 0, flaky: 0, skipped: 0, specs: [], errors: [] })
 
 /** Сводка JSON-отчёта Playwright: по каждому спеку — упавшие и нестабильные тесты. */
-const summarizePlaywrightJson = (json, root) => {
+const summarizePlaywrightJson = (json, root, validateTest) => {
   const testDir = json?.config?.rootDir || path.join(root, 'e2e')
   const specs = new Map()
   const summary = emptySummary()
@@ -167,6 +167,7 @@ const summarizePlaywrightJson = (json, root) => {
       if (!specs.has(file)) specs.set(file, { file, failedTests: [], flakyTests: [] })
       const entry = specs.get(file)
       for (const test of spec.tests || []) {
+        validateTest?.(test)
         const name = [test.projectName, ...titles, spec.title].filter(Boolean).join(' › ')
         summary.tests += 1
         // `flaky` — упал и прошёл при повторе того же теста; красным считается только `unexpected`.
@@ -199,6 +200,29 @@ const mergeSummaries = (summaries) => {
   }
   merged.specs = [...specs.values()].sort((a, b) => a.file.localeCompare(b.file))
   return merged
+}
+
+// #4304: один успешный fast не должен закрыть ночь, если perf прервался.
+// До записи latest.json проверяем каждый проход, включая код выхода Playwright.
+const summarizePasses = (results, root, distBuilt) => {
+  if (!distBuilt) return emptySummary() // отдельный красный сигнал о несобранном dist
+  return mergeSummaries(results.map(({ name, status, json }) => {
+    const reject = (reason) => { throw new Error(`проход ${name} (exit ${status}): ${reason}`) }
+    if (!Array.isArray(json?.suites) || !Array.isArray(json.errors) || !json.stats) reject('нет полного JSON-отчёта')
+    if (json.errors.length) reject('ошибки Playwright вне тестов')
+    const summary = summarizePlaywrightJson(json, root, (test) => {
+      if (!['expected', 'unexpected', 'flaky', 'skipped'].includes(test.status)) reject('неизвестный итог теста')
+      if (!Array.isArray(test.results) || test.results.some((r) => r.status === 'interrupted')) reject('тест прерван')
+      if (test.status !== 'skipped' && !test.results.some((r) => ['passed', 'failed', 'timedOut'].includes(r.status))) {
+        reject('нет завершённой попытки')
+      }
+    })
+    if (summary.tests === summary.skipped) reject('нет выполненных тестов')
+    const counts = { expected: summary.passed, unexpected: summary.failed, flaky: summary.flaky, skipped: summary.skipped }
+    if (Object.entries(counts).some(([key, count]) => json.stats[key] !== count)) reject('счётчики JSON расходятся')
+    if (status !== (summary.failed ? 1 : 0)) reject('код выхода не соответствует отчёту')
+    return summary
+  }))
 }
 
 const ANSI_PATTERN = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
@@ -397,7 +421,7 @@ const runPlaywright = ({ pass, port, logFile, outputFile, artifactDir }) => {
     ], { cwd: WORKTREE_PATH, env, stdio: ['ignore', log, log] })
     let json = null
     try { json = JSON.parse(fs.readFileSync(outputFile, 'utf8')) } catch { json = null }
-    return { status: result.status ?? 1, json }
+    return { name: pass.name, status: result.status, json }
   } finally {
     fs.closeSync(log)
     fs.rmSync(outputFile, { force: true })
@@ -496,17 +520,10 @@ const main = async () => {
     resultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nightly-e2e-'))
     const root = fs.realpathSync(WORKTREE_PATH)
     const runStarted = Date.now()
-    const summaries = []
-    for (const pass of suitePasses(args.suite, args.workers)) {
-      const result = runPlaywright({ pass, port, logFile, outputFile: path.join(resultDir, `${pass.name}.json`), artifactDir: path.join(resultDir, `artifacts-${pass.name}`) })
-      if (result.json) summaries.push(summarizePlaywrightJson(result.json, root))
-      else notes.push(`проход ${pass.name}: Playwright не отдал JSON-отчёт (exit ${result.status})`)
-    }
-    const summary = mergeSummaries(summaries)
+    const results = suitePasses(args.suite, args.workers).map((pass) =>
+      runPlaywright({ pass, port, logFile, outputFile: path.join(resultDir, `${pass.name}.json`), artifactDir: path.join(resultDir, `artifacts-${pass.name}`) }))
     const distBuilt = readDistBuilt(sha)
-    if (distBuilt && summary.tests === 0) {
-      throw new Error(`сборка есть, но ни один тест не запустился${summary.errors.length ? ` (${summary.errors[0]})` : ''}; вывод — ${path.relative(MAIN_ROOT, logFile)}`)
-    }
+    const summary = summarizePasses(results, root, distBuilt)
 
     const previous = readPrevious(reportDir, LATEST_FILE)
     const red = summary.specs.filter((spec) => spec.failedTests.length > 0)
@@ -610,6 +627,7 @@ module.exports = {
   ensureStand,
   suitePasses,
   summarizePlaywrightJson,
+  summarizePasses,
   mergeSummaries,
   extractPlannerWarnings,
   compareWarnings,
