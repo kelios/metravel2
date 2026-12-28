@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Platform } from 'react-native'
+import { Platform, type ViewInstance } from 'react-native'
 import { hashKey } from '@tanstack/react-query'
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
 import CatalogPresetsPanel, { catalogPresetsPlaceholder } from './planning/CatalogPresetsPanel'
-import CatalogComparisonPanel, { catalogComparisonPlaceholder } from './planning/CatalogComparisonPanel'
+import CatalogComparisonPanel, { CatalogComparisonToggle } from './planning/CatalogComparisonPanel'
 import { useCatalogComparison } from './planning/useCatalogComparison'
 import { canCompareTravel, resolveCatalogPlanning, type CatalogPreset } from './planning/catalogPlanning'
 import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope, subscribeNoCatalogMatchScope } from '@/utils/catalogMatchScope'
@@ -14,6 +14,7 @@ import ListTravelExportControls from './ListTravelExportControls'
 import QuickFilterChips from './QuickFilterChips'
 import CatalogEntryLinks from './CatalogEntryLinks'
 import CatalogControlsRow from './CatalogControlsRow'
+import { CatalogHubControlsContext } from './catalogHubControlsContext'
 import { CardDistanceOriginNamedContext, CatalogRadiusCardOriginContext } from './cardDistanceOriginNamedContext'
 import { useBelarusCatalogChrome } from './belarusCatalogChrome'
 import ListTravelLayout from './parts/ListTravelLayout'
@@ -551,6 +552,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       available: enabled && isSiteSearch, sessionSettled: hydrationReady && authReady, filter, hasNamedCategoryFilters,
       sessionReady: planningSession !== null && isAuthenticated === Boolean(planningOwner), resultsUsable: !staleContentMeta && !isError, resultsLoading: isInitialLoading });
     const comparison = useCatalogComparison(`${planningSession}:${JSON.stringify(paginationIdentity)}`, compareEnabled, planningOwner, travels, planningSession);
+    const compareToggleRef = useRef<ViewInstance>(null);
     const applyCatalogPreset = useCallback((preset: CatalogPreset) => {
       rememberCatalogSort(preset.filters.sort ?? '');
       applyFilter(preset.filters);
@@ -809,17 +811,15 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     // #3576: быстрые фильтры — над карточками в той же шапке списка, на mobile и desktop.
     const quickFilterPresets = options?.quick_filters;
     const quickFilterChips = useMemo(
-      () => (isPublicCatalog ? (
+      () => (isPublicCatalog && (filterOptionsLoading || quickFilterPresets?.length) ? (
         <QuickFilterChips
           presets={quickFilterPresets}
           filter={filter}
           onSelect={handleFilterSelect}
           pending={filterOptionsLoading}
-          inline={isSiteSearch}
-          trailing={compactSiteSearch && isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
         />
       ) : null),
-      [compactSiteSearch, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, isWebSiteSearch, quickFilterPresets],
+      [filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, quickFilterPresets],
     );
     const handleDepartureOriginChange = useCallback((action: 'choose' | 'clear') => {
       // A limit belongs to the city the user picked, never a later city or GPS fallback.
@@ -843,44 +843,44 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const belarusHubFollowsSearch = isTravelBy && search.trim().length > 0
     const headerCatalogIntro = belarusHubFollowsSearch ? null : catalogIntro
     const listAfterContent = belarusHubFollowsSearch ? catalogIntro : null
+    // #4112: город, пришедший с карты, на /travelsby виден и снимается тем же контролом, что на /search.
+    const hubControls = useMemo(() => ({ origin: isTravelBy && selectedDeparture ? <TravelByDepartureOrigin visible /> : null, filters: quickFilterChips }),
+      [isTravelBy, quickFilterChips, selectedDeparture]);
     const listIntroContent = useMemo(
       () => {
-        // #4112: город, пришедший с карты, виден и снимается тем же контролом,
-        // что на /search. Без города строки нет.
-        const travelByOrigin = isTravelBy && selectedDeparture
-          ? <TravelByDepartureOrigin visible />
-          : null
-        // #3918: на /search город отсчёта, быстрые фильтры и ссылки на соседние
-        // каталоги — один ряд; на остальных поверхностях шапка прежняя.
-        const content = isSiteSearch || showAiSearchPanel || searchAlsoFoundHeader || quickFilterChips
+        // Под строкой поиска — одна строка управления (#3918). На /travelsby её
+        // рисует шапка хаба: фильтры каталога стоят рядом с заголовком.
+        const controls = isTravelBy && headerCatalogIntro ? (
+          <CatalogHubControlsContext.Provider value={hubControls}>{headerCatalogIntro}</CatalogHubControlsContext.Provider>
+        ) : isPublicCatalog ? (
+          <CatalogControlsRow
+            singleRail={compactSiteSearch || !isSiteSearch}
+            origin={isSiteSearch ? headerCatalogIntro : hubControls.origin}
+            originChosen={Boolean(selectedDeparture)}
+            filters={hubControls.filters}
+            action={compareEnabled || comparePending
+              ? <CatalogComparisonToggle comparison={comparison} pending={!compareEnabled} toggleRef={compareToggleRef} />
+              : null}
+            links={isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
+          />
+        ) : headerCatalogIntro;
+        const content = controls || showAiSearchPanel || searchAlsoFoundHeader
           ? (<>
-            {isSiteSearch ? (
-              <CatalogControlsRow
-                origin={headerCatalogIntro}
-                filters={quickFilterChips}
-                // Ссылки только на web: на native их нет, а пустой элемент ряда
-                // переносился бы на свою строку и добавлял `rowGap`.
-                links={isWebSiteSearch && !compactSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
-              />
-            ) : (<>
-              {headerCatalogIntro}
-              {quickFilterChips}
-            </>)}
+            {controls}
+            {compareEnabled ? <CatalogComparisonPanel comparison={comparison} transports={options?.transports} toggleRef={compareToggleRef} /> : null}
             {showAiSearchPanel ? <AiSearchPanel /> : null}
             {searchAlsoFoundHeader}
-            {compareEnabled ? <CatalogComparisonPanel comparison={comparison} transports={options?.transports} /> : comparePending ? catalogComparisonPlaceholder : null}
           </>)
-          : headerCatalogIntro;
-        if (!content && !travelByOrigin) return content
+          : null;
+        if (!content) return content
         // Пустая шапка остаётся пустой: `RightColumn` не рисует под неё отступ.
         return (
           <DepartureOriginChoiceContext.Provider value={departureOriginChoice}>
-            {travelByOrigin}
             {content}
           </DepartureOriginChoiceContext.Provider>
         );
       },
-      [compareEnabled, comparePending, comparison, options?.transports, compactSiteSearch, departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
+      [compareEnabled, comparePending, comparison, options?.transports, compactSiteSearch, departureOriginChoice, headerCatalogIntro, hubControls, isPublicCatalog, isSiteSearch, isTravelBy, isWebSiteSearch, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {

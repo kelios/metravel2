@@ -295,29 +295,40 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const quickFilters = page.getByTestId('catalog-quick-filters');
       await expect(quickFilters.getByTestId('catalog-quick-filter-with_dog')).toBeVisible();
       const lastChip = quickFilters.getByTestId('catalog-quick-filter-walking');
+      // Chips, the compare action and the catalog links share one row that never wraps.
+      const row = page.getByTestId('catalog-controls-row');
+      const rail = row.getByTestId('catalog-controls-rail');
+      const compare = row.getByTestId('catalog-comparison-toggle');
+      await expect(compare).toBeEnabled();
+      const rowBox = await row.boundingBox();
+      if (!rowBox) throw new Error('Expected the controls row geometry');
+      expect(rowBox.height, 'controls stay in one row').toBeLessThanOrEqual(60);
       if (viewport.width === 390) {
-        const continuation = quickFilters.getByTestId('edge-chevron-right');
+        const continuation = rail.getByTestId('edge-chevron-right');
         await expect(continuation).toBeVisible();
-        const owner = quickFilters.getByTestId('edge-fade-right');
+        const owner = rail.getByTestId('edge-fade-right');
         await expect(owner).toHaveCSS('pointer-events', 'none');
         await expect(owner).toHaveAttribute('aria-hidden', 'true');
         await quickFilters.getByTestId('catalog-quick-filter-with_dog').focus();
         for (let index = 0; index < 4; index += 1) await page.keyboard.press('Tab');
         await expect(lastChip).toBeFocused();
         await expect(lastChip).toBeInViewport({ ratio: 0.9 });
-        // The rail continues past the chips with the catalog links; the
-        // continuation mark goes away only at the real end of the rail.
-        const lastLink = quickFilters.getByRole('link').last();
-        const linkCount = await quickFilters.getByRole('link').count();
+        // The rail continues past the chips with the compare action and the
+        // catalog links; the continuation mark goes away only at its real end.
+        await page.keyboard.press('Tab');
+        await expect(compare).toBeFocused();
+        const lastLink = rail.getByRole('link').last();
+        const linkCount = await rail.getByRole('link').count();
         expect(linkCount).toBeGreaterThan(0);
         for (let index = 0; index < linkCount; index += 1) await page.keyboard.press('Tab');
         await expect(lastLink).toBeFocused();
         await expect(lastLink).toBeInViewport({ ratio: 0.9 });
         await expect(continuation).toHaveCount(0);
-        await expect(quickFilters.getByTestId('edge-chevron-left')).toBeVisible();
+        await expect(rail.getByTestId('edge-chevron-left')).toBeVisible();
       } else {
         await expect(lastChip).toBeInViewport({ ratio: 0.9 });
-        await expect(quickFilters.getByTestId('edge-chevron-right')).toHaveCount(0);
+        await expect(compare).toBeInViewport({ ratio: 1 });
+        await expect(rail.getByTestId('catalog-comparison-toggle')).toHaveCount(0);
       }
 
       const input = page.getByPlaceholder('Найти маршрут…');

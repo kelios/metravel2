@@ -34,7 +34,7 @@ import { departureOriginNameFromLabel } from '@/utils/departureOrigin'
 import { openExternalUrl } from '@/utils/externalLinks'
 import { recoverWebFocus } from '@/utils/webFocusRecovery'
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext'
-import { DepartureOriginEditorContext } from './departureOriginEditorContext'
+import { DepartureOriginRowContext } from './departureOriginRowContext'
 import { SearchCatalogPageContext } from './searchCatalogPageContext'
 
 const NOOP = () => {}
@@ -50,7 +50,9 @@ const osmCreditLinkProps = webLinkPressProps({
  * Город — точка отсчёта расстояний на карточках, сортировки «Ближе…» и центр
  * радиуса карты; по месту он ничего не фильтрует.
  *
- * Свёрнуто — одна строка-чип «Расстояния от: <город>» и крестик. Редактор —
+ * Свёрнуто — одна строка-чип «Расстояния от: <город>» и крестик; в ряду
+ * каталога (`DepartureOriginRowContext`) — «Откуда едем» или город, подпись при
+ * городе только там, где хватает ширины. Редактор —
  * тоже одна строка: поле, лента подсказок с прокруткой и «Отмена». Он
  * сразу предлагает популярные города и сужает их при вводе без сети
  * (`utils/departureCities.ts`); публичный геокодер вызывается только явным
@@ -79,7 +81,10 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, 
   const origin = useDepartureOrigin()
   const catalogPage = useContext(SearchCatalogPageContext)
   const onCatalogChoice = useContext(DepartureOriginChoiceContext)
-  const onEditorToggle = useContext(DepartureOriginEditorContext)
+  const row = useContext(DepartureOriginRowContext)
+  const onEditorToggle = row?.onEditingChange
+  // В ряду каталога «Откуда едем» говорит само за себя, подпись нужна выбранному городу.
+  const showLabel = !row || row.labelled
   const setOrigin = useDepartureOriginStore((state) => state.setOrigin)
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
@@ -172,17 +177,21 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, 
             ref={editorTrigger}
             testID={origin ? 'departure-origin-change' : 'departure-origin-choose'}
             accessibilityRole="button"
+            // Без видимой подписи её произносит имя кнопки; видимый город в нём же.
+            accessibilityLabel={!showLabel && origin ? `${label} ${origin.name}` : undefined}
             accessibilityHint={i18nT('travel:components.listTravel.DepartureOriginPicker.hint')}
             onPress={() => setEditing(true)}
             style={({ pressed }) => [styles.trigger, origin && styles.triggerWithClear, globalFocusStyles.focusable, pressed && styles.triggerPressed]}
           >
             <Feather name="navigation" size={14} color={origin ? colors.primaryText : colors.textMuted} />
-            <Text style={styles.label} numberOfLines={1}>{label}</Text>
+            {showLabel ? <Text style={styles.label} numberOfLines={1}>{label}</Text> : null}
             {origin ? (
-              <Text style={styles.city} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
+              <Text style={[styles.city, row && styles.cityInRow]} numberOfLines={1} testID="departure-origin-name">{origin.name}</Text>
             ) : (
               <Text style={styles.action} numberOfLines={1}>
-                {i18nT('travel:components.listTravel.DepartureOriginPicker.choose')}
+                {row
+                  ? i18nT('travel:components.listTravel.DepartureOriginPicker.chooseShort')
+                  : i18nT('travel:components.listTravel.DepartureOriginPicker.choose')}
               </Text>
             )}
             <Feather name="chevron-down" size={14} color={colors.textMuted} />
@@ -310,6 +319,8 @@ function DepartureOriginPicker({ onChoose, openRequested, onOpenRequestHandled, 
             contentContainerStyle={styles.stripContent}
             fadeColor={fadeColor ?? colors.background}
             keyboardShouldPersistTaps="handled"
+            // Android: внутри ленты каталога внешний горизонтальный ряд иначе забирает жест себе.
+            nestedScrollEnabled
             contentKey={strip.map((node) => node.key).join('|')}
           >
             {strip}
@@ -401,6 +412,10 @@ const createStyles = (colors: ThemedColors) =>
       fontWeight: DESIGN_TOKENS.typography.weights.semibold,
       flexShrink: 1,
       minWidth: 0,
+    },
+    // Длинное название не выталкивает быстрые фильтры из ряда.
+    cityInRow: {
+      maxWidth: 140,
     },
     action: {
       color: colors.primaryText,

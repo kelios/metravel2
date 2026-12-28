@@ -10,6 +10,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     })
     await gotoWithRetry(page, '/travelsby')
 
+    // На /travelsby ссылки на соседние каталоги лежат в панели «Идеи и города».
+    await page.getByTestId('belarus-hub-topics-toggle').click()
     const catalogs = page.getByTestId('catalog-entry-links')
     const poland = catalogs.getByTestId('catalog-entry-poland')
     await expect(poland).toHaveAttribute('href', '/search?countries=25')

@@ -2,7 +2,6 @@ import React from 'react'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 
-import CatalogControlsRow from '@/components/listTravel/CatalogControlsRow'
 import DepartureOriginPicker from '@/components/listTravel/DepartureOriginPicker'
 import { DepartureOriginChoiceContext } from '@/components/listTravel/departureOriginChoiceContext'
 import { useDepartureOriginStore } from '@/stores/departureOriginStore'
@@ -56,16 +55,6 @@ describe('DepartureOriginPicker (#3567)', () => {
     // На узком экране лента не уступает всю строку полю: обе сжимаются от базы.
     expect(StyleSheet.flatten(strip.props.style)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 160 })
     expect(StyleSheet.flatten(screen.getByTestId('departure-origin-input').props.style)).toMatchObject({ flexShrink: 1, minWidth: 120 })
-  })
-
-  it('в ряду каталога открытый редактор занимает всю строку, закрытый — нет', async () => {
-    const screen = await render(<CatalogControlsRow origin={<DepartureOriginPicker />} />)
-    const slotBasis = () => StyleSheet.flatten(screen.getByTestId('catalog-controls-origin').props.style).flexBasis
-    expect(slotBasis()).toBeUndefined()
-    await fireEvent.press(screen.getByTestId('departure-origin-choose'))
-    expect(slotBasis()).toBe('100%')
-    await fireEvent.press(screen.getByTestId('departure-origin-cancel'))
-    expect(slotBasis()).toBeUndefined()
   })
 
   it('выбор города пишет короткое имя и координаты, без текстового фильтра мест', async () => {

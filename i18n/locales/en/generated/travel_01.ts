@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.contentLocaleUnknown": "Article language unknown.",
   "components.listTravel.DepartureOriginPicker.label": "Distances from:",
   "components.listTravel.DepartureOriginPicker.choose": "Choose a city",
+  "components.listTravel.DepartureOriginPicker.chooseShort": "Starting point",
   "components.listTravel.DepartureOriginPicker.clear": "Remove city",
   "components.listTravel.DepartureOriginPicker.placeholder": "Start typing a city",
   "components.listTravel.DepartureOriginPicker.search": "Find “{{query}}” among all cities",

@@ -2,12 +2,9 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 
 import LinkPressable from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { useBreakpoints } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { webAccessibilityProps } from '@/utils/webProps'
-import { CATALOG_ENTRY_LINKS_LAYOUT } from './catalogEntryLinksLayout'
 
 const entries = [
   { id: 'routes', href: '/search', label: 'navigationStatic:catalogEntry.routes' },
@@ -23,64 +20,34 @@ type CatalogEntryLinksProps = {
   /**
    * `inline` — компактные текстовые ссылки в ряду управления каталогом
    * (#3918): по виду не путаются с чипами-фильтрами и не занимают свой ряд.
-   * `adaptive` — чипы на телефоне и текстовые ссылки с 768 px (шапка хаба
-   * `/travelsby`). Статический HTML несёт телефонную сторону, поэтому экран с
-   * этим режимом сам выводит `CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS`
-   * (`catalogEntryLinksLayout.ts`) — иначе на широком экране первый кадр с чипами.
    */
-  variant?: 'pills' | 'inline' | 'adaptive'
+  variant?: 'pills' | 'inline'
 }
 
-export default function CatalogEntryLinks({ current, variant = 'pills' }: CatalogEntryLinksProps) {
-  if (Platform.OS !== 'web') return null
-  // Ширину читает только адаптивный режим: остальным поверхностям подписка не нужна.
-  return variant === 'adaptive'
-    ? <AdaptiveEntryLinks current={current} />
-    : <EntryLinks current={current} inline={variant === 'inline'} />
+export default function CatalogEntryLinks(props: CatalogEntryLinksProps) {
+  return Platform.OS === 'web' ? <EntryLinks {...props} /> : null
 }
 
-function AdaptiveEntryLinks({ current }: Pick<CatalogEntryLinksProps, 'current'>) {
-  const { isMobile } = useBreakpoints()
-  return <EntryLinks current={current} inline={false} adaptiveWide={!isMobile} />
-}
-
-type EntryLinksProps = Pick<CatalogEntryLinksProps, 'current'> & {
-  inline: boolean
-  /** Задан только в адаптивном режиме: стили и метки первого кадра идут из реестра. */
-  adaptiveWide?: boolean
-}
-
-function EntryLinks({ current, inline, adaptiveWide }: EntryLinksProps) {
+function EntryLinks({ current, variant = 'pills' }: CatalogEntryLinksProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const adaptive = adaptiveWide !== undefined
-  const layoutStyle = (key: keyof typeof CATALOG_ENTRY_LINKS_LAYOUT.blocks) =>
-    adaptive ? breakpointStyle(CATALOG_ENTRY_LINKS_LAYOUT, key, adaptiveWide) : null
-  const layoutProps = (key: keyof typeof CATALOG_ENTRY_LINKS_LAYOUT.blocks) =>
-    adaptive ? breakpointLayoutProps(CATALOG_ENTRY_LINKS_LAYOUT, key) : null
+  const inline = variant === 'inline'
   const pillColors = { backgroundColor: colors.surface, borderColor: colors.border }
 
   return (
     <View
       testID="catalog-entry-links"
-      style={[styles.group, inline && styles.groupInline, layoutStyle('group')]}
-      {...layoutProps('group')}
+      style={[styles.group, inline && styles.groupInline]}
       {...webAccessibilityProps({ role: 'navigation', 'aria-label': t('navigationStatic:bottomDock.moreSection.catalogs') })}
     >
       {entries.filter(({ id }) => id !== current).map(({ id, href, label }) => (
         <LinkPressable
           key={id}
           href={href}
-          style={inline ? styles.linkInline : [styles.link, pillColors, layoutStyle('link')]}
+          style={inline ? styles.linkInline : [styles.link, pillColors]}
           testID={`catalog-entry-${id}`}
-          {...layoutProps('link')}
         >
-          <Text
-            style={[inline && styles.linkInlineText, { color: colors.primaryText }, layoutStyle('linkText')]}
-            {...layoutProps('linkText')}
-          >
-            {t(label)}
-          </Text>
+          <Text style={[inline && styles.linkInlineText, { color: colors.primaryText }]}>{t(label)}</Text>
         </LinkPressable>
       ))}
     </View>

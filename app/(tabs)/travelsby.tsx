@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View, Text } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
@@ -43,7 +43,9 @@ export default function TravelsByScreen() {
 
     const title = t('seoStatic:root.travelsBy.title');
     const description = t('seoStatic:root.travelsBy.description');
-    const catalogIntro = isWeb ? <BelarusTravelHub /> : null;
+    const [topicsOpen, setTopicsOpen] = useState(false);
+    const toggleTopics = useCallback(() => setTopicsOpen((open) => !open), []);
+    const catalogIntro = isWeb ? <BelarusTravelHub topicsOpen={topicsOpen} onTopicsToggle={toggleTopics} /> : null;
     const fallback = isWeb ? (
         <CatalogIntroShell>{catalogIntro}</CatalogIntroShell>
     ) : (

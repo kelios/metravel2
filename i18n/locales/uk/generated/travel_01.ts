@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.contentLocaleUnknown": "Мова статті невідома.",
   "components.listTravel.DepartureOriginPicker.label": "Відстані від:",
   "components.listTravel.DepartureOriginPicker.choose": "Обрати місто",
+  "components.listTravel.DepartureOriginPicker.chooseShort": "Звідки їдемо",
   "components.listTravel.DepartureOriginPicker.clear": "Прибрати місто",
   "components.listTravel.DepartureOriginPicker.placeholder": "Почніть вводити місто",
   "components.listTravel.DepartureOriginPicker.search": "Знайти «{{query}}» серед усіх міст",

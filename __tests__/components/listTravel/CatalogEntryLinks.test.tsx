@@ -36,17 +36,6 @@ describe('CatalogEntryLinks', () => {
     expect(getByTestId('catalog-entry-poland').props.href).toBe('/search?countries=25')
   })
 
-  it('keeps the same catalog links in the adaptive variant and marks them for the first-frame rule', async () => {
-    ;(Platform as { OS: string }).OS = 'web'
-    const { getByTestId } = await render(<CatalogEntryLinks current="belarus" variant="adaptive" />)
-
-    for (const target of ['routes', 'places', 'map', 'poland']) {
-      expect(getByTestId(`catalog-entry-${target}`).props.dataSet).toEqual({ bpLayout: 'catalogEntryLinks-link' })
-    }
-    expect(getByTestId('catalog-entry-links').props.dataSet).toEqual({ bpLayout: 'catalogEntryLinks-group' })
-    expect(getByTestId('catalog-entry-poland').props.href).toBe('/search?countries=25')
-  })
-
   it('wraps the inline catalog links instead of clipping the Poland route at 320', async () => {
     ;(Platform as { OS: string }).OS = 'web'
     const { getByTestId } = await render(<CatalogEntryLinks current="places" variant="inline" />)

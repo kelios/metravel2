@@ -5,8 +5,9 @@ import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { useAuthStore } from '@/stores/authStore';
 import { resetAuthTransitionForTests } from '@/utils/authTransition';
 import ListTravel from '@/components/listTravel/ListTravelBase';
+import { CatalogHubControlsContext } from '@/components/listTravel/catalogHubControlsContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { fetchAllFiltersOptimized } from '@/api/miscOptimized';
 import * as travelListQueries from '@/api/travelListQueries';
 import * as siteSearchExtras from '@/api/siteSearchExtras';
@@ -931,6 +932,50 @@ describe('ListTravel Integration Tests', () => {
     } finally {
       fetchCatalog.mockRestore();
     }
+  });
+
+  it.each([
+    { search: undefined, owner: 'hub' },
+    { search: 'Витебск', owner: 'row' },
+  ])('hands the Belarus filters to the hub and keeps them above the results while searching ($owner)', async ({ search, owner }) => {
+    (global as any).__mockRouteName = 'travelsby';
+    (global as any).__mockPathname = '/travelsby';
+    (global as any).__mockLocalSearchParams = search ? { search } : {};
+    window.history.replaceState(null, '', search ? `/travelsby?search=${search}` : '/travelsby');
+    const filterOptions = jest.mocked(fetchAllFiltersOptimized);
+    const defaultOptions = await filterOptions();
+    filterOptions.mockResolvedValueOnce({ ...defaultOptions, quick_filters: [{ id: 'with_dog', where: { companions: [42] } }] });
+    const Hub = () => <View testID="hub">{React.useContext(CatalogHubControlsContext)?.filters}</View>;
+
+    await renderWithProviders(<ListTravel catalogIntro={<Hub />} />);
+
+    expect(await screen.findAllByTestId('catalog-quick-filters')).toHaveLength(1);
+    const hub = within(screen.getByTestId('hub'));
+    if (owner === 'hub') {
+      expect(hub.getByTestId('catalog-quick-filters')).toBeTruthy();
+      expect(screen.queryByTestId('catalog-controls-row')).toBeNull();
+    } else {
+      expect(hub.queryByTestId('catalog-quick-filters')).toBeNull();
+      expect(within(screen.getByTestId('catalog-controls-row')).getByTestId('catalog-quick-filters')).toBeTruthy();
+    }
+  });
+
+  it('leaves no empty controls row on the Belarus catalog when the dictionary has no quick filters', async () => {
+    (global as any).__mockRouteName = 'travelsby';
+    (global as any).__mockPathname = '/travelsby';
+    (global as any).__mockLocalSearchParams = {};
+    window.history.replaceState(null, '', '/travelsby');
+    const filterOptions = jest.mocked(fetchAllFiltersOptimized);
+    const defaultOptions = await filterOptions();
+    let resolveOptions: (options: typeof defaultOptions) => void = () => {};
+    filterOptions.mockImplementationOnce(() => new Promise(resolve => { resolveOptions = resolve; }));
+
+    await renderWithProviders(<ListTravel />);
+
+    // Пока справочник грузится, ряд держит место; без фильтров он исчезает целиком.
+    expect(screen.getByTestId('catalog-controls-row')).toBeTruthy();
+    await act(async () => { resolveOptions({ ...defaultOptions, quick_filters: [] }); });
+    await waitFor(() => expect(screen.queryByTestId('catalog-controls-row')).toBeNull());
   });
 
   it('separates the strict and alternative totals and removes only the requested month', async () => {

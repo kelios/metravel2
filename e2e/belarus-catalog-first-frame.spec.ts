@@ -61,7 +61,8 @@ for (const viewport of viewports) {
 
       const intro = page.getByTestId('belarus-travel-seo-hub')
       const heading = intro.getByRole('heading', { level: 1 })
-      const readLinks = () => intro.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
+      // Подборки, города и каталоги лежат в свёрнутой панели, но есть в статическом HTML.
+      const readLinks = () => intro.getByRole('link', { includeHidden: true }).evaluateAll(links => links.map(link => link.getAttribute('href')))
       const initial = await (async () => {
         try {
           await page.goto('/travelsby', { waitUntil: 'commit' })
@@ -278,8 +279,22 @@ for (const { width, height, compact } of chromeViewports) {
       await expect(input).toBeVisible()
       await expect(density).toBeVisible()
       await expect(count).toHaveText('26 маршрутов')
-      await expect(page.getByTestId('belarus-travel-seo-hub').getByTestId('catalog-entry-poland'))
-        .toHaveAttribute('href', '/search?countries=25')
+      const hub = page.getByTestId('belarus-travel-seo-hub')
+      const controls = hub.getByTestId('catalog-controls-row')
+      const topics = hub.getByTestId('belarus-hub-topics')
+      const topicsToggle = hub.getByTestId('belarus-hub-topics-toggle')
+      await expect(topics).toBeHidden()
+      const controlsBox = await controls.boundingBox()
+      if (!controlsBox) throw new Error('Expected the hub controls geometry')
+      expect(controlsBox.height, 'hub controls stay in one row').toBeLessThanOrEqual(60)
+      await topicsToggle.click()
+      await expect(topicsToggle).toHaveAttribute('aria-expanded', 'true')
+      await expect(topics.getByTestId('catalog-entry-poland')).toBeVisible()
+      await expect(topics.getByTestId('catalog-entry-poland')).toHaveAttribute('href', '/search?countries=25')
+      await topicsToggle.click()
+      await expect(topics).toBeHidden()
+      const originInHub = hub.getByTestId('departure-origin-change')
+      await expect(originInHub).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
 
       const [headerBox, densityBox, countBox] = await Promise.all([
@@ -302,8 +317,12 @@ for (const { width, height, compact } of chromeViewports) {
       await input.fill('Минск')
       await input.press('Enter')
       await expect(page).toHaveURL(url => url.searchParams.get('search') === 'Минск')
+      // While searching, the hub follows the results and its controls stay above them (#4110).
+      await expect(page.getByTestId('departure-origin-change')).toBeVisible()
+      await expect(originInHub).toHaveCount(0)
       await input.fill('')
       await expect(page).toHaveURL(url => !url.searchParams.has('search'))
+      await expect(originInHub).toBeVisible()
 
       if (mobile) {
         const filters = header.getByTestId('filters-button')

@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.contentLocaleUnknown": "Язык статьи неизвестен.",
   "components.listTravel.DepartureOriginPicker.label": "Расстояния от:",
   "components.listTravel.DepartureOriginPicker.choose": "Выбрать город",
+  "components.listTravel.DepartureOriginPicker.chooseShort": "Откуда едем",
   "components.listTravel.DepartureOriginPicker.clear": "Убрать город",
   "components.listTravel.DepartureOriginPicker.placeholder": "Начните вводить город",
   "components.listTravel.DepartureOriginPicker.search": "Найти «{{query}}» среди всех городов",

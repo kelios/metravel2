@@ -13,6 +13,7 @@ export const travelGenerated1 = {
   "components.listTravel.TravelListItem.contentLocaleUnknown": "Мова артыкула невядомая.",
   "components.listTravel.DepartureOriginPicker.label": "Адлегласці ад:",
   "components.listTravel.DepartureOriginPicker.choose": "Выбраць горад",
+  "components.listTravel.DepartureOriginPicker.chooseShort": "Адкуль едзем",
   "components.listTravel.DepartureOriginPicker.clear": "Прыбраць горад",
   "components.listTravel.DepartureOriginPicker.placeholder": "Пачніце ўводзіць горад",
   "components.listTravel.DepartureOriginPicker.search": "Знайсці «{{query}}» сярод усіх гарадоў",

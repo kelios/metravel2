@@ -1,7 +1,6 @@
 import { createContext } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
-import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { useAuthStore } from '@/stores/authStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ListTravel from '@/components/listTravel/ListTravelBase';
@@ -430,7 +429,7 @@ describe('ListTravel', () => {
   });
 
   // #4304: кнопка сравнения вставала над уже нарисованными карточками и опускала их на 56 px.
-  it('holds the place of the compare button on /search until the first results arrive', async () => {
+  it('keeps the compare action in the controls row and disabled until the first results arrive', async () => {
     const travelListQueries: any = require('@/api/travelListQueries');
     let resolveTravels: (page: unknown) => void = () => {};
     travelListQueries.fetchTravels.mockImplementationOnce(() => new Promise(resolve => { resolveTravels = resolve; }));
@@ -438,13 +437,20 @@ describe('ListTravel', () => {
     try {
       await renderComponent();
 
-      const placeholder = await screen.findByTestId('catalog-comparison-placeholder');
-      expect(StyleSheet.flatten(placeholder.props.style).height).toBe(BUTTON_MIN_TARGET + 12);
-      expect(screen.queryByText('Сравнить маршруты')).toBeNull();
+      const row = await screen.findByTestId('catalog-controls-row');
+      const toggle = () => within(row).getByTestId('catalog-comparison-toggle');
+      expect(toggle().props.accessibilityState).toMatchObject({ disabled: true, expanded: false });
+      expect(screen.queryByTestId('catalog-comparison-panel')).toBeNull();
 
       await act(async () => { resolveTravels({ data: [{ id: 42, title: 'Карточка' }], total: 1, hasMore: false }); });
-      expect(await screen.findByText('Сравнить маршруты')).toBeTruthy();
-      expect(screen.queryByTestId('catalog-comparison-placeholder')).toBeNull();
+      await waitFor(() => expect(toggle().props.accessibilityState).toMatchObject({ disabled: false }));
+
+      await fireEvent.press(toggle());
+      expect(toggle().props.accessibilityState).toMatchObject({ expanded: true });
+      expect(within(screen.getByTestId('catalog-comparison-panel')).getByText('Выберите 2–3 маршрута (0 из 3)')).toBeTruthy();
+
+      await fireEvent.press(toggle());
+      expect(screen.queryByTestId('catalog-comparison-panel')).toBeNull();
     } finally {
       mockPathname = '/';
     }
