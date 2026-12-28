@@ -10,8 +10,9 @@ import type { PublicAchievements } from '@/api/achievements'
 jest.mock('@/hooks/useUserProfileCached', () => ({
   useUserProfileCached: () => ({ profile: null }),
 }))
+let mockViewer: string | null = '99'
 jest.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ userId: '99', isAuthenticated: true }),
+  useAuth: () => ({ userId: mockViewer, isAuthenticated: mockViewer !== null }),
 }))
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -42,6 +43,7 @@ jest.mock('@/utils/gamificationAnalytics', () => ({
 const mockData: PublicAchievements = {
   rank: {
     level: 5,
+    recomputedAt: null,
     title: 'Эксперт',
     totalPoints: 840,
     badgesCount: 7,
@@ -55,17 +57,26 @@ const mockData: PublicAchievements = {
   earned: [
     {
       id: 101,
+      period: null,
+      discovery: null,
       earnedAt: '2026-01-01T00:00:00Z',
       badge: {
         id: 1,
         slug: 'hiker-bronze',
         name: 'Хайкер',
         description: 'За 3 завершённых похода',
+        categoryId: null,
+        categoryIcon: null,
         categorySlug: 'explorer',
         categoryName: 'Исследователь',
         tier: 'bronze',
         imageUrl: null,
         points: 30,
+        imageStatus: null,
+        awardType: null,
+        target: null,
+        isSecret: false,
+        order: 1,
       },
     },
   ],
@@ -94,6 +105,7 @@ const renderWithClient = async (ui: React.ReactElement, client = makeClient()) =
 
 describe('AuthorCard achievements block', () => {
   beforeEach(() => {
+    mockViewer = '99'
     mockAchievementsRef.data = mockData
     mockUseUserAchievements.mockReset().mockImplementation(() => ({ data: mockAchievementsRef.data }))
   })
@@ -146,6 +158,21 @@ describe('AuthorCard achievements block', () => {
     // Реальное описание значка из данных, а не выдуманный текст
     expect(getByText('За 3 завершённых похода')).toBeTruthy()
     expect(getByText('30 XP')).toBeTruthy()
+  })
+
+  it.each([null, '99'])('keeps medal details public but limits sharing to the author (viewer %s)', async viewer => {
+    mockViewer = '42'
+    const view = await renderWithClient(<AuthorCard travel={baseTravel} />)
+    const open = () => fireEvent.press(view.getByLabelText(/Хайкер, .*получен/))
+    await open()
+    expect(view.getByLabelText('Поделиться достижением')).toBeTruthy()
+
+    mockViewer = viewer
+    await view.rerender(<AuthorCard travel={{ ...baseTravel }} />)
+    expect(view.queryByTestId('badge-detail-sheet')).toBeNull()
+    await open()
+    expect(view.getByText('За 3 завершённых похода')).toBeTruthy()
+    expect(view.queryByLabelText('Поделиться достижением')).toBeNull()
   })
 
   it.each([false, true])('uses the active author description after a locale change (cold=%s)', async cold => {

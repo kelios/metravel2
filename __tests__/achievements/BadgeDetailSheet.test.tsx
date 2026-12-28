@@ -4,6 +4,7 @@
 import React from 'react'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 import type { Badge } from '@/api/achievements'
+import { useAuthStore, resetAuthStoreForTests } from '@/stores/authStore'
 
 jest.mock('expo-linear-gradient', () => {
   const React = require('react')
@@ -48,10 +49,15 @@ const makeBadge = (over: Partial<Badge> = {}): Badge => ({
   slug: 'author-silver',
   name: 'Серебряный автор',
   description: '15 опубликованных путешествий',
+  categoryId: null,
+  categoryIcon: null,
   categorySlug: 'writer',
   categoryName: 'Автор',
   tier: 'silver',
   imageUrl: null,
+  imageStatus: null,
+  awardType: null,
+  target: null,
   points: 60,
   isSecret: false,
   order: 4,
@@ -59,6 +65,8 @@ const makeBadge = (over: Partial<Badge> = {}): Badge => ({
 })
 
 beforeEach(() => {
+  resetAuthStoreForTests()
+  useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: 'fixture-a' })
   jest.clearAllMocks()
   mockCreateShareCard.mockResolvedValue({
     shareToken: 'tok',
@@ -138,10 +146,10 @@ describe('BadgeDetailSheet', () => {
     await waitFor(() => expect(mockCreateShareCard).toHaveBeenCalled())
 
     expect(mockCreateShareCard).toHaveBeenCalledWith(
-      expect.objectContaining({ achievementId: 104 }),
+      expect.objectContaining({ achievementId: 104 }), expect.any(Function),
     )
     expect(mockCreateShareCard).not.toHaveBeenCalledWith(
-      expect.objectContaining({ achievementId: 4 }),
+      expect.objectContaining({ achievementId: 4 }), expect.any(Function),
     )
     // sanity: лист действительно отрисован
     expect(getByTestId('share-card-preview')).toBeTruthy()

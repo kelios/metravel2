@@ -82,7 +82,9 @@ const buildMockShareCard = (input: CreateShareCardInput): ShareCard => {
  */
 export async function createShareCard(
   input: CreateShareCardInput,
+  beforeFetch?: () => void,
 ): Promise<ShareCard> {
+  beforeFetch?.();
   if (USE_MOCK) return buildMockShareCard(input);
 
   const body = {
@@ -92,13 +94,14 @@ export async function createShareCard(
   };
 
   try {
-    const dto = await apiClient.post<ShareCardDto>(
-      '/achievements/share-cards/',
-      body,
-    );
+    const dto = beforeFetch
+      ? await apiClient.post<ShareCardDto>('/achievements/share-cards/', body, undefined, { beforeFetch, scopedMutation: true })
+      : await apiClient.post<ShareCardDto>('/achievements/share-cards/', body);
+    beforeFetch?.();
     return mapShareCard(dto);
   } catch (error) {
     if (shouldFallbackToMock(error)) {
+      beforeFetch?.();
       devWarn('[achievements] share-card → mock fallback');
       return buildMockShareCard(input);
     }
