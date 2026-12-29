@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import os from 'node:os'
+import { makeTempDir } from './cli-test-utils'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 
@@ -20,7 +20,7 @@ const receiptFor = (data: ReturnType<typeof source>) => {
     response:{status:200,provider:'ors',is_optimal:true,warnings:[],distance_m:2200,geometry:prepared.waypoints} }
 }
 function fixture(data = source()) {
-  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'quest-route-shape-')))
+  const root=fs.realpathSync(makeTempDir('quest-route-shape-'))
   fs.chmodSync(root,0o700)
   const write=(name:string, bytes:Buffer) => fs.writeFileSync(path.join(root,name),bytes,{mode:0o600})
   const sourceBytes=compact(data), receiptBytes=compact(receiptFor(data))
