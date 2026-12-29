@@ -1,0 +1,182 @@
+{
+  "schema": "reviewed-stable-numeric-unpublished-7808-v1",
+  "task": 5353,
+  "accepted_sha": "3faa9f2130a7b879f5cd11da7af060022b2bf686",
+  "skipped_sha": "780809414601573e5aa29a0125e835f206f53df8",
+  "accepted_policy_sha256": "5052ddc9bb14a9a7601fa532485fc35d241b6ae60bb33dd73c64c23d9b713889",
+  "accepted_tree_sha256": "7e976e1f7faf2c41559f39facf3cc24533eb25b7ea04ad0019bd3a4923a52d93",
+  "accepted_original_reference_sha256": "4e7633eaa7643459035b4da5ce33aa6438b39ec0cdc6c36e9faf139a12435163",
+  "recovery_reference_sha256": "35264e218f37641cef56d82ae6b86af2f455380ef973658d2d9a3f4bdd7bf71a",
+  "skipped_policy_sha256": "82f9c824d7ba9dd9468bfeb5cf1aec0cc342c296b04f3a27a30a8b1b2301518e",
+  "skipped_tree_sha256": "e345f8f6c031d14f32e194c8a35acf6ba8eb70909a398584811efc2edcf10c6a",
+  "registry_sha256": "5c95a3a13df572fc9eb96b85dbfff55774139ab71c5f051b5877add9627057fb",
+  "registry_observed_at": "2026-12-29T03:02:34Z",
+  "published_marker_sha256": "723b6ee05c710575f53b1157ac73890f5ce0c19410e11dd457ee7ee5d93d9fd6",
+  "published_receipt_sha256": "cae87e91d901e7f383569c67063b46dd6ba5bd4f0659766e00105c61b1623e84",
+  "skipped_dry_pair": {
+    "assistant-off": {
+      "archive": "780809414601573e5aa29a0125e835f206f53df8-20261229T024600708Z-88275",
+      "manifest_sha256": "261df6ff9e35d82be9d1146e5d535dfb03f9c42bde80f78ab9d3f47e213e02b8",
+      "report_sha256": "4aa2fbbb312aa4c6f031894fa60829b25d7cf5a4a46a8d9b8f9023b0ef9acede"
+    },
+    "assistant-on": {
+      "archive": "780809414601573e5aa29a0125e835f206f53df8-20261229T024941447Z-29268",
+      "manifest_sha256": "4773674c5167f5912b0250f4bef5bfa4b71a7db267860b4713bcc2dbd43a2ddc",
+      "report_sha256": "911751f3afa60a5259bc3afb124b34fff729ebc37c0e139b7a80167b2c561fd2"
+    }
+  },
+  "correction_paths": {
+    "__tests__/components/travel/CompactSideBarTravel.dom.web.test.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "4e23c22f0918d47290ae58610fa61d6eeb3fbe6a",
+        "sha256": "b496ddd7bcdc71188f97bd6cc5021935e881710258de0771a5e25fe9e8aa0003"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "40cd2e391ce1ca1a72929e76949f28f37d124ff2",
+        "sha256": "e7e61da76653c29723de89d7ef5af65732db7b9aff787ec4f6974e527ef36570"
+      }
+    },
+    "__tests__/components/travel/quickJumpFocus.dom.web.test.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "c0dd935345c12ab06265b116d1de187a7ef96fad",
+        "sha256": "3415895ccc81f845676a6a881e5cf082ded8b175b58222660dfdbd759c9e0fc9"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "bd023a253230f4ec52a4fcec3585d2c85ff75c12",
+        "sha256": "87bf9f87fc800b9f2d6d583dcc1e03bbf16e5c88dd4b16a3a0930e27eac32635"
+      }
+    },
+    "__tests__/hooks/useTravelDetailsNavigation.startupScroll.dom.web.test.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "19ec62bf9798c1f0bd50cab8c69194ddd0b1097c",
+        "sha256": "e0d8b1264546855c82ac12e14918ef877ccb60ea54fb3b86c5999d198f6a520d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "03d2b83d63008e3a6fb81acac8dab3efcc24e229",
+        "sha256": "ee54da10af6b7c2d170404c6c172ebd149da3e832ac7995b9b563b492c412d13"
+      }
+    },
+    "__tests__/scripts/reviewedNumericUnpublished7808.test.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "ea541334f90b118908803922919ea8406c280cc8",
+        "sha256": "25c09cc2438960be699cd6e16b53d5f8627d3dd12150407efed8b12a60a3527b"
+      }
+    },
+    "components/travel/compactSideBar/parts/NavRow.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "d85cc1397c123a483bdb890d0546f4e5e3663c79",
+        "sha256": "b4ae02f4b445db48968c444e0c8cb6ca9b3cf6396c2ea5cd50b4bc5bfbff81e3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ba27dfefea323976087a77e036acfd9f35872516",
+        "sha256": "771ee5eaa815ea579568a689f5cd8437cd880645d4e465f4629db74c130de636"
+      }
+    },
+    "components/travel/details/TravelHeroQuickJumps.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "d1bcbb79f1e9baa5d2d4ff597dc7d96383633e4f",
+        "sha256": "27f454815b38916e14467b9fb49bbd7437ced9b00dbcb5b2c309d487c7e67c67"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e8da1d4b495dc8c9f2eae09e73f80f15bbe9609c",
+        "sha256": "afec822120a06285221adaffc0490042f6c6a34c0d9b145bc20e7fa22c5a478c"
+      }
+    },
+    "components/travel/details/quickJumpFocus.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "d00fa3f8887b2355edd3368bb4c16bbf0e19707c",
+        "sha256": "f8e804989218d186696fca2a59071a82f35a8ebd9d46719cbf99a8b87b6b5ac1"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9e6fa3ddee52a2017fecd1c22e48fec8ef58c1a0",
+        "sha256": "25c7a36891600f37b4b6c7a8ca8cc6f01fbc8c81a9f547194315ac5e6b313ad7"
+      }
+    },
+    "components/travel/details/quickJumpFocus.web.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "03783a399c9d0c4c25cc16355a28e20553b39c4c",
+        "sha256": "0ee6e318c26153d4d171d5ce3dc13032f129de2cc9dc82ad8f349cb47b09be01"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "d8e5ebdf56ec3cc2eefb6bd58730de91330052f1",
+        "sha256": "eba2386cc09b1082fcd1e3e485ccb23a0fa338afbb7681338577830b6303aed7"
+      }
+    },
+    "hooks/travelArticlePermalink.web.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "8e28eed1f7672bc43da083370256000819cc66a0",
+        "sha256": "64139a12364194f878a61c376c80e65f11d01b9a6253c7224b422c11f243cd90"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "1583540b0580969796cc308892e2085198c72fab",
+        "sha256": "9c855d08c4126d4e7e796be806be2100d37316a71bca9fcb8e64e82a0ddabd6c"
+      }
+    },
+    "hooks/useTravelDetailsNavigation.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "6119d4288fdbb19e7dba54d35731c17069b521d2",
+        "sha256": "67c54d6cf43246020a89067ca315a1cebb6f907e6647bd1016a3d57bbeb60865"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b9555330a36f75d1a8896062541880bc7839e1f5",
+        "sha256": "a7f4d9394fdc455b5648861fcb350e99fc3ac0d2ae908fc6611306e56a878a10"
+      }
+    },
+    "scripts/lib/granularNumericLineage.js": {
+      "before": {
+        "mode": "100644",
+        "blob": "984b30ec36be1013875aace2657d3c1d528b6154",
+        "sha256": "1923ba7e0c9d2334dc075fd0d4e62aac20674e2468d1268bb5a042b73e57b97d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "05d26aa9959ccaac3181319fce0f3bb23323360e",
+        "sha256": "5690084f8255415e1e1d38326c49e9fd3531c9fa536884c83a272710fa342362"
+      }
+    },
+    "scripts/lib/granularNumericReleasePolicy.js": {
+      "before": {
+        "mode": "100644",
+        "blob": "44638bc8a5b38c479d5d2e8a53d8605bd124469f",
+        "sha256": "5ffda23d3bcb3b28ccb7b0d4fdf396a34919b45761df6987468bb6b639b0f637"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c6f0deabd70f941c812b4fb641562f217876c502",
+        "sha256": "a8013ae72249b65841b3ba60f087cda28dd5dab6375b5f7e398deca822d6cba1"
+      }
+    },
+    "scripts/lib/reviewedNumericDependencyContinuity5519.js": {
+      "before": {
+        "mode": "100644",
+        "blob": "aa085fc87b9dd22e989d46a3548b4a0ae7711c5f",
+        "sha256": "702b75be3b07634f06bcf209aae9de7aad084cb0b0d8aacdfb47f0f8842f27db"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3fc133fc1189af3f3b89d09f6dd45f7b562c3f57",
+        "sha256": "bf0265c5a7332db19f65fe60510edf8840ae0ef3db12d2bec9aa9e7f80dadda5"
+      }
+    }
+  }
+}

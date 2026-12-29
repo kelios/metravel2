@@ -164,7 +164,11 @@ function validateCommittedReleasePreflight(root, revision) {
       const recovery795d = require('./reviewedNumericUnpublished795d')
       const recovery809d = require('./reviewedNumericUnpublished809d')
       const recovery1c1e = require('./reviewedNumericUnpublished1c1e')
-      if (recovery1c1e.isRecoverySegment(skipped)) {
+      const recovery7808 = require('./reviewedNumericUnpublished7808')
+      if (recovery7808.isRecoverySegment(skipped)) {
+        recovery7808.verifyReviewedUnpublished7808({root,canonicalRoot,history:skipped,
+          currentBinding:binding,previousSha:previous,currentSha:history[index]})
+      } else if (recovery1c1e.isRecoverySegment(skipped)) {
         recovery1c1e.verifyReviewedUnpublished1c1e({root,canonicalRoot,history:skipped,
           currentBinding:binding,previousSha:previous,currentSha:history[index]})
       } else if (recovery809d.isRecoverySegment(skipped)) {

@@ -80,7 +80,7 @@ function verifyRegistryBytes(bytes,r){
 // Pure bounded traversal: every adjacent policy before the exact accepted
 // anchor must carry its immediately prior published descriptor. The candidate
 // at history[0] is not itself treated as published.
-function collectLinks(history,head,readBinding){
+function collectLinks(history,head,readBinding,verify7808){
   requireThat(Array.isArray(history)&&history[0]===head&&history.length<=policy.MAX_LINEAGE_RELEASES+1
     &&history.every(sha=>hex(sha,40))&&new Set(history).size===history.length)
   const end=history.indexOf(C27_SHA)
@@ -91,11 +91,19 @@ function collectLinks(history,head,readBinding){
     requireThat(binding.bound===true&&Buffer.isBuffer(binding.referenceBytes))
     const descriptor=json(binding.referenceBytes)
     require('./granularNumericLineage').descriptorShape(descriptor,true)
-    const previous=history[i+1]
+    let previous=history[i+1]
+    const recovery=require('./reviewedNumericUnpublished7808')
+    const candidate=history[i]
+    if(previous===recovery.SKIPPED_SHA){
+      requireThat(history[i+2]===C27_SHA&&descriptor.release_sha===C27_SHA&&typeof verify7808==='function')
+      verify7808({history:[previous],currentBinding:binding,previousSha:C27_SHA,currentSha:candidate})
+      previous=history[i+2]
+      i++
+    }
     requireThat(descriptor.release_sha===previous)
     const previousBinding=readBinding(previous)
     requireThat(previousBinding.bound===true&&Buffer.isBuffer(previousBinding.referenceBytes)&&hash(previousBinding.referenceBytes)===descriptor.previous_reference_sha256)
-    links.push({candidate:history[i],previous,descriptor})
+    links.push({candidate,previous,descriptor})
     if(previous===C27_SHA)requireThat(hash(binding.referenceBytes)===C27_REFERENCE&&hash(previousBinding.referenceBytes)===C27_OLD_REFERENCE
       &&hash(previousBinding.policyBytes)===C27_POLICY&&previousBinding.policy.release_tree_sha256===C27_TREE)
     binding=previousBinding
@@ -133,7 +141,8 @@ function verifyAcceptedContinuation(root,canonical,head){
   const registry=readStable(path.join(canonical,'.codex-temp/deploy/unpublished-lineage',`${r.registry_sha256}.json`),8192)
   verifyRegistryBytes(registry,r)
   const history=policy.policyHistory(root,head)
-  const {links,anchorBinding}=collectLinks(history,head,sha=>policy.validateCommittedPolicyAt(root,sha))
+  const {links,anchorBinding}=collectLinks(history,head,sha=>policy.validateCommittedPolicyAt(root,sha),
+    args=>require('./reviewedNumericUnpublished7808').verifyReviewedUnpublished7808({root,canonicalRoot:canonical,...args}))
   for(const {candidate,previous,descriptor} of links){
     requireThat(hash(tracked(root,candidate,FILE))===CONTINUITY_SHA256&&!tracked(root,candidate,TRANSITION))
     git(root,['merge-base','--is-ancestor',previous,candidate])

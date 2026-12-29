@@ -18,7 +18,6 @@ let act: typeof import('react').act
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let CompactSideBarTravel: React.ComponentType<any>
-let TravelHeroQuickJumps: React.ComponentType<any>
 let downloadTravelRouteFile: jest.Mock
 const mockFocusQuickJumpTarget = jest.fn()
 
@@ -84,13 +83,10 @@ beforeAll(() => {
       React.createElement(Text, { ...props, style: [{ color }, style] }, String(name))
     return { __esModule: true, default: Feather }
   })
-  jest.doMock('@/components/travel/details/quickJumpFocus', () => ({
-    ...jest.requireActual('@/components/travel/details/quickJumpFocus.web'), focusQuickJumpTarget: mockFocusQuickJumpTarget,
-  }))
+  jest.doMock('@/components/travel/details/quickJumpFocus', () => ({focusQuickJumpTarget: mockFocusQuickJumpTarget}))
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
   CompactSideBarTravel = require('@/components/travel/CompactSideBarTravel').default
-  TravelHeroQuickJumps = require('@/components/travel/details/TravelHeroQuickJumps').default
   // Тот же реестр, что у компонента: мок из `jest.mock` выше пересоздан после resetModules.
   downloadTravelRouteFile = require('@/utils/travelRouteDownload').downloadTravelRouteFile
 })
@@ -291,7 +287,7 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
     expect(event.defaultPrevented).toBe(true)
     expect(onNavigate).toHaveBeenCalledTimes(1)
     expect(onNavigate).toHaveBeenCalledWith(key)
-    expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith(key, keyboard, row, undefined)
+    expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith(key, keyboard)
     const repeated = new KeyboardEvent('keydown', { key: keyboard, repeat: true, bubbles: true, cancelable: true })
     await act(async () => row.dispatchEvent(repeated))
     expect(onNavigate).toHaveBeenCalledTimes(1)
@@ -320,42 +316,16 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
     ['Комментарии', 'comments'],
     ['Координаты мест', 'points'],
   ])('moves focus on AT synthesized click for %s without keydown', async (label, key) => {
-    let top = 54
-    const onNavigate = jest.fn(() => { top = -500 })
+    const onNavigate = jest.fn()
     mockFocusQuickJumpTarget.mockClear()
     await act(async () => root.render(createElement(CompactSideBarTravel, {
       refs: {}, travel: mockTravel, isMobile: false, onNavigate, closeMenu: jest.fn(), links: mockLinks,
     })))
     const row = container.querySelector(`[aria-label="${label}"]`) as HTMLElement
-    row.getBoundingClientRect = () => ({ top, bottom: top + 44, left: 10, right: 180, width: 170, height: 44 }) as DOMRect
     await act(async () => row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })))
     expect(onNavigate).toHaveBeenCalledTimes(1)
     expect(onNavigate).toHaveBeenCalledWith(key)
-    expect(top).toBe(-500)
-    expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith(key, undefined, row, expect.objectContaining({ origin: row }))
-  })
-
-  it.each(['Enter', ' '])('mobile actual chip forwards its initiating element for %s even if navigation changes focus', async keyboard => {
-    const other = document.createElement('button')
-    container.append(other)
-    const onQuickJump = jest.fn(() => other.focus())
-    mockFocusQuickJumpTarget.mockClear()
-    await act(async () => root.render(createElement(TravelHeroQuickJumps, {
-      links: mockLinks, isMobile: true, onQuickJump, activeKey: 'description',
-    })))
-    // Append outside the rendered subtree so focus can change during onQuickJump.
-    document.body.append(other)
-    try {
-      const row = container.querySelector('[data-testid="travel-quick-jump-comments"]') as HTMLElement
-      row.focus()
-      const event = new KeyboardEvent('keydown', { key: keyboard, bubbles: true, cancelable: true })
-      await act(async () => row.dispatchEvent(event))
-      expect(event.defaultPrevented).toBe(true)
-      expect(onQuickJump).toHaveBeenCalledTimes(1)
-      expect(onQuickJump).toHaveBeenCalledWith('comments')
-      expect(document.activeElement).toBe(other)
-      expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith('comments', keyboard, row, undefined)
-    } finally { other.remove() }
+    expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith(key, undefined)
   })
 
 })

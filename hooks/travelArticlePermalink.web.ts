@@ -1,6 +1,5 @@
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { performSectionElementScroll } from '@/utils/webSectionScrollAdapter'
-import { hasArticleAtFallbackFocus } from '@/components/travel/details/quickJumpFocus.web'
 
 type ParkedSample = { owner: HTMLElement; section: HTMLElement; scroller: HTMLElement | null; top: number; goal: number; sectionTop: number; maxTop: number | null }
 
@@ -9,8 +8,6 @@ type FollowRequest = {
   href: string
   focus: boolean
   layoutOnly?: boolean
-  keyboard?: { owner: HTMLElement; origin: HTMLElement; activationKey?: 'Enter' | ' '; atDocumentFallback?: boolean }
-  retire?: () => void
   parked?: () => (ParkedSample & { observed?: ParkedSample }) | null
   takeOver?: () => boolean
   startedAt: number
@@ -20,119 +17,8 @@ type FollowRequest = {
   headerOffset: { current: number }
 }
 
-/** A keyboard activation has one bounded owner for scroll and primary-title
- * focus. Do not let a second permalink region-focus loop or eager retry
- * overwrite that heading. The ordinary pointer/hash follower is unchanged. */
-function followKeyboardArticleJump(request: FollowRequest): () => void {
-  const { key, href, signal, startedAt, readScrollNode, findScrollableContainer, keyboard } = request
-  if (!keyboard || signal.aborted) return () => {}
-  const { owner, origin } = keyboard
-  const deadline = startedAt + 6100
-  const timers: ReturnType<typeof setTimeout>[] = []
-  let stopped = false
-  let firstPark = true
-  let focusedTitle: HTMLElement | null = null
-  let focusing: HTMLElement | null = null
-  let previous: { section: HTMLElement; title: HTMLElement; scroller: HTMLElement; top: number; rect: DOMRect; line: number; max: number } | null = null
-  const stop = () => {
-    if (stopped) return
-    stopped = true
-    timers.forEach(clearTimeout)
-    window.removeEventListener('focusin', onFocusIn, true)
-    signal.removeEventListener('abort', stop)
-    if (!signal.aborted) request.retire?.()
-  }
-  const onFocusIn = (event: FocusEvent) => {
-    const former = focusedTitle ?? origin
-    if ((event.target === document.body || event.target === document.documentElement) &&
-        (!former.isConnected || (!focusedTitle && keyboard.atDocumentFallback && hasArticleAtFallbackFocus(origin)))) return
-    if (event.target !== origin && event.target !== focusedTitle && event.target !== focusing) stop()
-  }
-  const ownsFocus = () => {
-    const active = document.activeElement
-    if (active === origin || active === focusedTitle) return true
-    if (!focusedTitle && keyboard.atDocumentFallback && hasArticleAtFallbackFocus(origin)) return true
-    // React may replace the triggering sticky chrome or focused lazy title.
-    // Reacquire only proven disconnected ownership with browser fallback
-    // focus, never after focus actually moved to a different live control.
-    const former = focusedTitle ?? origin
-    return !former.isConnected && (!active || active === document.body || active === document.documentElement)
-  }
-  const attempt = () => {
-    if (stopped || signal.aborted || Date.now() >= deadline || window.location.href !== href ||
-        !owner.isConnected || owner.closest('[hidden],[aria-hidden="true"],[inert]') ||
-        getComputedStyle(owner).display === 'none' || getComputedStyle(owner).visibility === 'hidden' ||
-        readScrollNode() !== owner || !ownsFocus()) return stop()
-    const section = owner.querySelector<HTMLElement>(`[data-section-key="${key}"]`)
-    const title = section?.querySelector<HTMLElement>('h2,[role="heading"][aria-level="2"]')
-    const scroller = title ? findScrollableContainer(title) : null
-    if (!title || !section || !scroller || !scroller.contains(title) ||
-        !(owner.contains(scroller) || scroller.contains(owner))) return
-    if (previous && previous.scroller !== scroller) return stop()
-    const sample = () => {
-      const rect = title.getBoundingClientRect()
-      const line = Math.max(owner.getBoundingClientRect().top + resolveSectionScrollOffset(owner),
-        scroller.getBoundingClientRect().top + resolveSectionScrollOffset(scroller))
-      const top = scroller.scrollTop
-      return { section, title, scroller, rect, line, top,
-        max: Math.max(0, scroller.scrollHeight - scroller.clientHeight) }
-    }
-    let next = sample()
-    if (next.rect.width <= 1 || next.rect.height <= 1) return
-    if (previous && Math.abs(next.top - previous.top) > 1) {
-      // Only a physical clamp, or a small measured contraction preserving
-      // the same section/title/scroller and viewport position, proves layout.
-      // An uncorrelated silent reader move before focus is equally terminal.
-      const sameSection = previous.section === section && previous.title === title
-      const rangeClamped = sameSection && previous.top > next.max + 1 && Math.abs(next.top - next.max) <= 1
-      const contraction = previous.max - next.max
-      const browserAnchored = sameSection && contraction > 1 && contraction <= 16 &&
-        Math.abs((next.top - previous.top) + contraction) <= 1 &&
-        Math.abs(next.rect.top - previous.rect.top) <= 1 &&
-        Math.abs(next.line - previous.line) <= 1
-      if (!rangeClamped && !browserAnchored) return stop()
-    }
-    const goal = Math.max(0, Math.min(next.max, next.top + next.rect.top - next.line))
-    if (firstPark || Math.abs(goal - next.top) > 1) {
-      firstPark = false
-      performSectionElementScroll(scroller, goal, Element.prototype.scrollTo, 'instant')
-      next = sample()
-    }
-    previous = next
-    const ownerRect = owner.getBoundingClientRect()
-    const scrollRect = scroller.getBoundingClientRect()
-    const bottom = Math.min(window.innerHeight || document.documentElement.clientHeight, ownerRect.bottom, scrollRect.bottom)
-    const visible = next.rect.top >= next.line - 1 && next.rect.bottom <= bottom + 1 &&
-      next.rect.width > 1 && next.rect.height > 1 && next.rect.left < window.innerWidth && next.rect.right > 0 &&
-      !title.closest('[aria-hidden="true"],[hidden],[inert]')
-    if (visible && title !== focusedTitle && ownsFocus()) {
-      if (typeof document.elementFromPoint === 'function') {
-        const left = Math.max(0, next.rect.left)
-        const node = document.elementFromPoint(left + Math.min(next.rect.width, window.innerWidth - left) / 2,
-          (next.rect.top + next.rect.bottom) / 2)
-        if (!node || !title.contains(node)) return
-      }
-      if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1')
-      focusing = title
-      title.focus({ preventScroll: true })
-      focusing = null
-      if (document.activeElement === title) focusedTitle = title
-    }
-  }
-  signal.addEventListener('abort', stop, { once: true })
-  window.addEventListener('focusin', onFocusIn, true)
-  const elapsed = Date.now() - startedAt
-  timers.push(setTimeout(attempt, 0))
-  for (const delay of [100, 250, 450, 750, 1200, 1800, 2600, 3600, 4800, 6000]) {
-    if (delay > elapsed) timers.push(setTimeout(attempt, delay - elapsed))
-  }
-  timers.push(setTimeout(stop, Math.max(0, deadline - Date.now())))
-  return stop
-}
-
 /** Position a map/comments target after its deferred section mounts. */
 export function followArticlePermalink(request: FollowRequest): () => void {
-  if (request.keyboard) return followKeyboardArticleJump(request)
   const { key, href, focus, layoutOnly, startedAt, signal, readScrollNode, findScrollableContainer, headerOffset } = request
   const timers: ReturnType<typeof setTimeout>[] = []
   const stop = () => timers.forEach(clearTimeout)
