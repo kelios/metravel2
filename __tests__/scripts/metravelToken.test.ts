@@ -203,6 +203,15 @@ it('explicit/env/plain/JSON precedence is centralized without exposing candidate
   expect(readTokenCandidate(sources)).toBe('flag')
   expect(readTokenCandidate(sources.slice(1))).toBe('env-token')
   expect(readTokenCandidate(sources.slice(2))).toBe('json-token')
+  fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), 'dedicated-token\n')
+  fs.writeFileSync(path.join(homeDir, '.metravel_token.owner'), 'owner-token\n')
+  fs.writeFileSync(path.join(homeDir, '.metravel_editor_token'), 'editor-token\n')
+  expect(readTokenCandidate(sources.slice(2))).toBe('json-token')
+  expect(readTokenCandidate(sources.slice(3))).toBe('dedicated-token')
+  fs.unlinkSync(path.join(homeDir, '.metravel_token.qa104'))
+  expect(readTokenCandidate(sources.slice(3))).toBe('home-token')
+  fs.unlinkSync(path.join(homeDir, '.metravel_token'))
+  expect(readTokenCandidate(sources.slice(3))).toBeNull()
 })
 
 it('status CLI rejects credential-bearing origin/unknown arguments with no sentinel on either stream', () => {

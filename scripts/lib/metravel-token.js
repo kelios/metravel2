@@ -9,10 +9,10 @@ const refreshFlights = new Map()
 const PROFILES = new Set(['qa104', 'owner', 'editor', 'staff-readonly'])
 
 function qaTokenSources({ explicit, env = process.env, homeDir = os.homedir(), extraSources = [] } = {}) {
-  return [
-    { kind: 'value', value: explicit }, { kind: 'env', name: 'METRAVEL_TOKEN', env },
-    ...extraSources, { kind: 'file', path: path.join(homeDir, '.metravel_token'), format: 'plain' },
-  ]
+  const sources = toolTokenSources({ explicit, env, homeDir, profile: 'qa104', expectedUserId: 104 })
+  // Existing explicit/env/extra precedence is unchanged; the dedicated
+  // QA104 candidate precedes only the legacy shared alias.
+  return [...sources.slice(0, 2), ...extraSources, ...sources.slice(2)]
 }
 
 // Each identity owns one dedicated home cache, so owner1 and QA104 never share

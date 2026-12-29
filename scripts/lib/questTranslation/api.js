@@ -20,6 +20,7 @@ const { metadataOnly, readEditorQuestSource } = require('./editorSource')
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504])
 const RETRY_DELAYS_MS = [2000, 12000]
 const USER_AGENT = 'metravel-quest-translate/1.0 (+https://metravel.by)'
+const SIGN_IN_REASONS = new Set(['authentication', 'credentials', 'missing-token'])
 const isTranslationVersion = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value))
 const validMetadata = row => typeof row.source_hash === 'string' && typeof row.stale === 'boolean' &&
@@ -44,6 +45,9 @@ const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixture }) {
   const target = targetPolicy(apiUrl, testFixture)
   const base = target.origin
+  const signInHint = target.local ? '; pass the local QA104 token: --token' : '; prepare session: node scripts/get-quest-token.js'
+  const authDiagnostic = (error) => formatTokenError(error) +
+    (error instanceof TokenError && SIGN_IN_REASONS.has(error.reason) ? signInHint : '')
   // Public reads and authenticated operations must share the declared target
   // and QA104 identity, including when a caller reuses an existing session.
   if (tokenSession != null && (tokenSession.origin !== base || tokenSession.profile !== 'qa104' ||
@@ -78,7 +82,7 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
           : await trustedRequest(base, endpoint, { method, headers, body: frozen.bytes }, { fixture: testFixture })
       } catch (error) {
         const retryNetwork = error instanceof TokenError && ['network', 'timeout'].includes(error.reason)
-        if (!retryRead || !retryNetwork || attempt >= RETRY_DELAYS_MS.length) throw new ExpectedFailureError(`${formatTokenError(error)}${error instanceof TokenError && error.reason === 'authentication' ? '; prepare session: node scripts/get-quest-token.js' : ''}`)
+        if (!retryRead || !retryNetwork || attempt >= RETRY_DELAYS_MS.length) throw new ExpectedFailureError(authDiagnostic(error))
         await sleep(RETRY_DELAYS_MS[attempt])
         continue
       }
@@ -97,7 +101,7 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
   async function expectOk(method, endpoint, options) {
     const result = await request(method, endpoint, options)
     if (result.status === 401 || result.status === 403) {
-      throw new ExpectedFailureError(formatTokenError(new TokenError('authentication', { status: result.status })))
+      throw new ExpectedFailureError(authDiagnostic(new TokenError('authentication', { status: result.status })))
     }
     if (result.status < 200 || result.status >= 300) {
       throw new ExpectedFailureError(formatTokenError(new TokenError('response', { status: result.status })))

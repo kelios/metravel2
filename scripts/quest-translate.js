@@ -191,7 +191,7 @@ const USAGE = `Usage:
   --patch <файл>       fix-title-numbers: принятый русский патч названий (формат apply-quest-patches + before.title)
   --emulate-patch      fix-phrases, fix-title-numbers, dry-run: считать русский патч уже опубликованным
   --api-url <url>      API (по умолчанию https://metravel.by)
-  --token <token>      токен администратора; по умолчанию METRAVEL_TOKEN или ~/.metravel_token
+  --token <token>      токен QA104; METRAVEL_TOKEN, выделенный кэш QA104 или прежний общий кэш
   --work-dir <путь>    каталог артефактов (по умолчанию ${DEFAULT_WORK_DIR})
   --json               машиночитаемый результат на stdout`
 

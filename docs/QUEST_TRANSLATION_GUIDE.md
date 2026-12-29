@@ -405,4 +405,4 @@
 | легенда | легенда | легенда | legenda | legend |
 <!-- glossary:end -->
 
-Авторизованные команды используют общий QA104 resolver (`docs/DEVELOPMENT.md` → «Operator token sessions»). `get-quest-token.js` выводит только статус; stdout не является токеном. Публичные prepare/read не требуют credentials.
+Авторизованные команды используют общий QA104 resolver (`docs/DEVELOPMENT.md` → «Operator token sessions»). `get-quest-token.js` выводит только статус; stdout не является токеном. `prepare` требует подтверждённой сессии QA104: используется защищённый источник редактора и снимок принятого перевода; без них новое задание не создаётся. Явный токен и METRAVEL_TOKEN имеют прежний приоритет; выделенный кэш QA104 проверяется до прежнего общего кэша. Подготовить производственную сессию — `node scripts/get-quest-token.js`; на локальном API нужен `--token` локального QA104. Офлайн-команда `check` не обращается к API.

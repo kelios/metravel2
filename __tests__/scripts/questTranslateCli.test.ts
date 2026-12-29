@@ -338,11 +338,16 @@ describe('разбор вызова', () => {
     expect(writes()).toEqual([])
   })
 
-  it('токен: флаг, затем METRAVEL_TOKEN, затем ~/.metravel_token; пустой файл — нет токена', () => {
+  it('токен: флаг, затем METRAVEL_TOKEN, затем выделенный QA104 и прежний общий кэш', () => {
     fs.writeFileSync(path.join(homeDir, '.metravel_token'), 'from-file\n')
     expect(resolveToken('flag', { env: { METRAVEL_TOKEN: 'from-env' }, homeDir })).toBe('flag')
     expect(resolveToken(null, { env: { METRAVEL_TOKEN: 'from-env' }, homeDir })).toBe('from-env')
     expect(resolveToken(null, { env: {}, homeDir })).toBe('from-file')
+    fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), 'from-qa104\n')
+    expect(resolveToken('flag', { env: { METRAVEL_TOKEN: 'from-env' }, homeDir })).toBe('flag')
+    expect(resolveToken(null, { env: { METRAVEL_TOKEN: 'from-env' }, homeDir })).toBe('from-env')
+    expect(resolveToken(null, { env: {}, homeDir })).toBe('from-qa104')
+    fs.unlinkSync(path.join(homeDir, '.metravel_token.qa104'))
     fs.writeFileSync(path.join(homeDir, '.metravel_token'), '\n')
     expect(resolveToken(null, { env: {}, homeDir })).toBeNull()
     expect(resolveToken(null, { env: {}, homeDir: workDir })).toBeNull()
@@ -364,6 +369,14 @@ describe('prepare', () => {
     expect(task.glossary[0]).toEqual({ ru: 'квест', pl: 'quest' })
     expect(task.ui_labels[0].source).toBe('Начать квест')
     expect(task.existing).toBeNull()
+    expect(writes()).toEqual([])
+  })
+
+  it('берёт выделенный QA104 без явного токена и сохраняет снимок принятого перевода', async () => {
+    fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), TOKEN + '\n')
+    await cli(['prepare', ...QUEST], { token: null })
+    const task = readArtifact('.task.json')
+    expect(task).toHaveProperty('accepted_sha256')
     expect(writes()).toEqual([])
   })
 
