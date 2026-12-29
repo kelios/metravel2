@@ -122,9 +122,9 @@ const CLI_SPEC = {
 
 
 
-async function request(method, urlPath, data) {
+async function request(method, urlPath, data, options = {}) {
   const session = bodyMaintenanceSession({ origin: API_BASE });
-  const response = await session.request(`${API_BASE}${urlPath}`, { method, ...(data != null ? { json: data } : {}) });
+  const response = await session.request(`${API_BASE}${urlPath}`, { ...options, method, ...(data != null ? { json: data } : {}) });
   return { status: response.status, text: await response.text() };
 }
 
@@ -134,8 +134,8 @@ async function getTravel(id) {
   return parseResponseJson(text);
 }
 
-async function putTravel(payload) {
-  const { status, text } = await request('PUT', '/travels/upsert/', payload);
+async function putTravel(payload, options) {
+  const { status, text } = await request('PUT', '/travels/upsert/', payload, options);
   return { status, text };
 }
 
@@ -242,7 +242,7 @@ async function restoreFromBackup(id, { exitOnFailure = true } = {}) {
   const original = JSON.parse(fs.readFileSync(file, 'utf8'));
   const payload = buildUpsertPayload(original, { description: original.description, meta: original.meta_description });
   payload.name = original.name;
-  const { status } = await putTravel(payload);
+  const { status } = await putTravel(payload, { restoring: true });
   console.log(`↩️  restore #${id} «${original.name}» → HTTP ${status}`);
   if (status !== 200 && status !== 201) {
     console.error(formatTokenError(new TokenError('response', { status })));

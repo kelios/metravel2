@@ -294,6 +294,7 @@ head собирает `generateMetadata` маршрута `app/(tabs)/travels/[p
 | живой SSR travel | `scripts/verify-live-web-ssr.js` (из `build-prod.sh` → `deploy_prod`, до `finalize-code`) | опубликованная пара не отдаёт серверный HTML статьи (canonical, тело, Article JSON-LD) → `rollback-code` к предыдущей SSR-паре |
 | `post-deploy-seo-check.js` | `npm run test:seo:postdeploy` | длина description вне 80–170 — только на индексируемых страницах: под `noindex` сниппета в выдаче нет, и длина не меряется (#2008); отсутствие SSR-маркеров на проде |
 | `post-deploy-media-check.js` | `npm run test:media:postdeploy` | нерабочие ступени `media.article_body[*].srcset` |
+| `article-links-check.js` | сам: в каждой записи статьи (`metravel-tool-session.js`, `metravel_publish.py`) по новым ссылкам; `--all` — раз в неделю по расписанию; `--url`/`--file` — до вставки | внешняя ссылка ведёт на взломанный, перекупленный, пропавший или уводящий на другой домен сайт; списки — `scripts/article-link-policy.json` (#5529) |
 | `seo-fix-links.js --check` | вручную после каждого переименования и перед/после `--apply` | внутренняя ссылка в `description`/`recommendation`/`plus`/`minus` статьи отвечает не 200 (301 мимо зеркала, 404), ссылка в поле, которое инструмент не переписывает (#3330) |
 
 Юнит- и e2e-покрытие: `__tests__/scripts/ssg-skeletons.test.ts` (санитайзер,

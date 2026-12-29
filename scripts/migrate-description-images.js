@@ -466,13 +466,13 @@ function readToken() { return createToolSession({ origin: API_BASE, order: ['env
  * оборвался уже проверочный GET. Идемпотентность соблюдена — повторный PUT
  * отправляет то же описание, что и первый.
  */
-function request(method, urlPath, body, token) {
-  return withRetry(`${method} ${urlPath}`, () => requestOnce(method, urlPath, body, token))
+function request(method, urlPath, body, token, options) {
+  return withRetry(`${method} ${urlPath}`, () => requestOnce(method, urlPath, body, token, options))
 }
 
-async function requestOnce(method, urlPath, body, session) {
+async function requestOnce(method, urlPath, body, session, options = {}) {
  const url = urlPath.startsWith('http') ? urlPath : `${API_BASE}${urlPath}`;
- const response = await session.request(url, { method, ...(body == null ? {} : { json: body }) });
+ const response = await session.request(url, { ...options, method, ...(body == null ? {} : { json: body }) });
  return { status: response.status, text: await response.text() };
 }
 
@@ -1097,7 +1097,7 @@ async function restoreOne(id, token, { dryRun = true } = {}) {
   // Возвращаем все четыре тела, а не только описание: миграция теперь пишет и в
   // `plus`/`minus`/`recommendation`, и откат обязан покрывать тот же охват (#1855).
   const bodies = Object.fromEntries(BODY_FIELDS.map((field) => [field, before[field] || '']))
-  const put = await request('PUT', '/travels/upsert/', buildUpsertPayload(before, bodies), token)
+  const put = await request('PUT', '/travels/upsert/', buildUpsertPayload(before, bodies), token, { restoring: true })
   console.log(`↩︎ restore ${id} из ${path.basename(file)} → HTTP ${put.status}`)
   if (put.status < 200 || put.status >= 300) throw new TokenError('response', { status: put.status })
 }

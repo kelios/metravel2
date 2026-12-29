@@ -37,6 +37,32 @@ m.upsert(draft)
     expect(payload.coordsMeTravel[0]).toMatchObject({ address: 'Замок в Ойцове', categories: [43] })
   })
 
+  // Домен из списка запрета отклоняется без сети, поэтому проверка здесь настоящая (#5529).
+  it('не отправляет статью с опасной ссылкой, пропускает уже стоявшую и не затирает чужую правку', () => {
+    const file = path.resolve(directory, 'skills/metravel-travel-article/scripts/metravel_publish.py')
+    const result = runCli('python3', ['-c', `
+import importlib.util, json
+spec = importlib.util.spec_from_file_location('engine', ${JSON.stringify(file)})
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+sent = []
+link = '<a href="https://www.rik.by/">x</a>'
+state = {'edit': ''}
+def transport(method, endpoint, body=None, content_type=None):
+    sent.append(method)
+    return 200, json.dumps({'id': 7, 'description': link + state['edit']})
+m._authenticated = transport
+try: m.req('PUT', '/travels/upsert/', {'id': None, 'description': link})
+except SystemExit as stop: sent.append(stop.code)
+m.req('PUT', '/travels/upsert/', {'id': 7, 'description': link + ' правка'})
+m.subprocess.run = lambda *a, **k: (state.update(edit=' чужая правка'), type('Done', (), {'returncode': 0}))[1]
+try: m.req('PUT', '/travels/upsert/', {'id': 7, 'description': link})
+except SystemExit as stop: sent.append('её изменили (description)' in str(stop.code))
+print(json.dumps(sent))
+`])
+    expect(result.stderr).toContain('ссылки не прошли проверку')
+    expect(JSON.parse(result.stdout.trim())).toEqual([1, 'GET', 'GET', 'PUT', 'GET', 'GET', true])
+  })
+
   it('upsert новой статьи без date: отказывает и ничего не отправляет', () => {
     const calls = runEngine(directory, `
 import tempfile, os

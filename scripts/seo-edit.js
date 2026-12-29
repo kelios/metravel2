@@ -38,6 +38,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { parseCliArgs, runCli, UsageError } = require('./lib/cli-contract');
+const { assertSafeArticleWrite } = require('./lib/articleLinkSafety');
 const { detectStoredTextCorruption } = require('./lib/textIntegrity');
 const { getStoredTravelSeoDescription } = require('../utils/seoText');
 
@@ -203,7 +204,8 @@ function buildUpsertPayload(detail, { description, meta, plus, minus, recommenda
     name: d.name,
     description: description != null ? description : d.description || '',
     meta_description: meta != null ? meta : d.meta_description,
-    year: String(d.year || '2025'),
+    // Пустой год остаётся пустым: подставленный «2025» менял дату чужой поездки.
+    year: d.year ? String(d.year) : null,
     categories: d.categories && d.categories.length ? d.categories : [20],
     countries: d.countries && d.countries.length ? d.countries : [160],
     coordsMeTravel: Array.isArray(d.coordsMeTravel) ? d.coordsMeTravel : [],
@@ -336,9 +338,9 @@ function backupFileName(id, ts) {
 // ---------------------------------------------------------------------------
 
 
-async function request(method, urlPath, data) {
+async function request(method, urlPath, data, options = {}) {
   const session = bodyMaintenanceSession({ origin: API_BASE });
-  const response = await session.request(`${API_BASE}${urlPath}`, { method, ...(data != null ? { json: data } : {}) });
+  const response = await session.request(`${API_BASE}${urlPath}`, { ...options, method, ...(data != null ? { json: data } : {}) });
   return { status: response.status, text: await response.text() };
 }
 
@@ -348,8 +350,8 @@ async function getTravel(id) {
   return parseResponseJson(text);
 }
 
-async function putTravel(payload) {
-  const { status, text } = await request('PUT', '/travels/upsert/', payload);
+async function putTravel(payload, options) {
+  const { status, text } = await request('PUT', '/travels/upsert/', payload, options);
   return { status, text };
 }
 
@@ -382,7 +384,7 @@ async function restore(id, backupDir) {
   }
   const original = JSON.parse(fs.readFileSync(file, 'utf8'));
   const payload = buildUpsertPayload(original, { description: original.description, meta: original.meta_description });
-  const { status, text } = await putTravel(payload);
+  const { status, text } = await putTravel(payload, { restoring: true });
   console.log(`↩️  restore #${id} from ${path.basename(file)} → HTTP ${status}`);
   if (status !== 200 && status !== 201) { console.error(text.slice(0, 400)); process.exit(1); }
   console.log('✅ restored');
@@ -458,7 +460,12 @@ async function main() {
     console.log(`  meta: ${oldMeta} → ${JSON.stringify(meta)}`);
   }
 
-  if (dryRun) { console.log('DRY RUN — nothing written.'); return; }
+  if (dryRun) {
+    // Запись проверит ссылки сама; репетиция обязана показать тот же отказ.
+    await assertSafeArticleWrite({ before: detail, after: { description: newDesc } });
+    console.log('DRY RUN — nothing written.');
+    return;
+  }
 
   const backupFile = saveBackup(backupDir, detail);
   console.log(`  💾 backup → ${path.relative(process.cwd(), backupFile)}`);

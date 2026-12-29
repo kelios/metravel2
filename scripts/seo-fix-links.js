@@ -135,9 +135,9 @@ const REQUEST_INTERVAL_MS = 150;
 
 const TRAVELS_PER_PAGE = 100;
 
-async function request(method, urlPath, data) {
+async function request(method, urlPath, data, options = {}) {
   const session = bodyMaintenanceSession({ origin: API_BASE });
-  const response = await session.request(`${API_BASE}${urlPath}`, { method, ...(data != null ? { json: data } : {}) });
+  const response = await session.request(`${API_BASE}${urlPath}`, { ...options, method, ...(data != null ? { json: data } : {}) });
   return { status: response.status, text: await response.text() };
 }
 
@@ -253,7 +253,7 @@ async function restore(id) {
   if (!file) { console.error(`No backup for #${id}`); process.exit(1); }
   const original = JSON.parse(fs.readFileSync(file, 'utf8'));
   const payload = buildUpsertPayload(original, { description: original.description, meta: original.meta_description });
-  const { status } = await request('PUT', '/travels/upsert/', payload);
+  const { status } = await request('PUT', '/travels/upsert/', payload, { restoring: true });
   console.log(`↩️  restore #${id} → HTTP ${status}`);
   if (status !== 200 && status !== 201) { console.error(formatTokenError(new TokenError('response', { status }))); process.exit(1); }
 }

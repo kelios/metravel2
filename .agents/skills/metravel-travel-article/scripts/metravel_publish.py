@@ -97,7 +97,26 @@ def _authenticated(method, endpoint, body=None, content_type=None):
         raise RuntimeError("metravel-auth: request/network") from None
 
 
+def check_links(payload):
+    """Отказ, если новая внешняя ссылка ведёт на опасный или пропавший сайт (#5529)."""
+    before = None
+    if payload.get("id"):
+        status, text = req("GET", f"/travels/{payload['id']}/")
+        if status != 200: raise RuntimeError(f"ссылки не проверены: статья {payload['id']} не прочиталась, HTTP {status}")
+        before = json.loads(text)
+    script = pathlib.Path(__file__).resolve().parents[4] / "scripts/article-links-check.js"
+    result = subprocess.run(["node", str(script), "--write-check"], input=json.dumps({"before": before, "after": payload}).encode(), timeout=300)
+    if result.returncode: raise SystemExit(result.returncode)
+    if before is not None:
+        status, text = req("GET", f"/travels/{payload['id']}/")
+        if status != 200: raise RuntimeError(f"статья {payload['id']} не записана: после проверки ссылок не прочиталась, HTTP {status}")
+        now = json.loads(text)
+        changed = [key for key in payload if before.get(key) != now.get(key)]
+        if changed: raise SystemExit(f"статья {payload['id']} не записана: пока проверялись ссылки, её изменили ({', '.join(changed)}). Возьмите свежую версию и повторите")
+
+
 def req(method, path, data=None):
+    if method == "PUT" and path == "/travels/upsert/": check_links(data)
     return _authenticated(method, path, json.dumps(data).encode() if data is not None else None, "application/json" if data is not None else None)
 
 # ---- category / country maps (fetch live via `facets`) ----
@@ -418,6 +437,7 @@ def upsert(path, existing_id=None, year=None, dry_run=False):
                                      category_errors=category_errors, **over)
     if dry_run:
         print(json.dumps({k:v for k,v in payload.items() if k!="description"}, ensure_ascii=False, indent=1))
+        check_links(payload)
         print(f"  dry-run: description {len(html)} симв., PUT не выполнен")
         return payload
     st,txt=req("PUT","/travels/upsert/", payload)

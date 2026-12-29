@@ -77,7 +77,7 @@ async function headStatus(url) {
 }
 
 async function put(urlPath, data) {
- const response = await bodyMaintenanceSession({ origin: API }).request(`${API}${urlPath}`, { method: 'PUT', json: data });
+ const response = await bodyMaintenanceSession({ origin: API }).request(`${API}${urlPath}`, { method: 'PUT', json: data, restoring: true });
  return { status: response.status, text: await response.text() };
 }
 

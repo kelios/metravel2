@@ -1,0 +1,27 @@
+{
+  "description": "Правила внешних ссылок в статьях, их читает scripts/lib/articleLinkSafety.js. blocked — домены, на которые не ссылаемся никогда. reviewed — сайт открыт и просмотрен человеком или агентом, названный признак сработал ложно; исключение снимает только этот признак, а для moved — только переезд на сайт из target. trusted — крупные площадки, которые обход не открывает.",
+  "blocked": [
+    { "domain": "muzeumzaglebia.pl", "reason": "адрес музея ведёт на казино", "checkedAt": "2026-12-29" },
+    { "domain": "sztolniapstraga.pl", "reason": "сайт взломан", "checkedAt": "2026-12-29" },
+    { "domain": "tatry.sk", "reason": "сайт взломан, скрытые ссылки на поддельные лекарства", "checkedAt": "2026-12-29" },
+    { "domain": "wiezasiedlecin.pl", "reason": "сайт взломан, скрытые ссылки на казино", "checkedAt": "2026-12-29" },
+    { "domain": "rik.by", "reason": "старый адрес исполкома, реклама казино", "replacement": "grodnorik.gov.by", "checkedAt": "2026-12-29" },
+    { "domain": "mgst.net", "reason": "адрес музея перекуплен посторонними", "replacement": "mgs.hr", "checkedAt": "2026-12-29" },
+    { "domain": "skansenchabowka.pl", "reason": "сайт брошен, ведёт на хостинг", "replacement": "parowozy.pl", "checkedAt": "2026-12-29" },
+    { "domain": "eiffel-tower.paristickets.com", "reason": "перекупщик под видом официальной кассы", "replacement": "toureiffel.paris", "checkedAt": "2026-12-29" },
+    { "domain": "picpackers.com", "reason": "домен исчез, его может занять кто угодно", "checkedAt": "2026-12-29" },
+    { "domain": "raido-club.com", "reason": "домен исчез, его может занять кто угодно", "checkedAt": "2026-12-29" },
+    { "domain": "mocny.by", "reason": "домен исчез, его может занять кто угодно", "checkedAt": "2026-12-29" },
+    { "domain": "polskaniezwykla.pl", "reason": "домен исчез, его может занять кто угодно", "checkedAt": "2026-12-29" },
+    { "domain": "ketrzyn.libertas.pl", "reason": "домен исчез, его может занять кто угодно", "checkedAt": "2026-12-29" },
+    { "domain": "havaist.com", "reason": "домен автобусов аэропорта Стамбула продаётся", "replacement": "hava.ist", "checkedAt": "2026-12-29" }
+  ],
+  "reviewed": [
+    { "domain": "yandex.ru", "signal": "moved", "target": "yandex.com", "note": "из-за границы открывается yandex.com", "checkedAt": "2026-12-29" },
+    { "domain": "directferries.ru", "signal": "moved", "target": "directferries.com", "note": "та же компания, перешла на ru.directferries.com", "checkedAt": "2026-12-29" }
+  ],
+  "trusted": [
+    "instagram.com", "wikipedia.org", "youtube.com", "youtu.be", "booking.com", "google.com", "consent.google.com", "maps.app.goo.gl",
+    "airbnb.com", "facebook.com", "tiktok.com", "tripster.ru", "experience.tripster.ru"
+  ]
+}
