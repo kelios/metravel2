@@ -1,7 +1,7 @@
 /** @jest-environment node */
-// #5266: загрузчик обложки и финала сообщал `request/timeout`, хотя сервер файл
-// уже принял. Исход записи говорит контрольное чтение адресов файлов, а не
-// исход ожидания ответа; PATCH отправляется ровно один раз.
+// #5266/#5302: PATCH отправляется ровно один раз. Без подтверждённого ответа
+// контрольное чтение адресов остаётся наблюдением, не доказательством записи
+// наших байтов или разрешением повторить загрузку.
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -35,46 +35,76 @@ function fakeServer({ accepts, answers }: { accepts: boolean; answers: boolean }
 }
 
 describe('writeMediaWithOutcome', () => {
-  it('таймаут, запись прошла: «записано», PATCH один, лишних чтений нет', async () => {
+  it('таймаут, все адреса сменились: исход неизвестен, PATCH один, лишних чтений нет', async () => {
     const { read, write, sleep } = fakeServer({ accepts: true, answers: false })
     const outcome = await writeMediaWithOutcome({ readState: read, write, fields: FIELDS, sleep })
 
-    expect(outcome).toMatchObject({ outcome: 'written', timedOut: true, changed: FIELDS, unchanged: [], reads: 1 })
+    expect(outcome).toMatchObject({ outcome: 'unknown', timedOut: true, changed: FIELDS, unchanged: [], reads: 1 })
     expect(write).toHaveBeenCalledTimes(1)
     expect(read).toHaveBeenCalledTimes(2)
     expect(sleep).not.toHaveBeenCalled()
-    expect(describeWriteOutcome(outcome)).toContain('запись прошла')
+    expect(describeWriteOutcome(outcome)).toContain('исход неизвестен')
     expect(describeWriteOutcome(outcome)).toContain('Повторно не загружать')
   })
 
-  it('таймаут, запись не прошла: «не записано» после всех контрольных чтений, PATCH один', async () => {
+  it('таймаут, адреса прежние: исход неизвестен после всех контрольных чтений, PATCH один', async () => {
     const { read, write, sleep } = fakeServer({ accepts: false, answers: false })
     const outcome = await writeMediaWithOutcome({ readState: read, write, fields: FIELDS, sleep, confirmDelayMs: 7 })
 
-    expect(outcome).toMatchObject({ outcome: 'not_written', timedOut: true, changed: [], unchanged: FIELDS, reads: 3 })
+    expect(outcome).toMatchObject({ outcome: 'unknown', timedOut: true, changed: [], unchanged: FIELDS, reads: 3 })
     expect(write).toHaveBeenCalledTimes(1)
     expect(sleep.mock.calls).toEqual([[7], [7]])
-    expect(describeWriteOutcome(outcome)).toContain('запись не прошла')
+    expect(describeWriteOutcome(outcome)).toContain('исход неизвестен')
+    expect(describeWriteOutcome(outcome)).not.toContain('Загрузку можно повторить')
+    expect(describeWriteOutcome(outcome)).toContain('Повторно не загружать')
   })
 
-  it('таймаут, сервер дописал файл позже: запись находит второе контрольное чтение', async () => {
+  it('таймаут, позднее изменение: второе чтение остаётся наблюдением', async () => {
     let reads = 0
     const read = jest.fn(async () => (++reads >= 3 ? { ...NEW } : { ...OLD }))
     const write = jest.fn(async () => { throw timeout() })
     const outcome = await writeMediaWithOutcome({ readState: read, write, fields: FIELDS, sleep: async () => undefined })
 
-    expect(outcome).toMatchObject({ outcome: 'written', timedOut: true, reads: 2 })
+    expect(outcome).toMatchObject({ outcome: 'unknown', timedOut: true, changed: FIELDS, reads: 2 })
     expect(write).toHaveBeenCalledTimes(1)
   })
 
-  it('старый адрес — не подтверждение: сменилось одно поле из двух — «частично»', async () => {
+  it('старый адрес — не подтверждение: сменилось одно поле из двух, исход неизвестен', async () => {
     let written = false
     const read = jest.fn(async () => (written ? { video_url: '/new.mp4', poster_url: '/old.jpg' } : { ...OLD }))
     const write = jest.fn(async () => { written = true; throw timeout() })
     const outcome = await writeMediaWithOutcome({ readState: read, write, fields: FIELDS, sleep: async () => undefined })
 
-    expect(outcome).toMatchObject({ outcome: 'partial', changed: ['video_url'], unchanged: ['poster_url'] })
-    expect(describeWriteOutcome(outcome)).toContain('сменились video_url, прежние poster_url')
+    expect(outcome).toMatchObject({ outcome: 'unknown', changed: ['video_url'], unchanged: ['poster_url'] })
+    expect(describeWriteOutcome(outcome)).toContain('наблюдалась смена адресов (video_url)')
+    expect(describeWriteOutcome(outcome)).toContain('исход неизвестен')
+  })
+
+  it.each([
+    new TokenError('network'),
+    new TokenError('response', { status: 502 }),
+    new TokenError('response', { status: 504 }),
+  ])('неоднозначный отказ и чужая смена адреса не доказывают нашу запись (%j)', async error => {
+    const otherAuthor = { video_url: '/other.mp4', poster_url: '/other.jpg' }
+    const read = jest.fn().mockResolvedValueOnce({ ...OLD }).mockResolvedValueOnce(otherAuthor)
+    const write = jest.fn(async () => { throw error })
+    const sleep = jest.fn(async () => undefined)
+    const outcome = await writeMediaWithOutcome({ readState: read, write, fields: FIELDS, sleep })
+    expect(outcome).toMatchObject({ outcome: 'unknown', timedOut: true, changed: FIELDS, reads: 1 })
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
+  it('старые записи о таймауте не меняются, но их описание не обещает успех или повтор', () => {
+    for (const outcome of ['written', 'partial', 'not_written', 'unknown']) {
+      const historical = Object.freeze({ outcome, timedOut: true, changed: [], unchanged: FIELDS, reads: 3 })
+      const before = JSON.stringify(historical)
+      expect(describeWriteOutcome(historical)).toContain('исход неизвестен')
+      expect(describeWriteOutcome(historical)).toContain('Повторно не загружать')
+      expect(describeWriteOutcome(historical)).not.toContain('Загрузку можно повторить')
+      expect(JSON.stringify(historical)).toBe(before)
+    }
   })
 
   it('контрольное чтение не удалось: исход неизвестен, а не «записано» и не «не записано»', async () => {
@@ -97,16 +127,17 @@ describe('writeMediaWithOutcome', () => {
     expect(write).toHaveBeenCalledTimes(1)
   })
 
-  it('ответ пришёл: одно контрольное чтение; прежний адрес при HTTP 200 — «не записано»', async () => {
+  it('ответ пришёл: одно контрольное чтение; прежний адрес при HTTP 200 не подтверждает результат', async () => {
     const accepted = fakeServer({ accepts: true, answers: true })
     await expect(writeMediaWithOutcome({ readState: accepted.read, write: accepted.write, fields: FIELDS }))
-      .resolves.toMatchObject({ outcome: 'written', timedOut: false, reads: 1 })
+      .resolves.toMatchObject({ outcome: 'written', timedOut: false, reads: 1, result: { ok: true } })
 
     const ignored = fakeServer({ accepts: false, answers: true })
     const outcome = await writeMediaWithOutcome({ readState: ignored.read, write: ignored.write, fields: FIELDS, sleep: ignored.sleep })
     expect(outcome).toMatchObject({ outcome: 'not_written', timedOut: false, reads: 1 })
     expect(ignored.sleep).not.toHaveBeenCalled()
     expect(describeWriteOutcome(outcome)).toContain('сервер ответил, но адреса файлов прежние')
+    expect(describeWriteOutcome(outcome)).toContain('Повторно не загружать')
   })
 
   it('адреса до записи от вызывающего: лишнего чтения нет', async () => {
@@ -170,24 +201,24 @@ describe('загрузчик финалов (`scripts/upload-quest-finales.js`)'
     return { video, poster }
   }
 
-  it('таймаут PATCH, файлы приняты: «записано», второй PATCH не отправлен', async () => {
+  it('таймаут PATCH, адреса сменились: исход неизвестен, второй PATCH не отправлен', async () => {
     let state = { ...OLD }
     const patch = jest.fn(async () => { state = { ...NEW }; throw timeout() })
     const read = jest.fn(async () => ({ ...state }))
     const outcome = await uploadFinale(quest, files(), { patch, read, sleep: async () => undefined })
 
-    expect(outcome).toMatchObject({ outcome: 'written', timedOut: true, changed: ['video_url', 'poster_url'] })
+    expect(outcome).toMatchObject({ outcome: 'unknown', timedOut: true, changed: ['video_url', 'poster_url'] })
     expect(patch).toHaveBeenCalledTimes(1)
     expect(patch).toHaveBeenCalledWith(102, expect.objectContaining({ video: expect.any(String), poster: expect.any(String) }))
     expect(read).toHaveBeenCalledWith('brest-kids-garden-song')
   })
 
-  it('таймаут PATCH, файлы не приняты: «не записано», второй PATCH не отправлен', async () => {
+  it('таймаут PATCH, адреса прежние: исход неизвестен, второй PATCH не отправлен', async () => {
     const patch = jest.fn(async () => { throw timeout() })
     const read = jest.fn(async () => ({ ...OLD }))
     const outcome = await uploadFinale(quest, files(), { patch, read, sleep: async () => undefined })
 
-    expect(outcome).toMatchObject({ outcome: 'not_written', timedOut: true, unchanged: ['video_url', 'poster_url'] })
+    expect(outcome).toMatchObject({ outcome: 'unknown', timedOut: true, unchanged: ['video_url', 'poster_url'] })
     expect(patch).toHaveBeenCalledTimes(1)
   })
 

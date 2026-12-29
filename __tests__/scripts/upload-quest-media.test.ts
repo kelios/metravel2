@@ -92,22 +92,35 @@ it.each(['ignored', 'empty', 'readback-fails'])('не выдаёт успех, �
   expect(result.stderr).toContain('Не подтверждено загрузок: 2');
 });
 
-// #5266: таймаут ответа — не отказ записи. Исход говорит контрольное чтение, PATCH не повторяется.
-it.each(['timeout-written', 'gateway-written'])('таймаут ответа, запись прошла: «записано» по смене cover_url и ни одного повторного PATCH: %s', (mode) => {
+// #5266/#5302: an unacknowledged write is unknown; no replay.
+it.each(['timeout-written', 'gateway-written'])('ambiguous response with changed cover URL stays unknown and never replays: %s', (mode) => {
   const result = run(mode);
-  expect(result.status).toBe(0);
-  expect(result.stdout.match(/✅ cover загружен — ответ не получен, но запись прошла/g)).toHaveLength(2);
-  expect(result.stdout).toContain('Повторно не загружать');
+  expect(result.status).toBe(1);
+  expect(result.stdout).not.toContain('✅ cover загружен');
+  const summaryHeading = "Не подтверждено загрузок: 2";
+  const summaryIndex = result.stderr.indexOf(summaryHeading);
+  expect(summaryIndex).toBeGreaterThan(-1);
+  const perItem = result.stderr.slice(0, summaryIndex);
+  const summary = result.stderr.slice(summaryIndex);
+  for (const id of ["krakow-dragon", "pakocim-voices"]) {
+    const detail = `${id}: cover: загрузка не подтверждена — ответ не получен, исход неизвестен: наблюдалась смена адресов (cover_url)`;
+    expect(perItem).toContain(`  ❌ ${detail}`);
+    expect(summary).toContain(`  - ${detail}`);
+  }
+  expect(result.stderr).toContain('Не подтверждено загрузок: 2');
+  expect(result.stderr).toContain('Повторно не загружать без независимого подтверждения результата');
   expect(result.calls.map((call: { method: string }) => call.method)).toEqual([
     'GET', 'PATCH', 'GET', 'GET', 'PATCH', 'GET',
   ]);
 });
 
-it('таймаут ответа, запись не прошла: «не записано» после трёх контрольных чтений, PATCH один', () => {
+it('ambiguous response with unchanged cover URL stays unknown after three reads and never replays', () => {
   const result = run('timeout-lost');
   expect(result.status).toBe(1);
   expect(result.stdout).not.toContain('✅ cover загружен');
-  expect(result.stderr).toContain('запись не прошла: адреса файлов прежние (cover_url), контрольных чтений: 3');
+  expect(result.stderr).toContain('ответ не получен, исход неизвестен: контрольных чтений: 3');
+  expect(result.stderr).toContain('Повторно не загружать без независимого подтверждения результата');
+  expect(result.stderr).not.toContain('запись не прошла');
   expect(result.stderr).toContain('Не подтверждено загрузок: 2');
   expect(result.calls.map((call: { method: string }) => call.method)).toEqual([
     'GET', 'PATCH', 'GET', 'GET', 'GET', 'GET', 'PATCH', 'GET', 'GET', 'GET',
