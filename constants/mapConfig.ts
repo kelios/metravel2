@@ -1,6 +1,6 @@
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
-import { DEFAULT_MAP_CENTER, DEFAULT_RADIUS_KM } from './mapDefaults'
+import { DEFAULT_RADIUS_KM } from './mapDefaults'
 
 export { DEFAULT_MAP_CENTER, DEFAULT_RADIUS_KM } from './mapDefaults'
 /**
@@ -22,12 +22,6 @@ export const RADIUS_OPTIONS = [
   { id: '100', name: '100' },
   { id: '200', name: '200' },
 ] as const;
-
-/** Тот же дефолтный центр в формате Leaflet [lat, lng]. */
-export const DEFAULT_MAP_CENTER_TUPLE: [number, number] = [
-  DEFAULT_MAP_CENTER.latitude,
-  DEFAULT_MAP_CENTER.longitude,
-];
 
 /**
  * Само число радиуса строкой. Радиус приходит и числом, и id-строкой опции

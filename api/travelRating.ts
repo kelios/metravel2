@@ -92,12 +92,3 @@ export const getUserTravelRating = async (travelId: number): Promise<number | nu
         return null;
     }
 };
-
-/**
- * Получает оценку пользователя для путешествия.
- * Агрегатный рейтинг (rating, rating_count) приходит из travel detail response,
- * отдельного GET-эндпоинта для него нет.
- */
-export const fetchUserRatingForTravel = async (travelId: number): Promise<number | null> => {
-    return getUserTravelRating(travelId);
-};

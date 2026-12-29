@@ -1,13 +1,12 @@
 import React, { Suspense, useMemo } from 'react'
 import { Platform, View } from 'react-native'
-import { usePathname } from 'expo-router'
 
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 import ReadingProgressBar from '@/components/ui/ReadingProgressBar'
 import TravelSectionsSheet from './TravelSectionsSheetSlot'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
-import { publicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath'
+import { usePublicArticleReadingTarget } from '@/components/travel/reading/usePublicArticleReadingTarget'
 
 import TravelStickyActionsSlot from './TravelStickyActionsSlot'
 import { useTravelDetailsDeferredScroll } from './TravelDetailsDeferredScrollContext'
@@ -57,8 +56,7 @@ function TravelDetailsScrollRuntime({
   sectionLinks,
   travel,
 }: TravelDetailsScrollRuntimeProps) {
-  const pathname = usePathname()
-  const readingTarget = Platform.OS === 'web' ? publicArticleReadingTarget(travel, pathname) : undefined
+  const readingTarget = usePublicArticleReadingTarget(travel)
   const { activeSection, contentHeight, scrollY, viewportHeight } =
     useTravelDetailsDeferredScroll()
   const themedColors = useThemedColors()

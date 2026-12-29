@@ -214,37 +214,3 @@ export const PRESET_CATEGORIES: Record<PresetCategory, { name: string; descripti
 export function getPresetById(id: string): BookPreset | undefined {
   return BOOK_PRESETS.find((preset) => preset.id === id);
 }
-
-/**
- * Получить пресеты по категории
- */
-export function getPresetsByCategory(category: PresetCategory): BookPreset[] {
-  return BOOK_PRESETS.filter((preset) => preset.category === category);
-}
-
-/**
- * Получить пресет по умолчанию
- */
-export function getDefaultPreset(): BookPreset {
-  return BOOK_PRESETS.find((preset) => preset.isDefault) || BOOK_PRESETS[0];
-}
-
-/**
- * Сохранить пользовательский пресет
- */
-export function createCustomPreset(
-  name: string,
-  description: string,
-  settings: BookSettings,
-  category: PresetCategory = 'detailed'
-): BookPreset {
-  return {
-    id: `custom-${Date.now()}`,
-    name,
-    description,
-    category,
-    icon: '⭐',
-    settings,
-    isCustom: true,
-  };
-}

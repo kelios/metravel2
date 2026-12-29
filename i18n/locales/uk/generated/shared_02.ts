@@ -189,7 +189,6 @@ export const sharedGenerated2 = {
   "stores.authStore.proizoshla_oshibka_poprobuyte_esche_raz_fa0eb9e8": "Відбулася помилка. Спробуйте ще раз.",
   "stores.travelStatusStore.puteshestvie_value1_a99c3208": "Подорож {{value1}}",
   "utils.a11y.skip_to_main_content_48220d7c": "Skip to main content",
-  "utils.beforeunloadGuard.u_vas_est_nesohranennye_izmeneniya_vy_uveren_f161aac6": "У вас є незбережені зміни. Ви впевнені?",
   "utils.cleanTravelTitle.v_value1_9136f2be": "в {{value1}}",
   "utils.commentCacheHelpers.otpravka_3a4c32fb": "Відправка...",
   "utils.confirmAction.podtverdit_bceede58": "Підтвердити",

@@ -1,6 +1,5 @@
 /** One logical page contract shared by rendering, schemas, imposition and publication. */
 export const MIN_READY_BOOK_STOPS = 30;
-export const COVER_PAGE_COUNT = 4;
 export const CONTENTS_PER_PAGE = 8;
 export const STOP_PAGE_ROLES = ['destination', 'photo-memory', 'notes'] as const;
 export type ReadyBookPageRole = typeof STOP_PAGE_ROLES[number] | 'title' | 'preparation' | 'usage' | 'contents' | 'map' | 'extra-memory' | 'checklist' | 'credits' | 'padding';

@@ -13,9 +13,6 @@ import { SOCIAL_AUTH_BUTTON_GEOMETRY } from '@/components/auth/socialAuthButtonG
  * со второй. Google сюда не переводится: его кнопку рисует сам GSI.
  */
 
-/** Общая высота соц-кнопок: они читаются как один набор, а не как разнобой. */
-export const SOCIAL_AUTH_BUTTON_HEIGHT = SOCIAL_AUTH_BUTTON_GEOMETRY.minHeight;
-
 export type SocialAuthButtonProps = {
     /** Надпись в кнопке — она же меняется на «загружаемся»/«недоступно». */
     label: string;

@@ -10,7 +10,6 @@ export function countRu(count: number, forms: RussianForms) {
 
 export const PLACES: RussianForms = {one: 'место', few: 'места', many: 'мест'};
 export const PAGES: RussianForms = {one: 'страница', few: 'страницы', many: 'страниц'};
-export const PAGES_ACC: RussianForms = {one: 'страницу', few: 'страницы', many: 'страниц'};
 export const QUESTS: RussianForms = {one: 'квест', few: 'квеста', many: 'квестов'};
 export const SHEETS: RussianForms = {one: 'лист', few: 'листа', many: 'листов'};
 

@@ -38,9 +38,6 @@ const formatExportWarnings = (diagnostics: RouteExportDiagnostics): string => {
 export const exportWarnings = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string =>
   formatExportWarnings(getExportDiagnostics(input, trackStats));
 
-export const exportDescription = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string =>
-  [input.description, exportWarnings(input, trackStats)].filter(Boolean).join('\n');
-
 /** Localized text is a presentation step; the document itself remains pure. */
 export const formatRouteExportDocumentDescription = (document: RouteExportDocument): string =>
   [document.description, formatExportWarnings(document.diagnostics)].filter(Boolean).join('\n');

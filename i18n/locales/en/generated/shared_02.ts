@@ -189,7 +189,6 @@ export const sharedGenerated2 = {
   "stores.authStore.proizoshla_oshibka_poprobuyte_esche_raz_fa0eb9e8": "An error has occurred. Try again.",
   "stores.travelStatusStore.puteshestvie_value1_a99c3208": "Travel {{value1}}",
   "utils.a11y.skip_to_main_content_48220d7c": "Skip to main content",
-  "utils.beforeunloadGuard.u_vas_est_nesohranennye_izmeneniya_vy_uveren_f161aac6": "You have unsaved changes. Are you sure?",
   "utils.cleanTravelTitle.v_value1_9136f2be": "in {{value1}}",
   "utils.commentCacheHelpers.otpravka_3a4c32fb": "Sending...",
   "utils.confirmAction.podtverdit_bceede58": "Confirm",

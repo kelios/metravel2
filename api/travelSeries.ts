@@ -19,8 +19,6 @@ const shape = (value: unknown, keys: readonly string[]): value is Record<string,
   keys.every(key => Object.prototype.hasOwnProperty.call(value, key))
 const invalid = () => { throw new Error('Invalid travel series response') }
 export const seriesAbort = () => Object.assign(new Error('Travel series scope changed'), { name: 'AbortError' })
-export const validSeriesId = uuid
-export const validSeriesTravelId = positive
 export const isDefinitiveSeriesError = (error:unknown) => error instanceof ApiError && [401,403,409].includes(error.status)
 const canonicalTitle=(title:string)=>title.normalize('NFC').trim().replace(/\s+/gu,' ')
 export function isSeriesCoverForTravel(path: string, id: number): boolean {

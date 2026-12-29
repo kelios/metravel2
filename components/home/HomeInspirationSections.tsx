@@ -131,7 +131,9 @@ function QuickFilterChips({
 
 function HomeInspirationSections() {
   const router = useRouter()
-  const { width, isPhone, isLargePhone } = useResponsive()
+  // Секция ленивая и появляется уже после гидратации. Без clientOnly первый кадр берёт
+  // ширину 0 и рисует телефонную раскладку, а второй сдвигает всё под ней (#5531).
+  const { width, isPhone, isLargePhone } = useResponsive({ clientOnly: true })
   const colors = useThemedColors()
   const isMobile = isPhoneLayout({ width, isPhone, isLargePhone })
   const [selectedChip, setSelectedChip] = useState<string | null>(null)
@@ -182,7 +184,7 @@ function HomeInspirationSections() {
 
   return (
     <View style={[styles.band, isMobile && styles.bandMobile]}>
-      <ResponsiveContainer maxWidth="xl" padding>
+      <ResponsiveContainer clientOnly maxWidth="xl" padding>
         <View style={[styles.container, isMobile && styles.containerMobile]}>
           <View style={styles.quickFiltersSection}>
             <View style={styles.quickFiltersHeader}>

@@ -4,7 +4,6 @@ import { Platform, type ViewStyle } from 'react-native'
 import type { Travel } from '@/types/types'
 
 export const RECOMMENDATIONS_TOTAL_HEIGHT = 376
-export const STABLE_PLACEHOLDER_HEIGHT = 1200
 export const TOP_SCROLL_PADDING = 8
 
 // Initial page plus two automatic continuations (#4373).
@@ -165,7 +164,7 @@ type RightColumnComparableProps = {
   showEmptyState: boolean
   showInitialLoading: boolean
   showNextPageLoading: boolean
-  boundedMobileCatalog?: boolean
+  boundedCatalog?: boolean
   hasMore?: boolean
   loadedPageCount?: number
   paginationIdentity?: readonly unknown[]
@@ -228,7 +227,7 @@ export function areRightColumnPropsEqual(
     prev.onFiltersPress === next.onFiltersPress &&
     prev.showEmptyState === next.showEmptyState &&
     prev.showNextPageLoading === next.showNextPageLoading &&
-    prev.boundedMobileCatalog === next.boundedMobileCatalog &&
+    prev.boundedCatalog === next.boundedCatalog &&
     prev.hasMore === next.hasMore &&
     prev.loadedPageCount === next.loadedPageCount &&
     prev.paginationIdentity === next.paginationIdentity &&

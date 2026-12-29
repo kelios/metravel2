@@ -5,8 +5,6 @@
 
 import { Platform } from 'react-native'
 import * as React from 'react'
-import { translate as i18nT } from '@/i18n'
-
 
 /**
  * Check if unload/beforeunload is allowed by Permissions Policy
@@ -77,20 +75,6 @@ export function useBeforeUnload(
     const cleanup = addBeforeUnloadListener(handler)
     return cleanup || undefined
   }, [handler, enabled])
-}
-
-/**
- * Create a beforeunload handler that shows confirmation
- */
-export function createBeforeUnloadHandler(
-  message: string = i18nT('shared:utils.beforeunloadGuard.u_vas_est_nesohranennye_izmeneniya_vy_uveren_f161aac6')
-): (event: BeforeUnloadEvent) => string {
-  return (event: BeforeUnloadEvent) => {
-    event.preventDefault()
-    // Modern browsers ignore custom message, but we still need to set returnValue
-    event.returnValue = message
-    return message
-  }
 }
 
 /**

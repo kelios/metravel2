@@ -8,11 +8,6 @@ import { parseQuestUrlLocale } from '@/utils/questLocalePath'
 export const isHeaderTestEnv =
   typeof process !== 'undefined' && process.env?.JEST_WORKER_ID !== undefined
 
-// Возвращаем width как есть — caller уже использует useWindowDimensions/useResponsive,
-// которые hydration-safe (SSR + первый клиентский рендер возвращают одинаковый результат).
-// Прямое чтение window.innerWidth здесь давало расхождение SSR→клиент и React error #418.
-export const getEffectiveHeaderWidth = (width: number) => width
-
 export const getIsHeaderMobile = (width: number, effectiveWebWidth: number) => {
   if (Platform.OS === 'web') {
     // The full navigation needs the desktop content width. At tablet and

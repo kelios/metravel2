@@ -1,7 +1,6 @@
 import React, { Suspense, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, Text, View } from 'react-native'
-import { usePathname } from 'expo-router'
-import { publicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath'
+import { usePublicArticleReadingTarget } from '@/components/travel/reading/usePublicArticleReadingTarget'
 
 import type { Travel } from '@/types/types'
 
@@ -107,8 +106,7 @@ export const TravelDetailsContentSection: React.FC<{
   anchors,
   forceOpenKey,
 }) {
-  const pathname = usePathname()
-  const readingTarget = Platform.OS === 'web' ? publicArticleReadingTarget(travel, pathname) : undefined
+  const readingTarget = usePublicArticleReadingTarget(travel)
   const styles = useTravelDetailsStyles()
   const loaderPayload = useTravelLoaderPayload()
   const contentLocale = Platform.OS === 'web' ? resolveTravelAuthoredLocale(travel) : undefined

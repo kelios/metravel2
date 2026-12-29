@@ -365,10 +365,6 @@ export type RegistrationHandoffKeys = {
     gamesHandoffSessionKey?: string | null;
 };
 
-/** Compatibility display API; actual registration parses once for both machine reason and copy. */
-export const describeRegistrationRejection = (status: number, body: unknown, retryAfterSec: number | null): string =>
-    formatRegistrationFailure(parseRegistrationFailure(status, body, retryAfterSec));
-
 type RegistrationResult =
     | { ok: true; message: string }
     | { ok: false; message: string; reason: RegistrationFailureCode };

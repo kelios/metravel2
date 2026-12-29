@@ -240,8 +240,10 @@ describe('PlacesScreen — состояния загрузки каталога 
     const { findByText, findByTestId, getByTestId, getByRole, queryByTestId, queryByText } = within(root.container)
 
     expect(await findByTestId('places-card-place-2')).toBeTruthy()
-    expect(await findByText('Показать ещё')).toBeTruthy()
-    await act(() => getByRole('button', { name: 'Показать ещё' }).props.onPress())
+    // #5531: пока каталог догружается сам, под списком нет ни кнопки, ни подвала.
+    expect(queryByTestId('places-load-more')).toBeNull()
+    expect(getByTestId('places-next-page')).toBeTruthy()
+    await act(() => getByTestId('places-cards-grid').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 1200, height: 550 } } }))
 
     expect(await findByText('Повторить')).toBeTruthy()
     expect(getByTestId('places-load-more')).toBeTruthy()

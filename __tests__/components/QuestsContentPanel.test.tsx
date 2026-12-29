@@ -736,6 +736,47 @@ describe('QuestsContentPanel', () => {
         expect(getByTestId('quests-show-more')).toHaveTextContent('Показать ещё 6 · осталось 6');
     });
 
+    // #5531: у конца сетки новые карточки выталкивали видимые «Показать ещё» и FAQ.
+    it('reveals the automatic window at the first scroll, long before the grid end', async () => {
+        (Platform as { OS: string }).OS = 'web';
+        const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
+        const { getByTestId, queryByTestId } = await render(
+            <QuestsContentPanel {...makeBaseProps()} questsAll={quests} selectedCityId="warsaw" isMobile={false} />
+        );
+        await fireEvent(getByTestId('quests-grid'), 'layout', { nativeEvent: { layout: { height: 3200, width: 1440 } } });
+        const scrollTo = async (y: number) => await fireEvent.scroll(getByTestId('quests-content'), {
+            nativeEvent: {
+                contentOffset: { y },
+                contentSize: { height: 10400, width: 1440 },
+                layoutMeasurement: { height: 900, width: 1440 },
+            },
+        });
+        await scrollTo(0);
+        expect(queryByTestId('quest-card-quest-24')).toBeNull();
+        await scrollTo(40);
+        expect(getByTestId('quest-card-quest-47')).toBeTruthy();
+        expect(queryByTestId('quest-card-quest-48')).toBeNull();
+    });
+
+    it('keeps the native tablet window until the grid end is near', async () => {
+        (Platform as { OS: string }).OS = 'ios';
+        const quests = Array.from({ length: 54 }, (_, index) => makeQuest(index));
+        const { getByTestId, queryByTestId } = await render(
+            <QuestsContentPanel {...makeBaseProps()} questsAll={quests} selectedCityId="warsaw" isMobile={false} />
+        );
+        const scrollTo = async (y: number) => await fireEvent.scroll(getByTestId('quests-content'), {
+            nativeEvent: {
+                contentOffset: { y },
+                contentSize: { height: 10400, width: 1024 },
+                layoutMeasurement: { height: 900, width: 1024 },
+            },
+        });
+        await scrollTo(40);
+        expect(queryByTestId('quest-card-quest-24')).toBeNull();
+        await scrollTo(8800);
+        expect(getByTestId('quest-card-quest-24')).toBeTruthy();
+    });
+
     it('shows no button when the slice fits in the first window', async () => {
         (Platform as { OS: string }).OS = 'web';
         const quests = Array.from({ length: 24 }, (_, index) => makeQuest(index));

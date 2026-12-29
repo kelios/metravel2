@@ -52,12 +52,17 @@ const pendingFeed = '[data-home-route-slot="feed"]:has([data-home-deferred-skele
 // получает многоточие. Правка живёт здесь, а не в JS-чанке главной: тот упирается в eager-бюджет.
 function buildHomeResponsiveCss() {
   return `
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-faq:748px;--home-height-games:610px;--home-height-subscribe:435px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
 ${faqSlot}{min-height:var(--home-height-faq)!important}
 ${faqPendingSlot}>*{display:none!important}
 ${faqPendingSlot}::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
 @media(max-width:374px){[data-home-runtime-layout]{--home-height-faq:800px}}
 @media(min-width:480px){[data-home-runtime-layout]{--home-height-faq:922px}}
+/* #5531: блок подписки. Высоты измерены; меньший резерв толкал последнюю секцию на 66–195px. */
+@media(min-width:480px){[data-home-runtime-layout]{--home-height-subscribe:416px}}
+@media(min-width:768px){[data-home-runtime-layout]{--home-height-subscribe:376px}}
+@media(min-width:840px){[data-home-runtime-layout]{--home-height-subscribe:290px}}
+@media(min-width:1024px){[data-home-runtime-layout]{--home-height-subscribe:306px}}
 ${hero}{padding-top:8px!important;padding-bottom:16px!important}
 ${hero} [data-home-hero-container]{padding:8px 16px!important;max-width:1920px!important}
 ${book}{position:relative!important;display:flex!important;flex-direction:column!important;gap:0!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0 auto!important;background-image:none!important;visibility:visible!important;overflow:visible!important}

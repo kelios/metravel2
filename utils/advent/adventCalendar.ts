@@ -48,16 +48,6 @@ export const computeStreak = (
   return streak
 }
 
-export const buildProgressSnapshot = (
-  doors: readonly AdventDoor[],
-  todayIso: string,
-  progress: AdventProgressMaps,
-): AdventProgressSnapshot => ({
-  opened: progress.opened,
-  tasksDone: progress.tasksDone,
-  streak: computeStreak(doors, todayIso, progress),
-})
-
 export const countOpenedMain = (doors: readonly AdventDoor[], progress: AdventProgressMaps): number =>
   mainDoors(doors).filter((door) => progress.opened[doorKey(door.day)]).length
 

@@ -1,22 +1,7 @@
 import { test, expect } from './fixtures'
+import { maxSessionCls, type Shift } from './helpers/layoutShift'
 import { mobileProfile } from './helpers/mobileProfile'
 import { preacceptCookies, tid } from './helpers/navigation'
-
-type Shift = { startTime: number; value: number; hadRecentInput: boolean }
-
-function maxSessionCls(entries: Shift[]) {
-  let total = 0, highest = 0, start = -Infinity, last = -Infinity
-  for (const entry of entries.filter(entry => !entry.hadRecentInput)) {
-    if (entry.startTime - last >= 1000 || entry.startTime - start >= 5000) {
-      total = 0
-      start = entry.startTime
-    }
-    total += entry.value
-    highest = Math.max(total, highest)
-    last = entry.startTime
-  }
-  return highest
-}
 
 for (const path of ['/travelsby', '/search']) {
   test(`@perf #4373 mobile catalogue ${path} settles after two automatic continuations`, async ({ browser, baseURL }, testInfo) => {

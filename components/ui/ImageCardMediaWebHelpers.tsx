@@ -4,19 +4,6 @@ export type Priority = 'low' | 'normal' | 'high';
 
 export const loadedWebImageBaseCache = new Set<string>();
 
-export const resolveBaseImageKey = (value: string | null | undefined): string | null => {
-  const raw = typeof value === 'string' ? value.trim() : '';
-  if (!raw) return null;
-  if (/^(data:|blob:)/i.test(raw)) return raw;
-
-  try {
-    const url = new URL(raw, 'https://metravel.by');
-    return `${url.origin}${url.pathname}`;
-  } catch {
-    return raw.split('?')[0] || raw;
-  }
-};
-
 const OPTIMIZATION_PARAM_KEYS = ['w', 'h', 'q', 'fit', 'f', 'output'];
 
 // Identity key strips ONLY optimization params (w/h/q/fit/f/output) so it stays
@@ -66,14 +53,6 @@ export const isIOSSafariUserAgent = (userAgent: string, maxTouchPoints = 0): boo
     !/(Chrome|CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA|Chromium|Firefox)/i.test(normalizedUserAgent);
 
   return isIOSDevice && isSafari;
-};
-
-export const isIOSSafariWeb = (): boolean => {
-  if (typeof navigator === 'undefined') return false;
-
-  const userAgent = String(navigator.userAgent || '');
-  const maxTouchPoints = typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
-  return isIOSSafariUserAgent(userAgent, maxTouchPoints);
 };
 
 // Any iOS device — including Chrome/Firefox/etc. on iOS, which are all WebKit

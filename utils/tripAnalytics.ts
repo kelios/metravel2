@@ -7,7 +7,6 @@ import { sendAnalyticsEvent } from '@/utils/analytics';
 
 export const TRIP_EVENTS = {
   // Воронка (#462)
-  published: 'public_trip_published',
   applicationSubmitted: 'trip_application_submitted',
   applicationApproved: 'application_approved',
   applicationRejected: 'application_rejected',
@@ -31,10 +30,6 @@ export function trackTripCatalogViewed(count: number): void {
 
 export function trackTripViewed(tripId: number, featured: boolean): void {
   void sendAnalyticsEvent(TRIP_EVENTS.tripViewed, { trip_id: tripId, featured });
-}
-
-export function trackTripPublished(tripId: number): void {
-  void sendAnalyticsEvent(TRIP_EVENTS.published, { trip_id: tripId });
 }
 
 export function trackApplicationSubmitted(tripId: number): void {

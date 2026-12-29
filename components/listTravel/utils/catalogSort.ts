@@ -10,7 +10,6 @@ import { Platform } from 'react-native'
  */
 export const DISTANCE_SORT_ID = 'distance'
 export const RELEVANCE_SORT_ID = 'relevance'
-export const NEWEST_SORT_ID = 'newest'
 /** #4573/#5323: database-confirmed content timestamp, not technical update or route access. */
 export const CONTENT_UPDATED_SORT_ID = 'content_updated_desc'
 

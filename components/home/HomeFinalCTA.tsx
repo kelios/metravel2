@@ -67,7 +67,8 @@ function getNextPath(state: CtaState) {
 function HomeFinalCTA({ travelsCount }: HomeFinalCTAProps) {
   const router = useRouter()
   const { isAuthenticated } = useAuth()
-  const { isSmallPhone, isPhone, isLargePhone } = useResponsive()
+  // Отложенная секция: без clientOnly первый кадр телефона — сжатая широкая раскладка (#5531).
+  const { isSmallPhone, isPhone, isLargePhone } = useResponsive({ clientOnly: true })
   const isMobile = isSmallPhone || isPhone || isLargePhone
   const colors = useThemedColors()
   useTranslation()
@@ -89,7 +90,7 @@ function HomeFinalCTA({ travelsCount }: HomeFinalCTAProps) {
 
   return (
     <View style={styles.container}>
-      <ResponsiveContainer maxWidth="lg" padding>
+      <ResponsiveContainer clientOnly maxWidth="lg" padding>
         <View style={styles.content}>
           <View style={styles.eyebrow}>
             <Feather

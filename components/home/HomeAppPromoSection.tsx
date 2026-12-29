@@ -31,7 +31,8 @@ const HIGHLIGHTS: { icon: 'map-pin' | 'flag' | 'download'; text: string }[] = [
 // С телефона ведёт сразу в витрину устройства, с десктопа — на /app с обеими витринами.
 function HomeAppPromoSection() {
   const colors = useThemedColors()
-  const { width, isPhone, isLargePhone } = useResponsive()
+  // Отложенная секция: без clientOnly первый кадр телефона — сжатая широкая раскладка (#5531).
+  const { width, isPhone, isLargePhone } = useResponsive({ clientOnly: true })
   const isMobile = isPhoneLayout({ width, isPhone, isLargePhone })
   const [hovered, setHovered] = useState(false)
   const storePlatform = useDeviceStorePlatform()
@@ -52,7 +53,7 @@ function HomeAppPromoSection() {
 
   return (
     <View style={[styles.band, isMobile && styles.bandMobile]}>
-      <ResponsiveContainer maxWidth="xl" padding>
+      <ResponsiveContainer clientOnly maxWidth="xl" padding>
         <Pressable
           // #3500: `<a href="/app">`; на телефоне клик по-прежнему открывает стор.
           {...webLinkPressProps({ href: '/app', navigate: handleInstall })}

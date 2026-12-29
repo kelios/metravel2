@@ -7,5 +7,3 @@ import type { AdventCampaignConfig } from '@/types/advent'
  * локальный файл остаётся fallback только в DEV.
  */
 export const getAdventCampaign = (): AdventCampaignConfig => campaign2026 as AdventCampaignConfig
-
-export const loadAdventCampaign = async (): Promise<AdventCampaignConfig> => getAdventCampaign()

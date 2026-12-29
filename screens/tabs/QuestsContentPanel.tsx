@@ -180,9 +180,9 @@ type QuestsContentPanelProps = {
 
 type QuestListItem = QuestMeta & { _distanceKm?: number };
 
-/** Сколько карточек каталога уходит в кадр за раз и когда подрастает окно. */
+/** Сколько карточек каталога уходит в кадр за раз. */
 const QUEST_GRID_PAGE_SIZE = 24;
-const QUEST_GRID_REVEAL_DISTANCE = 800;
+const NATIVE_REVEAL_DISTANCE = 800;
 const QUEST_GRID_SCROLL_THROTTLE = 32;
 const SEO_INTRO_SLOT_PROPS = webDataSetProps({ questsSeoSlot: 'intro' });
 const SEO_FAQ_SLOT_PROPS = webDataSetProps({ questsSeoSlot: 'faq' });
@@ -353,9 +353,12 @@ function QuestsContentPanel({
     // иначе остаток каталога был недостижим. Теперь под сеткой всегда стоит
     // «Показать ещё», остаток достижим без замера высот, и тот механизм снят.
     const handleGridScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        // #5531: на web порция раскрывается с началом прокрутки, а не у конца сетки. Данные уже
+        // на клиенте, а у конца новые карточки выталкивали видимые «Показать ещё» и FAQ
+        // (на ПК CLS 0,37–0,54).
         const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
         const distanceToEnd = contentSize.height - (contentOffset.y + layoutMeasurement.height);
-        if (distanceToEnd <= QUEST_GRID_REVEAL_DISTANCE) revealMoreQuests();
+        if (Platform.OS === 'web' ? contentOffset.y > 0 : distanceToEnd <= NATIVE_REVEAL_DISTANCE) revealMoreQuests();
     }, [revealMoreQuests]);
 
     // #1826: заголовок, счётчик и пустые состояния обязаны жить по тому же

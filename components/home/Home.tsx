@@ -366,7 +366,7 @@ function Home() {
         <HomeFAQSection />
       </DeferredSection>
 
-      <DeferredSection marginTop={sectionGap('sections')} minHeight={240} fallback={null} priority="low">
+      <DeferredSection marginTop={sectionGap('sections')} minHeight="var(--home-height-subscribe)" fallback={null} priority="low">
         <EmailSubscriptionForm source="home" pageUrl={buildCanonicalUrl('/')} clientOnly />
       </DeferredSection>
 

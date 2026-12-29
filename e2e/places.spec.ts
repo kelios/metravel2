@@ -192,24 +192,25 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const mounted = page.locator('[data-testid^="places-card-slot-"]');
       const first = page.getByTestId('places-card-slot-1');
       const footer = page.getByTestId('places-load-more');
+      const scroller = page.getByTestId('places-catalog-scroll');
+      const setOffset = async (y: number) => scroller.evaluate((el, next) => { el.scrollTop = next; }, y);
       await expect(first).toBeVisible();
-      for (let i = 2; i <= 10; i++) {
-        // Activate without scrolling, so the near-end auto-load cannot race the
-        // manual pagination assertions. Real scroll and navigation follow below.
+      // #5531: вторая и третья страницы приходят сами, и до них под списком нет подвала.
+      await expect(footer).toHaveCount(0);
+      await expect(page.getByTestId('places-next-page')).toBeAttached();
+      await setOffset(1_000_000);
+      await expect(footer.getByRole('button', { name: 'Повторить' })).toBeAttached();
+      expect(requested).toEqual([1, 2, 3]);
+      await setOffset(0);
+      await expect(first).toBeVisible();
+      for (let i = 3; i <= 10; i++) {
+        // Activate without scrolling. Real scroll and navigation follow below.
         await footer.getByRole('button').evaluate(button => (button as HTMLElement).click());
-        if (i === 3) {
-          await expect(first).toBeVisible();
-          const retry = footer.getByRole('button', { name: 'Повторить' });
-          await expect(retry).toBeAttached();
-          await retry.evaluate(button => (button as HTMLElement).click());
-        }
         await expect(footer).toContainText(String(i * 20));
         expect(await mounted.count()).toBeLessThanOrEqual(viewport.width === 390 ? 10 : 30);
       }
       expect(requested).toEqual([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10]);
 
-      const scroller = page.getByTestId('places-catalog-scroll');
-      const setOffset = async (y: number) => scroller.evaluate((el, next) => { el.scrollTop = next; }, y);
       const interior = page.getByTestId('places-card-slot-13');
       // Scroll using the native container, then focus a card in an interior row.
       // Both ends of the grid are always mounted for keyboard entry.

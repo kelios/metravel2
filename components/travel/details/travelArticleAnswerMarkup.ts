@@ -2,7 +2,6 @@ import { getAttribute, tokenizeHtml } from '@/utils/htmlTokens'
 import { htmlToPlainText } from '@/utils/seoText'
 
 const ANSWER_CLASS = 'travel-article-answer'
-export const ANSWER_ANCHOR_PREFIX = 'travel-answer-'
 export const CITY_NAV_TRAVEL_ID = 816
 export const CITY_NAV_IDS = ['wroclaw-2026', 'katowice-2026', 'krakow-2026', 'warszawa-2026', 'gdansk-2026', 'poznan-2026', 'other-cities-2026'] as const
 

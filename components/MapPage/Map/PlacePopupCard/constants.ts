@@ -17,9 +17,6 @@ export const getPopupTooltips = () => ({
   moreNavigation: i18nT('map:components.MapPage.Map.PlacePopupCard.constants.otkryt_v_navigatore_ili_podelitsya_916a0803'),
 })
 
-export const escapeCssUrlString = (value: string): string =>
-  value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-
 export const getBreakpoint = (viewportWidth: number): BreakpointKey => {
   if (viewportWidth <= 480) return 'narrow';
   if (viewportWidth <= 640) return 'compact';

@@ -91,12 +91,6 @@ export type Breakpoint = keyof Metrics['breakpoints'];
 export type BorderRadius = keyof Metrics['borderRadius'];
 export type Elevation = keyof Metrics['elevation'];
 
-// Helper function to get spacing value
-export const getSpacing = (size: Spacing | number): number => {
-  if (typeof size === 'number') return size;
-  return METRICS.spacing[size] || METRICS.spacing.m;
-};
-
 // Helper function to get breakpoint value
 export const getBreakpoint = (breakpoint: Breakpoint): number => {
   return METRICS.breakpoints[breakpoint];
