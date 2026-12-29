@@ -785,6 +785,7 @@ export function subscribeQuestProgressQueue(listener: (questIds: string[]) => vo
 
 /** Только для тестов: сбрасывает модульное состояние очереди. */
 export function __resetQuestProgressQueue(): void {
+    if (process.env.NODE_ENV !== 'test') return
     clearRetryTimer()
     queue = null
     deletions = []

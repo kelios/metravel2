@@ -5,7 +5,6 @@ import { translate as i18nT } from '@/i18n'
 // Bump for a web release. Mobile release versions come from Expo Constants.
 const WEB_APP_VERSION = '1.0.6'
 
-export const isIos = Platform.OS === 'ios'
 export const isAndroid = Platform.OS === 'android'
 export const isWeb = Platform.OS === 'web'
 

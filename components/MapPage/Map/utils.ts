@@ -64,9 +64,6 @@ export const strToLatLng = (
   return out;
 };
 
-export const generateUniqueId = () =>
-  `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
 /**
  * Stable identity of a map point for React keys / imperative marker diffing.
  * Определение переехало в `@/api/mapPlaces` (#1571): тот же ключ служит

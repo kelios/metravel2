@@ -449,6 +449,7 @@ export function installBlockedAuthorGuard(
 }
 
 export function resetBlockedAuthorStateForTests() {
+  if (process.env.NODE_ENV !== 'test') return
   installedControllers.forEach(controller => controller.dispose())
   installedControllers.clear()
   activeController.dispose()

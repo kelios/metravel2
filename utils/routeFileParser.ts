@@ -505,9 +505,6 @@ export const parseRouteFilePreview = (text: string, ext?: string): ParsedRoutePr
   };
 };
 
-export const parseRouteFileToPoints = (text: string, ext?: string): ParsedRoutePoint[] =>
-  parseRouteFilePreview(text, ext).linePoints;
-
 // Drop teleport-isolated fragments (typically <wpt> POIs the backend preview
 // stitches ahead of the real track) and rebuild the elevation profile from the
 // cleaned line so distance/elevation are measured on the track alone. A preview

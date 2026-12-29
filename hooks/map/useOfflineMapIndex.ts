@@ -1,7 +1,46 @@
 import { useLayoutEffect, useState } from 'react'
 import type { TravelCoords } from '@/types/types'
 import { offlineCatalog } from '@/services/offline/offlineCatalog'
-import { readAllMapPointsOffline } from '@/services/offline/mapOfflineAdapter'
+import type { OfflineMapRegionSnapshot } from '@/services/offline/mapOfflineAdapter'
+import { buildTravelPath } from '@/utils/routePaths'
+
+export async function readAllMapPointsOffline(): Promise<TravelCoords[]> {
+  const packages = (await offlineCatalog.list()).filter(
+    (item) => item.type === 'map-region' && item.status === 'ready',
+  );
+  const snapshots = await Promise.all(
+    packages.map((item) => offlineCatalog.read<OfflineMapRegionSnapshot>(
+      item.key,
+      undefined,
+      { markOpened: false },
+    )),
+  );
+  const seen = new Set<string>();
+  const result: TravelCoords[] = [];
+
+  snapshots.forEach((snapshot) => {
+    snapshot?.points.forEach((point) => {
+      const key = `${point.id}:${point.lat},${point.lng}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push({
+        id: point.id,
+        name: point.title,
+        address: point.title,
+        fullAddress: point.address,
+        categoryName: point.categoryName,
+        coord: `${point.lat},${point.lng}`,
+        lat: String(point.lat),
+        lng: String(point.lng),
+        travelImageThumbUrl: point.thumb,
+        imageUrl: point.thumb,
+        urlTravel: point.urlTravel || (buildTravelPath(point.slug, { encode: false }) ?? ''),
+        slug: point.slug,
+      } as TravelCoords);
+    });
+  });
+  return result;
+}
 
 /** A single local reader per offline subscription. Ignore stale generations,
  * serialize reads, coalesce invalidations and never commit after stop. */

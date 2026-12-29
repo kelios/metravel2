@@ -4,8 +4,6 @@
 // (входит в набор, поэтому сегмент всегда подсвечен).
 export const DEFAULT_RADIUS_KM = 50;
 
-/** Half-width of the near-route corridor, in kilometres. */
-export const ROUTE_CORRIDOR_KM = 3;
 export const ROUTE_CORRIDOR_METERS = [300, 500, 1000, 2000, 3000, 5000] as const;
 export type RouteCorridorMeters = (typeof ROUTE_CORRIDOR_METERS)[number];
 export const DEFAULT_ROUTE_CORRIDOR_METERS: RouteCorridorMeters = 3000;

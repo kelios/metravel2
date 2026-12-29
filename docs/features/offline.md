@@ -390,7 +390,9 @@ Evidence 2026-07-28:
   (см. пункт ниже) она сохраняла только индекс точек и работала лишь в уже
   загруженной вкладке, то есть обещала офлайн-карту, которой на web нет. Сервисный
   слой (`api/mapOffline.ts`, `services/offline/mapOfflineAdapter.ts`,
-  `utils/mapTileCache.ts`) оставлен: `/offline` по-прежнему управляет
+  `utils/mapTileCache.ts`) оставлен: подготовка скачивания и удаление региона
+  в адаптере отделены от активного чтения индекса (`hooks/map/useOfflineMapIndex.ts`),
+  `/offline` по-прежнему управляет
   сохранённым, а native-тайлы кэшируются по мере просмотра;
 - bulk/prefetch стандартных тайлов OpenStreetMap удалён 2026-08-13: публичная
   OSM Tile Usage Policy запрещает offline download с `tile.openstreetmap.org`,

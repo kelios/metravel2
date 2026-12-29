@@ -60,8 +60,3 @@ export const markUriLoaded = (uri: string): void => {
   cache.uris.add(uri);
   cache.baseUris.add(extractBaseUri(uri));
 };
-
-export const isUriLoaded = (uri: string): boolean => {
-  const cache = getCache();
-  return cache.uris.has(uri) || cache.baseUris.has(extractBaseUri(uri));
-};

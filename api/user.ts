@@ -226,14 +226,6 @@ export const deleteCurrentUserAccount = async (): Promise<null> => {
     return apiClient.delete<null>('/user/delete-account/');
 };
 
-export const uploadUserProfileAvatar = async (
-    userId: string | number,
-    avatar: string
-): Promise<UserProfileDto> => {
-    const res = await apiClient.put<UserProfileDto>(`/user/${userId}/profile/avatar-upload/`, { avatar });
-    return normalizeProfile(res);
-};
-
 export type UploadUserProfileAvatarFile =
     | Blob
     | {

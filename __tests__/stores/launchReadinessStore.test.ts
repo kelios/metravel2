@@ -33,6 +33,22 @@ describe('launchReadinessStore', () => {
     expect(ready()).toBe(true);
   });
 
+  it('the test-only reset cannot restart a completed launch outside test mode', () => {
+    useLaunchReadinessStore.getState().expireLaunchFailsafe();
+    const before = useLaunchReadinessStore.getState();
+    const env = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'production';
+      resetLaunchReadinessForTests();
+      expect(useLaunchReadinessStore.getState()).toBe(before);
+      expect(ready()).toBe(true);
+    } finally {
+      process.env.NODE_ENV = env;
+      resetLaunchReadinessForTests();
+    }
+    expect(ready()).toBe(false);
+  });
+
   it('marking an already ready condition keeps the state identity', () => {
     useLaunchReadinessStore.getState().markLaunchConditionReady('fonts');
     const before = useLaunchReadinessStore.getState();

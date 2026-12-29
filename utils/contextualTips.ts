@@ -1,7 +1,6 @@
 import { TravelFormData } from '@/types/types';
 import { translate as i18nT } from '@/i18n'
 
-
 /**
  * ✅ ФАЗА 2: Умные подсказки (Contextual Tips)
  * Система подсказок, которая анализирует состояние формы и показывает релевантные советы
@@ -244,20 +243,3 @@ export function getContextualTips(step: number, formData: TravelFormData): Conte
     .sort((a, b) => a.priority - b.priority)
     .slice(0, 3); // Показываем максимум 3 подсказки одновременно
 }
-
-/**
- * Получить самую важную подсказку для шага
- */
-export function getTopTip(step: number, formData: TravelFormData): ContextualTip | null {
-  const tips = getContextualTips(step, formData);
-  return tips[0] || null;
-}
-
-/**
- * Проверить, есть ли критичные подсказки
- */
-export function hasCriticalTips(step: number, formData: TravelFormData): boolean {
-  const tips = getContextualTips(step, formData);
-  return tips.some(tip => tip.type === 'warning' && tip.priority === 1);
-}
-

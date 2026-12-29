@@ -1,9 +1,7 @@
 import { Platform } from 'react-native';
 import type { OfflineMapPoint } from '@/api/mapOffline';
-import type { TravelCoords } from '@/types/types';
 import type { OfflineBBox, OfflineRegion } from '@/utils/mapTileCache';
 import { offlineCatalog, type OfflinePackageMutationScope } from './offlineCatalog';
-import { buildTravelPath } from '@/utils/routePaths';
 
 export interface OfflineMapRegionSnapshot {
   region: OfflineRegion;
@@ -66,44 +64,6 @@ export async function saveMapRegionOffline(
 
 export async function readMapRegionOffline(regionId: string): Promise<OfflineMapRegionSnapshot | null> {
   return offlineCatalog.read<OfflineMapRegionSnapshot>(keyForRegion(regionId));
-}
-
-export async function readAllMapPointsOffline(): Promise<TravelCoords[]> {
-  const packages = (await offlineCatalog.list()).filter(
-    (item) => item.type === 'map-region' && item.status === 'ready',
-  );
-  const snapshots = await Promise.all(
-    packages.map((item) => offlineCatalog.read<OfflineMapRegionSnapshot>(
-      item.key,
-      undefined,
-      { markOpened: false },
-    )),
-  );
-  const seen = new Set<string>();
-  const result: TravelCoords[] = [];
-
-  snapshots.forEach((snapshot) => {
-    snapshot?.points.forEach((point) => {
-      const key = `${point.id}:${point.lat},${point.lng}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      result.push({
-        id: point.id,
-        name: point.title,
-        address: point.title,
-        fullAddress: point.address,
-        categoryName: point.categoryName,
-        coord: `${point.lat},${point.lng}`,
-        lat: String(point.lat),
-        lng: String(point.lng),
-        travelImageThumbUrl: point.thumb,
-        imageUrl: point.thumb,
-        urlTravel: point.urlTravel || (buildTravelPath(point.slug, { encode: false }) ?? ''),
-        slug: point.slug,
-      } as TravelCoords);
-    });
-  });
-  return result;
 }
 
 export async function deleteMapRegionOffline(regionId: string, scope?: OfflinePackageMutationScope): Promise<void> {

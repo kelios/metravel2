@@ -73,14 +73,6 @@ function formatTravelCardDistanceLabel(value: string, origin: CardDistanceOrigin
     : i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: value })
 }
 
-export function formatTravelCardDistance(
-  anchor: { lat: number; lng: number },
-  origin: CardDistanceOrigin,
-): string | null {
-  const value = readTravelCardDistanceValue(anchor, origin)
-  return value ? formatTravelCardDistanceLabel(value, origin) : null
-}
-
 function readTravelCardMonths(rawMonths: readonly number[] | undefined): string | null {
   if (!Array.isArray(rawMonths)) return null
   const months = [...new Set(rawMonths.filter((month) => Number.isInteger(month) && month >= 1 && month <= 12))]

@@ -18,17 +18,20 @@ import type { FiltersData } from '@/hooks/map/useMapFilters'
 
 const mockFetchTravelsForMap = jest.fn()
 const mockFetchTravelsNearRoute = jest.fn()
-const mockReadAllMapPointsOffline = jest.fn()
+const mockReadOfflinePoints = jest.fn()
 let mockIsConnected = true
 
 jest.mock('@/hooks/useNetworkStatus', () => ({
   useNetworkStatus: () => ({ isConnected: mockIsConnected }),
 }))
-jest.mock('@/services/offline/mapOfflineAdapter', () => ({
-  readAllMapPointsOffline: () => mockReadAllMapPointsOffline(),
-}))
 jest.mock('@/services/offline/offlineCatalog', () => ({
-  offlineCatalog: { subscribe: () => () => {} },
+  offlineCatalog: {
+    subscribe: () => () => {},
+    list: () => Promise.resolve([{ type: 'map-region', status: 'ready', key: 'map-region:fixture' }]),
+    read: async () => ({ points: (await mockReadOfflinePoints()).map((point: {
+      id: number, categoryName: string, address: string
+    }) => ({ ...point, title: point.address, lat: 50, lng: 20, thumb: '', urlTravel: '', slug: '' })) }),
+  },
 }))
 
 jest.mock('@/api/map', () => ({
@@ -73,8 +76,8 @@ describe('useMapTravels — point-type chip resolves through the /api/filterform
     mockFetchTravelsForMap.mockReset()
     mockFetchTravelsNearRoute.mockReset()
     mockIsConnected = true
-    mockReadAllMapPointsOffline.mockReset()
-    mockReadAllMapPointsOffline.mockResolvedValue([])
+    mockReadOfflinePoints.mockReset()
+    mockReadOfflinePoints.mockResolvedValue([])
     mockFetchTravelsForMap.mockResolvedValue(serverPage)
   })
 
@@ -322,7 +325,7 @@ describe('useMapTravels — point-type chip resolves through the /api/filterform
 
   it('applies complete category OR and text search to the offline loaded index', async () => {
     mockIsConnected = false
-    mockReadAllMapPointsOffline.mockResolvedValue([
+    mockReadOfflinePoints.mockResolvedValue([
       { id: 1, categoryName: 'Замок', address: 'Old castle' },
       { id: 2, categoryName: 'Unknown', address: 'Old ruin' },
       { id: 3, categoryName: 'Unknown', address: 'New museum' },

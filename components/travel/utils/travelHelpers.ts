@@ -6,8 +6,7 @@
 import { BREAKPOINTS, MENU_WIDTH, CONTENT_PADDING, MAX_CONTENT_WIDTH } from './travelConstants';
 import { formatDate as formatLocalizedDate, translate as i18nT } from '@/i18n'
 import { formatCompactNumber } from '@/i18n/format'
-import { htmlToPlainText, stripToDescriptionText } from '@/utils/seoText'
-
+import { stripToDescriptionText } from '@/utils/seoText'
 
 // ✅ ОПТИМИЗАЦИЯ: Определение типа устройства
 export function isMobile(width: number): boolean {
@@ -66,10 +65,6 @@ export function getYoutubeId(url?: string | null): string | null {
   }
   
   return null;
-}
-
-export function stripHtmlTags(html: string | null | undefined): string {
-  return htmlToPlainText(html);
 }
 
 // ✅ ОПТИМИЗАЦИЯ: Очистка HTML для описания

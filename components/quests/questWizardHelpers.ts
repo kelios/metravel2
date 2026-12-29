@@ -1,4 +1,4 @@
-import { Image, Linking, Platform } from 'react-native'
+import { Image, Platform } from 'react-native'
 
 import { openExternalUrl } from '@/utils/externalLinks'
 import { showToastMessage } from '@/utils/toast'
@@ -13,7 +13,6 @@ import {
 import { confirmAction } from '@/utils/confirmAction'
 
 import { translate as i18nT } from '@/i18n'
-
 
 export type QuestMapApp = 'google' | 'apple' | 'yandex' | 'organic' | 'mapsme' | 'waze' | 'osm'
 
@@ -55,28 +54,6 @@ export const resolveQuestUri = (src: any | undefined): string | undefined => {
   if (typeof src === 'string') return src
   // @ts-ignore -- Image.resolveAssetSource is a RN internal API not in public type declarations
   return Image.resolveAssetSource?.(src)?.uri
-}
-
-export const detectQuestMapApps = async () => {
-  let hasOrganic = false
-  let hasMapsme = false
-
-  try {
-    const om = await Linking.canOpenURL('om://map')
-    const om2 = await Linking.canOpenURL('organicmaps://')
-    hasOrganic = Boolean(om || om2)
-  } catch {
-    hasOrganic = false
-  }
-
-  try {
-    const mm = await Linking.canOpenURL('mapsme://map')
-    hasMapsme = Boolean(mm)
-  } catch {
-    hasMapsme = false
-  }
-
-  return { hasOrganic, hasMapsme }
 }
 
 const openQuestMapCandidates = async (candidates: Array<string | undefined>) => {

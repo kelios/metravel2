@@ -189,7 +189,6 @@ export const sharedGenerated2 = {
   "stores.authStore.proizoshla_oshibka_poprobuyte_esche_raz_fa0eb9e8": "Wystąpił błąd. Spróbuj ponownie.",
   "stores.travelStatusStore.puteshestvie_value1_a99c3208": "Podróżuj {{value1}}",
   "utils.a11y.skip_to_main_content_48220d7c": "Skip to main content",
-  "utils.beforeunloadGuard.u_vas_est_nesohranennye_izmeneniya_vy_uveren_f161aac6": "Masz niezapisane zmiany. Czy jesteś pewien?",
   "utils.cleanTravelTitle.v_value1_9136f2be": "w {{value1}}",
   "utils.commentCacheHelpers.otpravka_3a4c32fb": "Wysyłanie...",
   "utils.confirmAction.podtverdit_bceede58": "Potwierdź",

@@ -385,26 +385,38 @@ function matchStablePackingGroups(plan, roots, reference) {
     const actualAtomById = new Map(current.atoms.map(atom => [atom.id, atom]))
     const groups = new Map()
     const byId = new Map()
+    const tinyGroups = new Map()
+    const tinyById = new Map()
     const sameSet = (left, right) => left.length === right.length && JSON.stringify(sorted(left)) === JSON.stringify(sorted(right))
     for (const group of reference.groups) {
-      if (group.placement.length < 2 || !sameSet(group.placement, group.requiredBy)) continue
+      if (group.placement.length < 2 || !group.placement.every(id => group.requiredBy.includes(id))) continue
       const members = new Set(group.modules)
       const atoms = new Set(group.modules.map(id => referenceAtomByMember.get(id)))
-      if (atoms.size < 2 || atoms.has(undefined)) continue
+      if (atoms.has(undefined)) continue
       const rawOwners = new Set([...atoms].flatMap(atom => atom.owners))
-      if (!sameSet([...rawOwners], group.placement)) continue
+      if ([...rawOwners].some(id => !group.requiredBy.includes(id))) continue
       // Reject any split of an original raw atom or changed signature, even
       // if surviving individual factories look unchanged.
       if ([...atoms].some(atom => atom.modules.some(id => !members.has(id)) || !actualAtomById.has(atom.id))) continue
       if (group.modules.some(id => !referenceModules.get(id)?.seedable || !current.modules.get(id)?.seedable ||
           referenceModules.get(id).signature !== current.modules.get(id).signature)) continue
-      groups.set(group.id, { members, placement: group.placement })
-      for (const id of members) byId.set(id, group.id)
+      if (atoms.size >= 2 && sameSet(group.placement, group.requiredBy) && sameSet([...rawOwners], group.placement)) {
+        groups.set(group.id, { members, placement: group.placement })
+        for (const id of members) byId.set(id, group.id)
+      }
+      // A tiny packing carrier can have less placement owners than actual
+      // requiring entries (normalization, alias delivery, tiny coalescing).
+      // Whole atoms and exact transformed signatures are still mandatory.
+      // This separate label is never a general route/lazy merge preference.
+      if (!sameSet(group.placement, group.requiredBy)) {
+        tinyGroups.set(group.id, { members, placement: group.placement, requiredBy: group.requiredBy })
+        for (const id of members) tinyById.set(id, group.id)
+      }
     }
-    if (!groups.size) return null
+    if (!groups.size && !tinyGroups.size) return null
     // Only IDs, not path or factory text, leave the matcher; planner uses its
     // current raw objects, all delivery calculations and constraints unchanged.
-    return { groups, byId, idFor: current.identity, ownerIds: current.owners }
+    return { groups, byId, tinyGroups, tinyById, idFor: current.identity, ownerIds: current.owners }
   } catch { return null }
 }
 

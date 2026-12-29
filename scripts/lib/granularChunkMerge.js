@@ -738,7 +738,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
   const pins = pinnedRoutes.length ? requestLimits(policy, routes, applicationDir) : null
   const limits = plannedRequestLimits(policy, pins)
-  const pack = (favorCoverage, hardFirst = false, stablePreferences = null) => {
+  const pack = (favorCoverage, hardFirst = false, stablePreferences = null, tinyReplay = null) => {
     const result = chunks.slice()
     const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
     const hardDeficits = hardFirst ? plannedRequestDeficits(chunks, identical, pins, delivery) : null
@@ -754,7 +754,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
       const modules = group.atoms.flatMap((atom) => [...atom.modules]).sort(byPath)
       result.push({ ownerEntries: group.layoutOwner ?? group.ownerEntries, modules: new Set(modules) })
     }
-    return packTinySharedChunks(result, entryPathSet, delivery, isolatedRoutes, reservedOwners)
+    return packTinySharedChunks(result, entryPathSet, delivery, isolatedRoutes, reservedOwners, tinyReplay && { match: tinyReplay.match, plan: { ...plan, routeLazyScreens: lazyScreens }, applied: tinyReplay })
   }
   let packedChunks = pack(false)
   // #4258/#5297: bounded retries only above a hard pin. Every attempt uses
@@ -784,14 +784,15 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     try {
       const match = packingReference.matchStablePackingGroups(plan, stableReference.roots, stableReference.graph)
       const preference = match && stablePreferencesForGroups(identical, match, reservedOwners)
-      if (preference) {
+      if (preference || match?.tinyGroups.size) {
         const zero = routes.map(() => 0)
         const baselineRequests = plannedRequestDeficits(packedChunks, [], zero, delivery)
         const hardPressure = baselineRequests.some((count, index) => count > pins[index])
         // One additional bounded attempt, prioritizing hard deficits if the
         // ordinary/rescue plans still exceed them. Never spend extra foreign
         // bytes or relax the per-entry/request checks below.
-        const candidate = pack(hardPressure, hardPressure, preference.labels)
+        const tinyReplay = { match, used: false, attempted: false }
+        const candidate = pack(hardPressure, hardPressure, preference?.labels, tinyReplay)
         const candidateRequests = plannedRequestDeficits(candidate, [], zero, delivery)
         const currentPlan = { ...plan, routeLazyScreens: lazyScreens }
         const baseline = withChunkRequirements(currentPlan, packedChunks)
@@ -800,7 +801,11 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
           chunks.length <= baseline.requiredChunksByEntryPath.get(entry).length)
         if (candidate.length <= packedChunks.length && sameOrFewerEntryRequests &&
             candidateRequests.every((count, index) => count <= baselineRequests[index] && count <= pins[index]) &&
-            preference.score(proposed) > preference.score(baseline)) {
+            (!tinyReplay.attempted || tinyReplay.used && noNewDeliveredFactories(baseline, proposed)) &&
+            (tinyReplay.used
+              ? stableTinyScore(proposed, match) > stableTinyScore(baseline, match) &&
+                (preference?.score(proposed) ?? 0) >= (preference?.score(baseline) ?? 0)
+              : (preference?.score(proposed) ?? 0) > (preference?.score(baseline) ?? 0))) {
           packedChunks = candidate
           console.info(process.env.BUNDLE_PACKING_REPLAY_DRY === '1'
             ? '[granular-chunks] dry stable packing candidate selected'
@@ -837,7 +842,67 @@ function sharedFactoryInfo(chunk, dependentEntriesByModule, initialOwners, entry
  * owners. Move their factories only to a file every actual consumer already needs.
  * Other consumers may receive definitions, not execution; bound that extra payload.
  */
-function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, reservedOwners) {
+// Only exact current factory membership and elected entry closure may seed
+// a late tiny carrier. Use the existing target placement/key, not an old
+// arbitrary owner bitset. Raw dependencies and all normal budgets still apply.
+function stableTinyTargets(groups, chunks, replay) {
+  const { match, plan } = replay
+  if (!match.tinyGroups.size) return new Map()
+  const requiredBy = new Map(chunks.map(chunk => [chunk, []]))
+  for (const [file, required] of withChunkRequirements(plan, chunks).requiredChunksByEntryPath) {
+    for (const chunk of required) requiredBy.get(chunk).push(match.idFor(file))
+  }
+  const eligible = new Map()
+  for (const group of groups) {
+    const ids = [...group.chunk.modules].map(module => match.idFor(module.path))
+    const id = match.tinyById.get(ids[0])
+    if (!id || ids.some(member => match.tinyById.get(member) !== id)) continue
+    let row = eligible.get(id)
+    if (!row) eligible.set(id, row = { groups: [], members: new Set(), required: new Set() })
+    row.groups.push(group)
+    for (const member of ids) row.members.add(member)
+    for (const entry of requiredBy.get(group.chunk)) row.required.add(entry)
+  }
+  const targets = new Map()
+  const same = (left, right) => JSON.stringify([...left].sort()) === JSON.stringify([...right].sort())
+  for (const [id, row] of eligible) {
+    const reference = match.tinyGroups.get(id)
+    if (row.groups.length < 2 || !same(row.members, reference.members) || !same(row.required, reference.requiredBy)) continue
+    const target = row.groups.find(group => same(match.ownerIds(group.chunk.ownerEntries), reference.placement))
+    if (!target || !same(requiredBy.get(target.chunk), reference.requiredBy)) continue
+    const sources = row.groups.filter(group => group !== target)
+    if (sources.some(group => group.bytes > TINY_SHARED_MAX_BYTES || (group.consumers & target.consumers) !== group.consumers)) continue
+    for (const source of sources) targets.set(source, target)
+  }
+  return targets
+}
+
+function stableTinyScore(plan, match) {
+  if (!match?.tinyGroups.size) return 0
+  const required = new Map(plan.chunks.map(chunk => [chunk, []]))
+  for (const [file, chunks] of plan.requiredChunksByEntryPath) {
+    for (const chunk of chunks) required.get(chunk).push(match.idFor(file))
+  }
+  let score = 0
+  for (const chunk of plan.chunks) {
+    const ids = [...chunk.modules].map(module => match.idFor(module.path))
+    const ref = match.tinyGroups.get(match.tinyById.get(ids[0]))
+    if (ref && ids.length === ref.members.size && ids.every(id => ref.members.has(id)) &&
+      JSON.stringify(match.ownerIds(chunk.ownerEntries)) === JSON.stringify(ref.placement) &&
+      JSON.stringify(required.get(chunk).sort()) === JSON.stringify(ref.requiredBy)) score += 1
+  }
+  return score
+}
+
+function noNewDeliveredFactories(baseline, proposed) {
+  for (const [entry, chunks] of proposed.requiredChunksByEntryPath) {
+    const before = new Set(baseline.requiredChunksByEntryPath.get(entry).flatMap(chunk => [...chunk.modules]))
+    if (chunks.some(chunk => [...chunk.modules].some(module => !before.has(module)))) return false
+  }
+  return true
+}
+
+function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, reservedOwners, replay = null) {
   const { dependentEntriesByModule, initialOwners, coverageByEntry, words } = delivery
   const groups = chunks.flatMap((chunk) => {
     if (reservedOwners.has(chunk.ownerEntries)) return []
@@ -849,12 +914,20 @@ function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, re
   const bySizeThenPath = (left, right) => left.bytes - right.bytes || (left.key < right.key ? -1 : left.key > right.key ? 1 : 0)
   const extraBytesByEntry = new Map()
   const removed = new Set()
-  for (const source of groups.slice().sort(bySizeThenPath)) {
-    if (!source.active || source.bytes > TINY_SHARED_MAX_BYTES) continue
+  const preferred = replay ? stableTinyTargets(groups, chunks, replay) : new Map()
+  const protectedTargets = new Set(preferred.values())
+  if (preferred.size) replay.applied.attempted = true
+  // Attempt only the exact target before ordinary tiny packing can absorb
+  // it; incompatible preferred pairs still fall back to ordinary selection.
+  const ordered = groups.slice().sort((a, b) => Number(preferred.has(b)) - Number(preferred.has(a)) || bySizeThenPath(a, b))
+  for (const source of ordered) {
+    if (!source.active || source.bytes > TINY_SHARED_MAX_BYTES || protectedTargets.has(source)) continue
     let best = null
     let bestExtraEntries = null
     for (const target of groups) {
       if (!target.active || target === source || (source.consumers & target.consumers) !== source.consumers) continue
+      if (protectedTargets.has(target) && preferred.get(source) !== target) continue
+      if (preferred.has(source) && preferred.get(source) !== target) continue
       if (source.bytes > 0 && target.isolatedConsumers.some((route) => !source.isolatedConsumers.includes(route))) continue
       const extraEntries = [...ownerIndices(target.consumers & ~source.consumers)]
       if (extraEntries.some((index) => (extraBytesByEntry.get(index) ?? 0) + source.bytes > MAX_EXTRA_FACTORY_BYTES_PER_ENTRY)) continue
@@ -865,6 +938,7 @@ function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, re
       }
     }
     if (!best) continue
+    if (preferred.get(source) === best) replay.applied.used = true
     best.chunk.modules = new Set([...best.chunk.modules, ...source.chunk.modules].sort(byPath))
     best.bytes += source.bytes
     best.key = [...best.chunk.modules].map((module) => module.path).join('\0')
@@ -1654,4 +1728,5 @@ mergeGranularChunkPlan.refine = refineGranularChunkPlan
 module.exports = {
   mergeGranularChunkPlan, createRouteCoverage, ROUTE_FOREIGN_BUDGET_BYTES, ROUTE_EAGER_LAZY_SCREENS,
   refineGranularChunkPlan, recordedSerialization, cloneSerializationInputs, selectedPlannerRouteRows, readPlannerBundleBudget: readBundleBudget,
+  stableTinyTargets, noNewDeliveredFactories,
 }

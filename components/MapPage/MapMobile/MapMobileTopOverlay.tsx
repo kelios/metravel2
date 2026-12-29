@@ -14,7 +14,7 @@ import type { MapOnboardingTargetRegistry } from '../MapOnboarding'
  * No persistent panel — this overlay floats above a full-screen map.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, Text as RNText, useWindowDimensions, View, type ViewInstance } from 'react-native'
+import { Pressable, Text as RNText, useWindowDimensions, View, type ViewInstance } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import type { ThemedColors } from '@/hooks/useTheme'
@@ -50,7 +50,6 @@ import { MapMobileTransportPopover } from './MapMobileTransportPopover'
 import { MapToolbarLabeledButton } from './MapToolbarLabeledButton'
 import { translate as i18nT } from '@/i18n'
 import { buildRouteSummaryLabel, resolveRouteMetrics } from './routeSummaryFormat'
-
 
 type ActivePopover = 'radius' | 'layers' | 'transport' | null
 
@@ -834,5 +833,3 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
 }
 
 export const MapMobileTopOverlay = React.memo(MapMobileTopOverlayInner)
-
-export const IS_TOP_OVERLAY_WEB = Platform.OS === 'web'

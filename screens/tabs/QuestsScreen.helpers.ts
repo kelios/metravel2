@@ -206,11 +206,6 @@ export async function loadExpoLocation() {
     return expoLocationModulePromise;
 }
 
-// Тег детских квестов в meta.tags (adaptMeta → string[]). Возрастные теги
-// (`age-5-7`, `age-8-10`, `age-11-14`) и `teens` тоже считаем детско-
-// подростковой аудиторией для фильтра каталога.
-export const KIDS_QUEST_TAG = 'kids';
-
 export function isKidsQuest(tags?: string[] | null): boolean {
     return isQuestForChildrenOrTeens(tags);
 }
@@ -396,24 +391,6 @@ export function canonicalizeMapViewportBounds(
         return { south, west: wrappedWest, north, east: wrappedEast - WORLD_LONGITUDE };
     }
     return { south, west: wrappedWest, north, east: wrappedEast };
-}
-
-export function isValidMapViewportBounds(bounds: MapViewportBounds | null | undefined): bounds is MapViewportBounds {
-    if (!bounds) return false;
-    const { south, west, north, east } = bounds;
-    return (
-        Number.isFinite(south) &&
-        Number.isFinite(west) &&
-        Number.isFinite(north) &&
-        Number.isFinite(east) &&
-        south >= -90 &&
-        north <= 90 &&
-        south <= north &&
-        west >= -180 &&
-        west <= 180 &&
-        east >= -180 &&
-        east <= 180
-    );
 }
 
 export function isCoordinateInMapViewport(

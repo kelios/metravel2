@@ -147,6 +147,25 @@ describe('settings summary block sensitivity (#4464)', () => {
 })
 
 describe('applyAuthorBlock', () => {
+  it('the test-only reset cannot clear active blocked-author state in production mode', () => {
+    const qc = newClient()
+    const stop = installBlockedAuthorGuard(qc, { getOwner: () => 'reset-regression-owner' })
+    applyAuthorBlock(qc, BLOCKED)
+    expect(getBlockedAuthorIds().has(BLOCKED)).toBe(true)
+    const env = process.env.NODE_ENV
+    try {
+      process.env.NODE_ENV = 'production'
+      resetBlockedAuthorStateForTests()
+      expect(getBlockedAuthorIds().has(BLOCKED)).toBe(true)
+    } finally {
+      process.env.NODE_ENV = env
+      stop()
+      resetBlockedAuthorStateForTests()
+      qc.clear()
+    }
+    expect(getBlockedAuthorIds().has(BLOCKED)).toBe(false)
+  })
+
   it('strips blocked profiles immediately from compact social pages', () => {
     const qc = newClient()
     const blocked = { profile: { user: BLOCKED }, travels: [{ id: 3 }] }

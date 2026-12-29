@@ -1702,6 +1702,168 @@ describe('#5344 reviewed stable shared packing preference', () => {
         .toEqual(snapshotPlan(normal))
     })
   })
+  it('accepts exact alias-normalized whole-atom identities only for late tiny matching', async () => {
+    await withPolicy(policy, async () => {
+      const fixture = () => {
+        const plan = makePlan(
+          [['entry.js', 'initial'], ['app/index.tsx', 'dynamic'], ['app/index.web.tsx', 'dynamic'], ['lazy/a.ts', 'dynamic']],
+          [[[0], ['entry.js']], [[1], ['app/index.tsx']], [[2], ['app/index.web.tsx']], [[3], ['lazy/a.ts']],
+            [[1, 2, 3], ['shared/alias.ts']]],
+        )
+        for (const atom of plan.rawAtoms) for (const module of atom.modules) {
+          Object.assign(module, { dependencies: new Map() })
+          setFactory(plan, path.relative(ROOT, module.path), 3000)
+        }
+        return plan
+      }
+      const previous = mergeGranularChunkPlan(fixture(), context, { routeForeignBudgetBytes: 4000, stableReference: null })
+      const graph = capture(previous)
+      const matcher = require('../../scripts/lib/granularPackingReference')
+      const next = fixture()
+      const match = matcher.matchStablePackingGroups(next, roots, graph)
+      const id = match.idFor(at('shared/alias.ts'))
+      const group = match.tinyGroups.get(match.tinyById.get(id))
+      expect(group.members.size).toBe(1)
+      expect(group.requiredBy.length).toBe(3)
+      expect(group.placement.length).toBe(2)
+      expect(match.byId.has(id)).toBe(false)
+      const replay = mergeGranularChunkPlan(next, context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph } })
+      expect(snapshotPlan(replay)).toEqual(snapshotPlan(previous))
+      const changed = fixture()
+      setFactory(changed, 'shared/alias.ts', 3001)
+      expect(matcher.matchStablePackingGroups(changed, roots, graph)?.tinyById.has(id) ?? false).toBe(false)
+      const expanded = fixture()
+      const atom = expanded.rawAtoms.find(atom => [...atom.modules].some(module => module.path === at('shared/alias.ts')))!
+      const extra = mod('shared/new-member.ts')
+      Object.assign(extra, { dependencies: new Map(), output: [{ type: 'js/module', data: { code: factory(100) } }] })
+      atom.modules.add(extra)
+      expanded.dependentEntriesByModule.set(extra, atom.ownerEntries)
+      expect(matcher.matchStablePackingGroups(expanded, roots, graph)?.tinyById.has(id) ?? false).toBe(false)
+    })
+  })
+  it('requires exact live target placement, complete membership and delivery closure, and forbids new factories', () => {
+    const { stableTinyTargets, noNewDeliveredFactories } = require('../../scripts/lib/granularChunkMerge')
+    const fixture = makePlan(
+      [['entry.js', 'initial'], ['app/index.tsx', 'dynamic'], ['app/index.web.tsx', 'dynamic'],
+        ['lazy/a.ts', 'dynamic'], ['lazy/b.ts', 'dynamic']],
+      [[[0], ['entry.js']], [[1], ['app/index.tsx']], [[2], ['app/index.web.tsx']], [[3], ['lazy/a.ts']], [[4], ['lazy/b.ts']],
+        [[1, 2, 3], ['shared/source.ts']], [[1, 2, 3, 4], ['shared/target.ts']]],
+    )
+    for (const atom of fixture.rawAtoms) for (const module of atom.modules) {
+      Object.assign(module, { dependencies: new Map() })
+      setFactory(fixture, path.relative(ROOT, module.path), module.path.endsWith('source.ts') ? 100 : 3000)
+    }
+    const source = { ownerEntries: 0b01100n, modules: fixture.rawAtoms[5].modules }
+    const target = { ownerEntries: 0b11100n, modules: fixture.rawAtoms[6].modules }
+    const chunks = [...fixture.rawAtoms.slice(0, 5), source, target]
+    const merged = { ownerEntries: target.ownerEntries, modules: new Set([...target.modules, ...source.modules]) }
+    const priorChunks = [...chunks.slice(0, 5), merged]
+    const required = (all: Atom[]) => new Map(fixture.entryPoints.map(({ module }, i) => [
+      module.path, all.filter(chunk => [...chunk.modules].some(member => (fixture.dependentEntriesByModule.get(member) & (1n << BigInt(i))) !== 0n)),
+    ]))
+    const graph = capture({ ...fixture, chunks: priorChunks, requiredChunksByEntryPath: required(priorChunks) })
+    const match = require('../../scripts/lib/granularPackingReference').matchStablePackingGroups(fixture, roots, graph)
+    const sourceInfo = { chunk: source, bytes: 100, consumers: 0b01110n }
+    const targetInfo = { chunk: target, bytes: 3000, consumers: 0b11110n }
+    const groups = [sourceInfo, targetInfo]
+    const replay = { match, plan: fixture }
+    expect(stableTinyTargets(groups, chunks, replay).get(sourceInfo)).toBe(targetInfo)
+    expect(stableTinyTargets([sourceInfo], chunks, replay).size).toBe(0)
+    expect(stableTinyTargets(groups, chunks, { ...replay, plan: { ...fixture,
+      routeLazyScreens: [[at('entry.js'), at('lazy/b.ts')]],
+    } }).size).toBe(0)
+    expect(stableTinyTargets([{ ...sourceInfo, bytes: 2049 }, targetInfo], chunks, replay).size).toBe(0)
+    const baseline = { requiredChunksByEntryPath: required(chunks) }
+    const proposed = { requiredChunksByEntryPath: required(priorChunks) }
+    expect(noNewDeliveredFactories(baseline, proposed)).toBe(false)
+    // If the exact source factory was already delivered to every live target
+    // consumer (e.g. promoted by another existing chunk), no new factory is added.
+    baseline.requiredChunksByEntryPath.get(at('lazy/b.ts'))!.push(source)
+    expect(noNewDeliveredFactories(baseline, proposed)).toBe(true)
+  })
+  // The competing carrier is deliberately smaller in consumer-set size.
+  // Both carriers are lazy-only, so the exact zero route/lazy foreign budget
+  // leaves them separate through normal packing. The existing final tiny pass
+  // chooses the competitor when present (one extra entry vs two).
+  const tinyLinks: [string, string][] = [['lazy/d.ts', 'lazy/c.ts'], ['lazy/e.ts', 'lazy/c.ts']]
+  const tinyOptions = { routeForeignBudgetBytes: 0, routeLazyScreens: tinyLinks, stableReference: null }
+  function tinyInput(competitor: boolean) {
+    const entries: [string, 'initial' | 'dynamic'][] = [
+      ['entry.js', 'initial'], ['app/index.tsx', 'dynamic'],
+      ['lazy/a.ts', 'dynamic'], ['lazy/b.ts', 'dynamic'], ['lazy/c.ts', 'dynamic'],
+      ['lazy/d.ts', 'dynamic'], ['lazy/e.ts', 'dynamic'],
+    ]
+    const atoms: [number[], string[]][] = entries.map(([file], index) => [[index], [file]])
+    atoms.push([[2, 3], ['shared/tiny.ts']], [[2, 3, 4, 5], ['shared/prior-target.ts']])
+    if (competitor) atoms.push([[2, 3, 4], ['shared/competitor.ts']])
+    const plan = makePlan(entries, atoms)
+    for (const atom of plan.rawAtoms) for (const module of atom.modules) {
+      Object.assign(module, { dependencies: new Map() })
+      const bytes = module.path.endsWith('/tiny.ts') ? 100 : module.path.endsWith('/prior-target.ts') ? 3500 : 3000
+      setFactory(plan, path.relative(ROOT, module.path), bytes)
+    }
+    return plan
+  }
+  function deliveredByEntry(plan: { requiredChunksByEntryPath: Map<string, Atom[]> }) {
+    return Object.fromEntries([...plan.requiredChunksByEntryPath].map(([entry, chunks]) =>
+      [entry, [...new Set(chunks.flatMap(names))].sort()]))
+  }
+  it('elects the exact prior tiny carrier end to end without adding a factory or request', async () => {
+    await withPolicy(policy, async () => {
+      const prior = mergeGranularChunkPlan(tinyInput(false), context, tinyOptions)
+      expect(chunkOf(prior, 'shared/tiny.ts')).toBe(chunkOf(prior, 'shared/prior-target.ts'))
+      const graph = capture(prior)
+      const normal = mergeGranularChunkPlan(tinyInput(true), context, tinyOptions)
+      expect(chunkOf(normal, 'shared/tiny.ts')).toBe(chunkOf(normal, 'shared/competitor.ts'))
+      expect(chunkOf(normal, 'shared/tiny.ts')).not.toBe(chunkOf(normal, 'shared/prior-target.ts'))
+      const log = jest.spyOn(console, 'info').mockImplementation(() => {})
+      try {
+        const selected = mergeGranularChunkPlan(tinyInput(true), context, { ...tinyOptions, stableReference: { roots, graph } })
+        expect(chunkOf(selected, 'shared/tiny.ts')).toBe(chunkOf(selected, 'shared/prior-target.ts'))
+        expect(chunkOf(selected, 'shared/tiny.ts')).not.toBe(chunkOf(selected, 'shared/competitor.ts'))
+        expect(chunkOf(selected, 'shared/prior-target.ts')?.ownerEntries).toBe(chunkOf(prior, 'shared/prior-target.ts')?.ownerEntries)
+        expect(log.mock.calls.some(call => String(call[0]).includes('stable packing'))).toBe(true)
+        expect(selected.chunks.length).toBeLessThanOrEqual(normal.chunks.length)
+        expect(deliveredByEntry(selected)).toEqual(deliveredByEntry(normal))
+        for (const [entry, required] of selected.requiredChunksByEntryPath) {
+          expect(required.length).toBeLessThanOrEqual(normal.requiredChunksByEntryPath.get(entry).length)
+        }
+        // Capture authentic selected planner requests from the same route
+        // coverage inputs used by the guard, not an estimated HTML count.
+        const { selectedPlannerRouteRows } = require('../../scripts/lib/granularChunkMerge')
+        const before = selectedPlannerRouteRows(normal, ROOT, roots.dependencyRoot)
+        const after = selectedPlannerRouteRows(selected, ROOT, roots.dependencyRoot)
+        expect(after).toEqual(before)
+        expect(after).toHaveLength(1)
+        expect(after[0].planner_requests).toBeLessThanOrEqual(after[0].hard_pin)
+        // The isolated app route receives only its own entry, not tiny factories.
+        expect(deliveredByEntry(selected)[at('app/index.tsx')]).toEqual(['app/index.tsx'])
+      } finally { log.mockRestore() }
+    })
+  })
+
+  it('retains the ordinary tiny plan when exact reference would deliver a new factory or breach a hard request pin', async () => {
+    let graph: any
+    await withPolicy(policy, async () => {
+      graph = capture(mergeGranularChunkPlan(tinyInput(false), context, tinyOptions))
+      // Removing d→c changes only actual current delivery of the competitor.
+      // Prior target still includes d directly, and the same exact prior
+      // membership+signature seed remains eligible; transferring tiny now
+      // would introduce its factory to d, so the full candidate must lose.
+      const options = { ...tinyOptions, routeLazyScreens: [['lazy/e.ts', 'lazy/c.ts']] as [string, string][] }
+      const ordinary = mergeGranularChunkPlan(tinyInput(true), context, options)
+      expect(deliveredByEntry(ordinary)[at('lazy/d.ts')]).not.toContain('shared/tiny.ts')
+      const attempted = mergeGranularChunkPlan(tinyInput(true), context, { ...options, stableReference: { roots, graph } })
+      expect(snapshotPlan(attempted)).toEqual(snapshotPlan(ordinary))
+    })
+    await withPolicy({ ...policy, maxRequestsByRoute: { 'index.html': 2 } }, async () => {
+      const ordinary = mergeGranularChunkPlan(tinyInput(true), context, tinyOptions)
+      const { selectedPlannerRouteRows } = require('../../scripts/lib/granularChunkMerge')
+      expect(selectedPlannerRouteRows(ordinary, ROOT, roots.dependencyRoot)[0].planner_requests).toBeGreaterThan(2)
+      const attempted = mergeGranularChunkPlan(tinyInput(true), context, { ...tinyOptions, stableReference: { roots, graph } })
+      expect(snapshotPlan(attempted)).toEqual(snapshotPlan(ordinary))
+    })
+  })
   it('selects the same reviewed plan through the canonical loader without an injected reference', async () => {
     await withPolicy(policy, async () => {
       const previous = mergeGranularChunkPlan(input(), context, { routeForeignBudgetBytes: 4000, stableReference: undefined })

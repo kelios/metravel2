@@ -83,6 +83,7 @@ export const placeFirstAwardKey = (placeBadgeId: number): string => `place-first
 
 /** Тест изображает перезагрузку страницы: память процесса пуста, хранилище на месте. */
 export function __resetSeenAwardsMemoryForTests(): void {
+  if (process.env.NODE_ENV !== 'test') return;
   loaded.clear();
   loading.clear();
 }

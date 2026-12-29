@@ -482,6 +482,7 @@ export async function clearQuestAnswerTelemetry(): Promise<void> {
 
 /** Только для тестов: сбрасывает модульное состояние очереди. */
 export function __resetQuestAnswerTelemetry(): void {
+  if (process.env.NODE_ENV !== 'test') return
   clearRetryTimer()
   queue = null
   queueLoadPromise = null

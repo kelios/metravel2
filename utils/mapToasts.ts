@@ -8,7 +8,6 @@ import { formatDistance, ROUTE_DISTANCE_FORMAT } from './distanceCalculator';
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 
-
 /**
  * Показать уведомление об успешном построении маршрута
  */
@@ -80,18 +79,6 @@ export function showFiltersResetToast(): void {
 }
 
 /**
- * Показать уведомление о центрировании на пользователе
- */
-export function showCenterOnUserToast(): void {
-  showToast({
-    type: 'info',
-    text1: i18nT('errors:utils.mapToasts.pokazyvaem_vashe_mestopolozhenie_cfb96c02'),
-    position: 'bottom',
-    visibilityTime: 2000,
-  });
-}
-
-/**
  * Показать уведомление о добавлении точки маршрута
  */
 export function showRoutePointAddedToast(pointNumber: number, isFirst: boolean): void {
@@ -133,48 +120,5 @@ export function showRouteModeTip(): void {
     text2: i18nT('errors:utils.mapToasts.minimum_2_tochki_dlya_postroeniya_marshruta_501ab977'),
     position: 'bottom',
     visibilityTime: 4000,
-  });
-}
-
-/**
- * Показать уведомление о скопированной ссылке
- */
-export function showLinkCopiedToast(): void {
-  showToast({
-    type: 'success',
-    text1: i18nT('errors:utils.mapToasts.ssylka_skopirovana_56361b47'),
-    text2: i18nT('errors:utils.mapToasts.podelites_marshrutom_s_druzyami_400d3733'),
-    position: 'bottom',
-    visibilityTime: 2500,
-  });
-}
-
-/**
- * Показать уведомление об ошибке сети
- */
-export function showNetworkErrorToast(): void {
-  showToast({
-    type: 'error',
-    text1: i18nT('errors:utils.mapToasts.net_soedineniya_96b1d539'),
-    text2: i18nT('errors:utils.mapToasts.proverte_internet_i_poprobuyte_snova_2ae0c3f9'),
-    position: 'bottom',
-    visibilityTime: 4000,
-  });
-}
-
-/**
- * Показать уведомление о применении фильтров
- */
-export function showFiltersAppliedToast(placesCount: number): void {
-  const text = placesCount === 0
-    ? i18nT('errors:utils.mapToasts.mest_ne_naydeno_2419bda8')
-    : i18nT('errors:utils.mapToasts.naydeno_mest_value1_e03e2a28', { value1: placesCount });
-
-  showToast({
-    type: placesCount > 0 ? 'success' : 'info',
-    text1: text,
-    text2: placesCount === 0 ? i18nT('errors:utils.mapToasts.poprobuyte_izmenit_filtry_1801f962') : undefined,
-    position: 'bottom',
-    visibilityTime: 2000,
   });
 }

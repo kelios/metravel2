@@ -43,5 +43,6 @@ export const selectLaunchReady = (state: LaunchReadinessState): boolean =>
 
 /** Test-only: restore the cold-start state. */
 export function resetLaunchReadinessForTests(): void {
+  if (process.env.NODE_ENV !== 'test') return;
   useLaunchReadinessStore.setState({ ready: initialReady(), failsafeExpired: false });
 }

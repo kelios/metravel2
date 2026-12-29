@@ -91,6 +91,7 @@ export function subscribeProgrammaticMapMove(listener: Listener): () => void {
 
 /** Только для тестов: сбросить окно и подписчиков. */
 export function __resetProgrammaticMapMoveForTests(): void {
+  if (process.env.NODE_ENV !== 'test') return
   suppressUntil = 0
   userAdjustedMaps = new WeakSet<object>()
   listeners.clear()
