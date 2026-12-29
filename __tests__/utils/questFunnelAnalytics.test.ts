@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { trackAuthenticatedQuestServerAnswer } from '@/components/quests/hooks/useQuestWizardAnalytics'
+import { trackAuthenticatedQuestServerAnswer, trackGuestQuestServerAnswer } from '@/components/quests/hooks/useQuestWizardAnalytics'
 import { Platform } from 'react-native'
 
 import { queueAnalyticsEvent } from '@/utils/analytics'
@@ -7,6 +7,7 @@ import { __resetAppTelemetry, setAppTelemetryEnabled } from '@/utils/appTelemetr
 import { readConsent } from '@/utils/consent'
 import {
   QUEST_FUNNEL_EVENTS,
+  claimGuestFunnelStep,
   clearQuestFunnelRuns,
   resetQuestFunnelRun,
   trackQuestCompleted,
@@ -116,6 +117,59 @@ describe('questFunnelAnalytics', () => {
     expect(mockedQueue.mock.calls).toEqual([
       ['quest_auth_server_answer_accepted', { quest_id: QUEST.questId }],
     ])
+  })
+
+  it('keeps only ordered guest answers across reload and starts anew after reset (#4337)', () => {
+    const start = () => trackQuestStart(QUEST, () => claimGuestFunnelStep(QUEST.questId, 'quest_guest_fresh_start'))
+    const answer = (count: number) => trackGuestQuestServerAnswer(QUEST.questId, count)
+    start()
+    answer(1)
+    answer(0)
+    start()
+    answer(0)
+    answer(1)
+    answer(1)
+    answer(2)
+    resetQuestFunnelRun(QUEST.questId)
+    answer(0)
+    start()
+    answer(0)
+    expect(emitted().filter(name => name.startsWith('quest_guest_answer_'))).toEqual([
+      'quest_guest_answer_1_accepted', 'quest_guest_answer_2_accepted', 'quest_guest_answer_1_accepted',
+    ])
+  })
+
+  it('excludes backfill, missing consent, changed owner, native and failed writes (#4337)', () => {
+    const answer = () => trackGuestQuestServerAnswer(QUEST.questId, 0)
+    const fresh = () => claimGuestFunnelStep(QUEST.questId, 'quest_guest_fresh_start')
+    trackQuestStart({ ...QUEST, passedCount: 1 }, fresh)
+    answer()
+    expect(emitted()).toEqual([QUEST_FUNNEL_EVENTS.start])
+    resetQuestFunnelRun(QUEST.questId)
+    trackQuestStart(QUEST, fresh)
+    // Progress from storage can arrive after the initial render and fresh start.
+    trackQuestProgress({ ...QUEST, passedCount: 2, stepsCount: STEPS })
+    answer()
+    expect(emitted()).toEqual([QUEST_FUNNEL_EVENTS.start, QUEST_FUNNEL_EVENTS.start])
+    resetQuestFunnelRun(QUEST.questId)
+    trackQuestStart(QUEST, fresh)
+    mockedQueue.mockClear()
+    mockedConsent.mockReturnValue({ necessary: true, analytics: false, date: '2026-09-19' })
+    answer()
+    allowAnalytics()
+    mockAuthState = 'authenticated'
+    answer()
+    mockAuthState = 'guest'
+    ;(Platform as { OS: string }).OS = 'ios'
+    answer()
+    ;(Platform as { OS: string }).OS = 'web'
+    const fail = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+    try { answer() } finally { fail.mockRestore() }
+    expect(mockedQueue).not.toHaveBeenCalled()
+    answer()
+    clearQuestFunnelRuns()
+    trackGuestQuestServerAnswer(QUEST.questId, 1)
+    expect(mockedQueue.mock.calls).toEqual([['quest_guest_answer_1_accepted', { quest_id: QUEST.questId }]])
   })
 
   it('проходит все семь шагов воронки по порядку', () => {

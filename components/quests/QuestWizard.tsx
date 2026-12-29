@@ -80,7 +80,7 @@ import { useQuestFontScaleStore } from '@/stores/questFontScaleStore';
 import { useQuestHeaderPlacement, useQuestWizardResponsiveModel } from './hooks/useQuestWizardResponsiveModel';
 import { useQuestKeyboardReveal } from './hooks/useQuestKeyboardReveal';
 import { asBottomDimension, useBottomChromeReservePx, useScrollBottomPadding } from '@/components/layout/bottomChromeInset';
-import { trackAuthenticatedQuestServerAnswer, useQuestWizardAnalytics } from './hooks/useQuestWizardAnalytics';
+import { trackAuthenticatedQuestServerAnswer, trackGuestQuestServerAnswer, useQuestWizardAnalytics } from './hooks/useQuestWizardAnalytics';
 import { createQuestWizardStyles } from './questWizardStyles';
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { buildQuestCountModel, type QuestCountModel } from '@/utils/questCountModel';
@@ -500,9 +500,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             // Intro не точка маршрута: он уходил со `step_index: -1` и завышал
             // «пройдено точек на старт» ровно на один старт (#1498).
             if (currentRealIndex >= 0 && !correction) {
-                if (confirmedByServer && !guestMode) {
-                    trackAuthenticatedQuestServerAnswer(questId);
-                }
+                if (confirmedByServer && guestMode) trackGuestQuestServerAnswer(questId, guestAnsweredCount);
+                else if (confirmedByServer) trackAuthenticatedQuestServerAnswer(questId);
                 queueAnalyticsEvent('quest_point_done', {
                     quest_id: questId,
                     step_index: currentRealIndex,
@@ -510,7 +509,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             }
             continueFromCurrentStep();
         };
-    }, [completionRejected, isPlaySessionCurrent, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestMode, questId, playSession, setAnswers, setAttempts, setHints]);
+    }, [completionRejected, isPlaySessionCurrent, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestAnsweredCount, guestMode, questId, playSession, setAnswers, setAttempts, setHints]);
 
     // Мягкий старт (#2905): первая обязательная точка — вход в игру. 55 % стартовавших
     // уходили, не ответив ни разу: строгий отказ на первой же загадке читался как

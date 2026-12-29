@@ -7,6 +7,8 @@ import { readConsent } from '@/utils/consent'
 import { emitAppInstallSignal } from '@/utils/appInstallSignal'
 import { flushQuestAnswerAttempts } from '@/utils/questAnswerTelemetry'
 import {
+  claimGuestFunnelStep,
+  type GuestFunnelStep,
   resetQuestFunnelRun,
   trackQuestCompleted,
   trackQuestFinished,
@@ -14,19 +16,23 @@ import {
   trackQuestStart,
 } from '@/utils/questFunnelAnalytics'
 
-const trackWebGuestHandoff = (
-  event: 'quest_guest_fresh_start' | 'quest_auth_server_answer_accepted',
-  questId: string | undefined,
-  authState: 'guest' | 'authenticated',
-) => {
-  if (Platform.OS === 'web' && questId && readConsent()?.analytics === true && getAnalyticsAuthState() === authState) {
-    queueAnalyticsEvent(event, { quest_id: questId })
-  }
+function trackWebGuestHandoff(event: GuestFunnelStep | 'quest_auth_server_answer_accepted', questId?: string) {
+  if (Platform.OS !== 'web' || !questId || readConsent()?.analytics !== true) return
+  const auth = getAnalyticsAuthState()
+  if (event === 'quest_auth_server_answer_accepted') {
+    if (auth !== 'authenticated') return
+  } else if (auth !== 'guest' || !claimGuestFunnelStep(questId, event)) return
+  queueAnalyticsEvent(event, { quest_id: questId })
 }
 
 // Called only after the current wizard scope accepts a real server answer.
 export const trackAuthenticatedQuestServerAnswer = (questId: string | undefined) =>
-  trackWebGuestHandoff('quest_auth_server_answer_accepted', questId, 'authenticated')
+  trackWebGuestHandoff('quest_auth_server_answer_accepted', questId)
+
+export function trackGuestQuestServerAnswer(questId: string | undefined, answeredBefore: number) {
+  if (answeredBefore === 0) trackWebGuestHandoff('quest_guest_answer_1_accepted', questId)
+  if (answeredBefore === 1) trackWebGuestHandoff('quest_guest_answer_2_accepted', questId)
+}
 
 type QuestWizardAnalyticsParams = {
   questId?: string
@@ -93,7 +99,7 @@ export function useQuestWizardAnalytics({
     // Защёлкиваем только состоявшийся старт: без согласия на аналитику
     // прохождение не заводится, и следующая попытка должна пройти заново.
     const observeFreshGuest = guestMode && stepVisible && !guestGateActive && stepIndex === 0 && guestAnsweredCount === 0
-      ? () => trackWebGuestHandoff('quest_guest_fresh_start', questId, 'guest')
+      ? () => trackWebGuestHandoff('quest_guest_fresh_start', questId)
       : undefined
     startTrackedRef.current = trackQuestStart({ questId, cityId, passedCount, stepsCount }, observeFreshGuest)
   }, [cityId, guestAnsweredCount, guestGateActive, guestMode, onRealStep, passedCount, questId, stepIndex, stepVisible, stepsCount])

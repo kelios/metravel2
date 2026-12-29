@@ -259,6 +259,38 @@ describe('quest funnel events (#1498)', () => {
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ answers: { s1: 'next run' }, serverId: 72 }))
   })
 
+  it.each([true, false])('tracks two server answers before the guest gate only after a confirmed first point (%s)', async confirmed => {
+    const original = Platform.OS
+    try {
+      ;(Platform as { OS: string }).OS = 'web'
+      const screen = await render(
+        <QuestWizard title="Тест-квест" steps={[...steps, makeStep('s3', 'Точка 3')]} intro={intro}
+          finale={finale} questId="test-quest" storageKey={`guest_funnel_${storageKeySeq}`} guestMode guestFreeSteps={2} />,
+      )
+      await act(async () => { await Promise.resolve() })
+      await fireEvent.press(screen.getByText('Начать квест'))
+      const first = mockCurrentStepSubmit!
+      await act(() => {
+        first('first fixture', confirmed ? true : undefined)
+        if (confirmed) first('duplicate', true)
+      })
+      await act(() => mockCurrentStepSubmit!('second fixture', true))
+      expect(screen.getByTestId('quest-guest-gate')).toBeTruthy()
+      expect(mockAuthenticatedServerAnswer).not.toHaveBeenCalled()
+      const guestEvents = eventNames().filter(name => name.startsWith('quest_guest_'))
+      expect(guestEvents).toEqual([
+        'quest_guest_fresh_start',
+        ...(confirmed ? ['quest_guest_answer_1_accepted', 'quest_guest_answer_2_accepted'] : []),
+        'quest_guest_gate_view',
+      ])
+      for (const name of guestEvents.filter(event => event.endsWith('_accepted'))) {
+        expect(eventsNamed(name)).toEqual([{ quest_id: 'test-quest' }])
+      }
+    } finally {
+      ;(Platform as { OS: string }).OS = original
+    }
+  })
+
   it('claims a confirmed step synchronously and drops an old account callback (#4337)', async () => {
     const props = { title: 'Тест-квест', steps, finale, intro, questId: 'test-quest' }
     const key = `funnel_owner_${storageKeySeq}`

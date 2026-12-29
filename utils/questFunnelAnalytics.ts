@@ -62,7 +62,7 @@ type QuestFunnelRun = {
   runId: string
   /** Начало прохождения, ms. Источник `duration_sec`. */
   startedAt: number
-  /** Уже отмеченные вехи: ключи из `MILESTONES`. */
+  /** Отмеченные вехи прогресса и гостевой последовательности. */
   milestones: string[]
   /**
    * Сколько точек было закрыто на прошлом наблюдении. По приросту отличается
@@ -127,6 +127,21 @@ const writeRun = (questId: string | null | undefined, run: QuestFunnelRun) => {
   } catch {
     // Переполненное или заблокированное хранилище не должно ронять прохождение.
   }
+}
+
+const guestSequence = ['quest_guest_fresh_start', 'quest_guest_answer_1_accepted', 'quest_guest_answer_2_accepted'] as const
+export type GuestFunnelStep = typeof guestSequence[number]
+
+/** Only consecutive server answers after an observed fresh start qualify (#4337).
+ * Never reconstruct this sequence from a restored score or a local reveal. */
+export function claimGuestFunnelStep(questId: string, event: GuestFunnelStep): boolean {
+  const run = readRun(questId)
+  if (!run || run.backfilled || run.milestones.includes(event)) return false
+  const index = guestSequence.indexOf(event)
+  if (index > 0 && !run.milestones.includes(guestSequence[index - 1])) return false
+  writeRun(questId, { ...run, milestones: [...run.milestones, event] })
+  const saved = readRun(questId)
+  return saved?.runId === run.runId && saved.milestones.includes(event)
 }
 
 const newRunId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
