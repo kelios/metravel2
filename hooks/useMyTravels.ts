@@ -445,6 +445,13 @@ export function useMyTravels({
       return Promise.resolve();
     }
     const originQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
+    // A web selection has gcTime: 0. React Query can retire its unobserved
+    // render-time Query and attach a replacement before the first load effect.
+    // Bind only the exact, still-current committed scope before capturing it;
+    // stale-owner and unmounted callbacks must never reactivate a selection.
+    if (Platform.OS === 'web' && isSelection && originQuery && isCurrentScope(originQuery)) {
+      operationScope.observe(scope, originQuery);
+    }
     const snapshot = operationScope.capture(scope, originQuery);
     if (!originQuery || !snapshot || !acceptsSnapshot(snapshot)) return Promise.resolve();
     if (loadInFlightRef.current && acceptsOperation(loadInFlightRef.current.token)) {
@@ -490,7 +497,7 @@ export function useMyTravels({
     });
     loadInFlightRef.current = { token, promise };
     return promise;
-  }, [targetUser, scope, queryClient, queryKey, operationScope, acceptsSnapshot, acceptsOperation, owner, refetch, viewerReady, includeDrafts, isSelection]);
+  }, [targetUser, scope, queryClient, queryKey, operationScope, isCurrentScope, acceptsSnapshot, acceptsOperation, owner, refetch, viewerReady, includeDrafts, isSelection]);
 
   const fetchNextPage = query.fetchNextPage;
   const requestNextPage = useCallback(async (retry: boolean) => {

@@ -8903,6 +8903,12 @@ Android/iOS-specific behavior; его отсутствие вне scope не б�
 - **Permanent control:** `guard:metravel-token` in lint/precommit covers direct JS
   and Python readers, wrappers/import aliases, issuer capture and credential argv.
   Kernel/profile/replay/cache/CLI/bridge regressions test the same boundary.
+- **Recurrence #5466 (25.12.2026):** the separate QA104 source list omitted
+  the dedicated cache and `prepare` previously allowed an unusable task without
+  an accepted-translation snapshot. The current resolver delegates to the
+  shared QA104 source selection, preserving explicit/env/extra precedence before
+  the dedicated cache and the legacy alias; `prepare` requires the confirmed
+  protected editor source and accepted snapshot before writing a task.
 - **Reopen:** a consumer bypasses the resolver, substitutes identities, leaks a
   credential, mutates foreign caches or renews outside the QA104 channel.
 

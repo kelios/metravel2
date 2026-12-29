@@ -372,12 +372,44 @@ describe('prepare', () => {
     expect(writes()).toEqual([])
   })
 
-  it('берёт выделенный QA104 без явного токена и сохраняет снимок принятого перевода', async () => {
-    fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), TOKEN + '\n')
+  it('берёт выделенный QA104 без явного токена, сохраняет снимок и публикует только в стабе', async () => {
+    fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), TOKEN + '\n', { mode: 0o600 })
     await cli(['prepare', ...QUEST], { token: null })
     const task = readArtifact('.task.json')
-    expect(task).toHaveProperty('accepted_sha256')
+    expect(task.accepted_sha256).toMatch(/^[a-f0-9]{64}$/)
     expect(writes()).toEqual([])
+    const translation = makePolishTranslation()
+    writeArtifact('.json', translation)
+    writeReview(translation)
+    await cli(['upload', ...QUEST, '--publish'], { token: null })
+    expect(stored()).toMatchObject({ status: 'published' })
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('отсутствие сессии и credentials даёт только безопасные подсказки входа', async () => {
+    const fetchImpl = jest.fn(() => { throw new Error('unexpected fixture transport') })
+    const testFixture = { origin: apiUrl, homeDir, fetchImpl }
+    for (const [refreshPolicy, reason] of [['primary-qa', 'login/credentials'], ['never', 'verify/missing-token']]) {
+      const tokenSession = createTokenSession({ origin: apiUrl, profile: 'qa104', expectedUserId: 104,
+        sources: [], refreshPolicy, homeDir, fixture: testFixture })
+      await expect(createApi({ apiUrl, token: null, tokenSession, testFixture }).getStatus('pl'))
+        .rejects.toThrow(`${reason}; prepare session: node scripts/get-quest-token.js`)
+    }
+    expect(fetchImpl).not.toHaveBeenCalled()
+
+    // The local API is never contacted. A real no-refresh session with no
+    // sources must fail before transport; this spy also blocks any regression.
+    const outbound = jest.spyOn(http, 'request').mockImplementation(() => { throw new Error('unexpected local transport') })
+    try {
+      const tokenSession = createTokenSession({ origin: 'http://localhost:8000', profile: 'qa104', expectedUserId: 104,
+        sources: [], refreshPolicy: 'never', homeDir })
+      await expect(createApi({ apiUrl: 'http://localhost:8000', token: null, tokenSession }).getStatus('pl'))
+        .rejects.toThrow('verify/missing-token; pass the local QA104 token: --token')
+      expect(outbound).not.toHaveBeenCalled()
+    } finally { outbound.mockRestore() }
+    expect(requests).toEqual([])
+    expect(identityRequests).toEqual([])
+    expect(fs.existsSync(artifact('.task.json'))).toBe(false)
   })
 
   it('без входа отказывает и не оставляет задания, которое нельзя опубликовать', async () => {
