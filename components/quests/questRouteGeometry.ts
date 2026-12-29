@@ -9,11 +9,14 @@ import {
   validateRoutePoints,
 } from '@/utils/routingHelpers';
 import type { LngLat } from '@/utils/routeExport';
+import type { QuestStepTurns } from './types';
 import type { QuestPointRole } from '@/utils/questCountModel';
 import { translate as i18nT } from '@/i18n'
 
 
 export type QuestRoutePoint = {
+  id?: string;
+  viaToNext?: QuestStepTurns;
   lat: number;
   lng: number;
   title?: string;
@@ -133,23 +136,33 @@ function readVerifiedTrack(value: unknown): LngLat[] {
 
 const VERIFIED_WAYPOINT_SNAP_M = 25;
 
-function isCloselyAnchored(track: LngLat[], waypoints: LngLat[]): boolean {
+type RoutingWaypoint = QuestRoutePoint & { authoredTurn?: true };
+
+function isCloselyAnchored(track: LngLat[], waypoints: LngLat[], points: RoutingWaypoint[]): boolean {
   if (track.length < 2) return false;
   const near = (a: LngLat, b: LngLat) => haversineMeters(a, b) <= VERIFIED_WAYPOINT_SNAP_M;
   if (!near(waypoints[0], track[0]) || !near(waypoints[waypoints.length - 1], track[track.length - 1])) {
     return false;
   }
-  let startIndex = 0;
-  return waypoints.every((waypoint) => {
-    const index = track.findIndex((point, index) => index >= startIndex && near(waypoint, point));
+  let previous = -1;
+  return waypoints.every((waypoint, i) => {
+    // Stops can share a street entrance. Each turn needs its own vertex,
+    // with disjoint snap radii so close turns cannot match in reverse.
+    const turn = points[i].authoredTurn;
+    const minIndex = previous + (turn || points[i - 1]?.authoredTurn ? 1 : 0);
+    const radius = turn ? Math.min(VERIFIED_WAYPOINT_SNAP_M,
+      haversineMeters(waypoint, waypoints[i - 1]) / 3,
+      haversineMeters(waypoint, waypoints[i + 1]) / 3,
+    ) : VERIFIED_WAYPOINT_SNAP_M;
+    const index = track.findIndex((point, j) => j >= minIndex && haversineMeters(waypoint, point) <= radius);
     if (index < 0) return false;
-    startIndex = index;
+    previous = index;
     return true;
   });
 }
 
 const buildServerRoute = async (
-  points: QuestRoutePoint[],
+  points: RoutingWaypoint[],
   routeMode: QuestRouteMode,
   signal?: AbortSignal,
   requireVerifiedShape = false,
@@ -181,7 +194,7 @@ const buildServerRoute = async (
   }
 
   const rawTrack = requireVerifiedShape ? readVerifiedTrack(data?.geometry) : normalizeTrack(data?.geometry);
-  if (requireVerifiedShape && (data?.is_optimal !== true || data.warnings?.length || !isCloselyAnchored(rawTrack, waypoints))) {
+  if (requireVerifiedShape && (data?.is_optimal !== true || data.warnings?.length || !isCloselyAnchored(rawTrack, waypoints, points))) {
     throw new Error(i18nT('quests:components.quests.questRouteGeometry.pustoy_peshiy_marshrut_ot_servera_cbf4445a'));
   }
   const track = requireVerifiedShape ? rawTrack : ensureAnchoredGeometry(waypoints, rawTrack);
@@ -225,6 +238,22 @@ const buildValhallaRoute = async (
   };
 };
 
+// Never retarget a turn after filtering. GPX waypoints and game markers
+// keep the original stops. Only the routing request includes the turns.
+function walkingWaypoints(stops: QuestRoutePoint[]): RoutingWaypoint[] {
+  const waypoints: RoutingWaypoint[] = [];
+  for (const [index, stop] of stops.entries()) {
+    waypoints.push(stop);
+    const via = stop.viaToNext;
+    if (via && via.fromId === stop.id && via.toId === stops[index + 1]?.id) {
+      for (const point of via.points) waypoints.push({ ...point, authoredTurn: true });
+    }
+    // /routing/route/ includes a closing stop in its limit.
+    if (waypoints.length > 50) return stops;
+  }
+  return waypoints.length === stops.length ? stops : waypoints;
+}
+
 export async function buildQuestRouteGeometry(
   steps: QuestRoutePoint[],
   init: { signal?: AbortSignal; routeMode?: QuestRouteMode; requireVerifiedShape?: boolean } = {},
@@ -233,18 +262,20 @@ export async function buildQuestRouteGeometry(
   const points = getQuestRoutePoints(steps);
   if (points.length < 2) return buildDirectQuestRouteResult(points, { routeMode });
 
+  const waypoints = routeMode === 'foot' ? walkingWaypoints(points) : points;
+  const verify = init.requireVerifiedShape || waypoints !== points;
   let lastError: unknown;
 
   try {
-    return await buildServerRoute(points, routeMode, init.signal, init.requireVerifiedShape);
+    return await buildServerRoute(waypoints, routeMode, init.signal, verify);
   } catch (error) {
     if (isAbortError(error)) throw error;
     lastError = error;
   }
 
-  // The split is optional; show markers only instead of publishing a stitched
-  // or secondary-provider shape that cannot supply the same verification.
-  if (init.requireVerifiedShape) return buildDirectQuestRouteResult(points, { error: lastError, routeMode });
+  // Split walks and authored turns need the server's original, verified shape.
+  // Never claim a stitched line or a turn-to-turn shortcut was actually routed.
+  if (verify) return buildDirectQuestRouteResult(points, { error: lastError, routeMode });
 
   try {
     return await buildValhallaRoute(points, routeMode, init.signal);

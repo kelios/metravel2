@@ -532,6 +532,34 @@ export function adaptCity(apiCity: ApiQuestCity): QuestCity {
     };
 }
 
+function readStepTurns(
+    steps: ApiQuestStep[], index: number,
+): QuestStep['viaToNext'] {
+    const from = steps[index];
+    const to = steps[index + 1];
+    const via = from.via_to_next;
+    if (!via || !to || typeof from.step_id !== 'string' || typeof to.step_id !== 'string'
+        || !from.step_id.trim() || !to.step_id.trim()
+        || via.from_step_id !== from.step_id || via.to_step_id !== to.step_id
+        || !Number.isSafeInteger(from.order) || !Number.isSafeInteger(to.order)
+        || via.from_order !== from.order || via.to_order !== to.order
+        || !Array.isArray(via.points) || !via.points.length || via.points.length > 48) return;
+    // A duplicated id or order makes either endpoint ambiguous. The API
+    // accepts at most 50 points. Legacy bundles skip this check altogether.
+    if (steps.length > 50 || steps.some((other, i) => {
+        if (i === index || i === index + 1) return false;
+        const id = String(other.step_id ?? other.id);
+        return other.order === from.order || other.order === to.order || id === from.step_id || id === to.step_id;
+    }) || from.step_id === to.step_id || from.order === to.order) return;
+    const points = [];
+    for (const point of via.points) {
+        if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)
+            || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180 || (!point.lat && !point.lng)) return;
+        points.push({ lat: point.lat, lng: point.lng });
+    }
+    return { fromId: from.step_id, toId: to.step_id, points };
+}
+
 /** Конвертирует полный бандл из API формата */
 export function adaptBundle(apiBundle: ApiQuestBundle): FrontendQuestBundle {
     const normalizeStepKey = (step: Partial<ApiQuestStep> | null | undefined): string => {
@@ -566,11 +594,14 @@ export function adaptBundle(apiBundle: ApiQuestBundle): FrontendQuestBundle {
             })
             .map((x) => x.s);
         // Адаптируем пошагово: сбой одного шага не должен ронять весь маршрут (квест без точек).
-        steps = rawSteps
-            .filter((s) => !isIntroStep(s))
-            .map((s) => {
+        const playable = rawSteps.filter((s) => !isIntroStep(s));
+        steps = playable
+            .map((s, index) => {
                 try {
-                    return adaptStep(s, contentLocale);
+                    const step = adaptStep(s, contentLocale);
+                    const via = readStepTurns(playable, index);
+                    if (via) step.viaToNext = via;
+                    return step;
                 } catch (e) {
                     console.error('Error adapting quest step:', s?.step_id ?? s?.id, e);
                     return null;

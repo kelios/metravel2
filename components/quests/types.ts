@@ -26,7 +26,14 @@ export type QuestAnswerChecker = ((input: string, contentLocale?: string) => boo
   _answerType?: string;
 };
 
+export type QuestStepTurns = {
+  fromId: string;
+  toId: string;
+  points: { lat: number; lng: number }[];
+};
+
 export type QuestStep = {
+  viaToNext?: QuestStepTurns;
   /** Строковый `step_id` квеста ("minsk-cmok-3") — им шаг адресуется в UI. */
   id: string;
   /**

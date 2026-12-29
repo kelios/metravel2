@@ -62,10 +62,20 @@ export type ApiQuestFinale = {
     poster_url: string | null;
 };
 
+/** Optional walking directions attached to one adjacent pair of playable steps. */
+export type ApiQuestVia = {
+    from_step_id: string;
+    from_order: number;
+    to_step_id: string;
+    to_order: number;
+    points: { lat: number; lng: number }[];
+};
+
 /** Шаг квеста (из бэкенда) */
 export type ApiQuestStep = {
     id: number | string;
     step_id?: string | null;
+    via_to_next?: ApiQuestVia;
     title: string;
     location: string;
     story: string;

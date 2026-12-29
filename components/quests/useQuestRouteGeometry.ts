@@ -39,13 +39,14 @@ export function useQuestRouteGeometry(
   // проложил обратный сегмент «финиш → старт» и трек замкнулся.
   const validPoints = getQuestRoutePoints(steps);
   const routePoints = closeLoop ? closeQuestRouteLoop(validPoints) : validPoints;
-  // Only coordinates affect routing. A metadata refresh may recreate the
-  // steps array without changing the route; retain the point identity then.
-  const pointsKey = JSON.stringify(routePoints.map(({ lat, lng }) => [lat, lng]));
-  const points = useMemo(
-    () => (JSON.parse(pointsKey) as [number, number][]).map(([lat, lng]) => ({ lat, lng })),
-    [pointsKey],
-  );
+  // Keep the endpoint IDs only for authored legs. A title/locale refresh
+  // must not restart a request, but moving or withdrawing a turn must.
+  const pointsKey = JSON.stringify(routePoints.map(({ lat, lng, id, viaToNext }, index) =>
+    routeMode === 'foot' && (viaToNext || routePoints[index - 1]?.viaToNext)
+      ? { lat, lng, id, viaToNext }
+      : { lat, lng },
+  ));
+  const points = useMemo(() => JSON.parse(pointsKey) as QuestRoutePoint[], [pointsKey]);
 
   const directTrack = useMemo(() => getQuestDirectRouteTrack(points), [points]);
   const routeKey = `${enabled ? 'enabled' : 'disabled'}:${routeMode}:${requireVerifiedShape ? 'verified' : 'normal'}:${pointsKey}`;

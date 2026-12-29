@@ -38,3 +38,29 @@ it('does not abort or restart routing when metadata recreates identical points',
     Object.defineProperty(process.env, 'NODE_ENV', { configurable: true, writable: true, value: previousEnv })
   }
 })
+
+it('refreshes for a changed turn only, preserves it across memoization and cancels the old request', async () => {
+  const previous = process.env.NODE_ENV
+  Object.defineProperty(process.env, 'NODE_ENV', { configurable: true, writable: true, value: 'development' })
+  const build = jest.spyOn(geometry, 'buildQuestRouteGeometry').mockImplementation(() => new Promise(() => {}))
+  try {
+    const points = (lng: number) => [
+      { id: 'a', lat: 52, lng: 21, viaToNext: { fromId: 'a', toId: 'b', points: [{ lat: 52.05, lng }] } },
+      { id: 'b', lat: 52.1, lng: 21.1 },
+    ]
+    const { rerender, unmount } = await renderHook(({ steps }) => useQuestRouteGeometry(steps), {
+      initialProps: { steps: points(21.05) },
+    })
+    expect(build.mock.calls[0][0][0]).toMatchObject({ viaToNext: points(21.05)[0].viaToNext })
+    await rerender({ steps: points(21.05) })
+    expect(build).toHaveBeenCalledTimes(1)
+    await rerender({ steps: points(21.06) })
+    expect(build).toHaveBeenCalledTimes(2)
+    expect(build.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    expect(build.mock.calls[1][0][0]).toMatchObject({ viaToNext: points(21.06)[0].viaToNext })
+    unmount()
+  } finally {
+    build.mockRestore()
+    Object.defineProperty(process.env, 'NODE_ENV', { configurable: true, writable: true, value: previous })
+  }
+})
