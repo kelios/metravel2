@@ -132,6 +132,22 @@ const LEGACY_MODES = {
     'memoCopy',
     'memoCopied',
     'museumVisited',
+    'museumMapLoading',
+    'museumMapNone',
+    'museumShowAllPlaces',
+    'museumPlacesSource',
+    'museumDistrict',
+    'museumDistrictAll',
+    'museumDistrictUnknown',
+    'museumVisitFilter',
+    'museumVisitAll',
+    'museumVisitDone',
+    'museumVisitTodo',
+    'museumMapShow',
+    'museumMapHide',
+    'museumMapTitle',
+    'museumMapRest',
+    'museumMapError',
     'museumMarksReset',
     'museumMarksLocal',
     'museumMarksError',
@@ -260,6 +276,8 @@ const LEGACY_MODES = {
     'memoFile',
     'memoEdition',
     'museumMarksCount',
+    'museumMapCount',
+    'museumPdfPage',
     'extractSelected',
     'extractRemovePage',
     'extractPlacePages',
@@ -490,8 +508,8 @@ it('preserves every existing literal-key registration and dispatch mode',()=>{
     expect(entries.map(([,name,key])=>[name,key])).toEqual(expected.map(key=>[key,key]));
   }
   const all=Object.values(LEGACY_MODES).flat();
-  expect(all).toHaveLength(388);
-  expect(new Set(all).size).toBe(388);
+  expect(all).toHaveLength(406);
+  expect(new Set(all).size).toBe(406);
   for(const key of [...EDITION_KEYS.filter(key=>key!=='providerSummary'),...EDITION_PLURALS.filter(key=>!key.startsWith('providerCities'))]){
     expect(all).toContain(key);
   }

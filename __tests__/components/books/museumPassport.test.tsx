@@ -7,6 +7,8 @@ import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 
 jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children}:React.PropsWithChildren)=><main>{children}</main>}));
 jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()}),useLocalSearchParams:()=>({})}));
+const mockMap=jest.fn((_props:{points:unknown[]})=><div data-testid="museum-map"/>);
+jest.mock('@/components/books/MuseumPassportMap.web',()=>({__esModule:true,default:(props:{points:unknown[]})=>mockMap(props)}));
 jest.mock('@/utils/growthFunnelAnalytics',()=>({trackReadyBookEvent:jest.fn()}));
 
 it('downloads four distinct exact files and exposes print geometry without embedding PDFs',()=>{
@@ -69,24 +71,18 @@ it('searches all Polish titles and resets without losing passport numbering or P
   const base=museumPassportFixture();
   const passport={...base,museums:base.museums.map((museum,index)=>index===0?{...museum,title:'Muzeum Łąki'}:museum)};
   const {container}=render(<MuseumPassportDetails passport={passport}/>);
-  const disclosure=container.querySelector('details')!;
-  disclosure.open=true;
-  const search=within(disclosure).getByRole('searchbox',{name:translate('books:museumSearch')});
+  const search=screen.getByRole('searchbox',{name:translate('books:museumSearch')});
+  const rows=()=>container.querySelectorAll('ol.rbe-route > li');
   fireEvent.change(search,{target:{value:'laki'}});
-  const first=within(disclosure).getByRole('link',{name:'Muzeum Łąki'});
+  expect(container.querySelector('details')).toBeNull();
+  expect(rows()).toHaveLength(1);
+  const first=screen.getByRole('link',{name:'Muzeum Łąki'});
   expect(first.closest('li')?.value).toBe(1);
   expect(first.getAttribute('href')).toBe(`${passport.read.uri}#page=${passport.museums[0].page}`);
   fireEvent.change(search,{target:{value:'13'}});
-  expect(within(disclosure).getByRole('link',{name:'Muzeum 13'}).closest('li')?.value).toBe(13);
-  fireEvent.change(search,{target:{value:'no such title'}});
-  expect(within(disclosure).getByRole('status').textContent).toBe(translate('books:museumSearchEmpty'));
-  disclosure.open=false;
-  expect(screen.getByRole('link',{name:'Muzeum Łąki'})).toBeTruthy();
-  disclosure.open=true;
-  expect((search as HTMLInputElement).value).toBe('no such title');
-  const clear=within(disclosure).getByRole('button',{name:translate('books:museumSearchClear')});
+  expect(screen.getByRole('link',{name:'Muzeum 13'}).closest('li')?.value).toBe(13);
+  const clear=screen.getByRole('button',{name:translate('books:museumSearchClear')});
   clear.focus();
-  expect(document.activeElement).toBe(clear);
   const originalFocus=search.focus.bind(search);
   const focus=jest.spyOn(search,'focus').mockImplementation(options=>{
     expect(clear.isConnected).toBe(false);
@@ -101,7 +97,14 @@ it('searches all Polish titles and resets without losing passport numbering or P
   fireEvent.change(search,{target:{value:''}});
   expect(ordinaryFocus).not.toHaveBeenCalled();
   ordinaryFocus.mockRestore();
-  expect(container.querySelectorAll('ol.rbe-route > li')).toHaveLength(13);
+  expect(rows()).toHaveLength(13);
+
+  fireEvent.change(search,{target:{value:'no such title'}});
+  expect(rows()).toHaveLength(0);
+  expect(screen.getByText(translate('books:museumSearchEmpty'))).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:translate('books:museumShowAllPlaces')}));
+  expect((search as HTMLInputElement).value).toBe('');
+  expect(rows()).toHaveLength(13);
 });
 
 it('renders verified official sites separately from the original PDF destinations',()=>{
@@ -152,4 +155,94 @@ it('stores explicit museum marks only in this browser, restores and resets with 
   fireEvent.click(screen.getByRole('button',{name:translate('books:museumMarksClear')}));
   expect(mark(0)).toHaveProperty('checked',false);expect(localStorage.length).toBe(0);
   ui.unmount();localStorage.clear();
+});
+
+const krakow=()=>require('@/data/travelBooks/catalog.json').museumPassports.find((item:{id:string})=>item.id==='krakow-museum-passport');
+const district=()=>screen.getByRole('combobox',{name:translate('books:museumDistrict')}) as HTMLSelectElement;
+const listed=(container:HTMLElement)=>Array.from(container.querySelectorAll<HTMLLIElement>('ol.rbe-route > li')).map(row=>row.value);
+
+it('filters the exact edition by a checked district and keeps numbers, pages and unknown places (#4676)',()=>{
+  localStorage.clear();const passport=krakow();
+  const {container}=render(<MuseumPassportDetails passport={passport}/>);
+  expect(listed(container)).toHaveLength(97);
+  fireEvent.change(district(),{target:{value:'1'}});
+  const old=listed(container);
+  expect(old).toEqual(expect.arrayContaining([1,3]));
+  expect(old).not.toContain(4);
+  expect([...old].sort((a,b)=>a-b)).toEqual(old);
+  expect(screen.getByRole('link',{name:'Podziemia Rynku'}).getAttribute('href')).toBe(`${passport.read.uri}#page=${passport.museums[2].page}`);
+  fireEvent.change(district(),{target:{value:'unknown'}});
+  expect(listed(container)).toEqual([46,54,66,96]);
+  fireEvent.change(district(),{target:{value:''}});
+  expect(listed(container)).toHaveLength(97);
+});
+
+it('ignores places checked for another edition',()=>{
+  localStorage.clear();const {container}=render(<MuseumPassportDetails passport={{...krakow(),revision:'next-edition'}}/>);
+  expect(screen.queryByRole('combobox',{name:translate('books:museumDistrict')})).toBeNull();
+  expect(screen.queryByRole('button',{name:translate('books:museumMapShow')})).toBeNull();
+  expect(listed(container)).toHaveLength(97);
+});
+
+it('maps only confirmed entrances of the filtered places, on request (#4620)',async()=>{
+  localStorage.clear();const passport=krakow();
+  render(<MuseumPassportDetails passport={passport}/>);
+  expect(mockMap).not.toHaveBeenCalled();
+  const button=screen.getByRole('button',{name:translate('books:museumMapShow')});
+  fireEvent.click(button);
+  expect(await screen.findByTestId('museum-map')).toBeTruthy();
+  expect(button.textContent).toBe(translate('books:museumMapHide'));
+  const shown=()=>mockMap.mock.calls.at(-1)![0].points as {number:number;pdfHref:string;officialHref:string}[];
+  expect(shown()).toHaveLength(33);
+  expect(shown()[0]).toMatchObject({number:1,pdfHref:`${passport.read.uri}#page=${passport.museums[0].page}`,officialHref:'https://wawel.krakow.pl/co-zwiedzac'});
+  const rest=translate('books:museumMapRest');
+  expect(screen.getByText(`${translate('books:museumMapCount',{count:'33',total:'97'})} ${rest}`)).toBeTruthy();
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'zamek kr'}});
+  expect(shown().map(point=>point.number)).toEqual([1]);
+  expect(screen.getByText(translate('books:museumMapCount',{count:'1',total:'1'}))).toBeTruthy();
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:''}});
+  fireEvent.change(district(),{target:{value:'unknown'}});
+  expect(screen.queryByTestId('museum-map')).toBeNull();
+  expect(screen.getByText(translate('books:museumMapNone'))).toBeTruthy();
+});
+
+it('filters by browser marks and keeps keyboard focus next to a row that leaves the list (#4620)',()=>{
+  localStorage.clear();const passport=museumPassportFixture();
+  const {container}=render(<MuseumPassportDetails passport={passport}/>);
+  const visit=screen.getByRole('combobox',{name:translate('books:museumVisitFilter')});
+  const box=(number:number)=>screen.getByRole('checkbox',{name:new RegExp(`· Muzeum ${number}$`)});
+  fireEvent.click(box(2));
+  fireEvent.change(visit,{target:{value:'visited'}});
+  expect(listed(container)).toEqual([2]);
+  box(2).focus();fireEvent.click(box(2));
+  expect(listed(container)).toEqual([]);
+  expect(document.activeElement?.textContent).toBe(translate('books:museumSearchEmpty'));
+  fireEvent.change(visit,{target:{value:'unvisited'}});
+  box(3).focus();fireEvent.click(box(3));
+  expect(listed(container)).not.toContain(3);
+  expect(document.activeElement).toBe(box(4));
+  localStorage.clear();
+});
+
+it('keeps the map view while marks do not change the filtered places (#4620)',async()=>{
+  localStorage.clear();const passport=krakow();
+  render(<MuseumPassportDetails passport={passport}/>);
+  fireEvent.click(screen.getByRole('button',{name:translate('books:museumMapShow')}));
+  await screen.findByTestId('museum-map');
+  const points=()=>mockMap.mock.calls.at(-1)![0].points;
+  const before=points(),calls=mockMap.mock.calls.length;
+  fireEvent.click(screen.getByRole('checkbox',{name:/· Podziemia Rynku$/}));
+  expect(mockMap.mock.calls.length).toBeGreaterThan(calls);
+  expect(points()).toBe(before);
+  localStorage.clear();
+});
+
+it('returns focus to the search when an empty result without a query is reset (#4676)',()=>{
+  localStorage.clear();const {container}=render(<MuseumPassportDetails passport={museumPassportFixture()}/>);
+  fireEvent.change(screen.getByRole('combobox',{name:translate('books:museumVisitFilter')}),{target:{value:'visited'}});
+  expect(listed(container)).toEqual([]);
+  const all=screen.getByRole('button',{name:translate('books:museumShowAllPlaces')});
+  all.focus();fireEvent.click(all);
+  expect(listed(container)).toHaveLength(13);
+  expect(document.activeElement).toBe(screen.getByRole('searchbox'));
 });
