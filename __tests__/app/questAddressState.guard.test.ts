@@ -24,7 +24,7 @@ const RAW_ERROR_TEXT = /\b(?:error|err|e|ex|cause|reason|failure|bundleError|que
  * уже локализован на API-слое и не является ответом адресного чтения квеста.
  */
 const ALLOWED: Record<string, string> = {
-  'components/quests/QuestInaccuracyReportModal.tsx':
+  'components/quests/QuestFeedbackDialog.tsx':
     'форма обратной связи: `sendFeedback` (api/misc.ts) сам переводит ответ в текст из @/i18n',
 }
 

@@ -165,3 +165,83 @@ describe('createQuestCatalogSearch — словоформы, опечатки, �
     expect(find('атлантида')).toEqual({ ids: [], approximate: false })
   })
 })
+
+describe('createQuestCatalogSearch — слова темы и вопрос фразой (#5535)', () => {
+  const polotsk = quest({ id: 'polotsk-star', title: 'Колядная звезда', cityId: '1', cityName: 'Полоцк', tags: ['christmas'] })
+  const krakowStar = quest({ id: 'krakow-szopka', title: 'Краковская шопка', cityId: '2', cityName: 'Краков', countryName: 'Польша', countryCode: 'PL', tags: ['christmas'] })
+  const toledo = quest({ id: 'toledo', title: 'Город трёх культур, тарелка и колесо', cityId: '3', cityName: 'Толедо' })
+  const sochi = quest({ id: 'sochi', title: 'Прометей и Ривьера', cityId: '4', cityName: 'Сочи' })
+  const saint = quest({ id: 'naples', title: 'Кровь святого Януария', cityId: '5', cityName: 'Неаполь' })
+  const krumlov = quest({ id: 'krumlov', title: 'Город на петле', cityId: '6', cityName: 'Чески-Крумлов' })
+  const ghosts = quest({ id: 'golshany', title: 'Чёрный монах', cityId: '7', cityName: 'Гольшаны', tags: ['mystic'] })
+  const fairy = quest({ id: 'vitebsk', title: 'Живой рисунок', cityId: '8', cityName: 'Витебск', tags: ['fairytale'] })
+  const food = quest({ id: 'batumi', title: 'Золотое руно', cityId: '9', cityName: 'Батуми', tags: ['food'] })
+  const kids = quest({ id: 'minsk-kids', title: 'Бронзовые друзья', cityId: '10', cityName: 'Минск', tags: ['kids'] })
+  const castle = quest({ id: 'mir', title: 'Тайна Мирского', cityId: '11', cityName: 'Мир', tags: ['castle'] })
+
+  const find = searchIn([polotsk, krakowStar, toledo, sochi, saint, krumlov, ghosts, fairy, food, kids, castle])
+  const christmas = ['polotsk-star', 'krakow-szopka']
+
+  it.each([
+    'рождество', 'рождественский', 'рождественская', 'рождественским', 'рождественские квесты', 'новый год', 'на новый год',
+    'нового года', 'новогодний', 'новогодняя', 'сочельник', 'сочельника', 'сочел', 'коляда', 'колядки', 'ёлка', 'елки',
+    'каляды', 'калядны', 'новы год', 'новага года', 'навагодні', 'куцця', 'різдво', 'різдвяний', 'новий рік', 'новорічний', 'святвечір', 'святвечер',
+    'boże narodzenie', 'bożonarodzeniowy', 'wigilia', 'wigili', 'wigilie', 'święta', 'świąteczny', 'sylwester', 'sylwestra',
+    'nowy rok', 'nowego roku', 'noworoczny', 'kolęda', 'kolędy', 'choinka',
+    'christmas', 'christmas eve', 'new year', "new year's eve", 'xmas',
+  ])('«%s» находит рождественские квесты', (term) => {
+    expect(find(term)).toEqual({ ids: christmas, approximate: false })
+  })
+
+  it.each(['новый г', 'новый го', 'новы р', 'новий р', 'nowy ro', 'new y', 'new yea', 'christmas e'])(
+    'недописанная фраза «%s» уже находит рождественские квесты', (term) => {
+      expect(find(term)).toEqual({ ids: christmas, approximate: false })
+    })
+
+  it.each(['новогрудок г', 'новости г', 'nowa r', 'новая г'])('«%s» — не «новый год»', (term) => {
+    expect(find(term).ids).not.toContain('polotsk-star')
+  })
+
+  it('слово темы сочетается с городом', () => {
+    expect(find('рождественский квест полоцк')).toEqual({ ids: ['polotsk-star'], approximate: false })
+  })
+
+  it.each([
+    ['мистический', 'golshany'], ['містычны', 'golshany'], ['mistyczny', 'golshany'],
+    ['сказочная', 'vitebsk'], ['казковий', 'vitebsk'], ['bajkowy', 'vitebsk'],
+    ['гастрономический', 'batumi'], ['gastronomia', 'batumi'],
+    ['с ребёнком', 'minsk-kids'], ['малыши', 'minsk-kids'],
+  ])('«%s» находит квест своей темы', (term, id) => {
+    expect(find(term)).toEqual({ ids: [id], approximate: false })
+  })
+
+  it('слово темы не цепляется за часть чужого слова', () => {
+    expect(find('сочи').ids).toEqual(['sochi'])
+    expect(find('чески').ids).toEqual(['krumlov'])
+    expect(find('святого').ids).toEqual(['naples'])
+    for (const term of ['święty', 'świętego', 'świętej']) expect(find(term).ids).not.toContain('polotsk-star')
+    expect(find('казачий').ids).not.toContain('vitebsk')
+    expect(find('ёлка').ids).not.toContain('toledo')
+    expect(find('kolęda').ids).not.toContain('toledo')
+    for (const term of ['w Ełku', 'Nowy Sącz', 'Nowy Orlean']) expect(find(term).ids).not.toContain('polotsk-star')
+  })
+
+  it.each(['gdzie spotykają się wigilie', 'gdzie spotykjają się wigilie', 'где отметить рождество', 'where to celebrate christmas'])(
+    'вопрос «%s» отвечает похожими по известным словам', (term) => {
+      expect(find(term)).toEqual({ ids: christmas, approximate: true })
+    })
+
+  it.each(['куда сходить с детьми', 'дзе пагуляць з дзецьмі', 'де погуляти з дітьми', 'where to go with kids'])(
+    'вопрос «%s» находит детские квесты', (term) => {
+      expect(find(term)).toEqual({ ids: ['minsk-kids'], approximate: true })
+    })
+
+  it('без вопросительного слова неизвестный город не отбрасывается', () => {
+    expect(find('замок воронеж')).toEqual({ ids: [], approximate: false })
+    expect(find('рождество воронеж')).toEqual({ ids: [], approximate: false })
+  })
+
+  it('вопрос без известных слов ничего не находит', () => {
+    expect(find('где ближайшая атлантида')).toEqual({ ids: [], approximate: false })
+  })
+})

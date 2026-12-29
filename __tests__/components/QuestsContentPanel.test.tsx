@@ -431,6 +431,20 @@ describe('QuestsContentPanel', () => {
         expect(getByText('Результаты поиска')).toBeTruthy();
     });
 
+    it.each(['web', 'android'])('offers a quest request once above similar quests and on an empty search on %s (#5537)', async (platform) => {
+        (Platform as { OS: string }).OS = platform;
+        mockIsMobile = true;
+        const props = { ...makeBaseProps(), isMobile: true, viewMode: 'list' as const };
+        const { findAllByTestId, getAllByTestId, queryByTestId, rerender } = await render(
+            <QuestsContentPanel {...props} searchQuery="харьков" searchApproximate />,
+        );
+        expect(await findAllByTestId('quest-request-open')).toHaveLength(1);
+        await rerender(<QuestsContentPanel {...props} searchQuery="харьков" searchApproximate questsAll={[]} />);
+        expect(getAllByTestId('quest-request-open')).toHaveLength(1);
+        await rerender(<QuestsContentPanel {...props} searchQuery="гродно" />);
+        expect(queryByTestId('quest-request-open')).toBeNull();
+    });
+
     it.each(['web', 'android'])('distinguishes location lookup from catalog loading on %s', async (platform) => {
         (Platform as { OS: string }).OS = platform;
         mockIsMobile = true;

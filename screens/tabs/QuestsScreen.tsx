@@ -750,6 +750,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 searchQuery={searchQuery}
                 appliedSearchTerm={searchTerm}
                 searchApproximate={searchApproximate}
+                searchTotal={searchResult?.quests.length}
                 onQuestOpen={handleQuestOpen}
                 onSearchChange={setSearchQuery}
                 questsAll={visibleQuests}

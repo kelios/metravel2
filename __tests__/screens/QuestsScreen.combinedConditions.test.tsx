@@ -122,6 +122,32 @@ it('пустое пересечение остаётся пустым с дву�
     expect(conditions()).toEqual([]);
 });
 
+it('#5536: поиск, пустой в выбранном городе, знает число по каталогу и переживает сброс места', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await fireEvent.press(screen.getByTestId('quests-country-toggle-BY'));
+    await fireEvent.press(screen.getByLabelText('Минск, 1 квест'));
+    await act(async () => { mockContentProps.onSearchChange('краков'); });
+    await waitFor(() => expect(mockContentProps.searchTotal).toBe(2));
+    expect(mockContentProps.questsAll).toEqual([]);
+
+    await act(async () => { await mockContentProps.onResetFilters(); });
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'krakow-history']));
+    expect(mockContentProps.searchQuery).toBe('краков');
+
+    await act(async () => { mockContentProps.onSearchChange('абвгд'); });
+    await waitFor(() => expect(mockContentProps.searchTotal).toBe(0));
+});
+
+it('#5536: поиск, пустой внутри подборки, знает число по каталогу', async () => {
+    await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await act(async () => { mockContentProps.onSearchChange('минск'); });
+    await waitFor(() => expect(mockContentProps.searchTotal).toBe(1));
+    expect(mockContentProps.questsAll).toEqual([]);
+});
+
 it('подборка сохраняет область карты, а выбор места её заменяет (ревью #3605)', async () => {
     const screen = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));

@@ -1,10 +1,38 @@
 import EmptyState from '@/components/ui/EmptyState';
 import QuestLandingLoadError from '@/components/quests/QuestLandingLoadError';
+import {
+    BIKE_FILTER_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, KIDS_FILTER_ID, NEARBY_ID, REVIEWED_FILTER_ID,
+    UNCOMPLETED_FILTER_ID,
+} from '@/utils/questCatalogSelection';
+import type { QuestCatalogConditionsModel } from './questCatalogResults';
+import { getQuestCatalogHeading } from './QuestsScreen.helpers';
+import { pluralizeQuest } from './questsShared';
+import { QuestRequestRow, useQuestRequest } from './useQuestRequest';
 import { translate as i18nT } from '@/i18n'
 
 // #4371: «Показать ещё» едет этим же ленивым чанком — у обоих одно условие (клиент,
 // после данных каталога), а отдельный файл чанка вышел бы за `total.maxFiles`.
 export { default as QuestsShowMore } from './QuestsShowMore';
+
+// Срезы своих прохождений и отзывов: квесты в каталоге есть, пуст только срез — просить нечего.
+const PERSONAL_SLICES = [COMPLETED_FILTER_ID, COMPLETED_BY_OTHERS_FILTER_ID, UNCOMPLETED_FILTER_ID, REVIEWED_FILTER_ID];
+const MAX_QUOTED_SEARCH = 24;
+const quoteSearch = (search: string) => {
+    const chars = [...search];
+    return chars.length > MAX_QUOTED_SEARCH ? `${chars.slice(0, MAX_QUOTED_SEARCH).join('').trimEnd()}…` : search;
+};
+
+/** Место и подборка словами — для просьбы о квесте; «рядом» и область карты места не называют. */
+function describeFilters(model: QuestCatalogConditionsModel | undefined): string {
+    if (!model) return '';
+    const place = model.mapAreaActive || model.placeId === NEARBY_ID ? null : model.placeName;
+    const slice = model.sliceId && getQuestCatalogHeading({
+        selectedCityId: model.sliceId, selectedCityName: null, themeLabel: model.themeLabel ?? undefined,
+        searchActive: false, searchApproximate: false, isMapAreaActive: false,
+        nearbyId: NEARBY_ID, kidsFilterId: KIDS_FILTER_ID, bikeFilterId: BIKE_FILTER_ID,
+    });
+    return [place, slice].filter(Boolean).join(', ');
+}
 
 type Props = {
     styles: React.ComponentProps<typeof QuestLandingLoadError>['styles'];
@@ -20,6 +48,10 @@ type Props = {
     completedSlice: boolean;
     /** #3605: выдача собрана из двух и больше условий (место, подборка, поиск). */
     combinedConditions?: boolean;
+    conditions?: QuestCatalogConditionsModel;
+    /** #5536: сколько квестов тот же запрос даёт по всему каталогу; `searchApproximate` — только похожие. */
+    searchTotal?: number;
+    searchApproximate?: boolean;
     isMobile: boolean;
     onClearSearch: () => void;
     onResetFilters: () => void;
@@ -44,11 +76,16 @@ export default function QuestsCatalogEmptyStates({
     citySelected,
     completedSlice,
     combinedConditions = false,
+    conditions,
+    searchTotal = 0,
+    searchApproximate = false,
     isMobile,
     onClearSearch,
     onResetFilters,
     onClearConditions,
 }: Props) {
+    const search = conditions?.searchTerm.trim() ?? '';
+    const request = useQuestRequest(search, describeFilters(conditions));
     if (routeProofUnavailable) return <EmptyState
         density="compact"
         icon="filter"
@@ -65,20 +102,40 @@ export default function QuestsCatalogEmptyStates({
     // #3605: пустое пересечение объясняется отдельно — условия видны над выдачей,
     // каждое снимается там же; здесь — выход «сбросить все».
     if (combinedConditions && empty) {
+        const personalSlice = Boolean(conditions?.sliceId && PERSONAL_SLICES.includes(conditions.sliceId));
+        const elsewhere = searchActive && searchTotal > 0;
+        const resetAll = {
+            label: i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyAction'),
+            onPress: onClearConditions ?? (() => { onClearSearch(); onResetFilters(); }),
+        };
+        // #5536: запрос находит квесты вне выбранных условий — показать их, не стирая запрос.
+        const showAll = {
+            label: i18nT('quests:screens.tabs.QuestsContentPanel.intersectionShowAll', { value1: pluralizeQuest(searchTotal) }),
+            onPress: onResetFilters,
+        };
+        const nowhere = searchActive && !elsewhere;
         return (
-            <EmptyState
-                density="compact"
-                icon="filter"
-                title={i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyTitle')}
-                description={i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyDescription')}
-                variant="empty"
-                action={{
-                    label: i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyAction'),
-                    onPress: onClearConditions ?? (() => { onClearSearch(); onResetFilters(); }),
-                }}
-            />
+            <>
+                <EmptyState
+                    density="compact"
+                    icon="filter"
+                    title={i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyTitle')}
+                    description={elsewhere
+                        ? i18nT(searchApproximate
+                            ? 'quests:screens.tabs.QuestsContentPanel.intersectionElsewhereApproximate'
+                            : 'quests:screens.tabs.QuestsContentPanel.intersectionElsewhere',
+                        { value1: quoteSearch(search), value2: pluralizeQuest(searchTotal) })
+                        : i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyDescription')}
+                    variant="empty"
+                    action={nowhere ? request.action : elsewhere ? showAll : resetAll}
+                    secondaryAction={nowhere ? resetAll : personalSlice ? undefined : request.action}
+                />
+                {request.dialog}
+            </>
         );
     }
+    // Нечёткая выдача: сетка похожих на месте, а просьба — строкой над ней.
+    if (searchApproximate && !empty) return <QuestRequestRow request={request} />;
     return (
         <>
             {searchActive && empty && (
@@ -88,7 +145,8 @@ export default function QuestsCatalogEmptyStates({
                     title={i18nT('quests:screens.tabs.QuestsContentPanel.nichego_ne_naydeno_21857ccf')}
                     description={i18nT('quests:screens.tabs.QuestsContentPanel.poprobuyte_drugoe_nazvanie_ili_gorod_980ce716')}
                     variant="empty"
-                    action={{
+                    action={request.action}
+                    secondaryAction={{
                         label: i18nT('quests:screens.tabs.QuestsContentPanel.ochistit_poisk_c6fc5f29'),
                         onPress: onClearSearch,
                     }}
@@ -131,6 +189,7 @@ export default function QuestsCatalogEmptyStates({
                     }}
                 />
             )}
+            {request.dialog}
         </>
     );
 }

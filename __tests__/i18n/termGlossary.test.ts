@@ -144,7 +144,7 @@ const TERMS: Term[] = [
     ru: RU_THEME_WORD,
     // Разговор и тематика книги — другие значения слова, не оформление интерфейса; «Ещё по теме» —
     // группа соседних материалов под ответом ассистента (#3290).
-    except: { ru: /не\s+по\s+теме|на\s+другие\s+темы|ещё\s+по\s+теме|тема\s+книги|в\s+этой\s+теме\s+пока\s+нет\s+книг/i, keys: /^(?:theme|fullCatalogLead|screens\.tabs\.QuestsContentPanel\.chipsMore|contactTopic\.(?:title|prefix|none))$/ },
+    except: { ru: /не\s+по\s+теме|на\s+другие\s+темы|ещё\s+по\s+теме|тема\s+книги|в\s+этой\s+теме\s+пока\s+нет\s+книг/i, keys: /^(?:theme|fullCatalogLead|screens\.tabs\.QuestsContentPanel\.chipsMore|contactTopic\.(?:title|prefix|none)|components\.quests\.QuestRequestDialog\.messageLabel)$/ },
     minEntries: 8,
     locales: {
       en: { required: /\btheme/i, forbidden: /\b(topic|subject)/i },
