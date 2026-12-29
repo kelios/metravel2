@@ -148,15 +148,27 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
   if(!HISTORICAL_SHA_LIST.includes(rev))return false
   const head=git(root,['rev-parse','HEAD']).toString('utf8').trim()
   const parents=git(root,['rev-list','--parents','-n1',head]).toString('utf8').trim().split(' ')
-  requireThat(equal(parents,[head,SKIPPED_SHA]))
-  const history=releasePolicy.policyHistory(root,head)
-  requireThat(equal(history.slice(0,3),[head,SKIPPED_SHA,BASE_SHA]))
-  const binding=releasePolicy.validateCommittedPolicyAt(root,head)
-  const transitionBytes=tracked(root,head,FILE)
+  let transitionSha=head,binding
+  if(equal(parents,[head,SKIPPED_SHA])){
+    const history=releasePolicy.policyHistory(root,head)
+    requireThat(equal(history.slice(0,3),[head,SKIPPED_SHA,BASE_SHA]))
+    binding=releasePolicy.validateCommittedPolicyAt(root,head)
+  }else{
+    // Once C27 is actually accepted, only explicit consecutive finalized
+    // descriptors may carry the exact transition as historical evidence.
+    const continuity=require('./reviewedNumericDependencyContinuity5519').verifyAcceptedContinuation(root,canonical,head)
+    transitionSha=continuity.anchorSha;binding=continuity.anchorBinding
+  }
+  const transitionBytes=tracked(root,transitionSha,FILE)
   requireThat(transitionBytes&&hash(transitionBytes)===CURRENT_TRANSITION_SHA256)
-  // Full current verifier, including actual primary install, frozen receipt,
-  // audit logs, source and growth context; it cannot re-enter this v1 branch.
-  const current=readReviewedDependencyTransition(root,head,binding)
+  // Full archived transition verifier still measures the actual current
+  // primary install, frozen audit and current Metro toolchain; not recursive.
+  const current=readReviewedDependencyTransition(root,transitionSha,binding)
+  if(transitionSha!==head){
+    requireThat(!tracked(root,head,FILE))
+    verifyInputs(root,head,current)
+    requireThat(hash(tracked(root,head,GROWTH))===current.new_growth_sha256)
+  }
   verifyHistoricalChain(rev,tracked(root,rev,FILE),historical,current)
   const dir=path.join(canonical,'.codex-temp/deploy/dependency-transitions')
   const locatorBytes=readStable(path.join(dir,CONTINUITY_RECEIPT_SHA256),8192)
@@ -183,6 +195,7 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
   for(const name of ['expo','metro'])requireThat(json(readStable(path.join(old,name,'package.json'),1024*1024)).version===historical.versions[name])
   const forge=json(readStable(path.join(old,'node-forge/package.json'),1024*1024))
   requireThat(forge.name==='node-forge'&&forge.version==='1.4.4'&&equal(identity(fs.lstatSync(old)),identity(oldStat))&&equal(identity(fs.lstatSync(deps)),identity(newStat)))
+  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===head)
   return true
 }
 module.exports={FILE,verifyShape,verifyGrowthTransition,contextToolchain,verifyInputs,readReviewedDependencyTransition,verifyHistoricalChain,verifyRetainedHistoricalInstall}

@@ -6,6 +6,7 @@ import { useActiveSection } from '@/hooks/useActiveSection'
 import { useScrollNavigation } from '@/hooks/useScrollNavigation'
 import { listenForSectionNavigation } from '@/utils/webSectionScrollAdapter'
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
+import { hasArticleAtFallbackFocus } from '@/components/travel/details/quickJumpFocus'
 import { hasRelatedTravelReturn, isArticleFragmentReturn } from '@/components/travel/details/relatedTravelReturn'
 import type { AnchorsMap } from '@/components/travel/details/TravelDetailsTypes'
 
@@ -127,7 +128,7 @@ export function useTravelDetailsNavigation({
     return null
   }, [isScrollableEl])
 
-  const readScrollNode = useCallback((): HTMLElement | null => {
+  const readBoundScrollNode = useCallback((): HTMLElement | null => {
     const scrollViewRef = scrollRef.current as unknown as Record<string, unknown> | null
     const node: HTMLElement | null =
       (typeof scrollViewRef?.getScrollableNode === 'function' && (scrollViewRef.getScrollableNode as () => HTMLElement | null)()) ||
@@ -137,9 +138,22 @@ export function useTravelDetailsNavigation({
       (scrollViewRef?._domNode as HTMLElement | null) ||
       null
 
-    if (node && typeof node === 'object' && typeof (node as HTMLElement).getBoundingClientRect === 'function') {
-      return node
-    }
+    return node && typeof node === 'object' && typeof node.getBoundingClientRect === 'function' ? node : null
+  }, [scrollRef])
+
+  const readBoundKeyboardOwner = useCallback((): HTMLElement | null => {
+    const node = readBoundScrollNode()
+    if (!node || node === document.body || node === document.documentElement) return null
+    const selector = '[data-testid="travel-details-scroll"]'
+    const ancestor = node.closest?.<HTMLElement>(selector)
+    if (ancestor) return ancestor
+    const descendants = node.querySelectorAll?.<HTMLElement>(selector)
+    return descendants?.length === 1 ? descendants[0] : null
+  }, [readBoundScrollNode])
+
+  const readScrollNode = useCallback((): HTMLElement | null => {
+    const node = readBoundScrollNode()
+    if (node) return node
 
     if (typeof document !== 'undefined') {
       try {
@@ -153,7 +167,7 @@ export function useTravelDetailsNavigation({
     }
 
     return null
-  }, [scrollRef])
+  }, [readBoundScrollNode])
 
   const resetWebScrollTop = useCallback(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') {
@@ -320,13 +334,16 @@ export function useTravelDetailsNavigation({
 
   useEffect(() => () => stopPermalink.current?.(), [slug])
 
-  const armPermalink = useCallback((key: string, focus: boolean, initial = false) => {
+  const armPermalink = useCallback((key: string, focus: boolean, initial = false, keyboard?: {
+    owner: HTMLElement; origin: HTMLElement; activationKey?: 'Enter' | ' '; atDocumentFallback?: boolean
+  }) => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return
     const href = window.location.href
     if (initial && permalinkLive.current?.focus && permalinkLive.current.href === href) return
     cancelStartupResetRef.current?.()
     const generation = ++permalinkGen.current
     stopPermalink.current?.()
+    if (keyboard) cancelPendingWebScroll?.()
     permalinkSkip.current = key
     permalinkLive.current = { href, focus }
     setForceOpenKey(key)
@@ -334,19 +351,59 @@ export function useTravelDetailsNavigation({
     const ctrl = new AbortController()
     const stop = () => ctrl.abort()
     stopPermalink.current = stop
-    listenForSectionNavigation(ctrl.signal, stop, stop)
+    const reader = (event: Event) => {
+      if (keyboard && event.type === 'keydown' && event.target === keyboard.origin &&
+          (event as KeyboardEvent).repeat && (event as KeyboardEvent).key === keyboard.activationKey) return
+      stop()
+    }
+    listenForSectionNavigation(ctrl.signal, reader, stop)
     const expiry = setTimeout(stop, 6100)
-    ctrl.signal.addEventListener('abort', () => clearTimeout(expiry))
+    ctrl.signal.addEventListener('abort', () => {
+      clearTimeout(expiry)
+      if (keyboard && generation === permalinkGen.current) {
+        permalinkLive.current = null
+        stopPermalink.current = null
+        // Keep the skip marker until a NEW explicit openSection; a passive
+        // re-render after reader cancellation must not start eager retries.
+      }
+    }, { once: true })
     void Promise.resolve(loadTravelDetailsDeferred())
       .then((mod) => {
         if (generation !== permalinkGen.current || ctrl.signal.aborted || window.location.href !== href) return
         const cancel = mod.followArticlePermalink({
-          key, href, focus, startedAt, signal: ctrl.signal, readScrollNode, findScrollableContainer, headerOffset: headerOffsetRef,
+          key, href, focus, startedAt, signal: ctrl.signal, readScrollNode: keyboard ? readBoundKeyboardOwner : readScrollNode,
+          findScrollableContainer, headerOffset: headerOffsetRef, keyboard, retire: keyboard ? stop : undefined,
         })
         ctrl.signal.addEventListener('abort', cancel, { once: true })
       })
       .catch(() => undefined)
-  }, [findScrollableContainer, readScrollNode])
+    return stop
+  }, [cancelPendingWebScroll, findScrollableContainer, readBoundKeyboardOwner, readScrollNode])
+
+  // Exactly one mounted route with an actual native ref may claim the
+  // keyboard request. Retained/hidden adapters cannot use a global fallback
+  // to accept, and ordinary hash/pointer navigation keeps its prior contract.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return
+    const handleKeyboardJump = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        key: string; owner: HTMLElement; origin: HTMLElement; activationKey?: 'Enter' | ' '; atDocumentFallback?: boolean;
+        claim: (start: () => (() => void) | undefined) => boolean;
+      }>).detail
+      if (!detail || !['map', 'points', 'comments'].includes(detail.key) ||
+          !(detail.owner instanceof HTMLElement) || !(detail.origin instanceof HTMLElement) ||
+          detail.owner !== readBoundKeyboardOwner() || !detail.owner.isConnected ||
+          detail.owner.closest('[hidden],[aria-hidden="true"],[inert]') ||
+          !(detail.origin === document.activeElement || (detail.atDocumentFallback === true && !detail.activationKey && hasArticleAtFallbackFocus(detail.origin)) || (!detail.origin.isConnected &&
+            (document.activeElement === document.body || document.activeElement === document.documentElement))) ||
+          typeof detail.claim !== 'function') return
+      detail.claim(() => armPermalink(detail.key, true, false, {
+        owner: detail.owner, origin: detail.origin, activationKey: detail.activationKey, atDocumentFallback: detail.atDocumentFallback === true && !detail.activationKey,
+      }))
+    }
+    window.addEventListener('article-keyboard-jump', handleKeyboardJump)
+    return () => window.removeEventListener('article-keyboard-jump', handleKeyboardJump)
+  }, [armPermalink, readBoundKeyboardOwner])
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !forceOpenKey || permalinkSkip.current === forceOpenKey) return

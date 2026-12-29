@@ -3,6 +3,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { Platform } from 'react-native'
 
 import { useTravelDetailsNavigation } from '@/hooks/useTravelDetailsNavigation'
+import { focusQuickJumpTarget, captureArticleAtFallbackActivation } from '@/components/travel/details/quickJumpFocus.web'
+
+jest.mock('@/components/travel/details/quickJumpFocus', () => jest.requireActual('@/components/travel/details/quickJumpFocus.web'))
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'web' },
@@ -168,6 +171,84 @@ describe('travel startup reset yields to the current reader', () => {
       expect(document.activeElement).toBe(section)
     },
   )
+
+  it.each([[false, false], [false, true], [true, true]])('claims visible detail-zero AT origin despite owned scroll (reader=%s, synchronousMove=%s)', async (reader, synchronousMove) => {
+    mount()
+    revealOwner()
+    const origin = document.createElement('button')
+    let originTop = 54
+    origin.getBoundingClientRect = () => ({ top: originTop - owner.scrollTop, bottom: originTop + 44 - owner.scrollTop, left: 10, right: 180, width: 170, height: 44 }) as DOMRect
+    owner.prepend(origin)
+    expect(document.activeElement).toBe(document.body)
+    // The real route receives an explicit detail-zero activation, with no
+    // ordinary keyboard focus on the initiating visible control.
+    const activation = captureArticleAtFallbackActivation(origin)
+    expect(activation?.origin).toBe(origin)
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'comments' } })) })
+    // Synchronous navigation may move the trigger away before the route claims it.
+    if (synchronousMove) originTop = -500
+    act(() => { focusQuickJumpTarget('comments', undefined, origin, activation) })
+    if (reader) {
+      child.tabIndex = 0
+      child.focus()
+    }
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    const title = document.createElement('h2')
+    title.getBoundingClientRect = () => {
+      const top = section.getBoundingClientRect().top + 25
+      return { top, bottom: top + 23, left: 10, right: 380, width: 370, height: 23 } as DOMRect
+    }
+    section.append(title)
+    tick(500)
+    expect(document.activeElement).toBe(reader ? child : title)
+    if (!reader) {
+      expect(title.getBoundingClientRect().top).toBe(72)
+      expect(origin.getBoundingClientRect().bottom).toBeLessThan(0)
+      expect(title.tabIndex).toBe(-1)
+    } else {
+      expect(title.hasAttribute('tabindex')).toBe(false)
+    }
+  })
+
+  it.each(['map', 'comments', 'points'])('claims one keyboard %s title transaction instead of competing region/eager focus', async key => {
+    mount()
+    revealOwner()
+    const origin = document.createElement('button')
+    owner.prepend(origin)
+    origin.focus()
+    if (key !== 'points') {
+      act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
+      // Existing desktop permalink action and common menu follow-up happen
+      // before keyboard handoff. Neither may steal title focus afterwards.
+      act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key, focus: true } })) })
+    }
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key } })) })
+    act(() => { focusQuickJumpTarget(key, 'Enter', origin) })
+    await resolvePermalinkModule()
+    const section = appendMeasuredPermalink(key)
+    section.dataset.sectionKey = key
+    const title = document.createElement('h2')
+    title.getBoundingClientRect = () => {
+      const top = section.getBoundingClientRect().top + 25
+      return { top, bottom: top + 23, left: 10, right: 380, width: 370, height: 23 } as DOMRect
+    }
+    section.append(title)
+    const regionFocus = jest.spyOn(section, 'focus')
+    tick(500)
+    expect(title.getBoundingClientRect().top).toBe(72)
+    expect(document.activeElement).toBe(title)
+    expect(title.tabIndex).toBe(-1)
+    tick(2000)
+    expect(regionFocus).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(title)
+    owner.scrollTop = 500
+    act(() => { child.dispatchEvent(new WheelEvent('wheel', { bubbles: true })) })
+    tick(3000)
+    expect(owner.scrollTop).toBe(500)
+    expect(window.location.hash).toBe(key === 'points' ? '' : '#' + key)
+  })
 
   it.each(['map', 'comments'])('scrolls a delayed pasted %s fragment without forcing focus', async (key) => {
     window.history.replaceState(null, '', '/travels/minsk#' + key)

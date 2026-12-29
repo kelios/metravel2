@@ -57,12 +57,30 @@ function encodePath(svg) {
 function packGeometryJson(source) {
   const rows = JSON.parse(source)
   assert.equal(JSON.stringify(rows), source, 'Expected compact canonical geometry source')
-  return JSON.stringify(Object.fromEntries(Object.entries(rows).map(([code, { d, cx, cy, name }]) => {
+  // Separate homogeneous columns keep the same country insertion order and
+  // exact path strings while improving compression. Centroids use the same
+  // lossless tenths/zigzag varint representation as paths, deltas across rows.
+  const packed = { version: 2, codes: '', paths: [], centers: '', names: [] }
+  let previousX = 0
+  let previousY = 0
+  for (const [code, { d, cx, cy, name }] of Object.entries(rows)) {
     assert(/^[A-Z]{2}$/.test(code), 'Unexpected country code')
     assert(typeof d === 'string' && Number.isFinite(cx) && Number.isFinite(cy) && typeof name === 'string', 'Unexpected geometry row')
     assert.deepEqual(Object.keys(rows[code]), ['d', 'cx', 'cy', 'name'], 'Unexpected geometry fields or order')
-    return [code, { d: encodePath(d), cx, cy, name }]
-  })))
+    const x = Math.round(cx * 10)
+    const y = Math.round(cy * 10)
+    assert(Number.isSafeInteger(x) && Number.isSafeInteger(y) && x / 10 === cx && y / 10 === cy, 'Unsupported or non-roundtripping centroid')
+    const dx = x - previousX
+    const dy = y - previousY
+    assert(Math.abs(dx) < 2 ** 29 && Math.abs(dy) < 2 ** 29, 'Centroid delta overflow')
+    packed.codes += code
+    packed.paths.push(encodePath(d))
+    packed.centers += encodeDelta(dx) + encodeDelta(dy)
+    packed.names.push(name)
+    previousX = x
+    previousY = y
+  }
+  return JSON.stringify(packed)
 }
 
 if (require.main === module) {

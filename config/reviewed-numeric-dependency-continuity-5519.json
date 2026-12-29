@@ -1,0 +1,14 @@
+{
+  "schema": "reviewed-accepted-numeric-dependency-continuity-5519-v1",
+  "task": 5519,
+  "accepted_sha": "3faa9f2130a7b879f5cd11da7af060022b2bf686",
+  "accepted_policy_sha256": "5052ddc9bb14a9a7601fa532485fc35d241b6ae60bb33dd73c64c23d9b713889",
+  "accepted_tree_sha256": "7e976e1f7faf2c41559f39facf3cc24533eb25b7ea04ad0019bd3a4923a52d93",
+  "accepted_original_reference_sha256": "4e7633eaa7643459035b4da5ce33aa6438b39ec0cdc6c36e9faf139a12435163",
+  "accepted_descriptor_sha256": "35264e218f37641cef56d82ae6b86af2f455380ef973658d2d9a3f4bdd7bf71a",
+  "published_marker_sha256": "723b6ee05c710575f53b1157ac73890f5ce0c19410e11dd457ee7ee5d93d9fd6",
+  "published_receipt_sha256": "cae87e91d901e7f383569c67063b46dd6ba5bd4f0659766e00105c61b1623e84",
+  "registry_sha256": "7e046ade72a348807c609f5f4b2efa372a3b1c4e9bac7ed4c7e04af33210d4f1",
+  "registry_observed_at": "2026-12-29T01:22:49Z",
+  "dependency_transition_sha256": "922f2dbc7ef1e25f37b53ce6af036fd4f98ba6fc8ca662b6fea9d0d4c40877d3"
+}

@@ -43,29 +43,34 @@ const PATH_DIGIT = new Map(Array.from(PATH_ALPHABET, (char, index) => [char, ind
  * Rings are space-separated; each is an absolute pair followed by delta pairs, all
  * in tenths, written as zigzag varints of 5-bit digits (polyline-style).
  */
+function decodeCoordinatePairs(packed: string): number[] {
+  const values: number[] = []
+  let value = 0
+  let factor = 1
+  let digits = 0
+  for (const char of packed) {
+    const digit = PATH_DIGIT.get(char)
+    // Up to six 5-bit digits (deltas below 2^29); no trailing zero digit.
+    if (digit === undefined || ++digits > 6) throw new Error('Invalid profile SVG coordinate')
+    value += (digit % 32) * factor
+    if (digit >= 32) {
+      factor *= 32
+      continue
+    }
+    if (digits > 1 && digit === 0) throw new Error('Invalid profile SVG coordinate')
+    values.push(value % 2 ? -(value + 1) / 2 : value / 2)
+    value = 0
+    factor = 1
+    digits = 0
+  }
+  if (!values.length || digits || values.length % 2 !== 0) throw new Error('Invalid profile SVG ring')
+  return values
+}
+
 export function decodeWorldCountryPath(packed: string): string {
   if (!packed) return ''
   return packed.split(' ').map(ring => {
-    const values: number[] = []
-    let value = 0
-    let factor = 1
-    let digits = 0
-    for (const char of ring) {
-      const digit = PATH_DIGIT.get(char)
-      // Up to six 5-bit digits (deltas below 2^29); no trailing zero digit.
-      if (digit === undefined || ++digits > 6) throw new Error('Invalid profile SVG coordinate')
-      value += (digit % 32) * factor
-      if (digit >= 32) {
-        factor *= 32
-        continue
-      }
-      if (digits > 1 && digit === 0) throw new Error('Invalid profile SVG coordinate')
-      values.push(value % 2 ? -(value + 1) / 2 : value / 2)
-      value = 0
-      factor = 1
-      digits = 0
-    }
-    if (!values.length || digits || values.length % 2 !== 0) throw new Error('Invalid profile SVG ring')
+    const values = decodeCoordinatePairs(ring)
     const vertices: string[] = []
     let x = 0
     let y = 0
@@ -78,11 +83,35 @@ export function decodeWorldCountryPath(packed: string): string {
   }).join('')
 }
 
-const worldCountryGeometry: Record<string, WorldCountryGeometry> = Object.fromEntries(
-  Object.entries(packedGeometry).map(([code, { d, cx, cy, name }]) =>
-    [code, { d: decodeWorldCountryPath(d), cx, cy, name }],
-  ),
-)
+/** The generated columns preserve original codes, path/name order and exact
+ * centroid tenths. Reject a drifted format rather than decode misaligned rows. */
+export function decodePackedWorldGeometry(packed: unknown): Record<string, WorldCountryGeometry> {
+  const fail = () => { throw new Error('Invalid packed profile geometry') }
+  if (!packed || typeof packed !== 'object') return fail()
+  const { version, codes, paths, centers, names } = packed as {
+    version?: unknown; codes?: unknown; paths?: unknown; centers?: unknown; names?: unknown;
+  }
+  if (Object.keys(packed).length !== 5 || version !== 2 || typeof codes !== 'string' ||
+    !/^(?:[A-Z]{2})+$/.test(codes) || !Array.isArray(paths) || !Array.isArray(names) || typeof centers !== 'string') return fail()
+  const countries = codes.match(/../g) ?? []
+  if (countries.length * 2 !== codes.length || new Set(countries).size !== countries.length || paths.length !== countries.length || names.length !== countries.length ||
+    !countries.every((_, index) => typeof paths[index] === 'string' && typeof names[index] === 'string')) return fail()
+  const coordinates = decodeCoordinatePairs(centers)
+  if (coordinates.length !== countries.length * 2) return fail()
+  let x = 0
+  let y = 0
+  return Object.fromEntries(countries.map((code, index) => {
+    const dx = coordinates[2 * index]
+    const dy = coordinates[2 * index + 1]
+    if (Math.abs(dx) >= 2 ** 29 || Math.abs(dy) >= 2 ** 29) return fail()
+    x += dx
+    y += dy
+    if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return fail()
+    return [code, { d: decodeWorldCountryPath(paths[index]), cx: x / 10, cy: y / 10, name: names[index] }]
+  }))
+}
+
+const worldCountryGeometry = decodePackedWorldGeometry(packedGeometry)
 
 type PathBounds = {
   minX: number

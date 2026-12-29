@@ -10,7 +10,7 @@ import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 
 import { useTravelDetailsHeroStyles } from './TravelDetailsHeroStyles'
 import { translate as i18nT } from '@/i18n'
-import { focusQuickJumpTarget } from './quickJumpFocus'
+import { focusQuickJumpTarget, captureArticleAtFallbackActivation } from './quickJumpFocus'
 
 
 const TOUCH_TAP_MAX_MOVE = 12
@@ -124,7 +124,9 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
   const cancelFocusRef = React.useRef<(() => void) | undefined>(undefined)
   React.useEffect(() => () => cancelFocusRef.current?.(), [])
 
-  const triggerQuickJump = useCallback((keyboard = false, activationKey?: 'Enter' | ' ') => {
+  const triggerQuickJump = useCallback((keyboard = false, activationKey?: 'Enter' | ' ', initiatingOrigin?: HTMLElement, detailZero = false) => {
+    const atDocumentFallback = detailZero && !activationKey && initiatingOrigin
+      ? captureArticleAtFallbackActivation(initiatingOrigin) : undefined
     const now = Date.now()
     const duplicate = now - lastTriggerAtRef.current < DUPLICATE_PRESS_GUARD_MS
     if (!duplicate) {
@@ -133,9 +135,9 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
       cancelFocusRef.current?.()
       cancelFocusRef.current = undefined
     }
-    if (Platform.OS === 'web' && keyboard && (!duplicate || activationKey || !cancelFocusRef.current)) {
+    if (Platform.OS === 'web' && keyboard && (!['map', 'points', 'comments'].includes(link.key) || initiatingOrigin) && (!duplicate || activationKey || !cancelFocusRef.current)) {
       cancelFocusRef.current?.()
-      cancelFocusRef.current = focusQuickJumpTarget(link.key, activationKey)
+      cancelFocusRef.current = focusQuickJumpTarget(link.key, activationKey, initiatingOrigin, atDocumentFallback)
     }
   }, [link.key, onQuickJump])
 
@@ -150,7 +152,8 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
   const handlePress = useCallback((event: any) => {
     const native = event?.nativeEvent
     const activationKey = native?.key === 'Enter' || native?.key === ' ' ? native.key as 'Enter' | ' ' : undefined
-    triggerQuickJump(Platform.OS === 'web' && (native?.detail === 0 || !!activationKey), activationKey)
+    triggerQuickJump(Platform.OS === 'web' && (native?.detail === 0 || !!activationKey), activationKey,
+      typeof HTMLElement !== 'undefined' && event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined, native?.detail === 0)
   }, [triggerQuickJump])
 
   const webKeyProps = Platform.OS === 'web' ? {
@@ -158,7 +161,7 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
     ...webViewKeyboardProps({ onKeyDown: (event) => {
       if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
       event.preventDefault()
-      if (!event.repeat) triggerQuickJump(true, event.key)
+      if (!event.repeat) triggerQuickJump(true, event.key, event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined)
     } }),
   } : {}
 

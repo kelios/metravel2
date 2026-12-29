@@ -3,11 +3,13 @@ import path from 'node:path'
 
 import {
   decodeWorldCountryPath,
+  decodePackedWorldGeometry,
   worldCountryCodes,
   worldCountryGeometry,
 } from '@/components/screens/profile/worldMap/worldGeometry'
 
-const { encodePath, packGeometryJson } = require('../../scripts/pack-profile-world-geometry') as {
+const { ALPHABET, encodePath, packGeometryJson } = require('../../scripts/pack-profile-world-geometry') as {
+  ALPHABET: string
   encodePath: (data: string) => string
   packGeometryJson: (source: string) => string
 }
@@ -25,6 +27,38 @@ describe('profile world geometry lossless compact representation', () => {
     expect(worldCountryCodes).toEqual(Object.keys(rows).filter(code => rows[code].d))
     expect(Object.keys(rows)).toHaveLength(245)
     expect(worldCountryCodes).toHaveLength(175)
+  })
+
+  it('preserves ordered centroid deltas, negative tenths and empty paths without rounding', () => {
+    const source = JSON.stringify({
+      ZZ: { d: 'M8,-0.1L7.9,0Z', cx: -0.1, cy: 12.3, name: 'First' },
+      AA: { d: '', cx: 0, cy: -12.3, name: 'Second' },
+      BB: { d: 'M-4.3,1Z', cx: 0.1, cy: -12.2, name: 'Third' },
+    })
+    expect(JSON.stringify(decodePackedWorldGeometry(JSON.parse(packGeometryJson(source))))).toBe(source)
+    for (const cx of [0.01, -0.01, 1e15, Number.POSITIVE_INFINITY]) {
+      expect(() => packGeometryJson(JSON.stringify({ AA: { d: '', cx, cy: 0, name: 'Invalid' } }))).toThrow()
+    }
+  })
+
+  it('rejects a wrong version, misaligned columns, duplicate codes and invalid centroid stream', () => {
+    const packed = JSON.parse(readGeometry('worldGeometry.compact.json'))
+    for (const invalid of [
+      null, { ...packed, version: 1 }, { ...packed, codes: 'AAAA' },
+      { ...packed, codes: packed.codes.slice(1) }, { ...packed, codes: packed.codes + '\n' }, { ...packed, paths: packed.paths.slice(1) },
+      { ...packed, names: [...packed.names, 'Unexpected'] }, { ...packed, centers: '?' },
+      { ...packed, centers: packed.centers + '?' }, { ...packed, centers: packed.centers + '"' },
+      { ...packed, centers: packed.centers + '??' }, { ...packed, unknown: true },
+      { ...packed, paths: [null, ...packed.paths.slice(1)] },
+    ]) expect(() => decodePackedWorldGeometry(invalid)).toThrow()
+  })
+
+  it('does not accept an unencodable negative center delta at the six-digit boundary', () => {
+    // Zigzag of -2^29 is 2^30-1: five continuation 63 digits, final 31, then zero y.
+    const invalid = { version: 2, codes: 'AA', paths: [''], centers: ALPHABET[63].repeat(5) + ALPHABET[31] + ALPHABET[0], names: ['Boundary'] }
+    expect(() => decodePackedWorldGeometry(invalid)).toThrow()
+    const limit = JSON.stringify({ AA: { d: '', cx: -(2 ** 29 - 1) / 10, cy: 0, name: 'Valid boundary' } })
+    expect(JSON.stringify(decodePackedWorldGeometry(JSON.parse(packGeometryJson(limit))))).toBe(limit)
   })
 
   it('resets the origin for each ring and preserves fractional/negative coordinates', () => {
