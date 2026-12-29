@@ -1,6 +1,6 @@
 'use strict'
 
-// Pure offline #5335 verifier. A hash binds bytes to a trusted caller's
+// Pure #5335 verifier. A hash binds bytes to a trusted caller's
 // prior approval, not to the truth of a provider response or legal access.
 const { createHash } = require('node:crypto')
 const SNAP_M = 25
@@ -30,7 +30,7 @@ const pair = value => Array.isArray(value) && value.length === 2 && coord(value[
 const invalid = reason => ({ status: 'invalid', reason })
 const unknown = reason => ({ status: 'unknown', reason })
 
-// Limits are supplied by the future reviewed offline caller; this module does
+// Limits are supplied by the caller; this module does
 // not establish, raise or relax any project resource budget.
 function prepareExpected(expected, limits) {
   if (!shape(limits, ['maxReceiptBytes', 'maxWaypoints', 'maxVertices'])
@@ -117,7 +117,20 @@ function validateOrderedFootRouteEvidence(expected, savedBytes, approval, limits
     || saved.request.fingerprint !== prepared.fingerprint || saved.request.transport_mode !== 'foot'
     || !Array.isArray(saved.request.points) || saved.request.points.length !== prepared.waypoints.length
     || !saved.request.points.every((p, i) => pair(p) && exactPair(p, prepared.waypoints[i]))) return invalid('request-binding')
-  const r = saved.response
+  return validateResponse(prepared, saved.response, limits)
+}
+
+// Live calls bind a response directly to the points just sent. This never
+// interprets a saved receipt or supplies its own approval for one.
+function validateLiveFootResponse(expected, status, response, limits) {
+  const prepared = prepareExpected(expected, limits)
+  if (prepared.status !== 'prepared') return prepared
+  if (!record(response) || response.fallback_reason) return invalid('response-shape')
+  const { provider, is_optimal, warnings, distance_m, geometry } = response
+  return validateResponse(prepared, { status, provider, is_optimal, warnings, distance_m, geometry }, limits)
+}
+
+function validateResponse(prepared, r, limits) {
   if (!shape(r, ['status', 'provider', 'is_optimal', 'warnings', 'distance_m', 'geometry'])
     || r.status !== 200 || r.provider !== 'ors' || r.is_optimal !== true || !Array.isArray(r.warnings) || r.warnings.length !== 0
     || typeof r.distance_m !== 'number' || !Number.isFinite(r.distance_m) || r.distance_m <= 0
@@ -126,4 +139,4 @@ function validateOrderedFootRouteEvidence(expected, savedBytes, approval, limits
   return { status: 'verified-shape', fingerprint: prepared.fingerprint, distanceM: r.distance_m }
 }
 
-module.exports = { prepareExpected, validateOrderedFootRouteEvidence }
+module.exports = { prepareExpected, validateOrderedFootRouteEvidence, validateLiveFootResponse }

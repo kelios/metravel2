@@ -10668,3 +10668,9 @@ recognize only the browser's exact self-written URL echo and retire it on
 popstate. Mounted fixture covers simultaneous text/filter change, cached
 owner bootstrap, newer short draft through own echo, and explicit preset,
 history, Enter, clear and sort behavior.
+
+### QUEST-DISTANCE-TEXT-DRIFT-001 — расходятся обещанная и серверная длина прогулки
+
+- #5335 после #1099, #4034, #4475 и #3758. Проверка порядка и суммы прямых в `scripts/quest-gates.js` не читала вступление. Исправление отдельных текстов не защищало следующий квест.
+- Проверка `--verify-routes --route-check-limit=1` сопоставляет обещание с подтверждённым пешим маршрутом. SKIP и неподтверждённая геометрия требуют отдельной сверки. Проходимость Вагаршапата ведёт #5334.
+- Регрессия в `__tests__/scripts/questGates.test.ts` охватывает ошибку 3 км против 6287 м, контроль 3012 м, пропуски и лимит серии.

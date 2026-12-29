@@ -6,7 +6,7 @@
  *   npm run quest:gates -- --source=scripts/<city>-quest-data.js --max-route-m=3500 --max-leg-m=1000
  *   npm run quest:gates -- --source=<file> --offline     # без сети: без prod-drift и alias против прода
  *
- * Выход 0 — все гейты зелёные, 1 — хотя бы один красный, 2 — неверный вызов.
+ * Выход 0 — нет ошибок (SKIP не считается успехом), 1 — хотя бы один красный, 2 — неверный вызов.
  *
  * Зачем отдельный скрипт. До него фактическим конвейером волн был
  * `.codex-temp/quests-plan/gates.sh` — gitignored, о нём не знал скилл, а
@@ -53,9 +53,13 @@ const fs = require('fs')
 const path = require('path')
 const { spawnSync } = require('child_process')
 
-const { fetchQuestCatalog } = require('./lib/questBundles')
+const { createHash } = require('node:crypto')
+const { distanceRoutePoints, readRoutedDistance, checkRouteTextDistance, auditDistanceQuest } = require('./lib/questDistance')
+const { fetchQuestCatalog, fetchPublishedRouteCatalog, InvalidPublishedRouteData } = require('./lib/questBundles')
+require('./lib/prodLoadGate')
+const { createQuestAuditTransport } = require('./lib/questAuditTransport')
 const {
-  parseCliArgs,
+  parseCliArgs, UsageError,
   parseCliTokens,
   requireNoBatchFailures,
   requireNonEmptySelection,
@@ -374,7 +378,7 @@ const TRANSPORT_TAGS = ['roadtrip', 'bike']
 const TRAIL_TAGS = ['hiking', 'mountain']
 const TRAIL_BUDGET = { route_m: 10000, leg_m: 5000 }
 
-/** Ключ `quest_id|order` или `quest_id|budget` → обоснование (вердикт пешей сверки). */
+/** Ключ `quest_id|order`, `quest_id|budget` или `quest_id|distance` → обоснование (вердикт пешей сверки). */
 function loadRouteAllow(allowPath = ROUTE_ALLOW_PATH) {
   return loadBaseline(path.resolve(process.cwd(), allowPath), ROUTE_ALLOW_CONTRACT_VERSION).known || {}
 }
@@ -413,9 +417,15 @@ function evaluateRoute(report, quests, allow = loadRouteAllow()) {
 const USAGE = `Все гейты data-файла квеста одним прогоном
 
 Usage:
-  node scripts/quest-gates.js --source <file> [--offline] [--max-route-m <m>] [--max-leg-m <m>] [--backtrack-m <m>] [--api-url <url>]
+  node scripts/quest-gates.js --audit-published-distance [--verify-routes --route-check-limit <N>] [--resume-routes <cursor>]
+  node scripts/quest-gates.js --source <file> [--offline | --verify-routes --route-check-limit <N>] [--max-route-m <m>] [--max-leg-m <m>] [--backtrack-m <m>] [--api-url <url>]
 
 Options:
+  --audit-published-distance  инвентаризация вступлений опубликованных квестов
+  --verify-routes       явно сверить длины с сервером (по умолчанию SKIP)
+  --route-check-limit <N>  обязательно с --verify-routes, 1..50 запросов, до 10 в минуту
+  --resume-routes <cursor>  продолжить с первой непрочитанной строки в том же режиме
+  Серия — 15 мин, до 8 страниц по 200 строк и 800 карточек, 4 МиБ/GET и 64 МиБ GET суммарно
   --source <file>       data-файл квеста (scripts/ или .codex-temp/quests-plan/)
   --offline             без сети: пропустить prod-drift и сверку alias с продом
   --max-route-m <m>     бюджет суммы перегонов (по умолчанию 4000; зима 3500, детские по сетке)
@@ -424,23 +434,126 @@ Options:
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
   --help, -h            напечатать эту справку и выйти
 
-Exit: 0 — все гейты зелёные, 1 — хотя бы один красный, 2 — неверный вызов.`
+Exit: 0 — нет ошибок (SKIP не считается успехом), 1 — хотя бы один красный, 2 — неверный вызов.`
 
 const CLI_SPEC = {
   name: 'quest-gates',
   usage: USAGE,
   selection: 'quests',
+  modes: { flags: ['source', 'audit-published-distance'] },
   flags: {
-    source: { type: 'string', required: true, valueName: 'a data file' },
-    offline: { type: 'boolean' },
-    'max-route-m': { type: 'int', min: 1 },
-    'max-leg-m': { type: 'int', min: 1 },
-    'backtrack-m': { type: 'int', min: 1 },
+    source: { type: 'string', valueName: 'a data file' },
+    'audit-published-distance': { type: 'boolean' },
+    'verify-routes': { type: 'boolean' },
+    'route-check-limit': { type: 'int', min: 1 },
+    'resume-routes': { type: 'string', requiresMode: 'audit-published-distance' },
+    offline: { type: 'boolean', requiresMode: 'source' },
+    'max-route-m': { type: 'int', min: 1, requiresMode: 'source' },
+    'max-leg-m': { type: 'int', min: 1, requiresMode: 'source' },
+    'backtrack-m': { type: 'int', min: 1, requiresMode: 'source' },
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
   },
 }
 
-const parseArgs = (tokens) => parseCliTokens(tokens, CLI_SPEC)
+function routeOrigin(url) {
+  let parsed
+  try { parsed = new URL(url) } catch { throw new UsageError('недопустимый адрес маршрутизатора') }
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new UsageError('недопустимый адрес маршрутизатора')
+  }
+  return parsed.origin
+}
+
+function validateArgs(args) {
+  if (!!args.verifyRoutes !== !!args.routeCheckLimit || args.routeCheckLimit > 50 || (args.verifyRoutes && args.offline)) {
+    throw new UsageError('--verify-routes требует --route-check-limit 1..50 и несовместим с --offline')
+  }
+  if (args.resumeRoutes && !/^[1-9]\d*\.[a-f0-9]{64}$/.test(args.resumeRoutes)) {
+    throw new UsageError('--resume-routes требует курсор предыдущей серии')
+  }
+  if (!args.offline) routeOrigin(args.apiUrl)
+  return args
+}
+const parseArgs = tokens => validateArgs(parseCliTokens(tokens, CLI_SPEC))
+
+function createDistanceRouter(apiUrl, { limit, transport, ...options }) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new UsageError('нужен лимит 1..50')
+  let count = 0, stopped = false, busy = false
+  return async quest => {
+    if (stopped || busy || count >= limit) throw new Error('лимит или недоступность маршрутизатора')
+    transport ??= createQuestAuditTransport(routeOrigin(apiUrl), options)
+    const points = distanceRoutePoints(quest)
+    busy = true
+    try {
+      const delayed = count++ > 0
+      const { status, data } = await transport.route(points, USER_AGENT, delayed)
+      return readRoutedDistance(quest, status, data)
+    } catch (error) {
+      stopped = true
+      throw error
+    } finally { busy = false }
+  }
+}
+
+async function runDistanceAudit(catalog, { loadBundle, routeDistance, allow, verify = false, limit, resume, report = console.log }) {
+  const ids = catalog.map(row => row.quest_id)
+  if (ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length) throw new Error('неоднозначный каталог')
+  const fingerprint = createHash('sha256').update(JSON.stringify([verify, catalog.map(row => [row.quest_id, row.tags])])).digest('hex')
+  const [offset, previous] = resume ? resume.split('.') : ['0']
+  const start = Number(offset)
+  if (resume && (previous !== fingerprint || !Number.isSafeInteger(start) || start < 1 || start >= ids.length)) {
+    throw new Error('курсор не соответствует каталогу')
+  }
+  const counters = { matched: 0, failed: 0, unverified: 0, transport: 0, 'ambiguous-mode': 0, 'no-claim': 0,
+    allow: 0, manual: 0, offline: 0, requested: 0, start, processed: 0, unprocessed: ids.length - start, stopped: false }
+  for (let i = start; i < ids.length; i++) {
+    if (verify && counters.requested >= limit) break
+    // prodLoadGate can exit with status 75 on admission. Keep the current
+    // (not yet checked) row recoverable even then.
+    report(`PENDING :: ${ids[i]} :: осталось ${ids.length - i} :: ${i ? i + '.' + fingerprint : 'начало'}`)
+    let result, reading = false
+    const readBundle = async id => {
+      reading = true
+      const bundle = await loadBundle(id)
+      reading = false
+      return bundle
+    }
+    try {
+      result = await auditDistanceQuest(catalog[i], { loadBundle: readBundle, routeDistance, allow, verify })
+    } catch (error) {
+      // Only a failed GET remains pending. A fully read invalid row must not trap resume.
+      if (reading && !(error instanceof InvalidPublishedRouteData)) counters.pendingFailure = true
+      result = { ok: false, reason: 'unverified', stopAudit: true, detail: error.message }
+    }
+    if (!counters.pendingFailure) {
+      counters.processed++
+      counters.unprocessed--
+    }
+    if (result.requested) counters.requested++
+    if (result.reason === 'unverified') counters.unverified++
+    if (result.ok === false) counters.failed++
+    else if (result.ok === null) counters[result.reason]++
+    else counters.matched++
+    report(`${result.ok === null ? 'SKIP' : result.ok ? 'ok' : 'FAIL'} :: ${ids[i]} :: ${result.detail}`)
+    if (result.stopAudit) { counters.stopped = true; break }
+  }
+  const next = start + counters.processed
+  if (next > 0 && next < ids.length) counters.resume = `${next}.${fingerprint}`
+  return counters
+}
+
+async function publishedAudit(args, routeDistance, transport) {
+  const { catalog, loadBundle } = await fetchPublishedRouteCatalog(routeOrigin(args.apiUrl), USER_AGENT, transport.readJson)
+  requireNonEmptySelection(catalog, { what: 'опубликованных квестов' })
+  const counters = await runDistanceAudit(catalog, {
+    loadBundle,
+    routeDistance, allow: loadRouteAllow(), verify: args.verifyRoutes, limit: args.routeCheckLimit, resume: args.resumeRoutes,
+  })
+  console.log(`distance-audit: каталог ${catalog.length}, ${JSON.stringify(counters)}`)
+  const failed = counters.failed + (args.verifyRoutes ? counters.offline + counters.manual + counters['ambiguous-mode'] : 0)
+  const incomplete = counters.unprocessed - (counters.pendingFailure ? 1 : 0)
+  requireNoBatchFailures(failed + incomplete, { total: catalog.length, message: `ошибок проверки ${failed}, осталось ${counters.unprocessed}` })
+}
 
 /** Квесты data-файла целиком: проверкам нужны `meta.tags`, `city`, `point_role`, которых бандл скана не несёт. */
 function loadQuests(source) {
@@ -453,7 +566,10 @@ function tail(text, lines) {
 }
 
 async function main() {
-  const args = parseCliArgs(process.argv, CLI_SPEC)
+  const args = validateArgs(parseCliArgs(process.argv, CLI_SPEC))
+  const transport = args.auditPublishedDistance || args.verifyRoutes ? createQuestAuditTransport(routeOrigin(args.apiUrl)) : null
+  const router = args.verifyRoutes ? createDistanceRouter(args.apiUrl, { limit: args.routeCheckLimit, transport }) : null
+  if (args.auditPublishedDistance) return publishedAudit(args, router, transport)
   const source = args.source
   if (!fs.existsSync(path.resolve(source))) throw new Error(`нет файла ${source}`)
   const quests = requireNonEmptySelection(loadQuests(source), {
@@ -501,7 +617,9 @@ async function main() {
   if (!args.offline) {
     // Недоступный прод краснит гейт alias, но не отменяет проверки текста ниже.
     try {
-      catalog = await fetchQuestCatalog(args.apiUrl, USER_AGENT)
+      catalog = transport
+        ? await fetchQuestCatalog(routeOrigin(args.apiUrl), USER_AGENT, { strict: true, readJson: transport.readJson })
+        : await fetchQuestCatalog(args.apiUrl, USER_AGENT)
       sitemapAliases = await fetchSitemapAliases(args.apiUrl)
     } catch (error) {
       networkError = `прод недоступен (${error.message}); повтори или запусти с --offline`
@@ -530,13 +648,24 @@ async function main() {
       alias.problems.length ? alias.problems.join('; ') : `/quests/${alias.predicted}${args.offline ? ' (offline: прод и sitemap не сверены)' : alias.existing ? '' : ' (новый город)'}`)
   }
 
+  // A local failure or unavailable alias makes an expensive route call premature.
+  const allow = loadRouteAllow()
+  let routeDistance = results.some(r => r.ok === false) ? null : router
+  for (const quest of quests) {
+    const result = await checkRouteTextDistance(quest, { offline: args.offline, routeDistance, allow })
+    const incomplete = args.verifyRoutes && ['offline', 'manual', 'ambiguous-mode'].includes(result.reason)
+    report(`${quest.quest_id}: длина во вступлении`, incomplete ? false : result.ok, result.detail)
+    if (result.stopAudit) routeDistance = null
+  }
+  const skipped = results.filter(r => r.ok === null).length
   const failed = results.filter((r) => r.ok === false).length
-  console.log(`\nquest-gates: ${results.length - failed} из ${results.length} зелёные${failed ? `, красных ${failed}` : ''}.`)
+  console.log(`\nquest-gates: ${results.length - failed - skipped} из ${results.length} зелёные, пропущено ${skipped}${failed ? `, красных ${failed}` : ''}.`)
   requireNoBatchFailures(failed, { total: results.length, message: `красных гейтов: ${failed}` })
 }
 
 module.exports = {
   CLI_SPEC,
+  createDistanceRouter, runDistanceAudit,
   MIN_CHECKABLE,
   MAX_FREE_TEXT,
   PROD_ONLY_SCANS,

@@ -17,6 +17,7 @@
 
 const path = require('path')
 
+const { getQuestIntro } = require('../../utils/questStoryText')
 const { fetchJson } = require('./fetchJson')
 const { QUEST_PROTOCOL_HEADERS } = require('./questProtocol')
 const { metadataOnly } = require('./questTranslation/editorSource')
@@ -29,20 +30,59 @@ function parseSteps(bundle) {
   return raw
 }
 
+// The route audit uses the exact Django paginator contract. Rebuild each URL
+// locally and accept only the two orderings of the expected page parameters.
+async function strictRouteCatalog(root, userAgent, readJson) {
+  const size = 200
+  const maxPages = 8
+  const path = '/api/quests/?'
+  const first = path + 'page_size=' + size
+  const rows = []
+  const ids = new Set()
+  let count
+  for (let n = 1; n <= maxPages; n++) {
+    const page = await readJson(root + first + (n === 1 ? '' : '&page=' + n), { userAgent })
+    if (!Number.isSafeInteger(page?.count) || page.count < 0 || page.count > size * maxPages ||
+        !Array.isArray(page.results) || page.data !== undefined || page.next_page_url !== undefined) {
+      throw new Error('неполный или слишком большой каталог квестов')
+    }
+    count ??= page.count
+    if (page.count !== count || page.results.length !== Math.min(size, count - rows.length)) {
+      throw new Error('неполный обход каталога квестов')
+    }
+    for (const row of page.results) {
+      const id = row?.quest_id
+      if (typeof id !== 'string' || !id || id.trim() !== id || ['.', '..'].includes(id)
+          || /[/\\]/.test(id) || ids.has(id)) throw new Error('неоднозначный каталог')
+      ids.add(id)
+      rows.push(row)
+    }
+    if (rows.length === count) {
+      if (page.next != null) throw new Error('неполный или противоречивый обход каталога')
+      return rows
+    }
+    const links = [first + '&page=' + (n + 1), path + 'page=' + (n + 1) + '&page_size=' + size]
+    if (!links.some(link => page.next === link || page.next === root + link)) {
+      throw new Error('неполный обход каталога: неверная ссылка продолжения')
+    }
+  }
+  throw new Error('превышено число страниц каталога')
+}
+
 /**
  * Строки каталога `/api/quests/` целиком. Список пагинируется (`{ data | results, next_page_url | next }`),
  * поэтому идём по страницам, а не берём первую: `page_size` на этом API кламится.
  */
-async function fetchQuestCatalog(base, userAgent = DEFAULT_USER_AGENT, { pageSize } = {}) {
+async function fetchQuestCatalog(base, userAgent = DEFAULT_USER_AGENT, { pageSize, readJson = fetchJson, strict = false } = {}) {
   const root = base.replace(/\/+$/, '')
+  if (strict) return strictRouteCatalog(root, userAgent, readJson)
   const rows = []
   const seen = new Set()
-  // `pageSize` — для корпусного свипа: потолок API 200 (`QuestCatalogPaginator`),
-  // при умолчании 20 весь каталог — это 18 запросов вместо двух.
+  // Остальные потребители выбирают свой размер страницы или оставляют серверный.
   let url = pageSize ? `${root}/api/quests/?page_size=${pageSize}` : `${root}/api/quests/`
   while (url && !seen.has(url)) {
     seen.add(url)
-    const page = await fetchJson(url, { userAgent })
+    const page = await readJson(url, { userAgent })
     rows.push(...(Array.isArray(page) ? page : page.data || page.results || []))
     const next = Array.isArray(page) ? null : page.next_page_url || page.next || null
     url = next ? (next.startsWith('http') ? next : `${root}${next}`) : null
@@ -56,6 +96,13 @@ async function fetchAllQuestIds(base, userAgent = DEFAULT_USER_AGENT) {
   return rows.filter((quest) => quest?.quest_id).map((quest) => quest.quest_id)
 }
 
+class InvalidPublishedRouteData extends Error {}
+
+function getPublicBundleJson(base, id, query, userAgent, readJson) {
+  const url = `${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/${query}`
+  return readJson(url, { userAgent, headers: QUEST_PROTOCOL_HEADERS })
+}
+
 /**
  * Бандлы квестов с API: один `questId` или весь каталог. `lang` — локаль
  * перевода (`?lang=`): сервер отдаёт опубликованный перевод, а где его нет —
@@ -65,16 +112,55 @@ async function fetchAllQuestIds(base, userAgent = DEFAULT_USER_AGENT) {
  * Это публичная мета: `answer_pattern` вырезан, даже если сервер его ещё отдаёт
  * (#5265). Правила ответа — только `lib/questEditorBundles.js`.
  */
-async function fetchQuestBundles(apiUrl, questId, userAgent = DEFAULT_USER_AGENT, { lang } = {}) {
+async function fetchQuestBundles(apiUrl, questId, userAgent = DEFAULT_USER_AGENT, { lang, readJson = fetchJson } = {}) {
   const base = apiUrl.replace(/\/+$/, '')
   const ids = questId ? [questId] : await fetchAllQuestIds(base, userAgent)
   const query = lang ? `?lang=${encodeURIComponent(lang)}` : ''
   const bundles = []
   for (const id of ids) {
-    const url = `${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/${query}`
-    bundles.push(metadataOnly(await fetchJson(url, { userAgent, headers: QUEST_PROTOCOL_HEADERS })))
+    bundles.push(metadataOnly(await getPublicBundleJson(base, id, query, userAgent, readJson)))
   }
   return bundles
+}
+
+/**
+ * Публичный источник сверки длины. Теги берём только из каталога, а вступление
+ * и точки читаем по одному квесту, когда аудит дойдёт до него в рамках лимита.
+ * Не передаём в гейт целый бандл или задания отдельных точек.
+ */
+async function fetchPublishedRouteCatalog(apiUrl, userAgent, readJson) {
+  if (typeof readJson !== 'function') throw new Error('нужен публичный загрузчик маршрутов')
+  const rows = await fetchQuestCatalog(apiUrl, userAgent, { strict: true, readJson })
+  const catalog = rows.map(({ quest_id, tags }) => ({ quest_id, tags }))
+
+  async function loadBundle(id) {
+    if (typeof id !== 'string' || !id.trim()) throw new Error('нет идентификатора маршрута')
+    const raw = await getPublicBundleJson(apiUrl.replace(/\/+$/, ''), id, '?lang=ru', userAgent, readJson)
+    try {
+      const bundle = metadataOnly(raw)
+      const intro = getQuestIntro(bundle)
+      // metadataOnly decodes JSON steps. The presentation helper drops falsy rows,
+      // which would silently shorten the route being verified.
+      const { steps = [] } = bundle
+      if (!Array.isArray(steps) || steps.some(step =>
+        !step || typeof step !== 'object' || Array.isArray(step) ||
+        (step.is_intro !== undefined && typeof step.is_intro !== 'boolean')
+      )) throw new Error('некорректный шаг маршрута')
+      return {
+        quest_id: bundle?.quest_id,
+        source_locale: bundle?.source_locale,
+        content_locale: bundle?.content_locale,
+        intro: intro ? { story: intro.story } : null,
+        steps: steps.map(({ step_id, is_intro, story, point_role, lat, lng }) =>
+          is_intro || step_id === 'intro' ? { step_id, is_intro, story } : { step_id, point_role, lat, lng }),
+      }
+    } catch {
+      // The response was read. Never echo step values or retry this row as a failed GET.
+      throw new InvalidPublishedRouteData('некорректные данные прочитанного маршрута')
+    }
+  }
+
+  return { catalog, loadBundle }
 }
 
 /**
@@ -122,10 +208,12 @@ function questBundleHasIntro(bundle) {
 }
 
 module.exports = {
+  InvalidPublishedRouteData,
   DEFAULT_USER_AGENT,
   fetchAllQuestIds,
   fetchQuestBundles,
   fetchQuestCatalog,
+  fetchPublishedRouteCatalog,
   loadLocalBundles,
   parseSteps,
   questBundleHasIntro,
