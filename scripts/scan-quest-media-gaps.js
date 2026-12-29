@@ -52,7 +52,7 @@ const {
 } = require('./lib/cli-contract')
 
 const DEFAULT_API = process.env.METRAVEL_API_URL || 'https://metravel.by'
-const DEFAULT_COVER_RE = /\/quest-default-cover\.svg(?:$|[?#])/i
+const { hasRealCover } = require('./lib/questMediaWriteOutcome')
 
 const GAP_LABELS = {
   cover: 'обложка — заглушка или пусто',
@@ -97,7 +97,7 @@ function buildContext({
 function questGaps(bundle) {
   const finale = bundle.finale || {}
   const gaps = []
-  if (!bundle.cover_url || DEFAULT_COVER_RE.test(bundle.cover_url)) gaps.push('cover')
+  if (!hasRealCover(bundle.cover_url)) gaps.push('cover')
   if (!String(finale.text || '').trim()) gaps.push('finale_text')
   if (!finale.video_url) gaps.push('finale_video')
   if (!finale.poster_url) gaps.push('finale_poster')

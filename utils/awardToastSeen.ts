@@ -79,8 +79,6 @@ export function loadSeenAwards(owner: string): Promise<SeenAwards> {
 /** Ключ выдачи значка: повторная выдача (другая дата) — новое событие. */
 export const badgeAwardKey = (badgeId: number, earnedAt: string): string => `badge:${badgeId}:${earnedAt}`;
 
-export const placeFirstAwardKey = (placeBadgeId: number): string => `place-first:${placeBadgeId}`;
-
 /** Тест изображает перезагрузку страницы: память процесса пуста, хранилище на месте. */
 export function __resetSeenAwardsMemoryForTests(): void {
   loaded.clear();

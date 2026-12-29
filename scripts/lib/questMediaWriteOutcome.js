@@ -12,10 +12,8 @@
  *
  * Правило одно для всех загрузчиков медиа квестов: до записи читаются адреса
  * файлов, запись отправляется РОВНО один раз, после неё адреса читаются снова.
- * После подтверждённого ответа изменение адреса сохраняет существующую
- * проверку результата. Без ответа адреса — лишь наблюдение: их мог изменить
- * другой автор, прежний адрес не исключает позднюю запись. Исход неизвестен
- * даже при изменении всех адресов; повторную загрузку не разрешаем.
+ * Для двух старых prod CLI даже при 2xx можно констатировать только изменение
+ * адресов. Нельзя приписывать его нашей записи без серверной квитанции.
  */
 
 const TIMEOUT_CODES = new Set(['ETIMEDOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT'])
@@ -40,11 +38,20 @@ function isWriteTimeout(error) {
   return TIMEOUT_CODES.has(code) || DROPPED_CODES.has(code)
 }
 
-const filled = (value) => typeof value === 'string' && value.trim() !== ''
+const mediaUrl = (value) => typeof value === 'string' ? value.trim() : ''
 
-/** Какие адреса наблюдались изменёнными. Пустой адрес не подтверждает смену. */
+function hasRealCover(value) {
+  const url = mediaUrl(value)
+  return Boolean(url) && !/\/quest-default-cover\.svg(?:$|[?#])/i.test(url)
+}
+
+/** Как в questGaps: ссылка на штатную заглушку не подтверждает загрузку обложки. */
 function compareMediaState(before, after, fields) {
-  const changed = fields.filter((field) => filled(after[field]) && after[field] !== before[field])
+  const changed = fields.filter((field) => {
+    const url = mediaUrl(after[field])
+    if (!url || url === mediaUrl(before[field])) return false
+    return field !== 'cover_url' || hasRealCover(url)
+  })
   return { changed, unchanged: fields.filter((field) => !changed.includes(field)) }
 }
 
@@ -80,25 +87,42 @@ function defaultConfirmDelayMs(env = process.env) {
  * @param {number} [options.confirmDelayMs] пауза между такими чтениями
  * @returns {Promise<{ outcome: 'written'|'partial'|'not_written'|'unknown', timedOut: boolean, changed: string[], unchanged: string[], reads: number, result?: unknown }>}
  */
-async function writeMediaWithOutcome({
+async function writeMediaWithOutcome(options) {
+  return runMediaWrite(options, false)
+}
+
+// В этих CLI write возвращает статус HTTP, а не идентификатор операции.
+async function observeMediaWrite(options) {
+  return runMediaWrite(options, true)
+}
+
+async function runMediaWrite({
   readState, write, fields, before: knownBefore, confirmReads = 3, confirmDelayMs = defaultConfirmDelayMs(), sleep = wait,
-}) {
+}, observeOnly) {
   const before = knownBefore && typeof knownBefore === 'object' ? knownBefore : await readOrNull(readState)
   const unknown = (extra) => ({ outcome: 'unknown', changed: [], unchanged: [...fields], ...extra })
 
   let result
+  let httpError
   let timedOut = false
   try {
     result = await write()
   } catch (error) {
-    if (!isWriteTimeout(error)) throw error
-    timedOut = true
+    if (observeOnly && Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) {
+      httpError = error.status
+    } else {
+      if (!isWriteTimeout(error)) throw error
+      timedOut = true
+    }
   }
+  const status = httpError ?? result
+  const ambiguous = timedOut || httpError >= 500 || httpError === 408
+  if (observeOnly && (!before || (httpError && !ambiguous))) return unknown({ timedOut, reads: 0, status })
   if (!before) return unknown({ timedOut, reads: 0, result })
 
   // Сохраняем существующий ограниченный объём контрольных чтений. Без ответа
   // ни смена адреса, ни его стабильность не подтверждают исход нашей записи.
-  const maxReads = timedOut ? Math.max(1, confirmReads) : 1
+  const maxReads = ambiguous ? Math.max(1, confirmReads) : 1
   let diff = null
   let reads = 0
   for (let attempt = 0; attempt < maxReads; attempt++) {
@@ -108,6 +132,10 @@ async function writeMediaWithOutcome({
     if (!after) continue
     diff = compareMediaState(before, after, fields)
     if (!diff.unchanged.length) break
+  }
+  if (observeOnly) {
+    const observed = !ambiguous && Number.isInteger(status) && status >= 200 && status < 300 && diff && !diff.unchanged.length
+    return { ...unknown({ timedOut, reads, status, ...diff }), outcome: observed ? 'observed' : 'unknown' }
   }
   if (!diff) return unknown({ timedOut, reads, result })
   if (timedOut) return unknown({ timedOut, reads, result, ...diff })
@@ -130,10 +158,21 @@ function describeWriteOutcome({ outcome, timedOut, changed, unchanged, reads }) 
     case 'partial':
       return `результат не подтверждён полностью: сменились ${changed.join(', ')}, прежние ${unchanged.join(', ')}. Повторно не загружать без независимого подтверждения результата`
     case 'not_written':
+      if (unchanged.includes('cover_url')) {
+        return 'результат не подтверждён. При контрольном чтении новая обложка не найдена. Повторно не загружать без независимого подтверждения результата'
+      }
       return `результат не подтверждён: сервер ответил, но адреса файлов прежние (${unchanged.join(', ')}). Повторно не загружать без независимого подтверждения результата`
     default:
       return 'исход неизвестен: недостаточно данных контрольного чтения. Повторно не загружать без независимого подтверждения результата'
   }
 }
 
-module.exports = { compareMediaState, defaultConfirmDelayMs, describeWriteOutcome, isWriteTimeout, writeMediaWithOutcome }
+function describeMediaObservation({ outcome, status, changed, unchanged, reads }) {
+  const response = Number.isInteger(status) ? `HTTP ${status}` : 'нет ответа'
+  const detail = changed.length ? `наблюдалась смена адресов (${changed.join(', ')})`
+    : reads && unchanged.includes('cover_url') ? 'при проверке новая обложка не найдена или недоступна'
+      : 'смена адреса не установлена'
+  return `${outcome}, ${response}, исход неизвестен. ${detail}. Всего контрольных чтений: ${reads}. Повторно не загружать без независимого подтверждения результата`
+}
+
+module.exports = { observeMediaWrite, describeMediaObservation, compareMediaState, defaultConfirmDelayMs, describeWriteOutcome, hasRealCover, isWriteTimeout, writeMediaWithOutcome }

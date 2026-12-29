@@ -20,7 +20,7 @@ import RecentAwardsTab from '@/components/achievements/RecentAwardsTab'
 import AchievementsSection from '@/components/achievements/AchievementsSection'
 import RareAwardsSection from '@/components/achievements/RareAwardsSection'
 import BadgeUnlockToast from '@/components/achievements/BadgeUnlockToast'
-import PlaceFirstBadgeToast from '@/components/achievements/PlaceFirstBadgeToast'
+import PlaceFirstBadgesSection from '@/components/achievements/PlaceFirstBadgesSection'
 
 let mockGeneration = 1, mockMark = 1
 const mockMarkListeners = new Set<() => void>()
@@ -238,18 +238,18 @@ it('rare panel exposes cold retry and warm verified data with refresh warning',a
  expect(view.getByText('Не удалось загрузить награды.')).toBeTruthy()
 })
 
-it('mounted own toasts retire synchronously on owner replacement and definitive denial',async()=>{
+it('mounted badge toast and places retire synchronously on owner replacement and definitive denial',async()=>{
  const toastBadge=(name:string,id:number):MyAchievements=>{
    const value=earned(name); const item={...value.earned[0],badge:{...value.earned[0].badge,id}};
    return {...value,earned:[item],recentlyEarned:[item]}
  }
- const place=(id:number,placeName:string)=>[{...MOCK_PLACE_FIRST_BADGES[0],id,placeName,isFresh:true}]
+ const place=(id:number,placeName:string)=>[{...MOCK_PLACE_FIRST_BADGES[0],id,placeName,isFresh:false}]
  mine.mockImplementation((_locale,scope)=>confirm(scope,toastBadge('A toast',901)))
  places.mockResolvedValue(place(901,'A place'))
- const view=await render(<><BadgeUnlockToast placement="inline"/><PlaceFirstBadgeToast/><RecentAwardsTab/></>,{wrapper})
+ const view=await render(<><BadgeUnlockToast placement="inline"/><PlaceFirstBadgesSection/><RecentAwardsTab/></>,{wrapper})
  await waitFor(()=>expect(view.getByTestId('badge-unlock-toast')).toBeTruthy())
  await waitFor(()=>expect(view.getByLabelText(/A place/)).toBeTruthy())
- const calls=jest.mocked(trackPlaceFirstBadgeEarned).mock.calls.length
+ expect(trackPlaceFirstBadgeEarned).not.toHaveBeenCalled()
  mine.mockRejectedValue(new ApiError(503,'warm'))
  await act(async()=>{await client.invalidateQueries({queryKey:queryKeys.achievementsMeAll('7')})})
  expect(view.getByTestId('badge-unlock-toast')).toBeTruthy()
@@ -262,10 +262,10 @@ it('mounted own toasts retire synchronously on owner replacement and definitive 
  await act(async()=>{pending.resolve(toastBadge('B toast',902));pendingPlaces.resolve(place(902,'B place'))})
  await waitFor(()=>expect(view.getByTestId('badge-unlock-toast')).toBeTruthy())
  await waitFor(()=>expect(view.getByLabelText(/B place/)).toBeTruthy())
- expect(trackPlaceFirstBadgeEarned).toHaveBeenCalledTimes(calls+1)
+ expect(trackPlaceFirstBadgeEarned).not.toHaveBeenCalled()
  places.mockRejectedValue(new ApiError(403,'denied'))
  await act(async()=>{await client.invalidateQueries({queryKey:queryKeys.gamificationPlaceBadgesMe('8')})})
  await waitFor(()=>expect(view.queryByTestId('badge-unlock-toast')).toBeNull())
  expect(view.queryByLabelText(/B place/)).toBeNull()
- expect(trackPlaceFirstBadgeEarned).toHaveBeenCalledTimes(calls+1)
+ expect(trackPlaceFirstBadgeEarned).not.toHaveBeenCalled()
 })

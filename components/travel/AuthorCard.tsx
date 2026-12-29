@@ -27,6 +27,8 @@ import BadgeDetailSheet, { type BadgeDetail } from '@/components/achievements/Ba
 import PublicationMedals from '@/components/achievements/PublicationMedals'
 import VerifiedBadge from '@/components/profile/VerifiedBadge'
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
 import { isPhoneLayout } from '@/utils/phoneLayout'
 
 
@@ -126,6 +128,7 @@ interface AuthorAchievementsProps {
 }
 
 function AuthorAchievements({ data, ownerName, styles, colors }: AuthorAchievementsProps) {
+  const locale = useLocaleRevision()
   const [selectedUserBadgeId, setSelectedUserBadgeId] = useState<number | null>(null)
 
   if (!data) return null
@@ -143,7 +146,7 @@ function AuthorAchievements({ data, ownerName, styles, colors }: AuthorAchieveme
 
   return (
     <View style={styles.achievementsBlock}>
-      <RankBar rank={data.rank} compact title={i18nT('travel:components.travel.AuthorCard.uroven_ffdcb900', { value1: data.rank.title })} />
+      <RankBar rank={data.rank} compact title={i18nT('travel:components.travel.AuthorCard.uroven_ffdcb900', { value1: achievementCatalogLabel(data.rank.title, locale) })} />
       {topBadges.length > 0 && (
         <>
           <View style={styles.badgesHeaderRow}>
