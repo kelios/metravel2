@@ -159,6 +159,18 @@ function createLedger({ dir = defaultLedgerDir(), now = Date.now, isAlive = isPr
     return { ...used, total: used.deploy + used.background }
   }
 
+  /** Почему в этом часе места нет, или null. */
+  function hourRefusal(used, lane) {
+    if (used.total < PROD_LOAD_HOURLY.total && (lane === 'deploy' || used.background < PROD_LOAD_HOURLY.background)) return null
+    return `за последний час ${used.total} запросов (фон ${used.background}), предел ${PROD_LOAD_HOURLY.total} (фон ${PROD_LOAD_HOURLY.background})`
+  }
+
+  function countHit(state, at, lane) {
+    const minute = String(Math.floor(at / MINUTE_MS))
+    state.hits[minute] ||= {}
+    state.hits[minute][lane] = (state.hits[minute][lane] || 0) + 1
+  }
+
   /**
    * Разрешение на один запрос.
    *
@@ -173,19 +185,11 @@ function createLedger({ dir = defaultLedgerDir(), now = Date.now, isAlive = isPr
       const state = readState()
       prune(state, at)
       const heavy = count >= PROD_CRAWL.heavyAfter
-      const used = hourUsage(state)
 
       // Лёгкие запросы выката (готовность релиза, 5 с на ответ) не отклоняются:
       // остановить их значит откатить исправный релиз. Они считаются, и их мало.
-      const overHour = used.total >= PROD_LOAD_HOURLY.total
-      if (lane === 'deploy' ? heavy && overHour : overHour || used.background >= PROD_LOAD_HOURLY.background) {
-        return {
-          ok: false,
-          reason: 'hour',
-          retryMs: CAP_POLL_MS,
-          detail: `за последний час ${used.total} запросов (фон ${used.background}), предел ${PROD_LOAD_HOURLY.total} (фон ${PROD_LOAD_HOURLY.background})`,
-        }
-      }
+      const refused = lane === 'deploy' && !heavy ? null : hourRefusal(hourUsage(state), lane)
+      if (refused) return { ok: false, reason: 'hour', retryMs: CAP_POLL_MS, detail: refused }
 
       if (heavy && state.crawler?.pid !== pid) {
         const holder = state.crawler
@@ -217,9 +221,7 @@ function createLedger({ dir = defaultLedgerDir(), now = Date.now, isAlive = isPr
 
       const startAt = Math.max(at, state.nextStart[lane])
       state.nextStart[lane] = startAt + PROD_LOAD_INTERVAL_MS[lane][kind]
-      const minute = String(Math.floor(at / MINUTE_MS))
-      state.hits[minute] ||= {}
-      state.hits[minute][lane] = (state.hits[minute][lane] || 0) + 1
+      countHit(state, at, lane)
       if (state.crawler?.pid === pid) state.crawler.lastAt = startAt
       let ticket = null
       if (kind === 'media') {
@@ -228,6 +230,25 @@ function createLedger({ dir = defaultLedgerDir(), now = Date.now, isAlive = isPr
       }
       writeState(state)
       return { ok: true, waitMs: startAt - at, ticket }
+    })
+  }
+
+  /**
+   * Запрос браузера пробы (#5278). Входит в тот же часовой счёт, но не ждёт темпа и
+   * не занимает место обходчика: очередь исказила бы загрузку страницы.
+   *
+   * @returns {{ ok: true } | { ok: false, detail: string }}
+   */
+  function countBrowserRequest({ lane }) {
+    return withMutex(() => {
+      const at = now()
+      const state = readState()
+      prune(state, at)
+      const refused = hourRefusal(hourUsage(state), lane)
+      if (refused) return { ok: false, detail: refused }
+      countHit(state, at, lane)
+      writeState(state)
+      return { ok: true }
     })
   }
 
@@ -253,7 +274,7 @@ function createLedger({ dir = defaultLedgerDir(), now = Date.now, isAlive = isPr
     })
   }
 
-  return { reserve, releaseMedia, status }
+  return { reserve, countBrowserRequest, releaseMedia, status }
 }
 
 module.exports = { createLedger, isProcessAlive }

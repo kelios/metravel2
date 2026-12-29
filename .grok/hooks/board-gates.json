@@ -20,6 +20,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${GROK_WORKSPACE_ROOT}/.grok/hooks/adapt-claude-hook.mjs\" prod-probe-gate",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [

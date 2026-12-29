@@ -4,7 +4,7 @@ const { inspectFiles, readRepository } = require('@/scripts/guard-prod-load-gate
 
 const GATE = { 'scripts/lib/prodLoadGate.js': '' }
 const inspect = (files: Record<string, string>, options = {}) =>
-  inspectFiles({ ...GATE, ...files }, { exempt: {}, visitorServices: [], ...options }).findings
+  inspectFiles({ ...GATE, ...files }, { exempt: {}, browserExempt: {}, visitorServices: [], ...options }).findings
 const rules = (files: Record<string, string>, options = {}) => inspect(files, options).map((item: any) => `${item.rule} ${item.file}`)
 
 describe('guard-prod-load-gate', () => {
@@ -37,6 +37,14 @@ describe('guard-prod-load-gate', () => {
       'scripts/c.py': 'import urllib.request\nimport prod_load_gate',
       'scripts/d.sh': 'node scripts/prod-load-gate-cli.js --reserve\ncurl -s "$url"',
     })).toEqual([])
+  })
+
+  it('собственный запуск браузера — находка, кроме ретранслятора и исключений с причиной (#5278)', () => {
+    const launch = "const { chromium } = require('playwright')\nchromium.launch()"
+    expect(rules({ 'e2e/prod-probe/new.js': launch, 'scripts/new.mjs': launch, 'scripts/lib/prodBrowserRelay.js': launch }))
+      .toEqual(['raw_browser e2e/prod-probe/new.js', 'raw_browser scripts/new.mjs'])
+    expect(rules({ 'scripts/book.mjs': launch, 'scripts/old.js': 'const x = 1' }, { browserExempt: { 'scripts/book.mjs': 'r', 'scripts/old.js': 'r', 'scripts/gone.js': 'r' } }))
+      .toEqual(['stale_exemption scripts/old.js', 'stale_exemption scripts/gone.js'])
   })
 
   it('слово в кавычках внутри строки данных — не имя модуля и не команда', () => {

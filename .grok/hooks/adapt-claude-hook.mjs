@@ -3,7 +3,7 @@
  * Normalize a Grok hook event into the Claude stdin shape expected by
  * `.claude/hooks/*.mjs`, then translate deny/additionalContext back.
  *
- * Usage: node adapt-claude-hook.mjs <task-quality-gate|review-gate>
+ * Usage: node adapt-claude-hook.mjs <task-quality-gate|review-gate|prod-probe-gate>
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import process from 'node:process';
 const HOOKS = {
   'task-quality-gate': 'task-quality-gate.mjs',
   'review-gate': 'review-gate.mjs',
+  'prod-probe-gate': 'prod-probe-gate.mjs',
 };
 
 const name = process.argv[2];

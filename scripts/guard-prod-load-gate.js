@@ -15,6 +15,10 @@
  * Сервис помощника отвечает живым посетителям: шлюз поставил бы их в очередь за
  * нашими обходами, поэтому для него проверяется обратное.
  *
+ * Браузер шлюз не видит, поэтому его запускает только `lib/prodBrowserRelay.js`
+ * (#5278): кэш статики, ответ 204 на запись просмотра, учёт запросов. Скрипт,
+ * которому прод в браузере не нужен, стоит в BROWSER_EXEMPT с причиной.
+ *
  *   node scripts/guard-prod-load-gate.js
  */
 
@@ -23,6 +27,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { maskSource } = require('./lib/maskSource')
+const { launchesBrowser } = require('./lib/rawBrowserLaunch')
 
 const ROOTS = ['scripts', '.claude/skills', '.codex/skills', '.grok', 'e2e/prod-probe', 'tools']
 const JS_GATE = 'scripts/lib/prodLoadGate.js'
@@ -78,6 +83,16 @@ const EXEMPT = {
   'scripts/test-cors-proxy.js': LOCAL,
   'scripts/verify-live-release.sh': 'итоговая сверка выката, несколько запросов; ожидание дало бы ложный отказ',
   '.claude/skills/metravel-travel-article/scripts/photo_survey.py': THIRD_PARTY,
+}
+
+const BROWSER_RELAY = 'scripts/lib/prodBrowserRelay.js'
+const LOCAL_RENDER = 'рендер локального HTML через setContent, прод браузером не открывает'
+const BROWSER_EXEMPT = {
+  'scripts/books/build-quest-books.mjs': LOCAL_RENDER,
+  'scripts/books/build-series-books.mjs': LOCAL_RENDER,
+  'scripts/books/quest-maps.mjs': 'каждый запрос страницы подменён; тайлы берёт Node через общий бюджет',
+  'scripts/books/render-ready-book.mjs': LOCAL_RENDER,
+  'scripts/gen-warsaw-cover.js': LOCAL_RENDER,
 }
 
 /** Точки входа, которым шлюз запрещён. */
@@ -137,11 +152,19 @@ function reachesGate(file, files) {
 /**
  * @param {Record<string, string>} files путь от корня → исходник
  */
-function inspectFiles(files, { exempt = EXEMPT, visitorServices = VISITOR_SERVICES } = {}) {
+function inspectFiles(files, { exempt = EXEMPT, browserExempt = BROWSER_EXEMPT, visitorServices = VISITOR_SERVICES } = {}) {
   const findings = []
   let covered = 0
   for (const [file, source] of Object.entries(files)) {
     if (file === JS_GATE || !isScript(file) || !ROOTS.some((root) => file.startsWith(`${root}/`))) continue
+    if (file !== BROWSER_RELAY) {
+      const launches = launchesBrowser(file, source)
+      if (launches && !browserExempt[file]) {
+        findings.push({ rule: 'raw_browser', file, detail: 'собственный запуск браузера — открывай прод через openProdProbe (e2e/prod-probe/prodProbe.js) или launchProdBrowser (scripts/lib/prodBrowserRelay.js)' })
+      } else if (!launches && browserExempt[file]) {
+        findings.push({ rule: 'stale_exemption', file, detail: 'браузер больше не запускается — убери строку из BROWSER_EXEMPT' })
+      }
+    }
     const network = networkPrimitive(file, source)
     if (exempt[file]) {
       if (!network) findings.push({ rule: 'stale_exemption', file, detail: 'сетевых запросов больше нет — убери строку из EXEMPT' })
@@ -154,8 +177,8 @@ function inspectFiles(files, { exempt = EXEMPT, visitorServices = VISITOR_SERVIC
     if (gated) covered += 1
     else findings.push({ rule: 'ungated_network', file, detail: 'запросы идут мимо общего бюджета прода — подключи scripts/lib/prodLoadGate.js (Python: prod_load_gate)' })
   }
-  for (const file of Object.keys(exempt)) {
-    if (files[file] === undefined) findings.push({ rule: 'stale_exemption', file, detail: 'файла нет — убери строку из EXEMPT' })
+  for (const file of new Set([...Object.keys(exempt), ...Object.keys(browserExempt)])) {
+    if (files[file] === undefined) findings.push({ rule: 'stale_exemption', file, detail: 'файла нет — убери строку из списка исключений' })
   }
   for (const file of visitorServices) {
     if (files[file] !== undefined && reachesGate(file, files)) {
@@ -192,4 +215,4 @@ function main() {
 
 if (require.main === module) main()
 
-module.exports = { EXEMPT, inspectFiles, networkPrimitive, readRepository }
+module.exports = { BROWSER_EXEMPT, EXEMPT, inspectFiles, networkPrimitive, readRepository }

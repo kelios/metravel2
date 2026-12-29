@@ -7,19 +7,23 @@
 jest.mock('playwright', () => ({ chromium: {}, request: {} }));
 jest.mock('@playwright/test', () => ({ request: {} }));
 jest.mock('../../scripts/e2e-env-files', () => ({ applyEnvFile: jest.fn() }));
+jest.mock('../../scripts/lib/prodBrowserRelay', () => ({ launchProdBrowser: jest.fn() }));
 
 const probe = require('../../e2e/prod-probe/prodProbe');
 const { identity } = require('../../e2e/prod-probe/travelEditorFixtures');
 
 const BASE = 'https://metravel.by';
 const NOW = Date.UTC(2026, 8, 23, 12, 0, 0);
+const { launchProdBrowser } = require('../../scripts/lib/prodBrowserRelay');
+const launchWith = (browser: unknown, refusal: Error | null = null) => launchProdBrowser.mockReset()
+  .mockResolvedValue({ browser, relay: { stats: { forwarded: 1, fromCache: 2, viewsIntercepted: 0 }, refusal: () => refusal } });
 
 describe('openProdProbe по умолчанию — гость (#3849)', () => {
   it('без опции auth не читает учётку, не входит и не подкладывает storageState', async () => {
     const page = { goto: jest.fn() };
     const context = { addInitScript: jest.fn(), newPage: jest.fn(async () => page) };
     const browser = { newContext: jest.fn(async () => context), close: jest.fn() };
-    require('playwright').chromium.launch = jest.fn(async () => browser);
+    launchWith(browser);
     const saved = { ...process.env };
     // Учётки нет: если бы проба пошла входить, resolveProbeCredentials бросил бы до браузера.
     delete process.env.E2E_EMAIL;
@@ -48,6 +52,29 @@ describe('openProdProbe по умолчанию — гость (#3849)', () => {
   });
 });
 
+describe('openProdProbe ходит на прод через ретранслятор (#5278)', () => {
+  const open = async (options: object, refusal: Error | null = null) => {
+    const context = { addInitScript: jest.fn(), newPage: jest.fn(async () => ({})) };
+    const browser = { newContext: jest.fn(async () => context), close: jest.fn() };
+    launchWith(browser, refusal);
+    return { browser, handle: await probe.openProdProbe(options) };
+  };
+
+  it('по умолчанию берёт кэш и не пишет просмотры; оба отказа — только явные', async () => {
+    const { handle } = await open({});
+    expect(launchProdBrowser).toHaveBeenLastCalledWith({ headless: true, coldCache: false, recordViews: false });
+    expect(handle.traffic()).toEqual({ forwarded: 1, fromCache: 2, viewsIntercepted: 0 });
+    await open({ coldCache: true, recordViews: true });
+    expect(launchProdBrowser).toHaveBeenLastCalledWith({ headless: true, coldCache: true, recordViews: true });
+  });
+
+  it('close() закрывает браузер и сообщает об отказе бюджета посреди пробы', async () => {
+    const { browser, handle } = await open({}, new Error('места в общем бюджете нет'));
+    await expect(handle.close()).rejects.toThrow('места в общем бюджете нет');
+    expect(browser.close).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('openProdProbe relative request consumers (#2702)', () => {
   it.each(['https://metravel.by', 'http://127.0.0.1:8085'])('binds browser-context requests to %s while preserving absolute URLs and context options', async baseUrl => {
     const requests: string[] = [];
@@ -61,7 +88,7 @@ describe('openProdProbe relative request consumers (#2702)', () => {
       });
       return context;
     }), close: jest.fn() };
-    require('playwright').chromium.launch = jest.fn(async () => browser);
+    launchWith(browser);
     const storageState = { cookies: [{ name: 'authToken', value: 'unit-cookie', domain: new URL(baseUrl).hostname }], origins: [] };
     // Constructor wiring only: no real session, browser or network is created.
     const handle = await probe.openProdProbe({ baseUrl, auth: false, viewport: 'mobile',

@@ -12,14 +12,16 @@
 // Сессия кэшируется в ignored `.codex-temp/prod-probe/` и переиспользуется, пока
 // cookie `authToken` жива: повторный вход только при протухшей сессии.
 
-// APIRequestContext и buildSource проходят через общий Node-транспорт;
-// нативные запросы браузера пока остаются отдельным шагом #5278.
+// APIRequestContext и buildSource проходят через общий Node-транспорт, а запросы
+// самого браузера — через ретранслятор `prodBrowserRelay` (#5278): кэш статики,
+// ответ 204 на запись просмотра, часовой счёт машины.
 require('../../scripts/lib/prodLoadGate')
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { chromium, request } = require('playwright')
+const { request } = require('playwright')
 const { applyEnvFile } = require('../../scripts/e2e-env-files')
+const { launchProdBrowser } = require('../../scripts/lib/prodBrowserRelay')
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..')
 const PROD_BASE_URL = 'https://metravel.by'
@@ -231,6 +233,9 @@ async function ensureProbeSession({ browser, baseUrl = PROD_BASE_URL, fresh = fa
  * @param {false|'necessary'|'all'} [options.consent] — предзапись согласия; false = баннер остаётся
  * @param {boolean} [options.fresh] — игнорировать кэш сессии и войти заново
  * @param {boolean} [options.headless]
+ * @param {boolean} [options.coldCache] — не брать статику из кэша машины: замер холодной загрузки
+ * @param {boolean} [options.recordViews] — пропустить `POST /api/travels/<id>/view/` на прод;
+ *   только для проверки самого счётчика, по умолчанию проба получает 204
  * @param {object} [options.contextOptions] — доп. опции `browser.newContext`
  */
 async function openProdProbe(options = {}) {
@@ -241,13 +246,15 @@ async function openProdProbe(options = {}) {
     consent = 'necessary',
     fresh = false,
     headless = true,
+    coldCache = false,
+    recordViews = false,
     contextOptions = {},
   } = options
   applyEnvFile(path.join(REPO_ROOT, '.env.e2e'))
   // Отказ на аккаунт владельца — до запуска браузера и любого запроса.
   if (auth) resolveProbeCredentials()
 
-  const browser = await chromium.launch({ headless })
+  const { browser, relay } = await launchProdBrowser({ headless, coldCache, recordViews })
   try {
     const session = auth ? await ensureProbeSession({ browser, baseUrl, fresh }) : null
     const context = await browser.newContext({
@@ -282,7 +289,13 @@ async function openProdProbe(options = {}) {
         await page.waitForLoadState('networkidle', { timeout: idleMs }).catch(() => undefined)
         return response
       },
-      close: () => browser.close(),
+      /** Счёт запросов браузера: {forwarded, fromCache, viewsIntercepted}. */
+      traffic: () => ({ ...relay.stats }),
+      /** Отказ бюджета посреди пробы: часть запросов получила 503, её итог недействителен. */
+      close: async () => {
+        await browser.close()
+        if (relay.refusal()) throw relay.refusal()
+      },
     }
   } catch (error) {
     await browser.close()
