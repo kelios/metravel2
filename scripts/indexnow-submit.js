@@ -13,6 +13,7 @@
  * Submits to: api.indexnow.org (→ Bing/Yandex/etc.)
  */
 
+const { decodeLocation, readSitemap } = require('./lib/sitemapReader')
 const https = require('https')
 const { setTimeout: delay } = require('node:timers/promises')
 const fs = require('fs')
@@ -197,7 +198,7 @@ function parseSitemapEntries(xml) {
       const block = match[1]
       const loc = block.match(/<loc>([\s\S]*?)<\/loc>/)?.[1]?.trim() || ''
       const lastmod = block.match(/<lastmod>([\s\S]*?)<\/lastmod>/)?.[1]?.trim() || ''
-      return { loc, lastmod }
+      return { loc: decodeLocation(loc), lastmod }
     })
     .filter((entry) => entry.loc)
   // Only a valid, non-empty source can legitimately have no recent changes.
@@ -221,8 +222,9 @@ function filterRecentSitemapEntries(entries, recentDays, now = new Date()) {
 }
 
 async function collectFromSitemap({ recentDays = null, now = new Date() } = {}) {
-  const xml = await fetchText(`${SITE}/sitemap.xml`)
-  const entries = filterRecentSitemapEntries(parseSitemapEntries(xml), recentDays, now)
+  const url = `${SITE}/sitemap.xml`
+  const { rows } = await readSitemap(url, parseSitemapEntries)
+  const entries = filterRecentSitemapEntries(rows, recentDays, now)
   return entries.map((entry) => entry.loc)
 }
 

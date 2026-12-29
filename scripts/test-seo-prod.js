@@ -30,6 +30,7 @@
  * Exit codes: 0 = all pass, 1 = failures found, 2 = bad invocation.
  */
 
+const { readSitemap } = require('./lib/sitemapReader');
 const https = require('https');
 const http = require('http');
 const { SEO_TITLE_MAX_LENGTH, SEO_TITLE_SUFFIX } = require('../utils/seoText');
@@ -575,7 +576,7 @@ const SITEMAP_EXPECTATIONS = {
 const NUMERIC_QUEST_CITY_PATH = '/quests/58';
 
 const decodeXmlEntities = (value) => String(value || '')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&(?:apos|#x27);/g, "'").replace(/&amp;/g, '&')
   .trim();
 
 /**
@@ -604,8 +605,11 @@ function parseSitemap(xml) {
 const isArticleLoc = (loc) => /^https?:\/\/[^/]+\/travels\/[^/]+$/.test(String(loc || ''));
 
 /** Факты о sitemap для проверок: всё считается по документу, без сети. */
-function evaluateSitemap(xml, { site, rootPath = '/' } = {}) {
-  const urls = parseSitemap(xml);
+function evaluateSitemap(xml, options) {
+  return evaluatePages(parseSitemap(xml), options);
+}
+
+function evaluatePages(urls, { site, rootPath = '/' } = {}) {
   if (!urls) return { parsed: false };
   const locs = new Set(urls.map((url) => url.loc));
   const withAlternates = urls.filter((url) => url.alternates.length > 0);
@@ -641,8 +645,13 @@ async function testSitemap({ path, rootPath, maxWithoutLastmod }) {
   const url = `${SITE}${path}`;
   console.log(`\n🔍 ${url} (sitemap)`);
   let res;
+  let pages;
   try {
-    res = await fetchRaw(url);
+    const snapshot = await readSitemap(url, parseSitemap, {
+      userAgent: 'MeTravelSEOTest/1.0', insecure: INSECURE_TLS,
+    });
+    res = snapshot.root;
+    pages = snapshot.rows;
   } catch (e) {
     totalTests++;
     failed++;
@@ -652,7 +661,7 @@ async function testSitemap({ path, rootPath, maxWithoutLastmod }) {
     return null;
   }
   assert(res.status === 200, `${path} answers 200`, `got HTTP ${res.status}`);
-  const facts = evaluateSitemap(res.html, { site: SITE, rootPath });
+  const facts = evaluatePages(pages, { site: SITE, rootPath });
   assert(facts.parsed, `${path} parses as a <urlset> sitemap`, 'no <urlset> with <url><loc> entries');
   if (!facts.parsed) return null;
   assert(facts.hasRoot, `${path} lists the home page ${SITE}${rootPath}`, `${facts.urlCount} URLs, none is the home page`);
@@ -674,7 +683,7 @@ async function testSitemap({ path, rootPath, maxWithoutLastmod }) {
     `${path}: every xhtml:link href is itself a <loc>`,
     `${facts.missingAlternates.length} missing, e.g. ${facts.missingAlternates.slice(0, 5).join(', ')}`
   );
-  return parseSitemap(res.html);
+  return pages;
 }
 
 async function testQuestCityAliasRedirect(path) {
@@ -1140,6 +1149,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  evaluatePages,
   CLI_SPEC, USAGE, parseArgs, isBlockedFromIndexing, checkSeoTitleContract,
   HUB_CONTENT_LINKS, collectAnchorPaths, countContentLinks,
   SEARCH_CATALOG_PAGES, evaluateSearchCatalogPages,

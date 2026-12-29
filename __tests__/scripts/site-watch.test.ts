@@ -59,7 +59,7 @@ describe('site watch (#3249)', () => {
 
   it('repeats a failed sitemap fetch in a clean context before calling it a finding', async () => {
     // Off-origin <loc> keep the URL sample empty, so only the size check runs.
-    const xml = Array.from({ length: 1000 }, (_, i) => `<loc>https://elsewhere.test/u${i}</loc>`).join('')
+    const xml = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + Array.from({ length: 1000 }, (_, i) => `<url><loc>https://metravel.by/u${i}</loc></url>`).join('') + '</urlset>'
     const calls: Array<{ clean?: boolean }> = []
     const flaky = async (_url: string, opts: { clean?: boolean } = {}) => {
       calls.push(opts)

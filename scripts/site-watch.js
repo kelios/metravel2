@@ -29,6 +29,7 @@
  * 2 = bad invocation.
  */
 
+const { decodeLocation, readSitemap, sitemapBudget, SitemapLimitError } = require('./lib/sitemapReader')
 const fs = require('fs')
 const path = require('path')
 const https = require('https')
@@ -301,25 +302,35 @@ async function localeChecks(origin, recheckDelayMs) {
   return out
 }
 
-const locsOf = (xml) => Array.from(String(xml).matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1])
+const locsOf = (xml) => Array.from(String(xml).matchAll(/<loc>([^<]+)<\/loc>/g), (m) => decodeLocation(m[1]))
 
-async function sitemapChecks(origin, week, recheckDelayMs, fetch = fetchOnce) {
-  const url = `${origin}/sitemap.xml`
-  const evaluateSize = (r) => {
-    const count = locsOf(r.body).length
-    return { ok: r.status === 200 && count >= SITEMAP_MIN_LOCS, detail: `HTTP ${r.status}, <loc>: ${count} (порог ${SITEMAP_MIN_LOCS})` }
+async function sitemapChecks(origin, week, recheckDelayMs, read) {
+  const budget = sitemapBudget()
+  const attempt = async (clean) => {
+    try {
+      const { rows: locs } = await readSitemap(origin + '/sitemap.xml', locsOf, {
+        read, clean, budget, userAgent: 'MeTravelSiteWatch/1.0 (+https://metravel.by)',
+      })
+      const detail = `HTTP 200, <loc>: ${locs.length} (порог ${SITEMAP_MIN_LOCS})`
+      return { ok: locs.length >= SITEMAP_MIN_LOCS, detail, locs }
+    } catch (error) {
+      if (error instanceof SitemapLimitError || ['ABORT_ERR', 'ERR_RESPONSE_TOO_LARGE'].includes(error.code) || budget.remaining() <= 0) {
+        throw new Error('Incomplete sitemap check: ' + error.message)
+      }
+      const detail = error.url === origin + '/sitemap.xml' && error.status !== 200
+        ? `HTTP ${error.status}, <loc>: 0 (порог ${SITEMAP_MIN_LOCS})`
+        : error.message
+      return { ok: false, detail, locs: [] }
+    }
   }
-  // Same rule as every other check: one failed fetch is transient until the
-  // clean-context repeat fails too; the sample comes from the last response.
-  let res = await fetch(url)
-  const first = evaluateSize(res)
+  const first = await attempt(false)
   let repeat = null
   if (!first.ok) {
+    if (budget.remaining() <= recheckDelayMs) throw new Error('Incomplete sitemap check: retry exceeds deadline')
     await sleep(recheckDelayMs)
-    res = await fetch(url, { clean: true })
-    repeat = evaluateSize(res)
+    repeat = await attempt(true)
   }
-  const locs = locsOf(res.body)
+  const { locs } = repeat || first
   const out = [{
     id: 'sitemap:size',
     group: 'sitemap',

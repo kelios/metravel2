@@ -6,6 +6,7 @@ const {
   detectPageType,
   hasCatalogDecidedIndexability,
   parseSitemapUrls,
+  loadTargetUrls,
   validateCanonical,
   validateCorePageH1,
   validateDescription,
@@ -72,13 +73,52 @@ describe('post-deploy SEO check helpers', () => {
       '', '## Квесты', '',
       '- [Хавис Аманда](https://metravel.by/quests/256/helsinki-havis-amanda): Финляндия, Хельсинки', '',
     ].join('\n')
-    const sitemap = (paths: string[]) => `<urlset>${paths.map((p) => `<url><loc>https://metravel.by${p}</loc></url>`).join('')}</urlset>`
+    const sitemap = (paths: string[]) => `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>https://metravel.by${p}</loc></url>`).join('')}</urlset>`
     const listed = sitemap(['/', '/travels/krasnyy-bereg', '/travels/ourvietnam', '/quests/256/helsinki-havis-amanda'])
     const response = { url, finalUrl: url, status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' }, body }
     const codes = (result: { issues: { code: string }[] }) => result.issues.map((issue) => issue.code)
 
     it('accepts the sitemap articles in sitemap order', () => {
       expect(validateLlmsFullResponse(response, listed).issues).toEqual([])
+    })
+
+    it('rejects the whole snapshot when a part disconnects after the headers', async () => {
+      const http = require('node:http')
+      const { EventEmitter } = require('node:events')
+      const { PassThrough } = require('node:stream')
+      const origin = 'http://example.test'
+      const get = jest.spyOn(http, 'get').mockImplementation((...args: unknown[]) => {
+        const [target, , respond] = args as [string, unknown, (body: unknown) => void]
+        const stream = Object.assign(new PassThrough(), { statusCode: 200, headers: {} })
+        respond(stream)
+        if (target.includes('?part=1&v=')) stream.destroy(new Error('interrupted body'))
+        else stream.end(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${origin}/sitemap.xml?part=1&amp;v=${'a'.repeat(64)}</loc></sitemap></sitemapindex>`)
+        return new EventEmitter()
+      })
+      try {
+        await expect(loadTargetUrls(origin)).rejects.toThrow('interrupted body')
+        expect(get).toHaveBeenCalledTimes(2)
+      } finally {
+        get.mockRestore()
+      }
+    })
+
+    it('compares llms-full with both loaded parts before adding static URLs', async () => {
+      const origin = 'https://metravel.by'
+      const root = origin + '/sitemap.xml'
+      const parts = [sitemap(['/travels/krasnyy-bereg']), sitemap(['/travels/ourvietnam'])]
+      const version = require('node:crypto').createHash('sha256').update(parts.join('')).digest('hex')
+      const files: Record<string, string> = {
+        [root]: '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + [1, 2].map((n) => `<sitemap><loc>${root}?part=${n}&amp;v=${version}</loc></sitemap>`).join('') + '</sitemapindex>',
+        [root + '?part=1&v=' + version]: parts[0],
+        [root + '?part=2&v=' + version]: parts[1],
+      }
+      const read = async (target: string) => ({ status: 200, headers: {}, body: files[target] })
+      const { sitemapUrls, urls } = await loadTargetUrls(origin, read)
+      expect(sitemapUrls).toHaveLength(2)
+      expect(urls).toContain(origin + '/travels/ourvietnam')
+      expect(validateLlmsFullResponse(response, sitemapUrls).issues).toEqual([])
+      expect(codes(validateLlmsFullResponse(response, sitemapUrls.slice(0, 1)))).toEqual(['llms_full.sitemap_parity'])
     })
 
     it.each([
@@ -90,7 +130,7 @@ describe('post-deploy SEO check helpers', () => {
     })
 
     it('does not compare against a sitemap index', () => {
-      expect(validateLlmsFullResponse(response, '<sitemapindex><sitemap><loc>https://metravel.by/s.xml</loc></sitemap></sitemapindex>').issues).toEqual([])
+      expect(validateLlmsFullResponse(response, '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://metravel.by/s.xml</loc></sitemap></sitemapindex>').issues).toEqual([])
     })
 
     it.each([
@@ -124,7 +164,7 @@ describe('post-deploy SEO check helpers', () => {
   it('parses sitemap loc entries', () => {
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
       '<url><loc>https://metravel.by/</loc></url>',
       '<url><loc>https://metravel.by/travels/test</loc></url>',
       '</urlset>',
@@ -214,7 +254,7 @@ describe('post-deploy SEO check helpers', () => {
         'content-type': 'application/xml; charset=utf-8',
         'x-robots-tag': 'noindex, nofollow',
       },
-      body: '<?xml version="1.0" encoding="UTF-8"?><urlset></urlset>',
+      body: '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
     })
 
     expect(result.issues.map((issue: any) => issue.code)).toContain('sitemap.xrobots.noindex')
@@ -228,7 +268,7 @@ describe('post-deploy SEO check helpers', () => {
       headers: {
         'content-type': 'application/xml; charset=utf-8',
       },
-      body: '<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://metravel.by/</loc></url></urlset>',
+      body: '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://metravel.by/</loc></url></urlset>',
     })
 
     expect(result.issues).toEqual([])

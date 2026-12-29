@@ -20,6 +20,7 @@
 //
 // Auth: reuses the owner OAuth token (npm run stats:login). Scope webmasters.readonly
 // covers URL Inspection. Quota: ~2000 inspections/day, 600/min per property.
+const { decodeLocation, readSitemap } = require('./lib/sitemapReader')
 const fs = require('fs')
 const path = require('path')
 const https = require('https')
@@ -294,11 +295,10 @@ function assertKnownSitemapRouteFamilies(entries) {
 // One flat `<urlset>`, read live from the origin the URLs are inspected on: a
 // checked-in copy would report the sitemap of whenever it was last generated,
 // while the whole question here is what Google is being handed today.
-function parseSitemap(xml) {
+function parseSitemap(xml, seen = new Set()) {
   const out = []
-  const seen = new Set()
   for (const match of String(xml || '').matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)) {
-    const loc = match[1].trim()
+    const loc = decodeLocation(match[1])
     if (!loc || seen.has(loc)) continue
     seen.add(loc)
     let pathname
@@ -378,7 +378,7 @@ async function listTravels(apiBase, userId, deps = {}) {
   return out
 }
 
-async function selectTargets(args, section, userId) {
+async function selectTargets(args, section, userId, read) {
   if (section === 'articles') {
     // An empty list is an environment/contract failure, not "0 problems": reporting
     // it as a success is exactly how the broken envelope read stayed invisible.
@@ -396,7 +396,12 @@ async function selectTargets(args, section, userId) {
   }
 
   const sitemapUrl = `${args.origin}/sitemap.xml`
-  const sitemap = requireNonEmptySelection(parseSitemap(await fetchText(sitemapUrl)), {
+  // One inspection quota and one --limit apply to the entire snapshot.
+  const seen = new Set()
+  const { rows } = await readSitemap(sitemapUrl, (xml) => parseSitemap(xml, seen), {
+    read, userAgent: 'metravel-index-status',
+  })
+  const sitemap = requireNonEmptySelection(rows, {
     message: `${sitemapUrl} вернул 0 адресов — проверьте доступность и формат карты сайта`,
   })
   assertKnownSitemapRouteFamilies(sitemap)
@@ -771,6 +776,7 @@ module.exports = {
   pickListRows,
   readCheckpoint,
   resolveSection,
+  selectTargets,
   summarizeItems,
   TRAVELS_PER_PAGE,
 }

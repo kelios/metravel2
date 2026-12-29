@@ -21,6 +21,7 @@
  */
 
 require('./lib/prodLoadGate')
+const { decodeLocation, readSitemap } = require('./lib/sitemapReader')
 const https = require('https')
 const http = require('http')
 
@@ -129,6 +130,7 @@ function fetchUrl(url, redirectDepth = 0, originalUrl = url, retried = false) {
 
       let body = ''
       res.setEncoding('utf8')
+      res.once('error', reject)
       res.on('data', (chunk) => { body += chunk })
       res.on('end', () => {
         resolve({
@@ -583,11 +585,11 @@ function validateLlmsFullResponse(response, sitemapXml = '') {
         message: 'Expected the «Статьи» and «Квесты» sections',
       })
     }
-    if (/<urlset\b/i.test(sitemapXml)) {
+    if (Array.isArray(sitemapXml) || /<urlset\b/i.test(sitemapXml)) {
       const articlesSection = body.split(/\n## Квесты\n/)[0]
       const indexed = [...articlesSection.matchAll(LLMS_FULL_ARTICLE_LINK)]
         .map((match) => normalizeComparableUrl(match[1]))
-      const listed = parseSitemapUrls(sitemapXml)
+      const listed = (Array.isArray(sitemapXml) ? sitemapXml : parseSitemapUrls(sitemapXml))
         .filter((url) => /\/travels\/[^/]+$/.test(pathnameOf(url)))
         .map(normalizeComparableUrl)
       if (indexed.length !== listed.length || indexed.some((url, i) => url !== listed[i])) {
@@ -753,7 +755,7 @@ function validatePageResult(result) {
 }
 
 function parseSitemapUrls(xml) {
-  return [...xml.matchAll(/<loc>(https?:\/\/[^<]+)<\/loc>/gi)].map((match) => match[1].trim())
+  return [...xml.matchAll(/<loc>(https?:\/\/[^<]+)<\/loc>/gi)].map((match) => decodeLocation(match[1]))
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -817,36 +819,36 @@ async function checkPagesWithOverloadRetry(urls, { concurrency, check, wait = sl
   return results
 }
 
-async function loadTargetUrls() {
-  const sitemapResponse = await fetchUrl(`${SITE}/sitemap.xml`)
-  if (sitemapResponse.status !== 200) {
-    throw new Error(`Could not fetch sitemap.xml: HTTP ${sitemapResponse.status}`)
-  }
-
-  // The seven core routes below are hardcoded, so the merged queue is never
-  // empty and cannot detect a broken sitemap. A sitemap that parses to zero
-  // <loc> entries means the gate would check the static routes and call the
-  // deploy clean without looking at a single article (#1325).
-  const sitemapUrls = requireNonEmptySelection(parseSitemapUrls(sitemapResponse.body), {
+async function loadTargetUrls(origin = SITE, read) {
+  const { root: sitemapResponse, rows: pages } = await readSitemap(origin + '/sitemap.xml', parseSitemapUrls, {
+    read, userAgent: 'MeTravelPostDeploySEOCheck/1.0', insecure: INSECURE_TLS,
+    validate(response) {
+      const issue = validateSitemapResponse(response).issues.find((item) => item.severity === 'error')
+      if (issue) throw new Error(issue.message)
+    },
+  })
+  // Static routes cannot prove that the sitemap supplied any articles (#1325).
+  const sitemapUrls = requireNonEmptySelection(pages, {
     what: '<loc> entries',
-    source: `${SITE}/sitemap.xml`,
+    source: `${origin}/sitemap.xml`,
     hint: 'the gate would pass on the static routes alone, checking no article at all',
   })
   const coreUrls = [
-    `${SITE}/`,
-    `${SITE}/search`,
-    `${SITE}/map`,
-    `${SITE}/articles`,
-    `${SITE}/contact`,
-    `${SITE}/travelsby`,
-    `${SITE}/about`,
-    `${SITE}/login`,
-    `${SITE}/registration`,
+    `${origin}/`,
+    `${origin}/search`,
+    `${origin}/map`,
+    `${origin}/articles`,
+    `${origin}/contact`,
+    `${origin}/travelsby`,
+    `${origin}/about`,
+    `${origin}/login`,
+    `${origin}/registration`,
   ]
 
   const deduped = Array.from(new Set([...coreUrls, ...sitemapUrls]))
   return {
     sitemapResponse,
+    sitemapUrls,
     urls: LIMIT > 0 ? deduped.slice(0, LIMIT) : deduped,
   }
 }
@@ -927,12 +929,12 @@ async function main() {
     console.log(`ℹ️  --concurrency ${args.concurrency} capped at ${CONCURRENCY} for production (scripts/lib/prodLoadBudget.js)`)
   }
 
-  const { sitemapResponse, urls } = await loadTargetUrls()
+  const { sitemapResponse, sitemapUrls, urls } = await loadTargetUrls()
   // Right after the sitemap: both read the live catalog, so a publication during the
   // page pass would otherwise show up as a false parity error.
   const llmsFullUrl = `${SITE}/llms-full.txt`
   const llmsFullCheck = await fetchUrl(llmsFullUrl)
-    .then((response) => validateLlmsFullResponse(response, sitemapResponse.body || ''),
+    .then((response) => validateLlmsFullResponse(response, sitemapUrls),
       (error) => fetchFailedResult(llmsFullUrl, 'llms-full', error))
   if (!JSON_OUTPUT) {
     console.log(`🌐 Post-deploy SEO check against ${SITE}`)
@@ -1005,6 +1007,7 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeComparableUrl,
     normalizeFetchedUrl,
     parseSitemapUrls,
+    loadTargetUrls,
     validateCanonical,
     validateCorePageH1,
     validateDescription,

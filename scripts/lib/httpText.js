@@ -41,9 +41,10 @@ const withAcceptEncoding = (headers = {}, encoding = ACCEPT_ENCODING) => {
 }
 
 /** Buffer the whole body. No decode happens here, so no code point can split. */
-const readResponseBuffer = (res) =>
+const readResponseBuffer = (res, maxBytes = Infinity, onBytes) =>
   new Promise((resolve, reject) => {
     const chunks = []
+    let size = 0
     res.on('data', (chunk) => {
       if (typeof chunk === 'string') {
         // Someone called res.setEncoding() upstream: the response is already
@@ -51,6 +52,13 @@ const readResponseBuffer = (res) =>
         // that. Fail where the mistake is, not in the saved article.
         res.destroy()
         reject(new Error('httpText: response emits strings — remove res.setEncoding() before readResponseBuffer()'))
+        return
+      }
+      size += chunk.length
+      onBytes?.(chunk.length)
+      if (size > maxBytes) {
+        reject(Object.assign(new Error('httpText: byte limit exceeded'), { code: 'ERR_RESPONSE_TOO_LARGE' }))
+        res.destroy()
         return
       }
       chunks.push(chunk)

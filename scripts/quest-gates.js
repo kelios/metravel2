@@ -48,6 +48,7 @@
  *        sitemap, многословный город получает alias из всех слов имени.
  */
 
+const { readSitemap } = require('./lib/sitemapReader')
 const fs = require('fs')
 const path = require('path')
 const { spawnSync } = require('child_process')
@@ -359,9 +360,9 @@ function checkCityAlias(quest, catalog, sitemapAliases) {
 }
 
 async function fetchSitemapAliases(apiUrl) {
-  const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/sitemap.xml`, { headers: { 'User-Agent': USER_AGENT } })
-  if (!response.ok) throw new Error(`sitemap.xml: HTTP ${response.status}`)
-  return sitemapQuestAliases(await response.text())
+  const url = `${apiUrl.replace(/\/+$/, '')}/sitemap.xml`
+  const { rows } = await readSitemap(url, sitemapQuestAliases, { userAgent: USER_AGENT })
+  return new Set(rows)
 }
 
 const ROUTE_ALLOW_PATH = 'scripts/quest-route-allow.json'

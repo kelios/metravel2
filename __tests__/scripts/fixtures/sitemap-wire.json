@@ -1,0 +1,33 @@
+{
+  "valid": "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc> https://metravel.by/a?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+  "url": "https://metravel.by/a?b=1&c=2",
+  "bad": [
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\"><url><loc>https://metravel.by/a</loc><xhtml:link rel=\"alternate\" hreflang=\"pl\" href=\" https://metravel.by/a \"/></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc></url><url><loc>https://metravel.by/a</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc></url><url><loc>https://metravel.by/%61</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc></url><url/></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc></url><!-- note --></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><![CDATA[<url><loc>https://metravel.by/a</loc></url>]]></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc></url>trailing</urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url attr=\"x\"><loc>https://metravel.by/a</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a?x=3&y=4</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a&other;</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a#x</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://other.example/a</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a/../b</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc><lastmod>2025-02-29</lastmod></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc><loc>https://metravel.by/a</loc></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc><lastmod>2025-01-02</lastmod><lastmod>2025-01-02</lastmod></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc><extra/></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc><priority>2</priority></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://metravel.by/a</loc><xhtml:link rel=\"alternate\" hreflang=\"be\" href=\"https://metravel.by/be/a\"/></url></urlset>",
+    "<urlset xmlns=\"urn:other\"><url><loc> https://metravel.by/a?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+    "<urlset ><url><loc> https://metravel.by/a?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+    "<!DOCTYPE xml><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc> https://metravel.by/a?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\"><url><loc>https://metravel.by/a</loc><xhtml:link rel=\"alternate\" hreflang=\"be\" href=\"https://metravel.by/be/a\"/><xhtml:link rel=\"alternate\" hreflang=\"be\" href=\"https://metravel.by/be/a\"/></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc> https://metravel.by/a\u0085?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc> https://metravel.by/a\ufeff?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc> https://metravel.by/a\u00a0?b=1&amp;c=2 </loc><lastmod>2024-02-29</lastmod></url></urlset>",
+    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc> https://metravel.by/a?b=1&amp;c=2\ufeff</loc><lastmod>2024-02-29</lastmod></url></urlset>"
+  ]
+}
