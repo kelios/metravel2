@@ -1,5 +1,5 @@
 import { memo, useMemo, type ComponentProps } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import type { Href } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -51,10 +51,13 @@ const createStyles = (colors: ThemedColors) => StyleSheet.create({
   link: {
     alignSelf: 'stretch',
     marginBottom: ROW_MARGIN_BOTTOM,
+    // Web: два входа делят один ряд поровну, пока каждому хватает 280 px.
+    ...Platform.select({ web: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0 }, default: {} }),
   },
   // Рамка и отклик нажатия живут на внутренней строке: стиль ссылки-ребёнка
   // `Link asChild` не может зависеть от состояния нажатия.
   row: {
+    ...Platform.select({ web: { flexGrow: 1 }, default: {} }),
     flexDirection: 'row',
     alignItems: 'center',
     gap: DESIGN_TOKENS.spacing.sm,

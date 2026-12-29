@@ -115,6 +115,7 @@ ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 @media(max-width:${F.mobileMaxWidth}){
 ${ANCHOR_TARGETS}{scroll-margin-top:max(${F.anchorGapPx + F.quickJumpsStickyPx}px,var(--article-reading-anchor-inset,0px))}
 [data-testid="travel-details-scroll"]:has([data-travel-quick-jumps="true"]) [data-testid="article-reading-tools"]{--article-reading-tools-sticky-top:${F.quickJumpsStickyPx + 8}px}
+[data-travel-article-teasers]:has(> [data-testid="travel-advent-teaser"])>:not([data-testid="travel-advent-teaser"]){display:none}
 [data-testid="travel-details-stale-content-banner"]{order:-2}
 [data-travel-breadcrumbs]{order:-1;gap:4px}
 ${SCREEN}="heading"]{order:-1}

@@ -1,4 +1,6 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import Feather from '@expo/vector-icons/Feather'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { translate as i18nT } from '@/i18n'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -9,11 +11,14 @@ import { isActualPublicArticleReadingPath } from './articleReadingPublicPath'
 import { isSupportedLocale, DEFAULT_LOCALE } from '@/i18n/config'
 import { WEB_RICH_TEXT_CLASS } from '@/components/travel/stableContent/webStyles'
 import type { ArticleReadingToolsProps } from './ArticleReadingTools.types'
-import ArticleReadingToolsPlaceholder, { READING_TOOLS_BORDER, READING_TOOLS_BUTTON_SIZE, READING_TOOLS_MARGIN_BOTTOM, READING_TOOLS_PADDING } from './ArticleReadingToolsPlaceholder'
+import { ArticleReaderToolsSlotContext } from './articleReaderToolsSlotContext'
 import { articleScrollOwner, currentReadingHeading, isVisibleArticleBody, findArticleMatches, readReadingHeading, readingOwner, saveReadingHeading,
   scrollReadingTarget, visibleArticleHeadings, type ReadingIdentity } from './articleReadingModel.web'
 import { bindArticleReadingAnchorInset } from './articleReadingAnchorInset.web'
 import { consumeArticleSearchIntent, isCurrentArticleSearchIntent, useArticleReadingSearchRequest } from './articleReadingSearchRequest.web'
+
+const SEARCH_BAR_ID = 'article-reading-search'
+const SANS_FONT = '400 14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif'
 
 function resolveContainer(value: unknown): HTMLElement | null {
   if (value instanceof HTMLElement) return value
@@ -46,6 +51,8 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
   const pendingSearch = useArticleReadingSearchRequest(state => state.pending)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const findRef = useRef<HTMLButtonElement | null>(null)
+  const toolsSlot = useContext(ArticleReaderToolsSlotContext)
   const [focusRequest, setFocusRequest] = useState(0)
 
   useEffect(() => {
@@ -100,9 +107,9 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
   const bodyVisible = Boolean(body && isVisibleArticleBody(body) && isActualPublicArticleReadingPath(publicPath))
   useLayoutEffect(() => {
     const root = resolveContainer(container.current)
-    if (!bodyVisible || !body || !root || !toolbarRef.current) return
+    if (!open || !bodyVisible || !body || !root || !toolbarRef.current) return
     return bindArticleReadingAnchorInset(root, body, toolbarRef.current)
-  }, [body, bodyVisible, container])
+  }, [open, body, bodyVisible, container])
   const headings = useMemo(() => bodyState ? visibleArticleHeadings(bodyState.body) : [], [bodyState])
   const matches = useMemo(() => open && bodyState ? findArticleMatches(bodyState.body, query) : [], [open, bodyState, query])
 
@@ -128,7 +135,7 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
       }
       if (!consumeArticleSearchIntent(pendingSearch)) return
       setOpen(true)
-      setFocusRequest(pendingSearch.nonce)
+      setFocusRequest(prior => prior + 1)
     }
     reveal()
     return () => { cancelled = true; if (retry) clearTimeout(retry) }
@@ -180,8 +187,7 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
   // No SSR/first hydration chrome for absent/hidden body. Search is explicit,
   // local and confined to the author's visible island, never the outer page.
   if (!isActualPublicArticleReadingPath(publicPath)) return null
-  if (!body) return <ArticleReadingToolsPlaceholder />
-  if (!bodyVisible) return null
+  if (!body || !bodyVisible) return null
   const saved = !hashActive && !jumped && isCurrentReadingOwner(identity, generation, mark, transition) ? headings.find(heading => heading.key === resumeKey) : undefined
   const clear = () => {
     setQuery(''); setIndex(-1)
@@ -192,47 +198,61 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
     const next = index < 0 ? (direction === 1 ? 0 : matches.length - 1) : (index + direction + matches.length) % matches.length
     if (scrollReadingTarget(body, matches[next])) setIndex(next)
   }
-  const buttonStyle: React.CSSProperties = {
-    minHeight: READING_TOOLS_BUTTON_SIZE, minWidth: READING_TOOLS_BUTTON_SIZE, padding: '7px 10px', border: `1px solid ${colors.border}`,
-    borderRadius: 8, color: colors.text, background: colors.surface, cursor: 'pointer', font: 'inherit',
+  const toggle = () => {
+    setOpen(prior => !prior); setQuery(''); setIndex(-1)
+    setFocusRequest(prior => prior + 1)
   }
-  return (
-    <div ref={toolbarRef} style={{ position: 'sticky', top: 'var(--article-reading-tools-sticky-top,8px)', zIndex: 2, background: colors.surface, color: colors.text,
-      padding: READING_TOOLS_PADDING, border: `${READING_TOOLS_BORDER}px solid ${colors.border}`, borderRadius: 10, marginBottom: READING_TOOLS_MARGIN_BOTTOM }}
-      data-testid="article-reading-tools">
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {saved && <button type="button" style={buttonStyle} onClick={() => {
-          if (isCurrentReadingOwner(identity, generation, mark, transition) && isActualPublicArticleReadingPath(publicPath) && !window.location.hash && scrollReadingTarget(body, saved.element)) setJumped(true)
-        }}>{i18nT('travel:readingTools.resume')}</button>}
-        <button type="button" style={buttonStyle} aria-expanded={open} onClick={() => {
-          setOpen(prior => !prior); setQuery(''); setIndex(-1)
-        }}>{open ? i18nT('travel:readingTools.close') : i18nT('travel:readingTools.find')}</button>
-      </div>
-      {open && (
-        <div role="search" aria-label={i18nT('travel:readingTools.find')} style={{ display: 'grid', gap: 6, marginTop: 6 }}>
+  const close = () => {
+    setOpen(false); setQuery(''); setIndex(-1)
+    findRef.current?.focus({ preventScroll: true })
+  }
+  const buttonStyle: React.CSSProperties = {
+    minHeight: 44, minWidth: 44, padding: '7px 10px', flex: 'none', border: `1px solid ${colors.border}`,
+    borderRadius: 8, color: colors.text, background: colors.surface, cursor: 'pointer', font: SANS_FONT,
+  }
+  // Входы стоят в ряду даты над статьёй; над текстом липнет только открытый поиск.
+  const entry = <>
+    {saved && <button type="button" data-reader-resume="" onClick={() => {
+      if (isCurrentReadingOwner(identity, generation, mark, transition) && isActualPublicArticleReadingPath(publicPath) && !window.location.hash && scrollReadingTarget(body, saved.element)) setJumped(true)
+    }}>{i18nT('travel:readingTools.resume')}</button>}
+    <button ref={findRef} type="button" aria-expanded={open} aria-controls={open ? SEARCH_BAR_ID : undefined} title={i18nT('travel:readingTools.find')} onClick={toggle}>
+      <Feather name="search" size={18} color="currentColor" aria-hidden /><span data-reader-label="">{i18nT('travel:readingTools.find')}</span>
+    </button>
+  </>
+  return <>
+    {toolsSlot ? createPortal(entry, toolsSlot) : null}
+    {open && (
+      <div ref={toolbarRef} id={SEARCH_BAR_ID} role="search" aria-label={i18nT('travel:readingTools.find')} data-testid="article-reading-tools"
+        style={{ position: 'sticky', top: 'var(--article-reading-tools-sticky-top,8px)', zIndex: 2, display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 6, background: colors.surface, color: colors.text,
+          padding: 8, border: `1px solid ${colors.border}`, borderRadius: 10, marginBottom: 8, font: SANS_FONT }}>
+        <div style={{ display: 'flex', gap: 6 }}>
           <input ref={inputRef} type="search" value={query} maxLength={100} aria-label={i18nT('travel:readingTools.query')}
-            placeholder={i18nT('travel:readingTools.query')} style={{ ...buttonStyle, width: '100%', boxSizing: 'border-box' }}
+            placeholder={i18nT('travel:readingTools.query')} style={{ ...buttonStyle, flex: 1, minWidth: 0, fontSize: 16, boxSizing: 'border-box', cursor: 'text' }}
             onChange={event => setQuery(event.target.value)} onKeyDown={event => {
               if (event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1) }
               if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); clear() }
             }} />
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <button type="button" style={buttonStyle} disabled={!matches.length} onClick={() => step(-1)}>{i18nT('travel:readingTools.previous')}</button>
-            <button type="button" style={buttonStyle} disabled={!matches.length} onClick={() => step(1)}>{i18nT('travel:readingTools.next')}</button>
-            <button type="button" style={buttonStyle} disabled={!query} onClick={clear}>{i18nT('travel:readingTools.clear')}</button>
-          </div>
-          {query.trim() && <div role="status" aria-live="polite">
-            {matches.length
-              ? index < 0
-                ? i18nT('travel:readingTools.total', { count: matches.length, suffix: matches.length === 200 ? '+' : '' })
-                : i18nT('travel:readingTools.count', { current: Math.max(0, index + 1), count: matches.length, suffix: matches.length === 200 ? '+' : '' })
-              : i18nT('travel:readingTools.noMatches')}
-            {matches[Math.max(0, index)] && <div style={{ overflowWrap: 'anywhere' }}>{matches[Math.max(0, index)].snippet}</div>}
-          </div>}
+          <button type="button" style={buttonStyle} disabled={!matches.length} aria-label={i18nT('travel:readingTools.previous')} title={i18nT('travel:readingTools.previous')} onClick={() => step(-1)}>
+            <Feather name="chevron-up" size={18} color="currentColor" aria-hidden />
+          </button>
+          <button type="button" style={buttonStyle} disabled={!matches.length} aria-label={i18nT('travel:readingTools.next')} title={i18nT('travel:readingTools.next')} onClick={() => step(1)}>
+            <Feather name="chevron-down" size={18} color="currentColor" aria-hidden />
+          </button>
+          <button type="button" style={buttonStyle} aria-label={i18nT('travel:readingTools.close')} title={i18nT('travel:readingTools.close')} onClick={close}>
+            <Feather name="x" size={18} color="currentColor" aria-hidden />
+          </button>
         </div>
-      )}
-    </div>
-  )
+        {query.trim() && <div role="status" aria-live="polite">
+          {matches.length
+            ? index < 0
+              ? i18nT('travel:readingTools.total', { count: matches.length, suffix: matches.length === 200 ? '+' : '' })
+              : i18nT('travel:readingTools.count', { current: Math.max(0, index + 1), count: matches.length, suffix: matches.length === 200 ? '+' : '' })
+            : i18nT('travel:readingTools.noMatches')}
+          {matches[Math.max(0, index)] && <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{matches[Math.max(0, index)].snippet}</div>}
+        </div>}
+      </div>
+    )}
+  </>
 }
 
 export default function ArticleReadingTools({ container, articleId, publicPath, contentLocale, revision }: ArticleReadingToolsProps) {

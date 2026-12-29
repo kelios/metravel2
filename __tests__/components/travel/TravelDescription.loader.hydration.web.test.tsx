@@ -198,11 +198,12 @@ it('loads the renderer at the readable server body and keeps its links while loa
   }
 })
 
-// #4304: панель чтения вставала над уже нарисованным текстом и опускала его на 70 px.
+// #4304: панель чтения вставала над уже нарисованным текстом и опускала его. Теперь её кнопки
+// живут в ряду даты (`ArticleReaderFrame`), а в описании нет ни панели, ни места под неё.
 it.each([
   ['/travels/second-article', true],
   ['/travels/another-article', false],
-])('holds the reading bar place from the server body and settles it on %s', async (pathname, shown) => {
+])('hydrates the server body without a reading bar place and settles the tools on %s', async (pathname, shown) => {
   const previousUrl = window.location.href
   window.history.replaceState({}, '', pathname)
   const readingTarget = { articleId: 42, path: '/travels/second-article' }
@@ -212,7 +213,6 @@ it.each([
   container.innerHTML = serverRender(() => renderToString(tree))
   document.body.appendChild(container)
   const find = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
-  expect(find('article-reading-tools-placeholder')).not.toBeNull()
   expect(find('article-reading-tools')).toBeNull()
 
   const errors: unknown[] = []
@@ -221,18 +221,10 @@ it.each([
     await act(async () => { root = hydrateRoot(container, tree, { onRecoverableError: (error) => errors.push(error) }) })
     await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)) })
     expect(errors).toEqual([])
-    expect(find('article-reading-tools-placeholder')).toBeNull()
     expect(find('article-reading-tools') !== null).toBe(shown)
   } finally {
     await act(async () => root?.unmount())
     container.remove()
     window.history.replaceState({}, '', previousUrl)
   }
-})
-
-it('keeps no reading bar place for an article whose markup has no text (#4304)', () => {
-  const html = serverRender(() => renderToString(createElement(Provider, { value: { travel: { id: 42 } } },
-    createElement(Description, { htmlContent: '<p><br></p>', serverSanitized: true, noBox: true, readingTarget: { articleId: 42, path: '/travels/second-article' } }))))
-  expect(html).toContain('travel-description')
-  expect(html).not.toContain('article-reading-tools-placeholder')
 })

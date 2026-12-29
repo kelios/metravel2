@@ -63,7 +63,7 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
   const colors = useThemedColors() // ✅ РЕДИЗАЙН: Темная тема
   const { isMobile } = useResponsive()
   const isMobileWeb = Platform.OS === "web" && isMobile
-  const canSearchArticle = isMobileWeb && !!readingTarget && isActualPublicArticleReadingPath(readingTarget.path) && links.some(link => link.key === 'description')
+  const canSearchArticle = Platform.OS === "web" && !!readingTarget && isActualPublicArticleReadingPath(readingTarget.path) && links.some(link => link.key === 'description')
   const [open, setOpen] = useState(false)
   const pendingOpen = useTravelSectionsStore((s) => s.pendingOpen)
   const consumeOpen = useTravelSectionsStore((s) => s.consumeOpen)

@@ -110,6 +110,13 @@ describe('TravelSectionsSheet', () => {
       expect(requestArticleReadingSearch).toHaveBeenCalledWith(42, "/travels/public-article")
       expect(onNavigate.mock.calls).toEqual([['description']])
       await current.unmount()
+      // Лист есть и на планшете: липкой кнопки поиска над текстом больше нет ни на одной ширине.
+      mobile.mockReturnValue({ isMobile: false } as ReturnType<typeof responsiveness.useResponsive>)
+      const tablet = await render(<TravelSectionsSheet links={articleLinks} activeSection="gallery" onNavigate={onNavigate} readingTarget={{ articleId: 42, path: "/travels/public-article" }} />)
+      await fireEvent.press(tablet.getByTestId('travel-sections-trigger'))
+      expect(tablet.getByTestId('travel-sections-search-article')).toBeTruthy()
+      await tablet.unmount()
+      mobile.mockReturnValue({ isMobile: true } as ReturnType<typeof responsiveness.useResponsive>)
       const unpublished = await render(<TravelSectionsSheet links={articleLinks} activeSection="gallery" onNavigate={onNavigate} />)
       await fireEvent.press(unpublished.getByTestId('travel-sections-trigger'))
       expect(unpublished.queryByTestId('travel-sections-search-article')).toBeNull()

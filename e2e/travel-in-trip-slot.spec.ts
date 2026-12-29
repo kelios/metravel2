@@ -66,7 +66,12 @@ async function mockActivitiesFor(page: Page, body: unknown): Promise<string[]> {
   return seen
 }
 
-async function openArticle(page: Page, overrides: Record<string, unknown>) {
+// В сезон адвента строка календаря на телефоне сменяет «В дорогу», поэтому дата задана явно.
+const OFF_SEASON = '2027-03-15T12:00:00+01:00'
+const ADVENT_SEASON = '2026-12-29T12:00:00+01:00'
+
+async function openArticle(page: Page, overrides: Record<string, unknown>, now = OFF_SEASON) {
+  await page.clock.setFixedTime(new Date(now))
   await preacceptCookies(page)
   await mockFallbackTravelDetails(page, { description: longDescription, ...overrides } as Parameters<typeof mockFallbackTravelDetails>[1])
   await gotoWithRetry(page, `/travels/${FALLBACK_TRAVEL_SLUG}`)
@@ -117,6 +122,26 @@ for (const viewport of VIEWPORTS) {
       expect(order.text).not.toBeNull()
       expect(order.panel).not.toBeNull()
       expect(order.text!).toBeLessThan(order.panel!)
+    })
+
+    test('the entry lines and the reading row take two rows at most', async ({ page }) => {
+      await mockActivitiesFor(page, { count: 1, quiet: false, results: [{ ...card, match_level: 'travel', match_target_id: String(FALLBACK_TRAVEL_ID) }] })
+      await openArticle(page, { activities_count: 1 }, ADVENT_SEASON)
+
+      const advent = page.getByTestId('travel-advent-teaser')
+      const inTrip = page.getByTestId('travel-in-trip-line')
+      await expect(advent).toBeVisible({ timeout: 30_000 })
+      const adventBox = (await advent.boundingBox())!
+      if (viewport.width < 768) {
+        await expect(inTrip).toBeHidden()
+      } else {
+        expect((await inTrip.boundingBox())!.y).toBe(adventBox.y)
+      }
+      const row = page.locator('[data-reader-toolbar-row]')
+      const rowBox = (await row.boundingBox())!
+      expect(rowBox.y).toBeGreaterThanOrEqual(adventBox.y + adventBox.height)
+      expect(rowBox.height).toBe(44)
+      await assertNoHorizontalScroll(page)
     })
 
     test('an article without activities makes no game requests and shows no block', async ({ page }) => {

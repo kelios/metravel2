@@ -1,5 +1,5 @@
 import React, { Suspense, memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { Platform, Pressable, Text, View } from 'react-native'
+import { Platform, Pressable, Text, View, type StyleProp, type TextStyle } from 'react-native'
 import { usePathname } from 'expo-router'
 import { publicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath'
 
@@ -78,6 +78,9 @@ const WEB_SR_ONLY_HEADING_STYLE = {
   whiteSpace: 'nowrap',
   borderWidth: 0,
 } as const
+const WEB_INTRO_STYLE = { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 } as const
+const WEB_INTRO_TEXT_STYLE = { fontSize: 13, lineHeight: 20 } as const
+const WEB_TEASERS_STYLE = { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 } as const
 const VIDEO_PLACEHOLDER_STYLE = {
   width: '100%',
   aspectRatio: 16 / 9,
@@ -86,7 +89,7 @@ const VIDEO_PLACEHOLDER_STYLE = {
 } as const
 
 
-function TravelContentLocaleNotice({ locale, style }: { locale: SupportedLocale; style: ReturnType<typeof useTravelDetailsStyles>['descriptionIntroText'] }) {
+function TravelContentLocaleNotice({ locale, style }: { locale: SupportedLocale; style: StyleProp<TextStyle> }) {
   const uiLocale = useLocaleRevision()
   if (locale === uiLocale) return null
   return (
@@ -185,6 +188,20 @@ export const TravelDetailsContentSection: React.FC<{
     [anchors.video, setVideoRef],
   )
 
+  // На web время чтения делит ряд с кнопками чтения прямо над текстом: вступление статьи
+  // занимает два ряда — строки-входы и этот. Дата поездки там уже стоит выше, в `QuickFacts`.
+  // В приложении кнопок нет: своя строка с датой идёт первой.
+  const introTextStyle = Platform.OS === 'web' ? [styles.descriptionIntroText, WEB_INTRO_TEXT_STYLE] : styles.descriptionIntroText
+  const intro = (
+    <View style={Platform.OS === 'web' ? WEB_INTRO_STYLE : styles.descriptionIntroWrapper}>
+      <Text style={introTextStyle} testID="travel-reading-time">
+        {Platform.OS === 'web' ? readingTimeLabel : visitLine}
+      </Text>
+      <TravelUpdatedLine travel={travel} style={introTextStyle} compact={Platform.OS === 'web'} />
+      {contentLocale && <TravelContentLocaleNotice locale={contentLocale} style={introTextStyle} />}
+    </View>
+  )
+
   // Читатель сначала получает саму статью; призывы и квесты рядом идут после
   // текста, а не перед ним (#2774).
   return (
@@ -207,21 +224,17 @@ export const TravelDetailsContentSection: React.FC<{
             highlight="info"
           >
             <View style={styles.descriptionContainer}>
-              <View style={styles.descriptionIntroWrapper}>
-                <Text style={styles.descriptionIntroText}>
-                  {visitLine}
-                </Text>
-                <TravelUpdatedLine travel={travel} style={styles.descriptionIntroText} />
-                {contentLocale && <TravelContentLocaleNotice locale={contentLocale} style={styles.descriptionIntroText} />}
+              {Platform.OS !== 'web' && intro}
+              <View {...(Platform.OS === 'web' ? { style: WEB_TEASERS_STYLE, dataSet: { travelArticleTeasers: 'true' } } : {})}>
+                {/* #3221, #4275: одна строка-вход на квесты города и занятия статьи; полные блоки — под текстом. */}
+                <TravelInTripLine travel={travel} unavailable={inTripUnavailableFor === travel.id} />
+                {/* #3563: вход в адвент-календарь — гости приходят на статью из поиска и дальше неё не идут. */}
+                <TravelAdventTeaserLine />
               </View>
-              {/* #3221, #4275: одна строка-вход на квесты города и занятия статьи; полные блоки — под текстом. */}
-              <TravelInTripLine travel={travel} unavailable={inTripUnavailableFor === travel.id} />
-              {/* #3563: вход в адвент-календарь — гости приходят на статью из поиска и дальше неё не идут. */}
-              <TravelAdventTeaserLine />
               {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}</h2>}
 
               <ArticleAnswerNativeTargetsContext.Provider value={answerBody?.nativeTargets ?? null}>
-                <ArticleReaderFrame key={travel.id} articleId={travel.id}>
+                <ArticleReaderFrame key={travel.id} articleId={travel.id} intro={intro} hasTools={Boolean(readingTarget) && hasArticleText}>
                 <TravelDescription
                   title={travel.name}
                   htmlContent={descriptionContent.html}

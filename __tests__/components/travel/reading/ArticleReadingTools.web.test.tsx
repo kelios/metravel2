@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { ViewInstance } from 'react-native'
 import { i18n, translate, type TranslationKey } from '@/i18n'
 import ArticleReadingTools from '@/components/travel/reading/ArticleReadingTools.web'
+import { ArticleReaderToolsSlotContext } from '@/components/travel/reading/articleReaderToolsSlotContext'
 import { saveReadingHeading, visibleArticleHeadings } from '@/components/travel/reading/articleReadingModel.web'
 import { consumeArticleSearchIntent, isCurrentArticleSearchIntent, requestArticleReadingSearch,
   useArticleReadingSearchRequest } from '@/components/travel/reading/articleReadingSearchRequest.web'
@@ -24,23 +25,26 @@ jest.mock('@/hooks/useTheme', () => ({ useThemedColors: () => ({ text: '#111', s
 // typed compile-time translator, not a fixture which returns raw keys.
 beforeEach(async () => { mockBlocked = false; mockTransition = 1; await i18n.changeLanguage('ru') })
 
+// Кнопки входа рисуются в ряду даты над статьёй: в тестах это соседний с панелью узел.
+const withSlot = (slot: HTMLElement, tools: React.ReactElement) =>
+  <ArticleReaderToolsSlotContext.Provider value={slot}>{tools}</ArticleReaderToolsSlotContext.Provider>
+
 describe('article reading actions after hydration', () => {
-  it('keeps the place of the collapsed bar until the article body is mounted (#4304)', async () => {
+  it('puts the search entry into the shared row and keeps no bar over the text until search opens', async () => {
     const host = document.createElement('div')
     const mount = document.createElement('div')
+    const slot = document.createElement('div')
     host.append(mount)
-    document.body.append(host)
+    document.body.append(slot, host)
     const app = createRoot(mount)
     const previousUrl = window.location.href
     window.history.replaceState({}, '', '/travels/second-article')
-    // Здесь `react-native` не подменён на web-версию: его View оставляет атрибут `testID`.
-    const find = (id: string) => mount.querySelector(`[data-testid="${id}"], [testid="${id}"]`)
+    const bar = () => mount.querySelector('[data-testid="article-reading-tools"]')
     try {
       await act(async () => {
-        app.render(<ArticleReadingTools container={{ current: host as unknown as ViewInstance }} articleId={8} publicPath="/travels/second-article" contentLocale="ru" revision="abc-def" />)
+        app.render(withSlot(slot, <ArticleReadingTools container={{ current: host as unknown as ViewInstance }} articleId={8} publicPath="/travels/second-article" contentLocale="ru" revision="abc-def" />))
       })
-      expect(find('article-reading-tools-placeholder')).not.toBeNull()
-      expect(find('article-reading-tools')).toBeNull()
+      expect(slot.querySelector('button')).toBeNull()
       await act(async () => {
         const body = document.createElement('div')
         body.className = 'travel-rich-text'
@@ -48,11 +52,25 @@ describe('article reading actions after hydration', () => {
         host.append(body)
         await Promise.resolve()
       })
-      expect(find('article-reading-tools-placeholder')).toBeNull()
-      expect(find('article-reading-tools')).not.toBeNull()
+      const find = slot.querySelector('button')!
+      expect(find.querySelector('[data-reader-label]')?.textContent).toBe(translate('travel:readingTools.find'))
+      expect(find.getAttribute('aria-expanded')).toBe('false')
+      expect(bar()).toBeNull()
+      await act(async () => find.click())
+      expect(find.getAttribute('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(bar()!.querySelector('input[type="search"]'))
+      // Запрос из листа «Разделы» при уже открытом поиске возвращает фокус в поле.
+      await act(async () => {
+        (document.activeElement as HTMLElement).blur()
+        requestArticleReadingSearch(8, '/travels/second-article')
+      })
+      expect(document.activeElement).toBe(bar()!.querySelector('input[type="search"]'))
+      await act(async () => bar()!.querySelector<HTMLButtonElement>(`[aria-label="${translate('travel:readingTools.close')}"]`)!.click())
+      expect(bar()).toBeNull()
+      expect(document.activeElement).toBe(find)
     } finally {
       await act(async () => app.unmount())
-      host.remove()
+      host.remove(); slot.remove()
       window.history.replaceState({}, '', previousUrl)
     }
   })
@@ -61,6 +79,7 @@ describe('article reading actions after hydration', () => {
     const host = document.createElement('div')
     const scrollOwner = document.createElement('div')
     const mount = document.createElement('div')
+    const slot = document.createElement('div')
     const body = document.createElement('div')
     body.className = 'travel-rich-text'
     const heading = document.createElement('h2')
@@ -68,7 +87,7 @@ describe('article reading actions after hydration', () => {
     body.appendChild(heading)
     scrollOwner.append(host)
     host.append(mount, body)
-    document.body.append(scrollOwner)
+    document.body.append(slot, scrollOwner)
     scrollOwner.style.overflowY = 'scroll'
     Object.defineProperties(scrollOwner, { scrollHeight: { value: 1000 }, clientHeight: { value: 500 } })
     scrollOwner.scrollTo = jest.fn((options: { y?: number }) => { scrollOwner.scrollTop = options.y ?? 0 }) as unknown as typeof scrollOwner.scrollTo
@@ -82,8 +101,9 @@ describe('article reading actions after hydration', () => {
     const previousUrl = window.location.href
     window.history.replaceState({}, '', '/travels/second-article')
     const articleUrl = window.location.href
-    const render = () => app.render(<ArticleReadingTools container={container} articleId={8} publicPath="/travels/second-article" contentLocale="ru" revision="abc-def" />)
-    const button = (key: TranslationKey) => Array.from(mount.querySelectorAll('button')).find(node => node.textContent === translate(key))
+    const render = () => app.render(withSlot(slot, <ArticleReadingTools container={container} articleId={8} publicPath="/travels/second-article" contentLocale="ru" revision="abc-def" />))
+    const button = (key: TranslationKey) => [slot, mount].flatMap(node => Array.from(node.querySelectorAll('button')))
+      .find(node => node.textContent === translate(key) || node.querySelector('[data-reader-label]')?.textContent === translate(key) || node.getAttribute('aria-label') === translate(key))
     try {
       await act(async () => { render() })
       expect(button('travel:readingTools.resume')).toBeDefined()
@@ -151,7 +171,7 @@ describe('article reading actions after hydration', () => {
       await act(async () => { app.unmount() })
       window.history.replaceState({}, '', previousUrl)
       window.localStorage.clear()
-      scrollOwner.remove()
+      scrollOwner.remove(); slot.remove()
       mockAuth.isAuthenticated = false; mockAuth.userId = null
       useArticleReadingSearchRequest.setState({ pending: null })
     }
@@ -181,7 +201,7 @@ describe('article reading actions after hydration', () => {
 
   it('does not mount reading tools in an authenticated numeric preview or save on a stale generation', async () => {
     const previousUrl = window.location.href
-    const host = document.createElement('div'), mount = document.createElement('div'), body = document.createElement('div')
+    const host = document.createElement('div'), mount = document.createElement('div'), body = document.createElement('div'), slot = document.createElement('div')
     body.className = 'travel-rich-text'; body.innerHTML = '<h2>Section</h2>'
     const scrollOwner = document.createElement('div'); scrollOwner.style.overflowY = 'scroll'
     Object.defineProperties(scrollOwner, { scrollHeight: { value: 1000 }, clientHeight: { value: 500 } })
@@ -192,16 +212,16 @@ describe('article reading actions after hydration', () => {
     body.querySelector('h2')!.getBoundingClientRect = () => bounds(80,100)
     const container = { current: host as unknown as ViewInstance }
     const app = createRoot(mount)
-    const draw = (path: string) => app.render(<ArticleReadingTools container={container} articleId={8} publicPath={path} contentLocale="ru" revision="abc-def" />)
+    const draw = (path: string) => app.render(withSlot(slot, <ArticleReadingTools container={container} articleId={8} publicPath={path} contentLocale="ru" revision="abc-def" />))
     mockAuth.isAuthenticated=true; mockAuth.userId='42'; mockGeneration=1; mockMark=1
     try {
       window.history.replaceState({}, '', '/travels/8')
       await act(async () => { draw('/travels/8') })
-      expect(mount.querySelector('[data-testid="article-reading-tools"]')).toBeNull()
+      expect(slot.querySelector('button')).toBeNull()
       expect(window.localStorage.getItem('metravel.article-reading.v1')).toBeNull()
       window.history.replaceState({}, '', '/travels/second-article')
       await act(async () => { draw('/travels/second-article') })
-      expect(mount.querySelector('[data-testid="article-reading-tools"]')).not.toBeNull()
+      expect(slot.querySelector('button')).not.toBeNull()
       await act(async () => {
         window.dispatchEvent(new Event('wheel'))
         scrollOwner.dispatchEvent(new Event('scroll', { bubbles: true }))

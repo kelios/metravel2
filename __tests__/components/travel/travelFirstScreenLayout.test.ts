@@ -225,3 +225,13 @@ describe('article anchor offset (#4339)', () => {
     }
   })
 })
+
+describe('article entry lines above the text', () => {
+  it('keeps the seasonal line alone on a phone and both lines on a desktop', () => {
+    const rule = '[data-travel-article-teasers]:has(> [data-testid="travel-advent-teaser"])>:not([data-testid="travel-advent-teaser"]){display:none}'
+    const [before, mobile] = TRAVEL_FIRST_SCREEN_STYLES.split(`@media(max-width:${TRAVEL_FIRST_SCREEN.mobileMaxWidth}){`)
+    expect(before).not.toContain(rule)
+    expect(mobile.split('\n}\n')[0]).toContain(rule)
+    expect(mobile.split('\n}\n').slice(1).join()).not.toContain(rule)
+  })
+})
