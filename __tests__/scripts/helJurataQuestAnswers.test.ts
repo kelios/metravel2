@@ -22,13 +22,13 @@ const steps: Step[] = quest.steps;
 // и заведомо неверные — для проверки, что чекер не пропускает всё подряд.
 const CASES: Record<string, { ok: string[]; bad: string[] }> = {
     'zarnowiec-klasztor': { ok: ['Гавриил', 'гавриил', 'Gabriel'], bad: ['Михаил', 'Рафаил'] },
-    'gwiazda-polnocy': { ok: ['50'], bad: ['54', '8', '18'] },
+    'gwiazda-polnocy': { ok: ['8', 'восемь'], bad: ['54', '50', '18'] },
     'lisi-jar': { ok: ['орёл', 'орел', 'Orzeł'], bad: ['ястреб', 'сокол'] },
-    'rozewie-latarnia': { ok: ['2', 'два'], bad: ['1', '3'] },
+    'rozewie-latarnia': { ok: ['Жеромский', 'Стефан Жеромский', 'Żeromski'], bad: ['Конрад', 'Сенкевич'] },
     'wladyslawowo-hallerowka': { ok: ['дерево', 'Дерево', 'деревянный'], bad: ['кирпич', 'камень'] },
     'chalupy-przerwanie': { ok: ['1939'], bad: ['1920', '1945'] },
     'jastarnia-kosciol': { ok: ['лодка', 'Лодка', 'łódź'], bad: ['рыба', 'сеть', 'весло'] },
-    'hel-latarnia': { ok: ['1905'], bad: ['1942', '1826'] },
+    'hel-latarnia': { ok: ['1928'], bad: ['1905', '1942', '1826'] },
     'hel-kopiec-kaszubow': { ok: ['гриф', 'грифон', 'Gryf'], bad: ['орёл', 'лев', 'медведь'] },
 };
 

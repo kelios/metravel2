@@ -62,16 +62,11 @@
       "duplicate_normalized|golshany-black-monk|8-melnitsa-golshanka|брёвна"
     ],
     "scripts/hel-jurata-quest-data.js": [
-      "duplicate_normalized|hel-jurata-amber|gwiazda-polnocy|50'",
       "duplicate_normalized|hel-jurata-amber|hel-kopiec-kaszubow|чёрный гриф",
-      "duplicate_normalized|hel-jurata-amber|wladyslawowo-hallerowka|брёвна",
-      "duplicate_raw|hel-jurata-amber|rozewie-latarnia|две"
+      "duplicate_normalized|hel-jurata-amber|wladyslawowo-hallerowka|брёвна"
     ],
     "scripts/helsingor-quest-data.js": [
       "duplicate_normalized|helsingor-sound-toll|5-han|моргнет"
-    ],
-    "scripts/istanbul-quest-data.js": [
-      "case_form_gap|istanbul-empires|1-nemetskiy-fontan|[\"золотой\",\"золотая\",\"золотые\",\"золото\",\"из золота\",\"позолота\",\"позолоченный\",\"позолоченная\",\"золотистый\",\"золотистая\",\"золотистые\",\"золотым\"]"
     ],
     "scripts/kamenets-quest-data.js": [
       "duplicate_normalized|kamenets-white-tower|6-kameneckaya-vezha|темно-красный"
@@ -161,7 +156,6 @@
       "duplicate_normalized|spb-guardians|8-singer-house|орёл"
     ],
     "scripts/tallinn-quest-data.js": [
-      "case_form_gap|tallinn-vana-toomas|1-pikk-hermann|[\"синий\",\"синяя\",\"синяя полоса\",\"голубой\",\"темно-синий\",\"тёмно-синий\"]",
       "duplicate_normalized|tallinn-vana-toomas|1-pikk-hermann|тёмно-синий"
     ],
     "scripts/tbilisi-quest-data.js": [
@@ -199,10 +193,6 @@
       "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|черный",
       "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|черный с золотом",
       "duplicate_normalized|myadel-obet-i-ozernicy|3-naberezhnaya-ugor|копченый угорь"
-    ],
-    "scripts/wroclaw-gnomes-quest-data.js": [
-      "duplicate_normalized|wroclaw-gnomes|magdalena|щётка",
-      "duplicate_normalized|wroclaw-gnomes|most-tumski|костёл"
     ],
     "scripts/yelnya-quest-data.js": [
       "duplicate_normalized|yelnya-bog-bells|3-pyany-les|сосёнка",
