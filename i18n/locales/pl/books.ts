@@ -311,7 +311,7 @@ export const books = {
   "coverCustomLabel": "Tekst na okładkę",
   "coverCharacterCount": "Znaki: {{count}} z {{max}}",
   "coverOutput": "Plik własnej okładki",
-  "coverNoSewn": "Nie ma osobnej spersonalizowanej okładki do szycia. Wybierz jeden z wymienionych formatów pliku.",
+  "coverSewnHint": "Rozkładówka {{width}}\u00a0×\u00a0{{height}}\u00a0mm, grzbiet {{spine}}\u00a0mm. Nie zmieści się na A4: A3, poziomo, druk dwustronny, odwracanie przy krótkiej krawędzi, 100%. Szerokość grzbietu jest szacunkowa, przed drukiem porównaj ją z grubością swojego bloku.",
   "coverGenerate": "Utwórz moją okładkę",
   "coverGenerating": "Tworzenie PDF…",
   "coverPreviewPdf": "Otwórz mój PDF",

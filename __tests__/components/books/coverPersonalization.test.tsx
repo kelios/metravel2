@@ -22,7 +22,7 @@ jest.mock('expo-router',()=>({
 
 jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:()=>null}));
 jest.mock('@/components/ui/Button',()=>({__esModule:true,default:require('react').forwardRef(({label,onPress,disabled}:any,ref:any)=><button ref={ref} disabled={disabled} onClick={onPress}>{label}</button>)}));
-jest.mock('@/i18n/LocaleProvider',()=>({useTranslation:()=>({t:(key:string)=>key.replace(/^books:/,''),ready:true})}));
+jest.mock('@/i18n/LocaleProvider',()=>({useTranslation:()=>({t:(key:string,params?:Record<string,string>)=>key.replace(/^books:/,'')+(params?.spine?` ${params.width}×${params.height}/${params.spine}`:''),ready:true})}));
 let mockLocale='ru';
 jest.mock('@/i18n',()=>({...jest.requireActual('@/i18n'),getActiveLocale:()=>mockLocale}));
 jest.mock('@/services/book/readyBooks/coverPersonalization',()=>({...jest.requireActual('@/services/book/readyBooks/coverPersonalization'),createPersonalizedCoverBlob:jest.fn()}));
@@ -71,13 +71,37 @@ it('leaves historical editions unchanged and never generates on mount or typing'
   expect(screen.getAllByRole('radio')).toHaveLength(book.coverPersonalization!.presets.length+1);
   expect((screen.getByRole('radio',{name:book.coverPersonalization!.presets[0].text}) as HTMLInputElement).checked).toBe(true);
   expect(screen.getAllByRole('option').map(option=>(option as HTMLOptionElement).value)).toEqual(['read','print-shop','home-rings']);
-  expect(screen.getByText('coverNoSewn')).toBeTruthy();
   await ownTitle('Личный заголовок');
   expect(screen.getByRole('textbox').classList.contains('ym-disable-keys')).toBe(true);
   expect(screen.getByRole('textbox').classList.contains('ym-hide-content')).toBe(true);
   expect(createPersonalizedCoverBlob).not.toHaveBeenCalled();
   expect(global.fetch).not.toHaveBeenCalled();
   expect(URL.createObjectURL).not.toHaveBeenCalled();
+});
+it('offers the sewn wrap for A5 only, names its size and falls back when the size changes (#4674)',async()=>{
+  const {book}=coverClientFixture(),blob=new Blob(['sewn-pdf'],{type:'application/pdf'});
+  jest.mocked(createPersonalizedCoverBlob).mockResolvedValue(blob);
+  const {rerender}=render(<Editor book={book} profileId="album-a5"/>);
+  const options=()=>screen.getAllByRole('option').map(option=>(option as HTMLOptionElement).value);
+  expect(options()).toEqual(['read','print-shop','home-rings','home-sewn']);
+  expect(screen.queryByText(/^coverSewnHint/)).toBeNull();
+  await ownTitle('Мой дневник');
+  fireEvent.change(screen.getByRole('combobox'),{target:{value:'home-sewn'}});
+  const spine=Math.ceil(1+book.artifacts.find(file=>file.purpose==='home-sewn')!.pageCount*.125);
+  const hint=screen.getByText(`coverSewnHint ${296+spine}×210/${spine}`);
+  expect(screen.getByRole('combobox').getAttribute('aria-describedby')).toBe(hint.id);
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
+  expect(createPersonalizedCoverBlob).toHaveBeenLastCalledWith(expect.objectContaining({profileId:'album-a5',mode:'home-sewn',text:'Мой дневник'}));
+  fireEvent.click(screen.getByRole('button',{name:'coverDownloadPdf'}));
+  expect(downloadBlobOnWeb).toHaveBeenCalledWith(blob,`${book.slug}-${book.revision}-album-a5-home-sewn-personal-cover.pdf`);
+  expect(trackReadyBookEvent).toHaveBeenCalledWith('ReadyBookCoverDownloaded',book,expect.any(String),{profileId:'album-a5',artifactPurpose:'home-sewn'});
+  rerender(<Editor book={book} profileId="pocket-150x100"/>);
+  expect(options()).toEqual(['read','print-shop','home-rings']);
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('read');
+  expect(screen.queryByText(/^coverSewnHint/)).toBeNull();
+  expect(screen.queryByRole('button',{name:'coverDownloadPdf'})).toBeNull();
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'coverGenerate'}));});
+  expect(createPersonalizedCoverBlob).toHaveBeenLastCalledWith(expect.objectContaining({profileId:'pocket-150x100',mode:'read'}));
 });
 it('previews and downloads the same generated Blob and revokes it when text changes',async()=>{
   const {book}=coverClientFixture(),blob=new Blob(['personal-pdf'],{type:'application/pdf'});
