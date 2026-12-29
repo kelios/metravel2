@@ -6,11 +6,6 @@
       "amsterdam-on-piles|lat",
       "amsterdam-on-piles|lng"
     ],
-    "scripts/astana-samruk-tree-quest-data.js": [
-      "astana-samruk-tree|lat",
-      "astana-samruk-tree|lng",
-      "astana-samruk-tree|tags"
-    ],
     "scripts/belgrade-quest-data.js": [
       "belgrade-white-city|lat",
       "belgrade-white-city|lng",
@@ -82,12 +77,6 @@
       "split-dioklecijanova-palaca|lat",
       "split-dioklecijanova-palaca|lng"
     ],
-    "scripts/turkestan-yasawi-quest-data.js": [
-      "turkestan-yasawi|lat",
-      "turkestan-yasawi|lng",
-      "turkestan-yasawi|duration_min",
-      "turkestan-yasawi|tags"
-    ],
     "scripts/vilnius-kids-quest-data.js": [
       "vilnius-kids-iron-wolf|lat",
       "vilnius-kids-iron-wolf|lng"
@@ -109,11 +98,6 @@
     "scripts/warsaw-quest-data.js": [
       "warsaw-syrenka|lat",
       "warsaw-syrenka|lng"
-    ],
-    "scripts/yerevan-quest-data.js": [
-      "yerevan-ararat|lat",
-      "yerevan-ararat|lng",
-      "yerevan-ararat|tags"
     ],
     "scripts/zheludok-quest-data.js": [
       "zheludok-palace|lat",

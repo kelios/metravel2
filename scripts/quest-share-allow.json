@@ -68,17 +68,6 @@
       },
       "reason": "Поезд 7 (fb9cae9c6): залит исключением по доле."
     },
-    "astana-samruk-tree": {
-      "verdict": "exception",
-      "card": "#3775",
-      "decided": "2026-12-08",
-      "measured": {
-        "steps": 9,
-        "checkable": 5,
-        "freeText": 3
-      },
-      "reason": "Поезд 7 (fb9cae9c6): залит исключением по доле."
-    },
     "odense-ugly-duckling": {
       "verdict": "exception",
       "card": "#3774",

@@ -67,10 +67,6 @@
     "scripts/gomel-palace-quest-data.js": [
       "intro|gomel-palace||story|крест"
     ],
-    "scripts/hel-jurata-quest-data.js": [
-      "intro|hel-jurata-amber||story|два",
-      "intro|hel-jurata-amber||story|дерево"
-    ],
     "scripts/istanbul-galata-quest-data.js": [
       "intro|istanbul-galata||story|рыба"
     ],
