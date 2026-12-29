@@ -45,6 +45,7 @@ const QUESTS = [
     { questId: 'mir-castle', dir: 'mirCastle', finaleId: 12 },
     { questId: 'nesvizh-radziwill', dir: 'nesvizhRadziwill', finaleId: 13 },
     { questId: 'polotsk-ancient', dir: 'polotskAncient', finaleId: 14 },
+    { questId: 'polotsk-star', dir: 'polotskStar', finaleId: 499 },
     { questId: 'gomel-palace', dir: 'gomelPalace', finaleId: 15 },
     { questId: 'kossovo-ruzhany-palaces', dir: 'kossovoRuzhanyPalaces', finaleId: 16 },
     { questId: 'wroclaw-gnomes', dir: 'wroclawGnomes', finaleId: 17 },
