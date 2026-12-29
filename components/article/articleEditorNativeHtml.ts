@@ -446,10 +446,21 @@ export function buildArticleEditorNativeHtml({
     }
     replaceDocument(INITIAL_CONTENT, 'silent');
 
+    // Loading HTML also places a caret. Only a position chosen by the author
+    // should survive replacement; otherwise keep the new document's end.
+    var hasAuthorSelection = false;
+    // Quill also emits 'user' for bridge commands (including undo/redo).
+    // Publish those edits without treating their caret as an author's tap.
+    var handlingHostCommand = false;
+    quill.on('selection-change', function(range, oldRange, source) {
+      if (!handlingHostCommand && source === 'user' && range) hasAuthorSelection = true;
+    });
+
     // Send user edits before the native host can close the editor or advance
     // the wizard. Persistence is debounced by the owning form, not this bridge.
     quill.on('text-change', function(delta, oldDelta, source) {
       if (source !== 'user') return;
+      if (!handlingHostCommand) hasAuthorSelection = true;
       postNativeMessage({
         type: 'content-change',
         html: htmlForHost(),
@@ -458,6 +469,8 @@ export function buildArticleEditorNativeHtml({
     });
 
     function handleHostMessage(e) {
+      var previousHostCommand = handlingHostCommand;
+      handlingHostCommand = true;
       try {
         var data = JSON.parse(e.data);
         if (!data || data.sourceActivation !== SOURCE_ACTIVATION || data.documentActivation !== DOCUMENT_ACTIVATION) return;
@@ -481,6 +494,7 @@ export function buildArticleEditorNativeHtml({
 
         if (data.type === 'set-content') {
           var selection = quill.getSelection();
+          hasAuthorSelection = hasAuthorSelection && Boolean(selection);
           quill.setText('', 'silent');
           replaceDocument(data.html, 'api');
           var pastedCursors = quill.root.querySelectorAll('.ql-cursor');
@@ -489,12 +503,8 @@ export function buildArticleEditorNativeHtml({
             if (pastedCursor.parentNode) pastedCursor.parentNode.removeChild(pastedCursor);
           }
 
-          if (selection) {
-            var newLength = quill.getLength();
-            var newIndex = Math.min(selection.index, newLength - 1);
-            setTimeout(function() {
-              quill.setSelection(newIndex, 0);
-            }, 0);
+          if (hasAuthorSelection) {
+            quill.setSelection(Math.min(selection.index, quill.getLength() - 1), 0, 'silent');
           }
         }
 
@@ -531,6 +541,8 @@ export function buildArticleEditorNativeHtml({
         }
       } catch (err) {
         console.error('Error processing message:', err);
+      } finally {
+        handlingHostCommand = previousHostCommand;
       }
     }
 

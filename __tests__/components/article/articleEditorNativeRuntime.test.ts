@@ -1,4 +1,4 @@
-import {normalizeAnchorId,isCanonicalAnchorId} from '@/utils/htmlUtils'
+import { appendPlainTextToHtml, normalizeAnchorId, isCanonicalAnchorId } from '@/utils/htmlUtils'
 import { buildArticleEditorNativeHtml } from '@/components/article/articleEditorNativeHtml'
 import { isStructuralBreak } from '@/components/article/articleEditorQuillStructure'
 
@@ -383,5 +383,57 @@ describe('the line Quill keeps after the last block', () => {
         expect(body.children).toHaveLength(name === 'paragraph' || name === "author's blank line" ? new JSDOM(`<p>start</p>${ending}`).window.document.body.children.length : 3)
       } finally { dom.window.close() }
     }
+  })
+})
+
+describe('native insertion point after a host replacement (#5518)', () => {
+  const replace = async ({ send, dom }: ReturnType<typeof fixture>, text: string) => {
+    send('window', { type: 'set-content', html: `<p>${text}</p>` })
+    await new Promise(resolve => dom.window.setTimeout(resolve, 0))
+  }
+
+  it.each([
+    ['image', { type: 'insert-image', url: 'https://example.com/photo.jpg' }, 'img'],
+    ['anchor', { type: 'insert-anchor', id: 'day-7' }, '#day-7'],
+  ] as const)('inserts the %s at the end until the author chooses a position', async (_name, command, selector) => {
+    const page = fixture('default', 'ru', '<p>ABC</p>')
+    const { dom, root, send } = page
+    try {
+      await replace(page, 'ABCDEF')
+      send('document', command)
+      expect(root.querySelector(selector)?.previousSibling?.textContent).toBe('ABCDEF')
+    } finally { dom.window.close() }
+  })
+
+  it.each([
+    ['image', ['insert-image']],
+    ['anchor', ['insert-anchor']],
+    ['undo', ['insert-image', 'undo']],
+    ['redo', ['insert-image', 'undo', 'redo']],
+  ] as const)('does not count the host %s command as a tap before appending text', async (_name, commands) => {
+    const { dom, root, send, messages } = fixture('default', 'ru', '<p>ABC</p>')
+    try {
+      for (const type of commands) send('document', { type, url: 'https://example.com/first.jpg', id: 'day-7' })
+      const edits = messages.filter(message => message.type === 'content-change')
+      expect(edits).toHaveLength(commands.length)
+      const saved = edits[edits.length - 1]
+      const html = appendPlainTextToHtml(saved.html, 'DEFGHIJKL')
+      send('window', { type: 'set-content', html })
+      await new Promise(resolve => dom.window.setTimeout(resolve, 0))
+      send('document', { type: 'insert-image', url: 'https://example.com/second.jpg' })
+      expect(root.querySelector('img[src$="second.jpg"]')?.previousSibling?.textContent).toBe('DEFGHIJKL')
+    } finally { dom.window.close() }
+  })
+
+  it('restores an explicit selection across successive replacements', async () => {
+    const page = fixture('default', 'ru', '<p>ABC</p>')
+    const { dom, root, send } = page
+    try {
+      dom.window.quill.setSelection(2, 0, 'user')
+      await replace(page, 'ABCDEFGHI')
+      await replace(page, 'ABCDEFGHIJKL')
+      send('document', { type: 'insert-anchor', id: 'day-7' })
+      expect(root.querySelector('#day-7')?.previousSibling?.textContent).toBe('AB')
+    } finally { dom.window.close() }
   })
 })
