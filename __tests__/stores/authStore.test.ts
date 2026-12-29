@@ -1,6 +1,8 @@
 import { act } from '@testing-library/react';
 import { Alert, Platform } from 'react-native';
 
+jest.mock('expo-secure-store', () => require('../helpers/loginVault'));
+
 jest.mock('@/utils/toast', () => ({
   ...jest.requireActual('@/utils/toast'),
   showToast: jest.fn(async () => undefined),
@@ -13,6 +15,9 @@ jest.mock('@/api/appleAuth', () => ({
 jest.mock('@/api/consent', () => ({
   acceptTerms: jest.fn().mockResolvedValue(undefined),
 }));
+
+import { clearLegacyCookie } from '@/api/loginProof';
+jest.mock('@/api/loginProof', () => ({ clearLegacyCookie: jest.fn(), lookupCookieLogout: jest.fn().mockResolvedValue(null), revokeLogin: jest.fn().mockResolvedValue(false) }));
 
 jest.mock('@/api/auth', () => ({
   loginApi: jest.fn(),
@@ -108,12 +113,17 @@ import { beginAccountConfirmationPublication, useAuthStore } from '@/stores/auth
 import { __resetSessionTokenWritesForTests, getSessionWriteMark, persistSessionTokens } from '@/utils/authTokenStore';
 import { translate as i18nT } from '@/i18n';
 import { showToast } from '@/utils/toast';
+import { confirmAction } from '@/utils/confirmAction';
+import * as vault from '../helpers/loginVault';
+import { writeBinding, recoveryGeneration } from '@/utils/loginBinding';
+jest.mock('@/utils/confirmAction', () => ({ confirmAction: jest.fn().mockResolvedValue(false) }));
 
 const flushPromises = () => new Promise((r) => setTimeout(r, 0));
 const originalPlatformOS = Platform.OS;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  vault.clearVault();
   // Очередь и метка записи токенов — модульные синглтоны: без сброса счётчик
   // смен сессии течёт между кейсами и следующий тест может внезапно получить
   // `superseded` от чужой записи (#1545).
@@ -1020,7 +1030,7 @@ describe('authStore', () => {
     it('keeps the web session visible until the cookie logout succeeds', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
       useAuthStore.setState({ isAuthenticated: true, userId: '1' });
-      logoutApi.mockRejectedValueOnce(new Error('server down')).mockResolvedValueOnce(undefined);
+      jest.mocked(clearLegacyCookie).mockRejectedValueOnce(new Error('server down')).mockResolvedValueOnce(true);
       fetchAuthSessionIdentityApi.mockResolvedValueOnce('1');
 
       await act(async () => {
@@ -1028,12 +1038,39 @@ describe('authStore', () => {
       });
       expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, userId: '1' });
       expect(removeStorageBatch).not.toHaveBeenCalled();
-      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+      expect(showToast).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'error', text1: i18nT('errorsStatic:api.auth.cleanupIncomplete'),
+        action: expect.objectContaining({ onPress: expect.any(Function) }), until: expect.any(AbortSignal),
+      }));
 
       await act(async () => {
         expect(await useAuthStore.getState().logout()).toBe(true);
       });
       expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null });
+    });
+
+    it('keeps recovery closed after a double failure and retries only after logout settles', async () => {
+      useAuthStore.setState({ isAuthenticated: true, userId: '1', authReady: true });
+      await writeBinding({ owner: '1', loginId: 'ea5053f7-ee54-4561-a175-b7a5cfa7dc92', proof: 'fixture' });
+      vault.deleteItemAsync.mockRejectedValueOnce(new Error('locked'));
+      let repeat!: (value: boolean) => void;
+      jest.mocked(confirmAction).mockImplementationOnce(() => new Promise(resolve => { repeat = resolve; }));
+      await act(async () => { expect(await useAuthStore.getState().logout()).toBe(false); });
+      expect(recoveryGeneration()).toBeNull();
+      expect(removeSecureItems).not.toHaveBeenCalled();
+      expect(logoutApi).not.toHaveBeenCalled();
+      await act(async () => { repeat(true); await flushPromises(); });
+      expect(removeSecureItems).toHaveBeenCalledWith(['userToken', 'refreshToken']);
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, authReady: true });
+    });
+
+    it('does not open a second dialog over a locked biometric prompt', async () => {
+      useAuthStore.setState({ isAuthenticated: true, userId: '1', authReady: true });
+      vault.deleteItemAsync.mockRejectedValueOnce(new Error('locked'));
+      logoutApi.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => { expect(await useAuthStore.getState().logout({ inlineFailure: true })).toBe(false); });
+      expect(confirmAction).not.toHaveBeenCalled();
+      expect(removeSecureItems).not.toHaveBeenCalled();
     });
 
     it('clears web state after confirmed account deletion without another logout request', async () => {
@@ -1051,7 +1088,7 @@ describe('authStore', () => {
     it('shares a single web logout request across overlapping actions', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
       useAuthStore.setState({ isAuthenticated: true, userId: '1' });
-      logoutApi.mockResolvedValueOnce(undefined);
+      jest.mocked(clearLegacyCookie).mockResolvedValueOnce(true);
 
       await act(async () => {
         const first = useAuthStore.getState().logout();
@@ -1059,7 +1096,9 @@ describe('authStore', () => {
         expect(second).toBe(first);
         await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
       });
-      expect(logoutApi).toHaveBeenCalledTimes(1);
+      expect(clearLegacyCookie).toHaveBeenCalledTimes(1);
+      expect(clearLegacyCookie).toHaveBeenCalledWith('1');
+      expect(logoutApi).not.toHaveBeenCalled();
       expect(mockUnregisterPushBeforeLogout).not.toHaveBeenCalled();
     });
   });

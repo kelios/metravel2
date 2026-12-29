@@ -14,6 +14,8 @@ import { showToast } from '@/utils/toast';
 import { getStorageBatch, setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
 import { fetchUserProfile } from '@/api/user';
 
+jest.mock('expo-secure-store', () => require('../helpers/loginVault'));
+
 jest.mock('@/utils/toast', () => ({
   ...jest.requireActual('@/utils/toast'),
   showToast: jest.fn(async () => undefined),

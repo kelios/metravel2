@@ -9,6 +9,8 @@ import { devError, devWarn } from '@/utils/logger';
 import { Platform } from 'react-native';
 import { beginAuthPublication, isAuthTransitionBlocked } from '@/utils/authTransition';
 
+jest.mock('expo-secure-store', () => require('../helpers/loginVault'));
+
 jest.mock('@/utils/fetchWithTimeout', () => ({
   fetchWithTimeout: jest.fn(),
   fetchStatusWithTimeout: jest.fn(),

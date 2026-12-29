@@ -4,25 +4,19 @@
 // тот за порог `guard:file-complexity` (815 LOC при лимите 800).
 
 import { devError } from '@/utils/logger';
-import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
-import { safeJsonParse } from '@/utils/safeJsonParse';
+import { fetchLoginWithTimeout } from '@/api/loginIssuance';
 import {
     authFailureFromError,
     authFailureReasonFromStatus,
     type AuthFailureReason,
 } from '@/utils/authFailure';
-import { getCsrfHeader } from '@/utils/csrf';
-import { getApiRequestCredentials } from '@/utils/authPlatform';
 import { translate as i18nT } from '@/i18n';
-import { API_BASE_URL, DEFAULT_TIMEOUT } from '@/api/apiConfig';
 import {
     parseSocialSession,
     withTermsVersion,
     type SocialAuthResponse,
     type SocialSessionPayload,
 } from '@/api/authShared';
-
-const APPLE_LOGIN = `${API_BASE_URL}/user/apple-login/`;
 
 type AppleAuthResponse = SocialAuthResponse & {
     error_code?: 'identity_token_required' | 'apple_account_disabled' | string;
@@ -71,7 +65,7 @@ const getAppleAuthErrorMessage = (payload: Partial<AppleAuthResponse>, status: n
 /**
  * IOS-05: обмен Apple credential на обычную MeTravel-сессию (#1412).
  *
- * Без `retry`, в отличие от Google/Facebook: `authorization_code` — одноразовый
+ * Без `retry`: `authorization_code` — одноразовый
  * грант Apple, и повторная отправка того же кода после таймаута сожгла бы его
  * на сервере. Тот же приём уже используют одноразовые Facebook-completion
  * эндпоинты выше.
@@ -102,14 +96,9 @@ export const appleAuthApi = async (
         if (familyName) body.family_name = familyName;
         if (clientId) body.client_id = clientId;
 
-        const response = await fetchWithTimeout(APPLE_LOGIN, {
-            method: 'POST',
-            ...getApiRequestCredentials(),
-            headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-            body: JSON.stringify(withTermsVersion(body, termsVersion)),
-        }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' });
-
-        const json = await safeJsonParse<AppleAuthResponse>(response, {});
+        const { response, data: json, binding } = await fetchLoginWithTimeout<AppleAuthResponse>(
+            '/user/apple-login/', JSON.stringify(withTermsVersion(body, termsVersion)),
+        );
         if (!response.ok) {
             return {
                 status: 'error',
@@ -119,7 +108,7 @@ export const appleAuthApi = async (
             };
         }
 
-        const user = parseSocialSession(json);
+        const user = parseSocialSession(json, binding);
         if (user) return { status: 'authenticated', user };
         return {
             status: 'error',

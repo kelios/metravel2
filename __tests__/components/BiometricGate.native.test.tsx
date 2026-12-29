@@ -53,6 +53,8 @@ import { ReplayOnboardingButton } from '@/components/onboarding/OnboardingScreen
 import BiometricGate from '@/components/layout/BiometricGate.native';
 
 const LOCKED_TITLE = i18nT('navigation:components.layout.BiometricGate.metravel_zablokirovan_8dcb0074');
+const LOGOUT_LABEL = i18nT('navigation:components.layout.BiometricGate.vyyti_iz_akkaunta_22641000');
+const CLEANUP_ERROR = i18nT('errorsStatic:api.auth.cleanupIncomplete');
 const UNLOCK_LABEL = i18nT('navigation:components.layout.BiometricGate.razblokirovat_f1634eec');
 // The cover is decorative and hidden from assistive tech, like the native splash.
 const HIDDEN = { includeHiddenElements: true };
@@ -235,6 +237,69 @@ describe('BiometricGate (native)', () => {
       expect(mockLogout).toHaveBeenCalledTimes(1);
       mockScopeKey='guest'; mockAuth={ ...mockAuth, isAuthenticated:false };
       await act(async () => { hung.resolve(true); });
+    } finally { jest.clearAllTimers(); jest.useRealTimers(); }
+  });
+
+  it('keeps logout retry visible through a failed publication until the guest is confirmed', async () => {
+    mockAuthenticate.mockResolvedValueOnce(false);
+    const first = deferred(), second = deferred();
+    mockLogout.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const ui = await render(<BiometricGate />);
+    await fireEvent.press(await screen.findByText(LOGOUT_LABEL));
+    mockScopeKey = null;
+    mockAuth = { ...mockAuth, authReady: false, isAuthenticated: false };
+    await ui.rerender(<BiometricGate />);
+    expect(screen.getByText(LOCKED_TITLE)).toBeTruthy();
+    await fireEvent.press(screen.getByText(LOGOUT_LABEL));
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+
+    // Re-publishing the same account has a fresh runtime scope. It must not
+    // trigger a new automatic biometric prompt above the failure message.
+    mockScopeKey = 'A1-republished';
+    mockAuth = { ...mockAuth, authReady: true, isAuthenticated: true };
+    await ui.rerender(<BiometricGate />);
+    await act(async () => { first.resolve(false); });
+    expect(screen.getByText(CLEANUP_ERROR)).toBeTruthy();
+    expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByText(LOGOUT_LABEL));
+    expect(mockLogout).toHaveBeenCalledTimes(2);
+    mockScopeKey = 'guest';
+    mockAuth = { ...mockAuth, isAuthenticated: false };
+    await ui.rerender(<BiometricGate />);
+    expect(screen.getByText(LOCKED_TITLE)).toBeTruthy();
+    await act(async () => { second.resolve(true); });
+    expect(screen.queryByTestId('biometric-modal')).toBeNull();
+  });
+
+  it('retries logout instead of rechecking identity when cleanup fails with an unknown session', async () => {
+    mockScopeKey = null;
+    mockAuth = { ...mockAuth, authReady: false, isAuthenticated: false };
+    useLaunchReadinessStore.getState().expireLaunchFailsafe();
+    mockLogout.mockResolvedValue(false);
+    await render(<BiometricGate />);
+    await fireEvent.press(screen.getByText(LOGOUT_LABEL));
+    expect(screen.getByText(CLEANUP_ERROR)).toBeTruthy();
+    await fireEvent.press(screen.getByText(i18nT('errors:app.error.poprobovat_snova_86f28e83')));
+    expect(mockLogout).toHaveBeenCalledTimes(2);
+    expect(mockCheckAuth).not.toHaveBeenCalled();
+    expect(screen.getByText(LOCKED_TITLE)).toBeTruthy();
+  });
+
+  it('rejects late biometric success after a failed sign-out and accepts a fresh manual prompt', async () => {
+    jest.useFakeTimers();
+    try {
+      const late = deferred();
+      mockAuthenticate.mockReturnValueOnce(late.promise).mockResolvedValueOnce(true);
+      mockLogout.mockRejectedValueOnce(new Error('unavailable'));
+      await render(<BiometricGate />);
+      await act(async () => { jest.advanceTimersByTime(12000); });
+      await fireEvent.press(screen.getByText(LOGOUT_LABEL));
+      await act(async () => { late.resolve(true); });
+      expect(screen.getByText(CLEANUP_ERROR)).toBeTruthy();
+      await fireEvent.press(screen.getByText(UNLOCK_LABEL));
+      expect(mockAuthenticate).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('biometric-modal')).toBeNull();
     } finally { jest.clearAllTimers(); jest.useRealTimers(); }
   });
 

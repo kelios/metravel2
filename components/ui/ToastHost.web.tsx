@@ -3,19 +3,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import Feather from '@expo/vector-icons/Feather';
 
-import { WEB_TOAST_EVENT_NAME, type ToastAction } from '@/utils/toast.web';
+import { useTranslation } from '@/i18n/LocaleProvider';
+import { WEB_TOAST_EVENT_NAME, type ToastPayload } from '@/utils/toast.web';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
-
-type ToastPayload = {
-  text1?: string;
-  text2?: string;
-  type?: string;
-  visibilityTime?: number;
-  position?: 'top' | 'bottom';
-  action?: ToastAction;
-};
 
 // Canonical Feather glyphs (project icon standard) instead of raw Unicode symbols.
 const ICON_MAP: Record<ToastType, React.ComponentProps<typeof Feather>['name']> = {
@@ -39,10 +31,15 @@ const SLIDE_DURATION_MS = 250;
 export default function ToastHost(_props: { overDock?: boolean } = {}) {
   const [payload, setPayload] = useState<ToastPayload | null>(null);
   const [visible, setVisible] = useState(false);
+  // A transient confirmation (including Undo) and a retry have different lifetimes.
+  const [pinned, setPinned] = useState<ToastPayload | null>(null);
+  const currentPin = useRef<ToastPayload | null>(null);
+  const frame = useRef<number | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimers = useCallback(() => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     if (slideTimerRef.current) clearTimeout(slideTimerRef.current);
   }, []);
@@ -50,11 +47,19 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
   useEffect(() => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent).detail as ToastPayload;
+      if (detail?.until && detail.action) {
+        if (detail.until.aborted || (!detail.text1 && !detail.text2)) return;
+        const previous = currentPin.current;
+        currentPin.current = detail;
+        if (previous !== detail) previous?.onDismiss?.();
+        setPinned(detail);
+        return;
+      }
       clearTimers();
 
       setPayload(detail ?? null);
       // Trigger slide-in on next frame
-      requestAnimationFrame(() => setVisible(true));
+      frame.current = requestAnimationFrame(() => setVisible(true));
 
       const visibilityTime =
         typeof detail?.visibilityTime === 'number' && detail.visibilityTime > 0
@@ -69,6 +74,9 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
 
     window.addEventListener(WEB_TOAST_EVENT_NAME, handler as EventListener);
     return () => {
+      const previous = currentPin.current;
+      currentPin.current = null;
+      previous?.onDismiss?.();
       window.removeEventListener(WEB_TOAST_EVENT_NAME, handler as EventListener);
       clearTimers();
     };
@@ -80,11 +88,51 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
     slideTimerRef.current = setTimeout(() => setPayload(null), SLIDE_DURATION_MS);
   }, [clearTimers]);
 
-  const toastType = (payload?.type ?? 'info') as ToastType;
+  const dismissPin = useCallback(() => {
+    if (!pinned || currentPin.current !== pinned) return false;
+    currentPin.current = null;
+    setPinned(null);
+    return true;
+  }, [pinned]);
+
+  useEffect(() => {
+    const signal = pinned?.until;
+    if (!signal) return;
+    if (signal.aborted) { dismissPin(); return; }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.repeat && dismissPin()) pinned.onDismiss?.();
+    };
+    signal.addEventListener('abort', dismissPin);
+    window.addEventListener('keydown', escape);
+    return () => {
+      signal.removeEventListener('abort', dismissPin);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [pinned, dismissPin]);
+
+  // Put a transient toast on the opposite edge when the retry occupies its usual position.
+  const reserved = pinned && (pinned.position ?? 'bottom') === (payload?.position ?? 'bottom');
+  return <>
+    {pinned && <ToastCard payload={pinned} visible pinned hide={dismissPin} />}
+    {payload && <ToastCard payload={payload} visible={visible} hide={hide} opposite={Boolean(reserved)} />}
+  </>;
+}
+
+type CardProps = {
+  payload: ToastPayload;
+  visible: boolean;
+  hide: () => boolean | void;
+  pinned?: boolean;
+  opposite?: boolean;
+};
+
+function ToastCard({ payload, visible, hide, pinned, opposite }: CardProps) {
+  const { t } = useTranslation();
+  const toastType = (payload.type ?? 'info') as ToastType;
   const accent = ACCENT_COLORS[toastType] ?? ACCENT_COLORS.info;
   const icon = ICON_MAP[toastType] ?? ICON_MAP.info;
-  const position = payload?.position ?? 'bottom';
-  const isBottom = position !== 'top';
+  const position = payload.position ?? 'bottom';
+  const isBottom = opposite ? position === 'top' : position !== 'top';
 
   const containerStyle = useMemo((): React.CSSProperties => ({
     position: 'fixed',
@@ -137,16 +185,27 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
     marginTop: 1,
   }), [accent]);
 
-  if (typeof document === 'undefined' || (!payload?.text1 && !payload?.text2)) return null;
+  if (typeof document === 'undefined' || (!payload.text1 && !payload.text2)) return null;
 
   // Escape RNW View stacking contexts so retained body-portal modals cannot cover feedback.
   return createPortal(
     <div style={containerStyle} aria-live="polite" role="status">
       <div style={cardStyle}>
-        <div style={iconStyle} aria-hidden="true">
-          <Feather name={icon} size={14} color={DESIGN_TOKENS.colors.textOnDark} />
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
+        {pinned ? (
+          <button type="button" aria-label={t('common:action.close')} onClick={() => { if (hide() !== false) payload.onDismiss?.(); }}
+            style={{
+              width: 44, height: 44, flexShrink: 0, margin: '-11px 0 -11px -11px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'none', border: 0, cursor: 'pointer',
+            }}>
+            <Feather name="x" size={18} color={DESIGN_TOKENS.colors.textOnDark} />
+          </button>
+        ) : (
+          <div style={iconStyle} aria-hidden="true">
+            <Feather name={icon} size={14} color={DESIGN_TOKENS.colors.textOnDark} />
+          </div>
+        )}
+        <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
           {payload.text1 ? (
             <div style={{ fontWeight: 600, fontSize: 14 }}>{payload.text1}</div>
           ) : null}
@@ -160,13 +219,15 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
             data-testid="toast-action"
             onClick={() => {
               const { onPress } = payload.action!;
-              hide();
-              onPress();
+              if (hide() !== false && !(pinned && payload.until?.aborted)) onPress();
             }}
             style={{
               flexShrink: 0,
               alignSelf: 'center',
               minHeight: 44,
+              minWidth: 44,
+              maxWidth: '45%',
+              overflowWrap: 'anywhere',
               margin: '-12px -16px -12px 0',
               padding: '0 16px',
               background: 'none',

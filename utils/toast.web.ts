@@ -6,6 +6,9 @@ export type ToastPayload = {
   position?: 'top' | 'bottom';
   /** Кнопка в тосте («Отменить»): рисуется ToastHost.web, нажатие скрывает тост. */
   action?: ToastAction;
+  /** На web удерживает действие до закрытия, нажатия или отмены сигнала. */
+  until?: AbortSignal;
+  onDismiss?: () => void;
 };
 
 export type ToastAction = { label: string; onPress: () => void };

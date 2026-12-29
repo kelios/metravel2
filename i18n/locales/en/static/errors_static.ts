@@ -24,6 +24,7 @@ export const errorsStaticResources = {
   "api.auth.signInFailed": "Sign-in failed. Please try again.",
   "api.auth.invalidCredentials": "Invalid email or password",
   "api.auth.accountNotActivated": "Your account is not activated yet. Use the activation link from the email we sent you.",
+  "api.auth.cleanupIncomplete": "Couldn’t sign out. Please try again.",
   "api.auth.serviceUnavailable": "The service is temporarily unavailable. Please try again later.",
   "api.auth.passwordResetRequested": "If an account with this email exists, we've sent a password reset link to that address.",
   "api.auth.resetInstructionsFailed": "Failed to send password recovery instructions",

@@ -24,6 +24,7 @@ export const errorsStaticResources = {
   "api.auth.signInFailed": "Не вдалося увійти. Спробуйте ще раз.",
   "api.auth.invalidCredentials": "Невірний email або пароль",
   "api.auth.accountNotActivated": "Акаунт не активований. Скористайтеся посиланням активації з листа.",
+  "api.auth.cleanupIncomplete": "Не вдалося вийти з облікового запису. Спробуйте ще раз.",
   "api.auth.serviceUnavailable": "Сервіс тимчасово недоступний. Спробуйте пізніше.",
   "api.auth.passwordResetRequested": "Якщо акаунт із такою поштою існує, ми надіслали на неї лист із посиланням для скидання пароля.",
   "api.auth.resetInstructionsFailed": "Не вдалося надіслати інструкції щодо відновлення пароля",

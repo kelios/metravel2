@@ -2,6 +2,8 @@ import { createPushTokenRegistration, PUSH_TOKEN } from '@/api/pushTokenRegistra
 
 import { FormValues } from '@/types/types';
 import { devError, devWarn } from '@/utils/logger';
+import { fetchLoginWithTimeout } from '@/api/loginIssuance';
+import { rememberIssuance } from '@/utils/loginBinding';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { API_BASE_URL as URLAPI, DEFAULT_TIMEOUT } from '@/api/apiConfig';
 import {
@@ -43,16 +45,11 @@ import { formatRegistrationFailure, parseRegistrationFailure } from '@/api/regis
 import { describePasswordRejection } from '@/utils/passwordValidationErrors';
 import { fetchAuthSessionIdentityApi, validateWebCookieSessionApi } from '@/api/authIdentity';
 
-const LOGIN = `${URLAPI}/user/login/`;
 const LOGOUT = `${URLAPI}/user/logout/`;
 const REGISTER = `${URLAPI}/user/registration/`;
 const RESETPASSWORDLINK = `${URLAPI}/user/reset-password-link/`;
-const CONFIRM_REGISTER = `${URLAPI}/user/confirm-registration/`;
 const SETNEWPASSWORD = `${URLAPI}/user/set-password-after-reset/`;
-const GOOGLE_LOGIN = `${URLAPI}/user/google-login/`;
-const FACEBOOK_LOGIN = `${URLAPI}/user/facebook-login/`;
 const FACEBOOK_COMPLETION_START = `${URLAPI}/user/facebook-login/complete/start/`;
-const FACEBOOK_COMPLETION_CONFIRM = `${URLAPI}/user/facebook-login/complete/confirm/`;
 
 const getStoredAuthToken = async (): Promise<string | null> =>
     shouldUseStoredAuthToken() ? getSecureItem(ACCESS_TOKEN_STORAGE_KEY) : null;
@@ -158,14 +155,12 @@ export const loginApi = async (
             return authFailure('rejected', i18nT('errorsStatic:api.auth.emptyEmail'));
         }
 
-        const response = await retry(
+        const { data: json, binding } = await retry(
             async () => {
-                const res = await fetchWithTimeout(LOGIN, {
-                    method: 'POST',
-                    ...getApiRequestCredentials(),
-                    headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-                    body: JSON.stringify({ email: trimmedEmail, password }),
-                }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' });
+                const attempt = await fetchLoginWithTimeout<SocialAuthResponse & LoginRejectionPayload>(
+                    '/user/login/', JSON.stringify({ email: trimmedEmail, password }),
+                );
+                const { response: res, data: errorPayload } = attempt;
                 // Проверяем статус внутри retry; общий предикат читает структурированный
                 // HTTP-статус, а сообщение и тело отказа остаются для существующего UI.
                 if (!res.ok) {
@@ -173,7 +168,6 @@ export const loginApi = async (
                     // текст `detail`/`error`/`message` для старого бэкенда) теряется,
                     // и 401 показывается как «Неверный email или пароль» независимо от
                     // реальной причины отказа.
-                    const errorPayload = await safeJsonParse<LoginRejectionPayload>(res, {});
                     const detail = errorPayload.detail || errorPayload.error || errorPayload.message;
                     const httpError = new Error(`Login failed: ${res.status}`) as LoginHttpError;
                     httpError.status = res.status;
@@ -185,10 +179,10 @@ export const loginApi = async (
                     }
                     throw httpError;
                 }
-                return res;
+                return attempt;
             },
             {
-                maxAttempts: 2,
+                maxAttempts: isAuthPublicationInProgress() ? 1 : 2,
                 delay: 500,
                 shouldRetry: (error) => {
                     return isRetryableError(error) && !error.message.includes('401') && !error.message.includes('403');
@@ -196,9 +190,7 @@ export const loginApi = async (
             }
         );
 
-        const json = await safeJsonParse<SocialAuthResponse>(response, {});
-
-        const user = parseSocialSession(json);
+        const user = parseSocialSession(json, binding);
         if (user) return { ok: true, user };
         // Сервер ответил 2xx без сессии — это его сбой, а не ошибка пользователя.
         return authFailure('server', i18nT('errorsStatic:api.auth.signInFailed'));
@@ -431,7 +423,7 @@ export class AccountConfirmationRateLimitedError extends Error {
 /**
  * Ответ `POST /user/confirm-registration/`.
  *
- * 200 — прежний один шаг: `userToken` и личность вошедшего, сессия записана.
+ * 200 — `userToken` или подтверждённая cookie-сессия и личность вошедшего.
  * 202 `password_setup_required` (#4242) — ссылку открыли не там, где шла
  * регистрация (нет куки `registrationProof`): пароль регистранта сброшен, сессии
  * нет, вместо неё — токен установки пароля, равный ссылке сброса из письма.
@@ -439,6 +431,7 @@ export class AccountConfirmationRateLimitedError extends Error {
  */
 export type AccountConfirmationResponse = {
     userToken?: string;
+    cookieSession?: true;
     userName?: string;
     userId?: string | number;
     refreshToken?: string;
@@ -456,12 +449,9 @@ export const confirmAccount = async (hash: string, current: () => boolean): Prom
     const mark = getSessionWriteMark();
     try {
         if (!isAuthPublicationInProgress() || !current()) throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
-        const response = await fetchWithTimeout(CONFIRM_REGISTER, {
-            method: 'POST',
-            ...getApiRequestCredentials(),
-            headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-            body: JSON.stringify({ hash }),
-        }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' });
+        const { response, data: jsonResponse, binding } = await fetchLoginWithTimeout<AccountConfirmationResponse>(
+            '/user/confirm-registration/', JSON.stringify({ hash }),
+        );
 
         // #4237: ссылку активации подтверждают не чаще 5 раз в минуту. Отказ по
         // лимиту — отдельная ошибка со временем повтора, а не «ссылка неверна».
@@ -469,7 +459,6 @@ export const confirmAccount = async (hash: string, current: () => boolean): Prom
             throw new AccountConfirmationRateLimitedError(readRetryAfterSeconds(response));
         }
 
-        const jsonResponse = await safeJsonParse<AccountConfirmationResponse>(response, {});
         const invalidActivationKey = (value: unknown) =>
             typeof value === 'string' && ['Не корректное значение ключа активации или данный ключ отсутсвует в системе',
                 'Не корректное значение ключа активации или данный ключ отсуттсвует в системе'].includes(value.trim());
@@ -490,17 +479,20 @@ export const confirmAccount = async (hash: string, current: () => boolean): Prom
                 && jsonResponse.password_reset_token.trim()) return jsonResponse;
             throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
         }
-        if (response.status !== 200 || typeof jsonResponse.userToken !== 'string' || !jsonResponse.userToken.trim()) {
+        const cookieSession = !shouldUseStoredAuthToken() && Boolean(binding);
+        if (response.status !== 200 || (!cookieSession && (typeof jsonResponse.userToken !== 'string' || !jsonResponse.userToken.trim()))) {
             throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
         }
 
-        if (jsonResponse.userToken) {
+        if (jsonResponse.userToken || cookieSession) {
             const userId = jsonResponse.userId;
             if ((typeof userId !== 'string' && typeof userId !== 'number') || String(userId).trim() === '') {
                 throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
             }
             if (!current()) throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
-            const written = await persistSessionTokens(jsonResponse.userToken, jsonResponse.refreshToken, { expectedMark: mark, isCurrent: current });
+            if (binding?.proof) rememberIssuance(jsonResponse, binding);
+            const written = await persistSessionTokens(jsonResponse.userToken, jsonResponse.refreshToken,
+                { expectedMark: mark, isCurrent: current, source: jsonResponse });
             if (written === 'superseded' || !current()) throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
             const persistedMark = getSessionWriteMark();
             if (!shouldUseStoredAuthToken() || needsAuthIdentityProof()) {
@@ -524,7 +516,7 @@ export const confirmAccount = async (hash: string, current: () => boolean): Prom
             if (!current() || persistedMark !== getSessionWriteMark()) throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
             await removeStorageBatch(['userAvatar']);
         }
-        return jsonResponse;
+        return cookieSession ? { ...jsonResponse, cookieSession: true } : jsonResponse;
     } catch (error: unknown) {
         if (error instanceof AccountConfirmationRateLimitedError) throw error;
         const msg = error instanceof Error ? error.message : i18nT('errorsStatic:api.auth.confirmationFailed');
@@ -543,25 +535,16 @@ export const googleAuthApi = async (
             return authFailure('rejected', i18nT('errorsStatic:api.auth.googleIdTokenMissing'));
         }
 
-        const response = await retry(
-            async () => {
-                return await fetchWithTimeout(GOOGLE_LOGIN, {
-                    method: 'POST',
-                    ...getApiRequestCredentials(),
-                    headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-                    body: JSON.stringify(withTermsVersion({ id_token: trimmedToken }, termsVersion)),
-                }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' });
-            },
+        const { response, data: json, binding } = await retry(
+            () => fetchLoginWithTimeout<GoogleAuthResponse>('/user/google-login/', JSON.stringify(withTermsVersion({ id_token: trimmedToken }, termsVersion))),
             {
-                maxAttempts: 2,
+                maxAttempts: isAuthPublicationInProgress() ? 1 : 2,
                 delay: 500,
                 shouldRetry: (error) => {
                     return isRetryableError(error) && !error.message.includes('401') && !error.message.includes('403');
                 }
             }
         );
-
-        const json = await safeJsonParse<GoogleAuthResponse>(response, {});
 
         if (!response.ok) {
             return authFailure(
@@ -570,7 +553,7 @@ export const googleAuthApi = async (
             );
         }
 
-        const user = parseSocialSession(json);
+        const user = parseSocialSession(json, binding);
         if (user) return { ok: true, user };
         return authFailure('server', i18nT('errorsStatic:api.auth.googleServerTokenMissing'));
     } catch (error: unknown) {
@@ -675,15 +658,10 @@ export const facebookAuthApi = async (
             };
         }
 
-        const response = await retry(
-            async () => fetchWithTimeout(FACEBOOK_LOGIN, {
-                method: 'POST',
-                ...getApiRequestCredentials(),
-                headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-                body: JSON.stringify(body),
-            }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' }),
+        const { response, data: json, binding } = await retry(
+            () => fetchLoginWithTimeout<FacebookAuthResponse>('/user/facebook-login/', JSON.stringify(body)),
             {
-                maxAttempts: 2,
+                maxAttempts: isAuthPublicationInProgress() ? 1 : 2,
                 delay: 500,
                 shouldRetry: (error) =>
                     isRetryableError(error) &&
@@ -693,13 +671,12 @@ export const facebookAuthApi = async (
             },
         );
 
-        const json = await safeJsonParse<FacebookAuthResponse>(response, {});
         if (!response.ok) {
             const completion = parseFacebookCompletion(json);
             if (response.status === 409 && completion) return completion;
             return facebookErrorResult(json, response);
         }
-        const user = parseSocialSession(json);
+        const user = parseSocialSession(json, binding);
         if (user) return { status: 'authenticated', user };
         return {
             status: 'error',
@@ -745,17 +722,12 @@ export const confirmFacebookEmailCompletionApi = async (
     termsVersion?: string,
 ): Promise<FacebookAuthResult> => {
     try {
-        const response = await fetchWithTimeout(FACEBOOK_COMPLETION_CONFIRM, {
-            method: 'POST',
-            ...getApiRequestCredentials(),
-            headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
-            body: JSON.stringify(
-                withTermsVersion({ completion_handle: completionHandle, code: code.trim() }, termsVersion),
-            ),
-        }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' });
-        const json = await safeJsonParse<FacebookAuthResponse>(response, {});
+        const { response, data: json, binding } = await fetchLoginWithTimeout<FacebookAuthResponse>(
+            '/user/facebook-login/complete/confirm/',
+            JSON.stringify(withTermsVersion({ completion_handle: completionHandle, code: code.trim() }, termsVersion)),
+        );
         if (!response.ok) return facebookErrorResult(json, response);
-        const user = parseSocialSession(json);
+        const user = parseSocialSession(json, binding);
         if (user) return { status: 'authenticated', user };
         return {
             status: 'error',

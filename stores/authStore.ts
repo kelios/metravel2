@@ -4,6 +4,8 @@
 // для инициализации и регистрации invalidation handler.
 
 import { create } from 'zustand';
+import { offerLogoutRetry, retireLogin } from '@/stores/authLogout';
+import { captureLogoutTarget, type LogoutTarget } from '@/utils/loginBinding';
 import {
     clearSessionTokens,
     getSessionWriteMark,
@@ -220,7 +222,7 @@ const rawAuthStore = create<AuthStore>((set, get) => {
         // сессия (подтверждение почты). Дописывать поверх нечего: отказываемся,
         // не трогая чужую пару. (#1545)
         const persisted = await persistSessionTokens(userData.token, userData.refresh, {
-            expectedMark: writeMarkAtStart,
+            source: userData, expectedMark: writeMarkAtStart,
             isCurrent: () => epochAtStart === authEpoch,
         });
         if (persisted === 'superseded') return false;
@@ -301,7 +303,7 @@ const rawAuthStore = create<AuthStore>((set, get) => {
         );
 
     let logoutInFlight: Promise<boolean> | undefined;
-    const performLogout = async (serverAlreadyRevoked: boolean): Promise<boolean> => {
+    const performLogout = async (serverAlreadyRevoked: boolean, target: LogoutTarget, inlineFailure: boolean): Promise<boolean> => {
         const native = shouldUseStoredAuthToken();
         try {
             // Push-token DELETE must run while the native auth credential still
@@ -317,32 +319,38 @@ const rawAuthStore = create<AuthStore>((set, get) => {
         let releaseCatalogRefresh!: () => void;
         const credentialsReady = new Promise<void>((resolve) => { releaseCatalogRefresh = resolve; });
         logoutCredentialsReady = credentialsReady;
-        if (native) get().invalidateAuthState();
-
+        // Mask the raw owner now so private caches and catalog fields retire
+        // synchronously. A pending cleanup is not a settled guest.
+        const previous = get();
+        const epoch = authEpoch;
+        if (native) set({ ...INITIAL_AUTH_STATE, authReady: false });
+        const restorePendingOwner = () => {
+            if (native && authEpoch === epoch && !get().authReady) set(previous);
+        };
         try {
-            try {
-                if (!serverAlreadyRevoked) {
-                    const { logoutApi } = await getAuthApi();
-                    await logoutApi();
-                }
-            } catch (error) {
-                if (!native) {
-                    void showToast({
-                        type: 'error',
-                        text1: i18nT('errorsStatic:api.auth.serviceUnavailable'),
-                        position: 'bottom',
-                    });
-                    return false;
-                }
-                if (__DEV__) console.warn('Ошибка при логауте с сервера:', error);
+            const retired = await retireLogin(previous.userId, serverAlreadyRevoked, target,
+                async () => (await getAuthApi()).logoutApi());
+            if (!retired) {
+                restorePendingOwner();
+                // A failed web request can also prevent /me verification and
+                // hide the account menu. Keep an explicit, session-bound retry.
+                const generation = authEpoch;
+                const mark = getSessionWriteMark();
+                const sameAttempt = () => generation === authEpoch && mark === getSessionWriteMark()
+                    && previous.userId === get().userId && target.current();
+                if (!inlineFailure) void logoutInFlight?.then(() =>
+                    offerLogoutRetry(sameAttempt, () => { void startLogout({}, target); }),
+                ).catch(() => undefined);
+                return false;
             }
-            if (!native) get().invalidateAuthState();
+            get().invalidateAuthState();
             await Promise.all([
                 clearSessionTokens(),
                 removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar']),
             ]);
             return true;
         } catch {
+            restorePendingOwner();
             void showToast({
                 type: 'error',
                 text1: i18nT('errorsStatic:unexpectedError'),
@@ -354,6 +362,31 @@ const rawAuthStore = create<AuthStore>((set, get) => {
             releaseCatalogRefresh();
         }
     };
+
+    function startLogout(
+        { serverAlreadyRevoked = false, inlineFailure = false }: Parameters<AuthStore['logout']>[0] = {},
+        retryTarget?: LogoutTarget,
+    ): Promise<boolean> {
+        if (logoutInFlight) {
+            if (!serverAlreadyRevoked) return logoutInFlight;
+            // Account deletion already revoked the session. Finish local cleanup
+            // even if a regular logout request failed while deletion was pending.
+            return logoutInFlight.then((completed) =>
+                completed || get().logout({ serverAlreadyRevoked: true }));
+        }
+        const target = retryTarget ?? captureLogoutTarget();
+        const logoutHold = holdAuthCredentialWrite();
+        // Cancel UI publication of a login already waiting for network/profile,
+        // but do not race its Set-Cookie with logout's Set-Cookie.
+        if (isAuthPublicationInProgress()) authEpoch += 1;
+        logoutInFlight = (async () => {
+            try {
+                while (isAuthPublicationInProgress()) await waitForAuthPublication();
+                return await runAuthPublication(() => performLogout(serverAlreadyRevoked, target, inlineFailure), result => result, () => false);
+            } finally { logoutHold(true); }
+        })().finally(() => { logoutInFlight = undefined; });
+        return logoutInFlight;
+    }
 
     async function runAuthPublication<T>(
         work: (publication: NonNullable<ReturnType<typeof beginAuthPublication>>) => Promise<T>, accepted: (result: T) => boolean, busy: () => T, kind: AuthPublicationKind = 'issuance',
@@ -457,7 +490,7 @@ const rawAuthStore = create<AuthStore>((set, get) => {
             if (epochAtStart !== authEpoch) return signInInterrupted();
 
             const persisted = await persistSessionTokens(userData.token, userData.refresh, {
-                expectedMark: writeMarkAtStart,
+                source: userData, expectedMark: writeMarkAtStart,
                 isCurrent: () => epochAtStart === authEpoch,
             });
             if (persisted === 'superseded') return signInInterrupted();
@@ -631,26 +664,7 @@ const rawAuthStore = create<AuthStore>((set, get) => {
     }, result => result.status === 'authenticated', () => ({ status: 'error', reason: 'unknown', message: i18nT('errorsStatic:api.auth.facebookSignInFailed') })),
 
     // --- logout ---
-    logout: ({ serverAlreadyRevoked = false } = {}) => {
-        if (logoutInFlight) {
-            if (!serverAlreadyRevoked) return logoutInFlight;
-            // Account deletion already revoked the session. Finish local cleanup
-            // even if a regular logout request failed while deletion was pending.
-            return logoutInFlight.then((completed) =>
-                completed || get().logout({ serverAlreadyRevoked: true }));
-        }
-        const logoutHold = holdAuthCredentialWrite();
-        // Cancel UI publication of a login already waiting for network/profile,
-        // but do not race its Set-Cookie with logout's Set-Cookie.
-        if (isAuthPublicationInProgress()) authEpoch += 1;
-        logoutInFlight = (async () => {
-            try {
-                while (isAuthPublicationInProgress()) await waitForAuthPublication();
-                return await runAuthPublication(() => performLogout(serverAlreadyRevoked), result => result, () => false);
-            } finally { logoutHold(true); }
-        })().finally(() => { logoutInFlight = undefined; });
-        return logoutInFlight;
-    },
+    logout: options => startLogout(options),
 
     // --- password reset ---
     sendPassword: async (email) => {

@@ -5,6 +5,7 @@
 // не тянул за собой весь auth-файл ради одного парсера. Base URL и таймаут сюда
 // НЕ дублируются: их канонический источник — `api/apiConfig.ts`.
 
+import { rememberIssuance, type LoginBinding } from '@/utils/loginBinding';
 import { formatRetryWait } from '@/i18n/format';
 import { translate as i18nT } from '@/i18n';
 
@@ -25,7 +26,7 @@ export type SocialAuthResponse = {
 
 /** Сессия, которую сервер возвращает для любого провайдера. */
 export type SocialSessionPayload = {
-    token: string;
+    token?: string;
     refresh?: string;
     name: string;
     email: string;
@@ -33,10 +34,12 @@ export type SocialSessionPayload = {
     is_superuser: boolean;
 };
 
-/** Без токена и id ответ сессией не считается — это защищает от «полувхода». */
-export const parseSocialSession = (payload: SocialAuthResponse): SocialSessionPayload | null => {
-    if (!payload.token || payload.id === undefined || payload.id === null) return null;
-    return {
+// The negotiated web session has no token in JS. The caller still proves
+// its actual owner via /user/me/ before publishing any account state.
+export const parseSocialSession = (payload: SocialAuthResponse, binding?: LoginBinding): SocialSessionPayload | null => {
+    const cookieSession = binding && !binding.proof && String(payload.id) === binding.owner;
+    if ((!cookieSession && (typeof payload.token !== 'string' || !payload.token.trim())) || payload.id == null) return null;
+    const user: SocialSessionPayload = {
         token: payload.token,
         refresh: payload.refresh,
         name: String(payload.name || ''),
@@ -44,6 +47,8 @@ export const parseSocialSession = (payload: SocialAuthResponse): SocialSessionPa
         id: payload.id,
         is_superuser: Boolean(payload.is_superuser),
     };
+    if (binding?.proof) rememberIssuance(user, binding);
+    return user;
 };
 
 /**

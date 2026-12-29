@@ -21,6 +21,8 @@ import { devError } from '@/utils/logger';
 import { setSecureItem } from '@/utils/secureStorage';
 import { setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
 
+jest.mock('expo-secure-store', () => require('../helpers/loginVault'));
+
 jest.mock('react-native', () => ({
   Alert: {
     alert: jest.fn(),
@@ -31,6 +33,12 @@ jest.mock('react-native', () => ({
 jest.mock('@/utils/fetchWithTimeout', () => ({
   fetchWithTimeout: jest.fn(),
   fetchStatusWithTimeout: jest.fn(),
+  fetchJsonWithTimeout: async (url: string, init: RequestInit, timeout: number, policy: unknown, validate: (r: Response) => void) => {
+    if (url.endsWith('/login-installation/')) throw new Error('Legacy API fixture');
+    const response = await mockedFetchWithTimeout(url, init, timeout, policy as Parameters<typeof fetchWithTimeout>[3]);
+    validate(response);
+    return mockedSafeJsonParse(response, {});
+  },
 }));
 
 jest.mock('@/utils/aiValidation', () => ({
