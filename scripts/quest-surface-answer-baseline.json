@@ -458,18 +458,6 @@
       "minsk-loshitsa|4-melnica|task-asks-material|формулировка",
       "minsk-loshitsa|6-magnolia|task-color-word|сохранившееся"
     ],
-    "scripts/naples-quest-data.js": [
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|изразцами",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|изразцы",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|кафель",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|керамическая плитка",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|майолика",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|майолика плитка",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|майоликой",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|плитка",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|плиткой",
-      "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|task-asks-material|формулировка"
-    ],
     "scripts/nesvizh-radziwill-quest-data.js": [
       "nesvizh-radziwill|ratusha|task-color-word|сохранившейся"
     ],
@@ -612,19 +600,6 @@
       "svityaz-sunken-city|2-prozrachnoe-dno|dict-color|белый песок",
       "svityaz-sunken-city|2-prozrachnoe-dno|dict-color|светло-белый",
       "svityaz-sunken-city|2-prozrachnoe-dno|task-asks-color|формулировка"
-    ],
-    "scripts/swiety-krzyz-quest-data.js": [
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|бело-красная",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|бело-красный",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|белый и красный",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|белый красный",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|в красный и белый",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|красная и белая",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|красно-белая",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|красно-белый",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|красный белый",
-      "swiety-krzyz-lysa-gora|8-telebashnya|dict-color|красный и белый",
-      "swiety-krzyz-lysa-gora|8-telebashnya|task-asks-color|формулировка"
     ],
     "scripts/szklarska-poreba-quest-data.js": [
       "szklarska-poreba-glass-town|2-krucze-skaly|task-asks-color|формулировка"

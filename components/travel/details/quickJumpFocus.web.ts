@@ -1,17 +1,72 @@
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset';
 
+// After the activation, owned scrolling may move the trigger offscreen.
+export function hasArticleAtFallbackFocus(origin: HTMLElement): boolean {
+  return typeof document !== 'undefined' && origin.isConnected && origin.ownerDocument === document &&
+    (document.activeElement === document.body || document.activeElement === document.documentElement)
+}
+
+// A detail-zero AT activation may have virtual focus. Capture actual visible
+// origin before navigation, then let its bounded owner retain document focus.
+export type ArticleAtFallbackActivation = Readonly<{ origin: HTMLElement }>
+export function captureArticleAtFallbackActivation(origin: HTMLElement): ArticleAtFallbackActivation | undefined {
+  if (typeof window === 'undefined' || !hasArticleAtFallbackFocus(origin) ||
+      origin.closest('[hidden],[aria-hidden="true"],[inert]')) return undefined
+  for (let node: HTMLElement | null = origin; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node)
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' ||
+        (style.opacity !== '' && Number(style.opacity) === 0)) return undefined
+  }
+  const rect = origin.getBoundingClientRect()
+  if (rect.width <= 1 || rect.height <= 1 || rect.bottom <= 0 || rect.right <= 0 ||
+      rect.top >= (window.innerHeight || document.documentElement.clientHeight) ||
+      rect.left >= (window.innerWidth || document.documentElement.clientWidth)) return undefined
+  return Object.freeze({ origin })
+}
+
 const SCROLL_OWNER = '[data-testid="travel-details-scroll"]';
 let cancelPrevious: (() => void) | undefined;
 
 /** Keyboard/AT handoff only. The existing scroll navigation keeps its own
  * sticky-header offset and lazy-section retries; focus must never scroll again. */
-export function focusQuickJumpTarget(key: string, activationKey?: 'Enter' | ' '): (() => void) | undefined {
+export function focusQuickJumpTarget(key: string, activationKey?: 'Enter' | ' ', initiatingOrigin?: HTMLElement, atDocumentFallback?: ArticleAtFallbackActivation): (() => void) | undefined {
   cancelPrevious?.();
   if (typeof document === 'undefined' || !/^[a-z-]+$/.test(key)) return undefined;
-  const owner = document.querySelector<HTMLElement>(SCROLL_OWNER);
-  if (!owner) return undefined;
+  const eligible = [...document.querySelectorAll<HTMLElement>(SCROLL_OWNER)].filter(node =>
+    node.isConnected && !node.closest('[hidden],[aria-hidden="true"],[inert]') &&
+    getComputedStyle(node).display !== 'none' && getComputedStyle(node).visibility !== 'hidden');
+  // Never pick the first retained route. Desktop chrome may be outside the
+  // marked owner, so require a unique live candidate in either layout.
+  if (eligible.length !== 1) return undefined;
+  const owner = eligible[0];
   const href = window.location.href;
-  const origin = document.activeElement;
+  const origin = initiatingOrigin ?? document.activeElement;
+  const primaryJump = key === 'map' || key === 'points' || key === 'comments';
+  const atFallback = !!initiatingOrigin && atDocumentFallback?.origin === initiatingOrigin && !activationKey && hasArticleAtFallbackFocus(initiatingOrigin);
+  if (initiatingOrigin && initiatingOrigin !== document.activeElement && !atFallback &&
+      (initiatingOrigin.isConnected || (document.activeElement !== document.body && document.activeElement !== document.documentElement))) return undefined;
+  // The actual article route can claim the complete scroll/focus transaction.
+  // Standalone consumers retain the original focus-only fallback; a claimed
+  // request must never leave a second independent focus loop running.
+  if (origin instanceof HTMLElement && origin !== document.body && origin !== document.documentElement && primaryJump) {
+    let delegated: (() => void) | undefined;
+    window.dispatchEvent(new CustomEvent('article-keyboard-jump', { detail: {
+      key, owner, origin, activationKey, atDocumentFallback: atFallback,
+      claim: (start: () => (() => void) | undefined) => {
+        if (delegated) return false;
+        delegated = start();
+        return Boolean(delegated);
+      },
+    } }));
+    if (delegated) {
+      cancelPrevious = delegated;
+      // The route owns expiry/cancellation. The triggering chip may be
+      // replaced by hydrated/sticky chrome without retiring the reader.
+      // Keep a nonempty return for RNW's duplicate keyboard press guard.
+      return () => {};
+    }
+  }
+  if (primaryJump && initiatingOrigin) return undefined;
   const deadline = Date.now() + 6000;
   const events = ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const;
   let frame = 0;
@@ -54,7 +109,7 @@ export function focusQuickJumpTarget(key: string, activationKey?: 'Enter' | ' ')
     // A disclosure or nested heading may enter the viewport before the section
     // title clears the pinned rail. Only the title owns these keyboard jumps.
     let target: HTMLElement | null = null;
-    if (section && (key === 'map' || key === 'points' || key === 'comments')) {
+    if (section && primaryJump) {
       const title = section.querySelector<HTMLElement>('h2,[role="heading"][aria-level="2"]');
       if (title && visible(title)) target = title;
     } else if (section) {

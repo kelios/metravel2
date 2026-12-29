@@ -11,10 +11,6 @@
       "duplicate_normalized|berlin-wall-line|2-liniya-steny|1961–1989",
       "duplicate_normalized|berlin-wall-line|2-liniya-steny|1961—1989"
     ],
-    "scripts/bielsko-biala-quest-data.js": [
-      "duplicate_normalized|bielsko-biala-cartoon-vienna|5-reksio|пес",
-      "duplicate_normalized|bielsko-biala-cartoon-vienna|5-reksio|песик"
-    ],
     "scripts/bratislava-quest-data.js": [
       "duplicate_normalized|bratislava-coronation-crown|11-bratislavsky-hrad|перевернутый стол",
       "duplicate_normalized|bratislava-coronation-crown|11-bratislavsky-hrad|перевернутый столик",
@@ -135,10 +131,6 @@
     "scripts/naples-quest-data.js": [
       "duplicate_normalized|naples-blood-of-san-gennaro|5-statua-del-nilo|ребенок"
     ],
-    "scripts/niedzica-quest-data.js": [
-      "duplicate_normalized|niedzica-skarb-inkow|1-spichlerz|бревна",
-      "duplicate_normalized|niedzica-skarb-inkow|1-spichlerz|из бревен"
-    ],
     "scripts/paris-quest-data.js": [
       "duplicate_normalized|paris-point-zero|4-bashnya-s-chasami|флёр де лис",
       "duplicate_normalized|paris-point-zero|6-bukinisty|темнозеленый",
@@ -167,12 +159,6 @@
       "duplicate_normalized|spb-guardians|4-alexander-column|александру i благодарная россия.",
       "duplicate_normalized|spb-guardians|8-singer-house|американский орёл",
       "duplicate_normalized|spb-guardians|8-singer-house|орёл"
-    ],
-    "scripts/swiety-krzyz-quest-data.js": [
-      "duplicate_normalized|swiety-krzyz-lysa-gora|2-figura-emeryka|козырек",
-      "duplicate_normalized|swiety-krzyz-lysa-gora|3-droga-krolewska|мощеная камнем",
-      "duplicate_normalized|swiety-krzyz-lysa-gora|9-goloborze|металлическая решетка",
-      "duplicate_normalized|swiety-krzyz-lysa-gora|9-goloborze|решетка"
     ],
     "scripts/tallinn-quest-data.js": [
       "case_form_gap|tallinn-vana-toomas|1-pikk-hermann|[\"синий\",\"синяя\",\"синяя полоса\",\"голубой\",\"темно-синий\",\"тёмно-синий\"]",

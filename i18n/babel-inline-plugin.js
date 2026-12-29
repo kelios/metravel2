@@ -343,7 +343,7 @@ const getImportedName = (callPath) => {
   return imported.type === 'Identifier' ? imported.name : imported.value
 }
 
-const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) => {
+const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash, emitText = value => t.stringLiteral(value)) => {
   const values = localeCodes.map((locale) => [locale, catalogs.get(locale).get(key)])
   if (values.some(([, value]) => value === undefined)) return null
 
@@ -365,7 +365,7 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
     t.objectProperty(t.identifier('h'), compactHash
       ? t.stringLiteral(hashTranslationKey(key).toString(36))
       : t.numericLiteral(hashTranslationKey(key))),
-    t.objectProperty(t.identifier('v'), t.stringLiteral(sourceCatalog.get(key))),
+    t.objectProperty(t.identifier('v'), emitText(sourceCatalog.get(key))),
     ...(pluralForms.length === 0
       ? []
       : [
@@ -373,7 +373,7 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
             t.identifier('p'),
             t.objectExpression(
               pluralForms.map(([suffix, value]) =>
-                t.objectProperty(t.identifier(suffix), t.stringLiteral(value)),
+                t.objectProperty(t.identifier(suffix), emitText(value)),
               ),
             ),
           ),
@@ -460,14 +460,15 @@ function unpackDeferredCatalog(encoded, values) {
   return result
 }
 
-// Production BE/UK catalogues contain long Cyrillic runs. A fixed reversible
-// ASCII alphabet reduces UTF-8 transfer overhead without changing text, hash,
-// Map order, plural records, or introducing a new runtime module/request.
+// Production BE/UK catalogues contain long Cyrillic runs. Keep ordinary text
+// separators in the same reversible ASCII run (as the Advent fallback does),
+// avoiding repeated run boundaries without changing text, hashes, Map order,
+// plural records, or introducing a new runtime module/request.
 // A tilde opens/closes a run; a literal tilde in plain text is doubled.
 // Characters outside the explicit alphabet (including arbitrary Unicode and
 // lone UTF-16 surrogates) keep their original code units.
-const CYRILLIC_TEXT = 'ЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєіїўґ'
-const CYRILLIC_DIGITS = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghij"
+const CYRILLIC_TEXT = 'ЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєіїўґ ,.!?:;—–«»()\n'
+const CYRILLIC_DIGITS = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwx"
 function packDeferredCyrillicText(text) {
   let packed = '', run = false
   for (const char of text) {
@@ -628,6 +629,25 @@ function inlineLocalizedTranslations(api, options = {}) {
         const { localeCodes, catalogs } = loadCatalogs(projectRoot, state.opts.catalogRevision)
         const sourceCatalog = catalogs.get('ru')
 
+        // The large, static book-copy registry owns hundreds of Russian fallback
+        // strings. Decode the same reversible representation locally at module
+        // initialization; callers still receive ordinary {h,v,p} records. Keep
+        // the change on this exact production-web module, with no imported codec,
+        // new request, or effect on native/dev and other call sites.
+        const bookDecoder = precompile && filename === path.resolve(projectRoot, 'components/books/bookCopy.ts')
+          ? programPath.scope.generateUidIdentifier('decodeBookCopyText')
+          : null
+        let bookPackingUsed = false
+        const emitText = value => {
+          // Keep unrelated Latin-only values literal. A complete Cyrillic
+          // subset retains compression locality across short and long labels.
+          if (bookDecoder && /[\u0400-\u04ff]/.test(value)) {
+            bookPackingUsed = true
+            return t.callExpression(t.cloneNode(bookDecoder), [t.stringLiteral(packDeferredCyrillicText(value))])
+          }
+          return t.stringLiteral(value)
+        }
+
         programPath.traverse({
           CallExpression(callPath) {
             const importedName = getImportedName(callPath)
@@ -641,6 +661,7 @@ function inlineLocalizedTranslations(api, options = {}) {
               localeCodes,
               catalogs,
               precompile,
+              emitText,
             )
             if (compiled) firstArgument.replaceWith(compiled)
           },
@@ -652,10 +673,20 @@ function inlineLocalizedTranslations(api, options = {}) {
               localeCodes,
               catalogs,
               precompile,
+              emitText,
             )
             if (compiled) stringPath.replaceWith(compiled)
           },
         })
+        if (bookPackingUsed) {
+          const decoder = parse(decodeDeferredCyrillicText.toString()).program.body[0]
+          decoder.id = t.cloneNode(bookDecoder)
+          decoder.body.body.unshift(t.variableDeclaration('const', [
+            t.variableDeclarator(t.identifier('CYRILLIC_TEXT'), t.stringLiteral(CYRILLIC_TEXT)),
+            t.variableDeclarator(t.identifier('CYRILLIC_DIGITS'), t.stringLiteral(CYRILLIC_DIGITS)),
+          ]))
+          programPath.node.body.push(decoder)
+        }
       },
     },
   }

@@ -46,6 +46,8 @@ interface SegmentedControlProps {
   minTouchHeight?: number;
   noOuterMargins?: boolean;
   disabled?: boolean;
+  /** Covered by a parent loading overlay: unavailable, not merely disabled. */
+  covered?: boolean;
   disabledKeys?: string[];
   role?: 'radio' | 'button';
   tone?: Tone;
@@ -53,6 +55,13 @@ interface SegmentedControlProps {
   activateOnPressInNative?: boolean;
   webKeyboardNavigation?: boolean;
 }
+
+// A covered frame keeps its layout but is unavailable to input and AT.
+export const coveredFrameProps = (covered: boolean) => covered ? {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: 'no-hide-descendants' as const,
+  ...(Platform.OS === 'web' ? { 'aria-hidden': true, inert: true } : { pointerEvents: 'none' as const }),
+} : {};
 
 const SegmentedControl: React.FC<SegmentedControlProps> = ({
   options,
@@ -64,6 +73,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
   minTouchHeight,
   noOuterMargins = false,
   disabled = false,
+  covered = false,
   disabledKeys = [],
   role = 'radio',
   tone = 'default',
@@ -106,6 +116,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
       style={styles.segmentedControl}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
+      {...coveredFrameProps(covered)}
       {...(useWebRovingFocus ? webViewKeyboardProps({
         onKeyDown: event => moveMapChoiceFocus(event, 'radio'),
       }) : null)}
@@ -122,7 +133,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
       />
       {options.map(({ key, label, icon, badge }) => {
         const active = value === key;
-        const isDisabled = disabled || disabledKeys.includes(key);
+        const isDisabled = covered || disabled || disabledKeys.includes(key);
         const isHovered = hoveredKey === key && !active && !isDisabled;
 
         const iconColor = getSegmentIconColor(colors, tone, active, isHovered);
@@ -136,6 +147,7 @@ const SegmentedControl: React.FC<SegmentedControlProps> = ({
               pressed && styles.segmentPressed,
               isHovered && styles.segmentHovered,
               isDisabled && styles.segmentDisabled,
+              covered && Platform.OS === 'web' && styles.coveredSegmentWeb,
               globalFocusStyles.focusable,
             ]}
             onPressIn={
@@ -251,6 +263,12 @@ const getStyles = (
   },
   segmentDisabled: {
     opacity: 0.5,
+  },
+  // RNW disabled Pressable drops the default touch-action; retain the exact
+  // frame style beneath the opaque inert overlay, without enabling input.
+  coveredSegmentWeb: {
+    opacity: 0.5,
+    ...{ touchAction: 'manipulation' as const },
   },
   segmentText: {
     fontSize: compact && dense ? 12 : 13,

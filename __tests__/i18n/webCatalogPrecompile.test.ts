@@ -291,6 +291,65 @@ describe('production web locale catalog compilation', () => {
     expect(() => evaluateRoot(bad, locale)).toThrow('Invalid packed catalog text')
   })
 
+  it.each(['be', 'uk'] as const)('packs ordinary separators in one reversible %s text run', locale => {
+    const separators = ' ,.!?:;—–«»()\n'
+    const sentence = `А${separators}Б`
+    const source = { common: {
+      sentence, separators, latin: 'Google Maps (12), — !',
+      markers: `~${separators}~~А~${separators}~Б~`,
+      mixed: `А${separators}ABC\t\r🥾{{count}}~Б`,
+      noun: sentence, noun_one: `А${separators}А`, noun_other: `Б${separators}Б`,
+    } }
+    const code = emit(locale, source)
+    expect((packedValueSource(code, 'common:sentence').match(/~/g) || [])).toHaveLength(1)
+    expect((packedValueSource(code, 'common:separators').match(/~/g) || [])).toHaveLength(1)
+    expectSameRuntimeCatalog(evaluateRoot(code, locale), compileLocaleCatalog(source), locale)
+    expect(packedParts(code).hashes).toEqual([...compileLocaleCatalog(source).keys()])
+    expect(packedParts(code).ast.statements.some(ts.isImportDeclaration)).toBe(false)
+  })
+
+  it('preserves every real book-copy token and dispatch mode in the exact production browser registry', () => {
+    const filename = path.resolve(ROOT, 'components/books/bookCopy.ts')
+    const source = fs.readFileSync(filename, 'utf8')
+    const keys = [...source.matchAll(/'books:(\w+)'/g)].map(([, key]) => key)
+    expect(keys).toHaveLength(388)
+    const transform = (file: string, envName = 'production', platform = 'web') => transformSync(source, {
+      configFile: false, babelrc: false, filename: file, envName, caller: { name: 'metro', platform },
+      parserOpts: { plugins: ['typescript'] },
+      plugins: [[plugin, { projectRoot: ROOT, precompileDeferredCatalogs: true, catalogRevision: revision }]],
+    })!.code!
+    const ordinary = transform(path.resolve(ROOT, 'components/books/__ordinary_copy_probe__.ts'))
+    const packed = transform(filename)
+    expect(packed).toContain('function _decodeBookCopyText')
+    expect(ordinary).not.toContain('decodeBookCopyText')
+    expect(transform(filename, 'development')).not.toContain('decodeBookCopyText')
+    expect(transform(filename, 'production', 'ios')).not.toContain('decodeBookCopyText')
+    expect(transform(filename, 'production', 'android')).not.toContain('decodeBookCopyText')
+    const imports = (code: string) => ts.createSourceFile('copy.ts', code, ts.ScriptTarget.Latest, true)
+      .statements.filter(ts.isImportDeclaration).map(node => node.moduleSpecifier.getText())
+    expect(imports(packed)).toEqual(imports(ordinary))
+    const evaluate = (code: string) => {
+      const result: Record<string, unknown> = {}
+      const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+      new Function('exports', 'require', js)(result, (name: string) => {
+        if (name === '@/i18n') return {
+          translate: (...args: unknown[]) => ({ mode: 'literal-or-parameterized', args }),
+          translatePlural: (...args: unknown[]) => ({ mode: 'plural', args }),
+          formatNumber: (value: number) => String(value),
+        }
+        if (name === '@/i18n/useLocaleRevision') return { useLocaleRevision: () => undefined }
+        throw new Error(`Unexpected book-copy runtime import: ${name}`)
+      })
+      return result.bookT as (key: string, params?: Record<string, unknown>) => unknown
+    }
+    const expected = evaluate(ordinary), actual = evaluate(packed)
+    for (const key of keys) {
+      expect(actual(key)).toEqual(expected(key))
+      expect(actual(key, { count: 3, value: 'sample' })).toEqual(expected(key, { count: 3, value: 'sample' }))
+    }
+    expect(gzipSync(packed).length).toBeLessThan(gzipSync(ordinary).length)
+  })
+
   it('rejects malformed length, alphabet, padding and duplicate packed keys in the emitted decoder', () => {
     const code = emit('en', { common: { a: 'first', b: 'second' } })
     const { encoded, hashes } = packedParts(code)

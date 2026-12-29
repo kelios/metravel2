@@ -170,10 +170,6 @@
       "intro|sasino-stilo||story|три",
       "intro|sasino-stilo||story|трёх"
     ],
-    "scripts/swiety-krzyz-quest-data.js": [
-      "intro|swiety-krzyz-lysa-gora||story|камень",
-      "intro|swiety-krzyz-lysa-gora||story|сталь"
-    ],
     "scripts/tbilisi-quest-data.js": [
       "intro|tbilisi-warm-city||story|храм",
       "intro|tbilisi-warm-city||story|церковь",
@@ -199,10 +195,6 @@
     ],
     "scripts/yerevan-quest-data.js": [
       "intro|yerevan-ararat||story|кот"
-    ],
-    "scripts/zakopane-quest-data.js": [
-      "intro|zakopane-spiacy-rycerze||story|каменной",
-      "intro|zakopane-spiacy-rycerze||story|камень"
     ],
     "scripts/zheludok-quest-data.js": [
       "intro|zheludok-palace||story|круг",

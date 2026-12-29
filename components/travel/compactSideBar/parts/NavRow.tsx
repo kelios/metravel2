@@ -8,7 +8,7 @@ import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { webViewKeyboardProps } from '@/utils/webProps'
-import { focusQuickJumpTarget } from '../../details/quickJumpFocus'
+import { focusQuickJumpTarget, captureArticleAtFallbackActivation } from '../../details/quickJumpFocus'
 
 import { webOnly } from '../helpers'
 import { createStyles } from '../styles'
@@ -42,7 +42,9 @@ export const NavRow = memo(function NavRow({
   const cancelFocusRef = useRef<(() => void) | undefined>(undefined)
   const lastTriggerAt = useRef(0)
   useEffect(() => () => cancelFocusRef.current?.(), [])
-  const activate = useCallback((keyboard = false, activationKey?: 'Enter' | ' ') => {
+  const activate = useCallback((keyboard = false, activationKey?: 'Enter' | ' ', initiatingOrigin?: HTMLElement, detailZero = false) => {
+    const atDocumentFallback = detailZero && !activationKey && initiatingOrigin
+      ? captureArticleAtFallbackActivation(initiatingOrigin) : undefined
     // RNW may deliver both keyboard and synthesized press for one activation.
     // Preserve the actual permalink handler (including modified clicks).
     const now = Date.now()
@@ -53,15 +55,16 @@ export const NavRow = memo(function NavRow({
       cancelFocusRef.current = undefined
       onPress(key, permalink || undefined)
     }
-    if (Platform.OS === 'web' && keyboard && (!duplicate || activationKey || !cancelFocusRef.current)) {
+    if (Platform.OS === 'web' && keyboard && (!['map', 'points', 'comments'].includes(key) || initiatingOrigin) && (!duplicate || activationKey || !cancelFocusRef.current)) {
       cancelFocusRef.current?.()
-      cancelFocusRef.current = focusQuickJumpTarget(key, activationKey)
+      cancelFocusRef.current = focusQuickJumpTarget(key, activationKey, initiatingOrigin, atDocumentFallback)
     }
   }, [key, onPress, permalink])
   const handlePress = useCallback((event?: GestureResponderEvent) => {
     const native = event?.nativeEvent as unknown as {detail?: number; key?: string} | undefined
     const activationKey = native?.key === 'Enter' || native?.key === ' ' ? native.key : undefined
-    activate(Platform.OS === 'web' && (native?.detail === 0 || !!activationKey), activationKey)
+    activate(Platform.OS === 'web' && (native?.detail === 0 || !!activationKey), activationKey,
+      typeof HTMLElement !== 'undefined' && event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined, native?.detail === 0)
   }, [activate])
   const linkProps = permalink ? {
     ...webLinkPressProps({ href: `#${key}`, navigate: handlePress }),
@@ -75,7 +78,7 @@ export const NavRow = memo(function NavRow({
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ') ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     event.preventDefault()
-    if (!event.repeat) activate(true, event.key)
+    if (!event.repeat) activate(true, event.key, event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined)
   } })
 
   return (

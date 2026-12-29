@@ -19,6 +19,9 @@ import type React from 'react'
  */
 let createElement: typeof import('react').createElement
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
+let createRoot: typeof import('react-dom/client').createRoot
+let act: typeof import('react').act
+let NearTravelList: React.ComponentType<any>
 let StyleSheet: { getSheet: () => { textContent: string } }
 let SidebarSectionSkeleton: React.ComponentType<{ travel?: { coordsMeTravel?: unknown } }>
 let FooterSectionSkeleton: React.ComponentType<{ isMobile?: boolean }>
@@ -28,6 +31,12 @@ let TravelDetailsSidebarSection: React.ComponentType<any>
 
 type NearState = { travels: { id: number; name: string }[]; isLoading: boolean }
 let nearState: NearState = { travels: [], isLoading: true }
+const nearListeners = new Set<() => void>()
+const subscribeNear = (listener: () => void) => {
+  nearListeners.add(listener)
+  return () => { nearListeners.delete(listener) }
+}
+const readNear = () => nearState
 let viewportWidth = 1280
 
 const TRAVEL = { id: 7, slug: 'route-7', coordsMeTravel: [{ lat: 49.61, lng: 6.13 }] }
@@ -48,18 +57,23 @@ beforeAll(() => {
     useResponsiveWidth: () => viewportWidth,
   }))
   jest.doMock('@/hooks/useNearTravelData', () => ({
-    useNearTravelData: () => ({
-      travelsNear: nearState.travels,
-      displayedTravels: nearState.travels,
+    useNearTravelData: () => {
+      // A real query data update notifies mounted memoized consumers. Merely
+      // mutating the fixture and rendering identical props cannot do that.
+      const state: NearState = require('react').useSyncExternalStore(subscribeNear, readNear, readNear)
+      return {
+      travelsNear: state.travels,
+      displayedTravels: state.travels,
       mapPoints: [],
-      isLoading: nearState.isLoading,
+      isLoading: state.isLoading,
       isMapLoading: false,
       isMapError: false,
       isError: false,
       error: null,
       refetchTravelsNear: jest.fn(),
       refetchMapPoints: jest.fn(),
-    }),
+      }
+    },
   }))
   // Карточка = её каркас (контракт #2253, `listSkeletonGeometry`).
   jest.doMock('@/components/listTravel/TravelListItem', () => {
@@ -98,13 +112,15 @@ beforeAll(() => {
   jest.doMock('@/components/travel/details/TravelDetailsDeferredTransition', () => ({
     TravelDetailsMeasuredFlow: ({ children }: { children?: React.ReactNode }) => children ?? null,
   }))
-  ;({ createElement } = require('react'))
+  ;({ createElement, act } = require('react'))
+  ;({ createRoot } = require('react-dom/client'))
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
   ;({ StyleSheet } = require('react-native'))
   ;({ SidebarSectionSkeleton, TravelDetailsDeferredSectionsSkeleton } = require('@/components/travel/NearTravelListSkeleton'))
   ;({ FooterSectionSkeleton } = require('@/components/travel/TravelDetailSkeletons'))
   webLayoutStyles = require('@/components/travel/details/travelRouterSsrStyles').TRAVEL_WEB_LAYOUT_STYLES
   ;({ TravelDetailsSidebarSection } = require('@/components/travel/details/sections/TravelDetailsSidebarSection'))
+  NearTravelList = require('@/components/travel/NearTravelList').default
 })
 
 const travels = (count: number) => Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Near ${i + 1}` }))
@@ -311,4 +327,75 @@ it('retains the real web footer skeleton markup across the width handoff', () =>
     fs.writeFileSync(path.join(outDir, 'footer.html'), `<!doctype html><html><head><meta charset="utf-8"><style>${css}
 ${webLayoutStyles}</style></head><body style="margin:0"><div data-travel-web-layout="true">${unknownWidth.innerHTML}</div></body></html>`)
   }
+})
+
+describe.each([390, 1280])('opaque nearby loading frame at %s', (width) => {
+  it('keeps covered controls unavailable and restores the same frame without stealing focus', async () => {
+    viewportWidth = width
+    const host = document.createElement('div')
+    const outside = document.createElement('button')
+    document.body.append(outside, host)
+    const root = createRoot(host)
+    const update = async (state: NearState, fetchEnabled = true) => {
+      await act(async () => {
+        nearState = state
+        for (const listener of nearListeners) listener()
+        root.render(createElement(NearTravelList, {
+          travel: TRAVEL, embedded: true, showHeader: false, fetchEnabled,
+        }))
+      })
+    }
+    const group = () => host.querySelector<HTMLElement>('[role="radiogroup"]')!
+    const controls = () => Array.from(group().querySelectorAll<HTMLElement>('[role="radio"]'))
+    const rail = () => host.querySelector<HTMLElement>('[data-testid="near-travel-rail"]')!.parentElement!
+    try {
+      outside.focus()
+      await update(MOUNTED.loading)
+      const initialGroup = group()
+      const initialRail = rail()
+      expect(initialGroup.hasAttribute('inert')).toBe(true)
+      expect(initialGroup.getAttribute('aria-hidden')).toBe('true')
+      expect(controls()).toHaveLength(2)
+      expect(controls().every(control => control.tabIndex < 0 && control.getAttribute('aria-disabled') === 'true')).toBe(true)
+      expect(initialRail.hasAttribute('inert')).toBe(true)
+      expect(initialRail.getAttribute('aria-hidden')).toBe('true')
+      const spinner = host.querySelector<HTMLElement>('[role="progressbar"]')!
+      expect(spinner).not.toBeNull()
+      expect(spinner.closest('[aria-hidden="true"],[inert]')).toBeNull()
+      // Even a synthetic click sent directly to the covered radio cannot change mode.
+      await act(async () => controls()[1].click())
+      expect(controls()[0].getAttribute('aria-checked')).toBe('true')
+      expect(controls()[1].getAttribute('aria-checked')).toBe('false')
+      expect(rail()).toBe(initialRail)
+      await update(MOUNTED.six)
+      expect(group()).toBe(initialGroup)
+      expect(rail()).toBe(initialRail)
+      expect(group().hasAttribute('inert')).toBe(false)
+      expect(group().getAttribute('aria-hidden')).toBeNull()
+      expect(controls().every(control => control.tabIndex === 0 && control.getAttribute('aria-disabled') !== 'true')).toBe(true)
+      expect(rail().hasAttribute('inert')).toBe(false)
+      expect(rail().getAttribute('aria-hidden')).toBeNull()
+      expect(document.activeElement).toBe(outside)
+      // Background refresh with visible data is not the covered state.
+      await update({ travels: travels(6), isLoading: true })
+      expect(group().hasAttribute('inert')).toBe(false)
+      expect(rail().hasAttribute('inert')).toBe(false)
+      // The fetch visibility gate alone is not the opaque overlay.
+      await update({ travels: [], isLoading: false }, false)
+      expect(group().hasAttribute('inert')).toBe(false)
+      expect(rail().hasAttribute('inert')).toBe(false)
+      await update(MOUNTED.loading)
+      expect(group().hasAttribute('inert')).toBe(true)
+      expect(document.activeElement).toBe(outside)
+      await update({ travels: [], isLoading: false })
+      expect(host.querySelector('[role="radiogroup"]')).toBeNull()
+      expect(host.querySelector('[data-testid="near-travel-empty"]')).not.toBeNull()
+      expect(document.activeElement).toBe(outside)
+    } finally {
+      await act(async () => root.unmount())
+      expect(nearListeners.size).toBe(0)
+      host.remove()
+      outside.remove()
+    }
+  })
 })

@@ -123,17 +123,6 @@
       },
       "reason": "Поезд 8 (1f5120c79): гейт зелёный, честно проверяемых 3 — запись для истории."
     },
-    "niedzica-skarb-inkow": {
-      "verdict": "exception",
-      "card": "#3783",
-      "decided": "2026-12-08",
-      "measured": {
-        "steps": 9,
-        "checkable": 2,
-        "freeText": 3
-      },
-      "reason": "Поезд 9 (7d7790065): квест внутри замка, залит исключением по доле."
-    },
     "pinsk-polesie": {
       "verdict": "exception",
       "card": "#3786",

@@ -35,7 +35,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
 import CardRail from '@/components/ui/CardRail';
 import { useNearTravelData } from '@/hooks/useNearTravelData';
-import SegmentedControl from '@/components/MapPage/SegmentedControl';
+import SegmentedControl, { coveredFrameProps } from '@/components/MapPage/SegmentedControl';
 import { TravelMap } from '@/components/MapPage/TravelMap';
 import { translate as i18nT } from '@/i18n'
 import { isNotFoundError } from '@/api/clientErrors'
@@ -62,6 +62,7 @@ type NearTravelViewToggle = {
 type NearTravelListFrameProps = {
   layout: NearTravelRailLayout;
   toggle: NearTravelViewToggle | null;
+  covered: boolean;
   // Режим «Карта»: вместо ряда.
   map?: React.ReactNode;
   slots: React.ReactElement[];
@@ -70,7 +71,7 @@ type NearTravelListFrameProps = {
 // #2367: переключатель и ряд — общий кадр загрузки и данных, поэтому смена
 // каркаса на карточки не перемонтирует ряд. Геометрия — из NearTravelListSkeleton,
 // его же повторяет каркас сайдбара.
-function NearTravelListFrame({ layout, toggle, map, slots }: NearTravelListFrameProps) {
+function NearTravelListFrame({ layout, toggle, covered, map, slots }: NearTravelListFrameProps) {
   const options = useMemo(
     () => [
       { key: 'list', label: i18nT('travel:components.travel.NearTravelList.spisok_80236245'), icon: 'view-list', iconSource: 'material' as const },
@@ -79,22 +80,25 @@ function NearTravelListFrame({ layout, toggle, map, slots }: NearTravelListFrame
     [],
   );
   const slotStyle = useNearTravelRailSlotStyle(layout);
+
   return (
     <>
       {toggle ? (
         <SegmentedControl
           options={options}
           value={toggle.value}
+          covered={covered}
           onChange={(key) => toggle.onChange(key as NearTravelViewMode)}
           accessibilityLabel={i18nT('travel:components.travel.NearTravelList.pereklyuchatel_vida_fe04e58c')}
           compact={layout.isMobile}
           tone={layout.isMobile ? 'subtle' : 'default'}
         />
       ) : null}
-      {map != null ? (
-        <View style={nearTravelRailStyles.mapColumn}>{map}</View>
-      ) : (
-        <View style={layout.isMobile ? nearTravelRailStyles.mobileListContent : nearTravelRailStyles.listColumn}>
+      <View
+        style={map != null ? nearTravelRailStyles.mapColumn : layout.isMobile ? nearTravelRailStyles.mobileListContent : nearTravelRailStyles.listColumn}
+        {...coveredFrameProps(covered)}
+      >
+        {map != null ? map : (
           <CardRail
             gap={layout.gap}
             contentPaddingHorizontal={0}
@@ -109,8 +113,8 @@ function NearTravelListFrame({ layout, toggle, map, slots }: NearTravelListFrame
               </View>
             ))}
           </CardRail>
-        </View>
-      )}
+        )}
+      </View>
     </>
   );
 }
@@ -129,25 +133,20 @@ type NearTravelListProps = {
 // Новый компонент для карты с ограниченной высотой
 const MapContainer = memo(({
                              points,
-                             height = 400,
-                             showRoute = false,
-                             isLoading = false,
-                             isError = false,
+                             height,
+                             isLoading,
+                             isError,
                              onRetry,
                              colors,
                            }: {
   points: any[];
-  height?: number;
-  showRoute?: boolean;
-  isLoading?: boolean;
-  isError?: boolean;
+  height: number;
+  isLoading: boolean;
+  isError: boolean;
   onRetry?: () => void;
   colors: ReturnType<typeof useThemedColors>;
 }) => {
-  const canRenderMap = useMemo(
-    () => typeof window !== 'undefined' && points.length > 0,
-    [points.length]
-  );
+  const canRenderMap = typeof window !== 'undefined' && points.length > 0;
 
   // ✅ РЕДИЗАЙН: Стили карты с поддержкой темной темы
   const mapStyles = useMemo(() => StyleSheet.create({
@@ -199,7 +198,7 @@ const MapContainer = memo(({
         travelData={points}
         compact
         height={height}
-        showRouteLine={showRoute}
+        showRouteLine={false}
       />
     </React.Suspense>
   );
@@ -222,16 +221,9 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
       width >= METRICS.breakpoints.tablet &&
       width < METRICS.breakpoints.largeTablet;
     const colors = useThemedColors();
-    const mapHeight = useMemo(() => {
-      if (isMobile) return 320;
-      if (isTablet) return embedded ? 440 : 400;
-      return embedded ? 580 : 500;
-    }, [embedded, isMobile, isTablet]);
-
-    const travelId = useMemo(() => {
-      const id = Number(travel.id);
-      return Number.isFinite(id) && id > 0 ? id : null;
-    }, [travel.id]);
+    const mapHeight = isMobile ? 320 : isTablet ? (embedded ? 440 : 400) : (embedded ? 580 : 500);
+    const id = Number(travel.id);
+    const travelId = Number.isFinite(id) && id > 0 ? id : null;
     const mapOrigin = useMemo(() => getNearTravelMapOrigin(travel), [travel]);
 
     const {
@@ -250,10 +242,7 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
     }, [refetchMapPoints]);
     const canShowMapMode = canShowNearTravelMapMode(mapOrigin, mapPoints);
 
-    const viewToggle = useMemo<NearTravelViewToggle | null>(
-      () => (canShowMapMode ? { value: viewMode, onChange: setViewMode } : null),
-      [canShowMapMode, viewMode],
-    );
+    const viewToggle: NearTravelViewToggle | null = canShowMapMode ? { value: viewMode, onChange: setViewMode } : null;
     // ✅ РЕДИЗАЙН: Стили с поддержкой темной темы
     const styles = useMemo(() => StyleSheet.create({
       section: {
@@ -392,8 +381,10 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
     // карточки — один ряд одной высоты. Пока ответа нет (в том числе пока запрос
     // ждёт видимости секции), ряд стоит каркасами. Пустой ответ ряд не держит:
     // компактное сообщение (#164), единственный осознанный сдвиг.
-    const isAwaitingNear = !isError && travelsNear.length === 0 && (isLoading || !fetchEnabled);
-    const isEmptyNear = !isError && !isAwaitingNear && travelsNear.length === 0;
+    const noNeighbors = travelsNear.length === 0;
+    const showLoadingOverlay = isLoading && noNeighbors;
+    const isAwaitingNear = !isError && noNeighbors && (isLoading || !fetchEnabled);
+    const isEmptyNear = !isError && !isAwaitingNear && noNeighbors;
 
     const cards = useMemo(() => (isMobile
       ? displayedTravels.map((item) => (
@@ -413,7 +404,6 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
       <MapContainer
         points={mapPoints}
         height={mapHeight}
-        showRoute={false}
         isLoading={isLoading || isMapLoading}
         isError={isMapError}
         onRetry={handleRetryMap}
@@ -476,12 +466,13 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
         <NearTravelListFrame
           layout={railLayout}
           toggle={viewToggle}
+          covered={showLoadingOverlay}
           map={mapView}
           slots={cards.length > 0 ? cards : nearTravelSkeletonSlots(railLayout)}
         />
 
         {/* Индикатор загрузки при первоначальной загрузке */}
-        {isLoading && travelsNear.length === 0 && (
+        {showLoadingOverlay && (
           <View style={styles.loadingOverlay}>
             <View style={styles.loadingContent}>
               <ActivityIndicator size="large" color={colors.primaryDark} accessibilityLabel={i18nT('travel:components.travel.NearTravelList.poisk_mest_ryadom_cd19f801')} />
