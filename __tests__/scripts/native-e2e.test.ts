@@ -183,6 +183,57 @@ describe('native e2e source and result contract', () => {
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 
+  it('accepts a complete Maestro screenshots/ layout without copying or weakening PNG checks', () => {
+    const root = makeTempDir('native-e2e-nested-images-');
+    const nested = path.join(root, 'screenshots');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==', 'base64');
+    try {
+      fs.mkdirSync(nested);
+      fs.writeFileSync(path.join(nested, 'marker.png'), png);
+      expect(() => assertScreenshotArtifacts(root, ['marker', 'intro'])).toThrow(/invalid screenshot/);
+      fs.writeFileSync(path.join(nested, 'intro.png'), png);
+      expect(assertScreenshotArtifacts(root, ['marker', 'intro'])).toBe(2);
+      expect(fs.existsSync(path.join(root, 'marker.png'))).toBe(false);
+      fs.writeFileSync(path.join(nested, 'intro.png'), 'not a PNG');
+      expect(() => assertScreenshotArtifacts(root, ['marker', 'intro'])).toThrow(/invalid screenshot/);
+      fs.writeFileSync(path.join(nested, 'intro.png'), png);
+      fs.writeFileSync(path.join(root, 'marker.png'), png);
+      expect(assertScreenshotArtifacts(root, ['marker', 'intro'])).toBe(2);
+      fs.unlinkSync(path.join(nested, 'marker.png'));
+      expect(() => assertScreenshotArtifacts(root, ['marker', 'intro'])).toThrow(/Incomplete screenshot layout/);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('rejects conflicting, invalid and symlinked duplicates in Maestro layouts', () => {
+    const root = makeTempDir('native-e2e-conflicting-images-');
+    const nested = path.join(root, 'screenshots');
+    const direct = path.join(root, 'marker.png');
+    const inner = path.join(nested, 'marker.png');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==', 'base64');
+    const other = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4AWOYNm3afwAGSgLC3tfsoQAAAABJRU5ErkJggg==', 'base64');
+    try {
+      fs.mkdirSync(nested);
+      fs.writeFileSync(direct, png);
+      fs.writeFileSync(inner, other);
+      expect(assertScreenshotArtifacts(nested, ['marker'])).toBe(1);
+      expect(() => assertScreenshotArtifacts(root, ['marker'])).toThrow(/Conflicting screenshot/);
+      fs.writeFileSync(inner, png);
+      expect(assertScreenshotArtifacts(root, ['marker'])).toBe(1);
+      fs.writeFileSync(direct, 'not a PNG');
+      expect(() => assertScreenshotArtifacts(root, ['marker'])).toThrow(/invalid screenshot/);
+      fs.writeFileSync(direct, png);
+      fs.unlinkSync(inner);
+      fs.symlinkSync(direct, inner);
+      expect(() => assertScreenshotArtifacts(root, ['marker'])).toThrow(/invalid screenshot/);
+      fs.unlinkSync(inner);
+      fs.rmdirSync(nested);
+      fs.symlinkSync(root, nested, 'dir');
+      expect(() => assertScreenshotArtifacts(root, ['marker'])).toThrow(/Invalid screenshot directory/);
+      fs.unlinkSync(nested);
+      expect(() => assertScreenshotArtifacts(root, ['../marker'])).toThrow(/Invalid screenshot name/);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
   it('requires a real successful JUnit testcase', () => {
     expect(assertJunitPass('<testsuites><testsuite tests="1" failures="0"><testcase name="flow"/></testsuite></testsuites>')).toBe(1);
   });

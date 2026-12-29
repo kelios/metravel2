@@ -30,7 +30,7 @@ import {
 } from './mapMarkerStyles';
 import { buildNativeWeatherTempLabelsScript } from './nativeWeatherTempLabelsScript';
 import { NATIVE_MAP_VIEW_COMMANDS_SCRIPT } from './nativeMapViewCommandsScript';
-import { buildNativeMapLayersScript } from './nativeMapLayersScript';
+import { buildNativeMapLayersScript, IOS_CATALOG_LAYOUT_PIN_STYLE } from './nativeMapLayersScript';
 import { NATIVE_ROUTE_POINT_MARKERS_SCRIPT } from './nativeRoutePointMarkersScript';
 import { NATIVE_ROUTE_CLUSTER_SCRIPT } from './nativeRouteClusterScript';
 import {
@@ -75,9 +75,11 @@ const USER_LOCATION_MARKER_HTML = buildUserLocationHtml();
 export const buildNativeMapHtml = ({
   themeColors,
   markerShadowColor,
+  useIosCatalogLayoutPosition = false,
 }: {
   themeColors: ThemedColors;
   markerShadowColor: string;
+  useIosCatalogLayoutPosition?: boolean;
 }) =>
   buildLeafletWebViewHtml({
     // #2071 — leaflet.markercluster CSS (spiderfy leg, default bubble): точки
@@ -85,6 +87,7 @@ export const buildNativeMapHtml = ({
     // тот же кружок с числом, что у /map), но плагин сам красит spiderfy-ножки
     // и подложку своими классами `.marker-cluster*`/`.leaflet-cluster-spider-leg`.
     headStyles: `${LEAFLET_MARKERCLUSTER_CSS}
+        ${useIosCatalogLayoutPosition ? IOS_CATALOG_LAYOUT_PIN_STYLE : ''}
         .leaflet-popup-content-wrapper { background-color: var(--map-surface); border-radius: 8px; padding: 0; }
         .leaflet-popup-content { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto; }
         .popup-text { padding: 12px; font-size: 13px; line-height: 1.45; }
@@ -405,7 +408,7 @@ ${NATIVE_ROUTE_CLUSTER_SCRIPT}
         // и могут содержать <, >, ", ' и & — без эскейпа это XSS в WebView (#113).
 ${ESCAPE_HTML_FN_SCRIPT}
 
-${buildNativeMapLayersScript()}
+${buildNativeMapLayersScript({ useIosCatalogLayoutPosition })}
 
         // ───────────────────────── Оверлеи (web-parity) ─────────────────────────
         // На web эти слои рисует useMapApi (Overpass/WFS/tile). На native повторяем

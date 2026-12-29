@@ -190,14 +190,42 @@ function isPngArtifact(png) {
   return false
 }
 
-function assertScreenshotArtifacts(root, names = []) {
-  for (const name of names) {
-    const file = path.join(root, `${name}.png`)
-    const stat = fs.lstatSync(file)
-    if (!stat.isFile() || stat.size > 64 * 1024 * 1024 || !isPngArtifact(fs.readFileSync(file))) {
-      throw new Error(`Missing or invalid screenshot: ${name}`)
-    }
+function optionalLstat(file) {
+  try { return fs.lstatSync(file) } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
   }
+}
+
+function assertScreenshotArtifacts(root, names = []) {
+  if (!names.length) return 0
+  // Maestro 2.6.1 places takeScreenshot output under screenshots/ even when
+  // --test-output-dir is specified. Older runs put the files directly there.
+  const nested = path.join(root, 'screenshots')
+  const nestedStat = optionalLstat(nested)
+  if (nestedStat && !nestedStat.isDirectory()) throw new Error('Invalid screenshot directory')
+  const readScreenshot = (file, name) => {
+    const stat = optionalLstat(file)
+    if (!stat) return null
+    if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw new Error(`Missing or invalid screenshot: ${name}`)
+    const png = fs.readFileSync(file)
+    if (!isPngArtifact(png)) throw new Error(`Missing or invalid screenshot: ${name}`)
+    return png
+  }
+  let rootCount = 0
+  let nestedCount = 0
+  for (const name of names) {
+    if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Invalid screenshot name: ${name}`)
+    const filename = `${name}.png`
+    const direct = readScreenshot(path.join(root, filename), name)
+    const inner = nestedStat ? readScreenshot(path.join(nested, filename), name) : null
+    if (!direct && !inner) throw new Error(`Missing or invalid screenshot: ${name}`)
+    if (direct && inner && !direct.equals(inner)) throw new Error(`Conflicting screenshot: ${name}`)
+    if (direct) rootCount++
+    if (inner) nestedCount++
+  }
+  // Don't synthesize a complete set from two individually incomplete layouts.
+  if (rootCount !== names.length && nestedCount !== names.length) throw new Error('Incomplete screenshot layout')
   return names.length
 }
 

@@ -29,7 +29,17 @@ import { buildNativeCatalogPointClusterScript } from './nativeCatalogPointCluste
 /** Маркеров за кадр: порционная отрисовка #1773 (тайлы успевают отрисоваться). */
 export const NATIVE_MARKER_CHUNK = 100;
 
-export const buildNativeMapLayersScript = (): string => `        window.__metravelRenderPoints = function(payload) {
+// The point icon uses left/top instead of transform on iOS catalogue maps.
+// Keep Leaflet's inherited zoom transition duration and easing unchanged.
+export const IOS_CATALOG_LAYOUT_PIN_STYLE = `
+  .leaflet-zoom-anim .leaflet-zoom-animated.metravel-ios-catalog-layout-pin {
+    transition-property: left, top;
+  }
+  .leaflet-cluster-anim .leaflet-marker-icon.metravel-ios-catalog-layout-pin {
+    transition: left 0.3s ease-out, top 0.3s ease-out, opacity 0.3s ease-in;
+  }`;
+
+export const buildNativeMapLayersScript = ({ useIosCatalogLayoutPosition = false }: { useIosCatalogLayoutPosition?: boolean } = {}): string => `        window.__metravelRenderPoints = function(payload) {
           try {
             const data = payload || {};
             if (data.center) window.__metravelSetCenter(data.center);
@@ -83,6 +93,33 @@ ${buildNativeCatalogPointClusterScript()}
         // одно физическое место, один Leaflet-маркер, один hit target. RN шлёт
         // сюда узкую проекцию (placeKey/id/coord/categoryName/sourceCount), а не
         // полные записи: массив источников места здесь не нужен и не сериализуется.
+        // #4536 candidate: WKWebView reports an inflated accessibility frame for
+        // individually translated catalogue pins. Keep Leaflet's position cache,
+        // z-order and hit target; express only the point icon's translation as
+        // an equivalent left/top offset, never move its LatLng or map pane.
+        function __metravelBindIosCatalogMarkerPosition(marker) {
+          if (!${useIosCatalogLayoutPosition} || !L.Browser || !L.Browser.any3d ||
+              !L.DomUtil || !L.DomUtil.TRANSFORM || typeof marker._setPos !== 'function') return;
+          var originalSetPos = marker._setPos;
+          marker._setPos = function(pos) {
+            originalSetPos.call(this, pos);
+            var icon = typeof this.getElement === 'function' ? this.getElement() : null;
+            if (!icon) return;
+            if (__metravelMarkerMeta.pointsOnly && __metravelMarkerMeta.questCatalog && !window.__metravelRouteActive) {
+              icon.style.left = pos.x + 'px';
+              icon.style.top = pos.y + 'px';
+              icon.style[L.DomUtil.TRANSFORM] = 'none';
+              icon.classList.add('metravel-ios-catalog-layout-pin');
+              icon.__metravelCatalogLayoutPosition = true;
+            } else if (icon.__metravelCatalogLayoutPosition) {
+              // Original Leaflet transform was just restored by _setPos above.
+              icon.style.left = '';
+              icon.style.top = '';
+              icon.classList.remove('metravel-ios-catalog-layout-pin');
+              icon.__metravelCatalogLayoutPosition = false;
+            }
+          };
+        }
         function __metravelAddPointMarker(point) {
           const latLng = __metravelPointLatLng(point);
           if (!latLng) return null;
@@ -115,6 +152,7 @@ ${buildNativeCatalogPointClusterScript()}
             markerOptions.alt = categoryName;
           }
           const marker = L.marker([lat, lng], markerOptions);
+          __metravelBindIosCatalogMarkerPosition(marker);
           // DivIcon не использует img.alt: доступное имя задаём самому
           // фокусируемому маркеру, из того же текста категории, что видит RN.
           function applyMarkerName() {

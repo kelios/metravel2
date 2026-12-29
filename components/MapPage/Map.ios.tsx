@@ -583,7 +583,7 @@ const Map: React.FC<TravelProps> = ({
   // #5409 — one page per mount. Changing source.html would recreate Leaflet
   // at zoom 10, losing even a gesture still inside the viewport debounce.
   const [webViewSource] = useState(() => ({
-    html: buildNativeMapHtml({ themeColors, markerShadowColor }),
+    html: buildNativeMapHtml({ themeColors, markerShadowColor, useIosCatalogLayoutPosition: Platform.OS === 'ios' }),
     baseUrl: 'https://metravel.by/',
   }));
   const themeCommand = useMemo(
