@@ -1,4 +1,4 @@
-import React, { memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Platform,
@@ -29,14 +29,12 @@ import {
   getRightColumnVirtualizationConfig,
   RECOMMENDATIONS_TOTAL_HEIGHT,
   TOP_SCROLL_PADDING,
-  shouldAutoContinueCatalog,
 } from '@/components/listTravel/rightColumnModel'
 import {
   RecommendationsPlaceholder,
   RecommendationsTabs,
 } from '@/components/listTravel/RightColumn.parts'
 import RightColumnListStatus from '@/components/listTravel/RightColumnListStatus'
-import { SearchCatalogPageContext } from '@/components/listTravel/searchCatalogPageContext'
 import ListCatalogToolbar, {
   type ListStatusMode,
   type ListSortOption,
@@ -97,12 +95,9 @@ export interface RightColumnProps {
   isCompactToolbar?: boolean
   isMobile: boolean
   showNextPageLoading: boolean
-  boundedMobileCatalog?: boolean
+  continuousCatalog?: boolean
   hasMore?: boolean
-  loadedPageCount?: number
-  paginationIdentity?: readonly unknown[]
   nextPageFailed?: boolean
-  onLoadMore?: () => void
   refetch: () => void
   onEndReached?: () => void
   onEndReachedThreshold?: number
@@ -176,12 +171,9 @@ const RightColumn: React.FC<RightColumnProps> = (
      isCompactToolbar: isCompactToolbarProp,
      isMobile,
      showNextPageLoading,
-     boundedMobileCatalog = false,
+     continuousCatalog = false,
      hasMore = false,
-     loadedPageCount = 0,
-     paginationIdentity,
      nextPageFailed = false,
-     onLoadMore,
      refetch,
      onEndReached,
      onEndReachedThreshold = 0.5,
@@ -382,35 +374,23 @@ const RightColumn: React.FC<RightColumnProps> = (
       [rowSeparatorStyle],
     )
 
-    // If an early continuation fails, expose the footer and its real links with
-    // an explicit retry. Once a user retries, keep the same query manual so
-    // the footer never disappears again after successful recovery.
-    const [manualPagination, setManualPagination] = useState<{ key: typeof paginationIdentity } | null>(null)
-    const manualForCurrentQuery = manualPagination !== null && manualPagination.key === paginationIdentity
-    const autoContinue = !manualForCurrentQuery && shouldAutoContinueCatalog(hasMore, loadedPageCount, nextPageFailed)
-    const handleLoadMore = useCallback(() => {
-      setManualPagination({ key: paginationIdentity })
-      onLoadMore?.()
-    }, [paginationIdentity, onLoadMore])
+    const autoContinue = hasMore && !nextPageFailed
 
     // Web: infinite scroll via onScroll instead of FlashList's onEndReached
     const evaluateEndReached = useCallback((contentHeight: number, viewportHeight: number, offsetY: number) => {
-      if (!onEndReached || (boundedMobileCatalog && (!autoContinue || showNextPageLoading))) return
+      if (!onEndReached || (continuousCatalog && (!autoContinue || showNextPageLoading))) return
       if (!viewportHeight) return
       const distanceFromEnd = contentHeight - viewportHeight - offsetY
-      // #4373: the mobile automatic continuation must reach the recycler
-      // before its fixed footer slot enters the viewport. The live trace shows
-      // old visible rows and scrollTop stable, but a reused first new row
-      // entering the viewport is counted as a shift. Fetch one viewport plus
-      // the existing virtualization lookahead earlier; desktop/native and
-      // the manual page limit retain their previous behavior.
-      const threshold = boundedMobileCatalog
+      // Request early on phones so the next row is laid out off screen (#4373).
+      const threshold = continuousCatalog && isMobileViewport
         ? viewportHeight + virtualizationConfig.drawDistance
         : (onEndReachedThreshold ?? 0.5) * viewportHeight
       if (distanceFromEnd >= threshold) return
 
-      // Guard against firing onEndReached on every scroll event: skip if a
-      // request was made for the same scroll height, or more often than ~800ms.
+      // React Query coalesces concurrent catalogue requests. A time limit here
+      // can swallow the last scroll after a quick response or retry.
+      if (continuousCatalog) return onEndReached()
+
       const now = Date.now()
       const sameHeight = contentHeight === lastEndReachedHeightRef.current
       if (sameHeight && now - lastEndReachedAtRef.current < 800) return
@@ -418,7 +398,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       lastEndReachedAtRef.current = now
       lastEndReachedHeightRef.current = contentHeight
       onEndReached()
-    }, [onEndReached, onEndReachedThreshold, boundedMobileCatalog, autoContinue, showNextPageLoading, virtualizationConfig.drawDistance])
+    }, [onEndReached, onEndReachedThreshold, continuousCatalog, isMobileViewport, autoContinue, showNextPageLoading, virtualizationConfig.drawDistance])
 
     const webScrollHandler = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
@@ -438,14 +418,16 @@ const RightColumn: React.FC<RightColumnProps> = (
     // «Загружаем ещё» висит до нового жеста. Перепроверяем геометрию после
     // каждого прихода данных.
     useEffect(() => {
-      if (!isWeb || !onEndReached) return
-      const node = scrollNodeRef.current
-      if (!node) return
+      if (!isWeb || !onEndReached || (continuousCatalog && !travels.length)) return
       const raf = requestAnimationFrame(() => {
+        const node = scrollNodeRef.current ?? (continuousCatalog && listRef.current?.getScrollableNode?.())
+        if (!node || !node.scrollHeight) return
+        // Before the first gesture only fill a viewport too tall to scroll.
+        if (continuousCatalog && !hasUserScrolledRef.current && node.scrollHeight > node.offsetHeight) return
         evaluateEndReached(node.scrollHeight, node.offsetHeight, node.scrollTop)
       })
       return () => cancelAnimationFrame(raf)
-    }, [evaluateEndReached, onEndReached, travels.length])
+    }, [evaluateEndReached, onEndReached, continuousCatalog, listRef, travels.length])
 
     const topContentNodes = useMemo(() => {
       if (!topContent) return null
@@ -580,12 +562,8 @@ const RightColumn: React.FC<RightColumnProps> = (
       return Math.max(gridColumns * 2, 6)
     }, [gridColumns, isMobile])
 
-    // Always render the search bar, even on mobile
-
-    // #3335: указатель страницы каталога /search?page=N — последним в подвале.
-    const catalogPageFooter = useContext(SearchCatalogPageContext)?.footer ?? null
     const listFooter = useMemo(
-      () => boundedMobileCatalog ? (
+      () => continuousCatalog ? (
         <>
           {hasMore ? (
             <View
@@ -594,15 +572,15 @@ const RightColumn: React.FC<RightColumnProps> = (
             >
               {showNextPageLoading ? (
                 <ActivityIndicator size="small" accessibilityLabel={i18nT('travel:components.listTravel.RightColumn.zagruzhaem_esche_marshruty_bcf67a00')} />
-              ) : !autoContinue ? (
+              ) : nextPageFailed ? (
                 <Pressable
                   testID="catalog-show-more-routes"
                   accessibilityRole="button"
-                  onPress={handleLoadMore}
+                  onPress={onEndReached}
                   style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 8, backgroundColor: colors.primary }}
                 >
                   <Text style={{ color: colors.textOnPrimary, fontWeight: '600' }}>
-                    {i18nT(nextPageFailed ? 'travel:components.listTravel.RightColumn.povtorit_340c3e03' : 'travel:components.listTravel.RightColumn.showMoreRoutes')}
+                    {i18nT('travel:components.listTravel.RightColumn.povtorit_340c3e03')}
                   </Text>
                 </Pressable>
               ) : <View testID="catalog-auto-footer-placeholder" />}
@@ -612,7 +590,6 @@ const RightColumn: React.FC<RightColumnProps> = (
             <>
               {listAfterContent}
               <ContributionBanner variant={contributionBannerVariant} />
-              {catalogPageFooter}
             </>
           ) : null}
         </>
@@ -633,19 +610,9 @@ const RightColumn: React.FC<RightColumnProps> = (
           ) : null}
           {listAfterContent}
           <ContributionBanner variant={contributionBannerVariant} />
-          {catalogPageFooter}
         </>
       ),
-      [boundedMobileCatalog, hasMore, autoContinue, nextPageFailed, handleLoadMore, showNextPageLoading, footerLoaderStyle, colors.textMuted, colors.primary, colors.textOnPrimary, contributionBannerVariant, catalogPageFooter, listAfterContent]
-    )
-    const restingFooter = useMemo(
-      () => (listAfterContent || catalogPageFooter ? (
-        <>
-          {listAfterContent}
-          {catalogPageFooter}
-        </>
-      ) : null),
-      [catalogPageFooter, listAfterContent],
+      [continuousCatalog, hasMore, autoContinue, nextPageFailed, onEndReached, showNextPageLoading, footerLoaderStyle, colors.textMuted, colors.primary, colors.textOnPrimary, contributionBannerVariant, listAfterContent]
     )
 
     // Стабильная ссылка: новый массив на каждом рендере заставил бы FlashList
@@ -713,7 +680,7 @@ const RightColumn: React.FC<RightColumnProps> = (
           ListHeaderComponent={ListHeader}
           keyboardShouldPersistTaps={isWeb ? undefined : 'handled'}
           ListEmptyComponent={listStatus}
-          ListFooterComponent={hasLoadedResults ? listFooter : restingFooter}
+          ListFooterComponent={hasLoadedResults ? listFooter : listAfterContent ? <>{listAfterContent}</> : null}
           ItemSeparatorComponent={RowSeparator}
           onEndReached={isWeb ? undefined : onEndReached}
           onEndReachedThreshold={onEndReachedThreshold}
@@ -750,7 +717,7 @@ const RightColumn: React.FC<RightColumnProps> = (
     }, [
       ListHeader,
       RowSeparator,
-      restingFooter,
+      listAfterContent,
       listFooter,
       flashListExtraData,
       gridColumns,

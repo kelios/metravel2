@@ -176,8 +176,8 @@ const getTravelListPreloadScript = () => String.raw`
     }
     var page = explicit[0] || '1';
     function startFromMarker() {
-      var nav = document.querySelector('nav[data-search-catalog-links]');
-      if (!nav || nav.getAttribute('data-search-catalog-links') !== page) return false;
+      var marker = document.querySelector('noscript[data-search-catalog-page]');
+      if (!marker || marker.getAttribute('data-search-catalog-page') !== page) return false;
       var split = endpoint.indexOf('?');
       var query = new URLSearchParams(endpoint.slice(split + 1));
       query.set('page', page);

@@ -19,7 +19,7 @@ function maxSessionCls(entries: Shift[]) {
 }
 
 for (const path of ['/travelsby', '/search']) {
-  test(`@perf #4373 mobile catalogue ${path} settles after two automatic continuations`, async ({ browser, baseURL }, testInfo) => {
+  test(`@perf #4373 mobile catalogue ${path} automatically appends four pages`, async ({ browser, baseURL }, testInfo) => {
     test.setTimeout(120_000)
     const context = await browser.newContext({
       ...mobileProfile({ viewport: { width: 390, height: 844 } }),
@@ -58,9 +58,6 @@ for (const path of ['/travelsby', '/search']) {
       })
       const served = await page.goto(path, { waitUntil: 'domcontentloaded' })
       expect(served?.ok()).toBe(true)
-      // Указатель статей рисует только серверный рендер (`search.web.tsx`); у статического
-      // экспорта его нет ни в HTML, ни после гидратации. Наличие на проде держит `test:seo:prod`.
-      const servedCatalogLinks = /<nav\b[^>]*\bdata-search-catalog-links=/.test(await served!.text())
       const scroll = page.locator(tid('right-column-scrollview')).first()
       await expect(scroll).toBeVisible()
       await expect(page.locator(tid('travel-card-link')).first()).toBeVisible({ timeout: 30_000 })
@@ -81,40 +78,22 @@ for (const path of ['/travelsby', '/search']) {
       // Actual wheel gestures with decaying deltas, not programmatic scrollTop jumps.
       const scrollStart = await page.evaluate(() => performance.now())
       const deadline = Date.now() + 85_000
-      const buttonInView = async () => await button.isVisible() && await button.evaluate(node => {
-        const box = node.getBoundingClientRect()
-        const clip = document.querySelector('[data-testid="right-column-scrollview"]')?.getBoundingClientRect()
-        return Boolean(clip && box.top >= Math.max(0, clip.top) && box.bottom <= Math.min(window.innerHeight, clip.bottom))
-      })
-      while (!(await buttonInView()) && Date.now() < deadline) {
-        // Search has a long numbered-link footer below the button. A real
-        // inertial gesture may pass the button, so scroll back towards its
-        // actual geometry rather than jumping scrollTop or waiting at the end.
-        if (await button.isVisible()) {
-          const [buttonBox, scrollBox] = await Promise.all([button.boundingBox(), scroll.boundingBox()])
-          if (buttonBox && scrollBox) {
-            const delta = buttonBox.y + buttonBox.height / 2 - (scrollBox.y + scrollBox.height / 2)
-            if (Math.abs(delta) > 10) {
-              await page.mouse.wheel(0, Math.sign(delta) * Math.min(Math.abs(delta), 600))
-              await nextPaint()
-              continue
-            }
+      for (const nextPage of [2, 3, 4, 5]) {
+        const before = await scroll.evaluate(node => node.scrollHeight)
+        while (!pages.includes(nextPage) && Date.now() < deadline) {
+          for (const delta of [600, 410, 280, 170, 90]) {
+            await page.mouse.wheel(0, delta)
+            await nextPaint()
+            if (pages.includes(nextPage)) break
           }
+          if (await button.isVisible()) break
         }
-        // Decaying real wheel gesture, not a programmatic jump. Consecutive
-        // paint boundaries let the recycler publish its visible frame.
-        for (const delta of [600, 410, 280, 170, 90]) {
-          await page.mouse.wheel(0, delta)
-          await nextPaint()
-          if (await buttonInView()) break
-        }
+        await expect(button).toHaveCount(0)
+        expect(pages.filter(number => number === nextPage)).toHaveLength(1)
+        await expect.poll(() => scroll.evaluate(node => node.scrollHeight)).toBeGreaterThan(before)
+        await expect(page.locator('[data-search-catalog-links]')).toHaveCount(0)
         await nextPaint()
       }
-      await expect(button).toBeInViewport()
-      await expect(button).toBeEnabled()
-      await expect.poll(() => pages).toEqual(expect.arrayContaining([2, 3]))
-      await nextPaint()
-      expect(pages).not.toContain(4)
       expect(errors).toEqual([])
       const observation = await page.evaluate(() => (window as any).__catalogLayoutShifts) as { supported: boolean; entries: Shift[] }
       expect(observation.supported).toBe(true)
@@ -122,27 +101,8 @@ for (const path of ['/travelsby', '/search']) {
       const fullCls = maxSessionCls(observation.entries)
       const cls = maxSessionCls(observation.entries.filter(entry => entry.startTime >= scrollStart))
       await testInfo.attach('catalog-mobile-cls', { body: JSON.stringify({ path, pages, fullCls, cls, scrollStart, entries: observation.entries, errors }), contentType: 'application/json' })
-      await page.screenshot({ path: testInfo.outputPath('catalog-after-three-automatic-pages.png') })
+      await page.screenshot({ path: testInfo.outputPath('catalog-after-five-pages.png') })
       expect(cls).toBeLessThanOrEqual(0.1)
-      if (path === '/search') {
-        // Served numbered links survive hydration and stay below manual continuation.
-        const links = page.locator('[data-search-catalog-links]')
-        await expect(links).toHaveCount(servedCatalogLinks ? 1 : 0)
-        if (servedCatalogLinks) {
-          const [buttonBox, linksBox] = await Promise.all([button.boundingBox(), links.boundingBox()])
-          expect(linksBox!.y).toBeGreaterThan(buttonBox!.y)
-        }
-      }
-      const beforeManualHeight = await scroll.evaluate(node => node.scrollHeight)
-      await button.click()
-      await expect.poll(() => pages.filter(number => number === 4).length).toBe(1)
-      // Response alone is not enough: ensure the fourth page was rendered into
-      // the actual scroll owner before checking the next manual end state.
-      await expect.poll(() => scroll.evaluate(node => node.scrollHeight)).toBeGreaterThan(beforeManualHeight)
-      await expect(button).toBeVisible()
-      await expect(button).toBeEnabled()
-      await nextPaint()
-      expect(pages).not.toContain(5)
     } finally {
       await context.close()
     }

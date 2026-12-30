@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, type ReactElement } from 'react'
 
 /**
- * #3335: видимая страница каталога `/search?page=N` — указатель в подвале списка
- * (и в скелетоне до него) и номер страницы для canonical. `null` — указателя нет:
+ * #3335: серверная страница каталога `/search?page=N` — номер для canonical
+ * и навигация без JavaScript в первом HTML. `null` — указателя нет:
  * статика без SSR, фильтры, переход внутри приложения, другие списки.
  * `dismiss` снимает указатель до конца жизни экрана.
  */
-export type SearchCatalogVisiblePage = { page: number; footer: ReactElement | null; dismiss: () => void }
+export type SearchCatalogVisiblePage = { page: number; noScriptLinks?: ReactElement; dismiss: () => void }
 
 export const SearchCatalogPageContext = createContext<SearchCatalogVisiblePage | null>(null)
 

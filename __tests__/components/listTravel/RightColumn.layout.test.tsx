@@ -151,7 +151,7 @@ describe('RightColumn layout invariants', () => {
     expect(view.queryByText('search')).toBeNull();
   });
 
-  it('puts the visible /search?page=N pointer last in the list footer, also before results load (#3335)', async () => {
+  it('never mounts the no-script directory in the result list or its loading state', async () => {
     const { Text } = require('react-native');
     const props = {
       search: '', setSearch: jest.fn(), isRecommendationsVisible: false,
@@ -161,21 +161,19 @@ describe('RightColumn layout invariants', () => {
       travels, gridColumns: 1, isMobile: true, showNextPageLoading: false,
       refetch: jest.fn(), renderItem, contributionBannerVariant: 'search' as const,
     };
-    const page = { page: 2, footer: <Text testID="catalog-page-pointer">page 2</Text>, dismiss: jest.fn() };
+    const page = { page: 2, noScriptLinks: <Text testID="catalog-page-pointer">page 2</Text>, dismiss: jest.fn() };
     const view = await renderWithProviders(
       <SearchCatalogPageContext.Provider value={page}><RightColumn {...props} /></SearchCatalogPageContext.Provider>
     );
-    const pointer = view.getByTestId('catalog-page-pointer');
-    const siblings = pointer.parent!.children;
-    expect(siblings.at(-1)).toBe(pointer);
-    expect(siblings.at(-2)).toBe(view.getByTestId('contribution-footer'));
+    expect(view.queryByTestId('catalog-page-pointer')).toBeNull();
+    expect(view.getByTestId('contribution-footer')).toBeTruthy();
 
     await view.rerender(
       <SearchCatalogPageContext.Provider value={page}>
         <RightColumn {...props} travels={[]} total={0} showInitialLoading />
       </SearchCatalogPageContext.Provider>
     );
-    expect(view.getByTestId('catalog-page-pointer')).toBeTruthy();
+    expect(view.queryByTestId('catalog-page-pointer')).toBeNull();
     expect(view.queryByTestId('contribution-footer')).toBeNull();
 
     await view.rerender(<RightColumn {...props} />);

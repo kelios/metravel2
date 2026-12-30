@@ -8,7 +8,7 @@ jest.mock('expo-router', () => ({ usePathname: () => '/search', router: { push: 
 
 const originalPlatform = Platform.OS
 const numbered = ({ children }: PropsWithChildren) => (
-  <SearchCatalogPageContext.Provider value={{ page: 2, footer: null, dismiss: jest.fn() }}>
+  <SearchCatalogPageContext.Provider value={{ page: 2, dismiss: jest.fn() }}>
     {children}
   </SearchCatalogPageContext.Provider>
 )

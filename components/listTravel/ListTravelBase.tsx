@@ -328,8 +328,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     }, [isPublicCatalog, pathname, filter.max_distance_km, filter.radius_origin]);
 
     const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, isSiteSearch ? debSearch : search));
-    const boundedMobileCatalog = Platform.OS === 'web' && viewportState.isCardsSingleColumn &&
-      isPublicCatalog && (isTravelBy || isSearchPathname(pathname));
+    const continuousCatalog = Platform.OS === 'web' && isPublicCatalog && (isTravelBy || isSiteSearch);
     const resultsReturnPath = useMemo(
       () => buildCatalogResultsReturnPath({
         pathname,
@@ -380,7 +379,6 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isLoading: isCatalogQueryLoading,
         status: catalogStatus,
         hasMore,
-        loadedPageCount,
         paginationIdentity,
         nextPageFailed,
         isInitialLoading: isCatalogLoading,
@@ -395,7 +393,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isQueryEnabled,
         relaxCatalog: isPublicCatalog,
         numberedCatalogPage,
-        continueFirstCatalogPage: boundedMobileCatalog,
+        continuousCatalog,
     });
     const facetParams = useMemo(() => omitTravelSortQueryParams(queryParams), [queryParams]);
     const articleSettled = isQueryEnabled && siteSearch.current &&
@@ -410,7 +408,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       queryParams: facetParams,
     });
     // Preserve loaded results on a failed continuation, with explicit same-page retry.
-    const isError = !(isSiteSearch && siteSearch.short) && isCatalogError && !(boundedMobileCatalog && nextPageFailed && travels.length > 0);
+    const isError = !(isSiteSearch && siteSearch.short) && isCatalogError && !(continuousCatalog && nextPageFailed && travels.length > 0);
     const isInitialLoading = isCatalogLoading || isWaitingForNamedFilters;
 
     /* Delete flow (state + race-guarded mutation + native confirm) lives in the hook. */
@@ -1019,14 +1017,11 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isCompactToolbar: usesOverlaySidebar,
         isMobile: isCardsSingleColumn,
         showNextPageLoading: isNextPageLoading,
-        boundedMobileCatalog,
+        continuousCatalog,
         hasMore,
-        loadedPageCount,
-        paginationIdentity,
         nextPageFailed,
-        onLoadMore: handleEndReached,
         refetch,
-        onEndReached: handleListEndReached,
+        onEndReached: continuousCatalog ? handleEndReached : handleListEndReached,
         onEndReachedThreshold: 0.5,
         onFiltersPress: usesOverlaySidebar ? handleOpenFilters : undefined,
         containerStyle: rightColumnContainerStyle,

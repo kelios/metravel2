@@ -2,8 +2,7 @@ import type React from 'react'
 
 // #3323/#3335: на клиенте каталог не читает loader. nginx не проксирует
 // `/_expo/loaders/(tabs)/search`, и чтение loader'а без данных в HTML заменило бы
-// каталог экраном ошибки. Указатель повторяется из серверного DOM при гидрации и
-// отдаётся списку через контекст — видимым, а не sr-only.
+// каталог экраном ошибки. При гидрации нужен только номер страницы.
 let createElement: typeof import('react').createElement
 let useContext: typeof import('react').useContext
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
@@ -44,10 +43,10 @@ afterEach(() => {
   useLoaderData.mockClear()
 })
 
-// Список каталога: подвал берёт указатель из контекста, canonical — номер страницы.
+// Начальный экран берёт из контекста номер страницы и запасную разметку без JS.
 function CatalogList() {
   const visible = useContext(PageContext)
-  return createElement('main', { 'data-canonical-page': visible ? String(visible.page) : 'none' }, 'catalog', visible?.footer)
+  return createElement('main', { 'data-canonical-page': visible ? String(visible.page) : 'none' }, 'catalog', visible?.noScriptLinks)
 }
 
 const serverHtml = (data: unknown = SERVER) => renderToStaticMarkup(createElement(Nav, { data }))
@@ -64,10 +63,30 @@ it('renders only the catalogue when the HTML has no server block (static /search
   expect(useLoaderData).not.toHaveBeenCalled()
 })
 
-it('repeats the server pointer byte for byte inside the list during hydration', () => {
-  document.body.innerHTML = serverHtml()
-  expect(render()).toBe(`<main data-canonical-page="2">catalog${serverHtml()}</main>`)
+it('hydrates the correct page without repeating the server directory', () => {
+  document.body.innerHTML = `<noscript data-search-catalog-page="2">${serverHtml()}</noscript>`
+  expect(render()).toBe(`<main data-canonical-page="2">catalog<noscript data-search-catalog-page="2"></noscript></main>`)
   expect(useLoaderData).not.toHaveBeenCalled()
+})
+
+it('hydrates the server fallback without a second list of links or recoverable errors', async () => {
+  const { act } = require('react') as typeof import('react')
+  const { hydrateRoot } = require('react-dom/client') as typeof import('react-dom/client')
+  const host = document.createElement('div')
+  document.body.append(host)
+  host.innerHTML = `<main data-canonical-page="2">catalog<noscript data-search-catalog-page="2">${serverHtml()}</noscript></main>`
+  const onRecoverableError = jest.fn()
+  let root!: ReturnType<typeof hydrateRoot>
+  await act(async () => {
+    root = hydrateRoot(host, createElement(Boundary, null, createElement(CatalogList)), { onRecoverableError })
+  })
+  try {
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(host.querySelector('main')?.getAttribute('data-canonical-page')).toBe('2')
+    expect(host.querySelector('nav, a')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+  }
 })
 
 it('shows the page number, article links of this page and both neighbour pages, without sr-only clipping', () => {
@@ -95,7 +114,7 @@ it('has no previous link on page 1 and no next link on the last page', () => {
 })
 
 it('drops the pointer and the page canonical once the address is no longer this catalogue page', () => {
-  document.body.innerHTML = serverHtml()
+  document.body.innerHTML = `<noscript data-search-catalog-page="2">${serverHtml()}</noscript>`
   routeParams = { page: '3' }
   expect(render()).toContain('data-testid="search-catalog-unavailable"')
   expect(render()).not.toContain('data-canonical-page=')

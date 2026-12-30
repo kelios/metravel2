@@ -12,7 +12,7 @@ jest.mock('@shopify/flash-list', () => {
 
   return {
     FlashList: React.forwardRef((props: any, ref: any) => {
-      React.useImperativeHandle(ref, () => ({ scrollToOffset: jest.fn() }))
+      React.useImperativeHandle(ref, () => ({ scrollToOffset: jest.fn() }), [])
       return (
         <View testID={props.testID} onScroll={props.onScroll}>
           {props.ListHeaderComponent ?? null}
@@ -223,55 +223,59 @@ describe('RightColumn web row paint optimization', () => {
     })
   })
 
-  it('holds the footer while automatic pages are pending and requires a click after page three or on retry', async () => {
+  it.each([1, 3])('continues search past page three and resumes after retry with %i columns', async gridColumns => {
     const onEndReached = jest.fn()
-    const onLoadMore = jest.fn()
-    const { Text } = require('react-native')
     const props = {
-      gridColumns: 1, isMobile: true, isMobileViewport: true, boundedMobileCatalog: true,
-      hasMore: true, loadedPageCount: 1, onEndReached, onLoadMore,
-      listAfterContent: <Text testID="catalog-end-content">end</Text>,
+      gridColumns, isMobile: gridColumns === 1, continuousCatalog: true,
+      hasMore: true, onEndReached,
     }
     const { rerenderWithProviders } = await renderWithProviders(createRightColumn(props))
-    const scrollToEnd = () => fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
-      nativeEvent: { layoutMeasurement: { height: 844 }, contentOffset: { y: 1800 }, contentSize: { height: 2400 } },
+    const scroll = () => fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
+      nativeEvent: { layoutMeasurement: { height: 800 }, contentOffset: { y: 1550 }, contentSize: { height: 2400 } },
     })
     expect(screen.getByTestId('catalog-auto-footer-placeholder')).toBeTruthy()
-    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
-    await scrollToEnd()
+    await scroll()
     expect(onEndReached).toHaveBeenCalledTimes(1)
-    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 2, showNextPageLoading: true }))
-    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
-    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 3 }))
-    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
-    await scrollToEnd()
+    await rerenderWithProviders(createRightColumn({ ...props, showNextPageLoading: true }))
+    await scroll()
+    await rerenderWithProviders(createRightColumn({ ...props, nextPageFailed: true }))
+    await scroll()
     expect(onEndReached).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('travel-card-1')).toBeTruthy()
     await fireEvent.press(screen.getByTestId('catalog-show-more-routes'))
-    expect(onLoadMore).toHaveBeenCalledTimes(1)
-    const failedQuery = ['new-query']
-    await rerenderWithProviders(createRightColumn({ ...props, paginationIdentity: failedQuery, loadedPageCount: 1, nextPageFailed: true }))
-    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
-    await fireEvent.press(screen.getByTestId('catalog-show-more-routes'))
-    expect(onLoadMore).toHaveBeenCalledTimes(2)
-    await rerenderWithProviders(createRightColumn({ ...props, paginationIdentity: failedQuery, loadedPageCount: 1, showNextPageLoading: true }))
-    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
-    await rerenderWithProviders(createRightColumn({ ...props, paginationIdentity: failedQuery, loadedPageCount: 2 }))
-    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
-    expect(screen.getByTestId('catalog-show-more-routes')).toBeTruthy()
-    await scrollToEnd()
-    expect(onEndReached).toHaveBeenCalledTimes(1)
-    await rerenderWithProviders(createRightColumn({ ...props, paginationIdentity: ['fresh-query'], loadedPageCount: 1 }))
-    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
-    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 4, hasMore: false }))
+    expect(onEndReached).toHaveBeenCalledTimes(2)
+    await rerenderWithProviders(createRightColumn({ ...props, travels: [...baseTravels, { id: 4, name: 'D' }] }))
+    expect(screen.queryByTestId('catalog-show-more-routes')).toBeNull()
+    await scroll()
+    expect(onEndReached).toHaveBeenCalledTimes(3)
+    await rerenderWithProviders(createRightColumn({ ...props, hasMore: false }))
+    await scroll()
+    expect(onEndReached).toHaveBeenCalledTimes(3)
     expect(screen.queryByTestId('catalog-pagination-slot')).toBeNull()
-    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
   })
 
-  it('starts bounded mobile continuation a viewport plus recycler lookahead before the end', async () => {
+  it('rechecks a short page after RN Web scroll events without a DOM target', async () => {
+    const onEndReached = jest.fn()
+    const listRef = React.createRef<{ getScrollableNode?: () => unknown }>()
+    const props = { continuousCatalog: true, hasMore: true, onEndReached, listRef }
+    const { rerenderWithProviders } = await renderWithProviders(createRightColumn(props))
+    const node = { scrollHeight: 2400, offsetHeight: 800, scrollTop: 1600 }
+    await fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
+      nativeEvent: { layoutMeasurement: { height: 800 }, contentOffset: { y: 1600 }, contentSize: { height: 2400 } },
+    })
+    await rerenderWithProviders(createRightColumn({ ...props, showNextPageLoading: true }))
+    expect(onEndReached).toHaveBeenCalledTimes(1)
+    listRef.current!.getScrollableNode = () => node
+    node.scrollHeight += 180
+    await rerenderWithProviders(createRightColumn({ ...props, travels: [...baseTravels, { id: 4, name: 'D' }] }))
+    await waitFor(() => expect(onEndReached).toHaveBeenCalledTimes(2))
+  })
+
+  it('starts mobile continuation a viewport plus recycler lookahead before the end', async () => {
     const onEndReached = jest.fn()
     const { rerenderWithProviders } = await renderWithProviders(createRightColumn({
       gridColumns: 1, isMobile: true, isMobileViewport: true,
-      boundedMobileCatalog: true, hasMore: true, loadedPageCount: 1, onEndReached,
+      continuousCatalog: true, hasMore: true, onEndReached,
     }))
     const scroll = (offset: number) => fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
       nativeEvent: { layoutMeasurement: { height: 676 }, contentOffset: { y: offset }, contentSize: { height: 4000 } },
@@ -282,13 +286,7 @@ describe('RightColumn web row paint optimization', () => {
     await scroll(2000) // 1324 left: fetch before any footer can enter view.
     expect(onEndReached).toHaveBeenCalledTimes(1)
     await rerenderWithProviders(createRightColumn({
-      gridColumns: 1, isMobile: true, isMobileViewport: true,
-      boundedMobileCatalog: true, hasMore: true, loadedPageCount: 3, onEndReached,
-    }))
-    await scroll(3250)
-    expect(onEndReached).toHaveBeenCalledTimes(1)
-    await rerenderWithProviders(createRightColumn({
-      boundedMobileCatalog: false, gridColumns: 2, isMobile: false, onEndReached,
+      continuousCatalog: true, hasMore: true, gridColumns: 2, isMobile: false, onEndReached,
     }))
     await scroll(2000)
     expect(onEndReached).toHaveBeenCalledTimes(1)

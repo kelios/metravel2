@@ -222,8 +222,8 @@ export const SearchPageSkeleton = memo(({ initialViewportWidth, firstFrameHeadin
           {firstFrameHeading ? (
             <Text aria-hidden testID="search-skeleton-heading" style={styles.caption}>{firstFrameHeading}</Text>
           ) : null}
-          {/* #3335: указатель страницы каталога — там же, где подвал списка. */}
-          {catalogPage?.footer}
+          {/* #3335: навигация без JS остаётся внутри прокручиваемой области. */}
+          {catalogPage?.noScriptLinks}
           </View>
         </ScrollView>
       </View>

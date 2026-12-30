@@ -11,7 +11,7 @@ import { buildCanonicalUrl } from '@/utils/seo'
 
 const IS_SERVER = typeof window === 'undefined'
 
-// Видимый подвал каталога (#3335): горизонтальные отступы даёт контейнер списка
+// Навигация без JavaScript: горизонтальные отступы даёт контейнер списка
 // или скелетона, тач-цели не ниже 44px.
 const NAV_CSS = `
 [data-search-catalog-links]{margin:24px 0 8px;padding-top:16px;border-top:1px solid var(--color-borderStrong);color:var(--color-text);font-size:15px;line-height:1.45}
@@ -25,7 +25,7 @@ const NAV_CSS = `
 @media(min-width:1280px){[data-search-catalog-links] ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
 `
 
-/** Разметка указателя: одна и та же на сервере и при гидрации. */
+/** Статьи и ссылки для посетителей без JavaScript. */
 export function SearchCatalogLinksNav({ data }: { data: SearchCatalogLinks }) {
   const colors = useThemedColors()
   return (
@@ -68,37 +68,20 @@ function useServerCatalogLinks(): SearchCatalogLinks | null {
   return (useLoaderData() as SearchCatalogLinksPayload | undefined) ?? null
 }
 
-/** Блок серверного HTML в данных: ссылки, номер страницы и соседние страницы. */
-function readServerCatalogLinks(): SearchCatalogLinks | null {
-  const nav = document.querySelector('nav[data-search-catalog-links]')
-  const page = Number(nav?.getAttribute('data-search-catalog-links'))
-  if (!nav || !Number.isInteger(page) || page < 1) return null
-  const hrefOf = (selector: string) => nav.querySelector(selector)?.getAttribute('href') ?? null
-  return {
-    page,
-    prevPath: hrefOf('a[rel="prev"]'),
-    nextPath: hrefOf('a[rel="next"]'),
-    links: Array.from(nav.querySelectorAll('li > a'), (anchor) => ({
-      path: anchor.getAttribute('href') ?? '',
-      title: anchor.textContent ?? '',
-    })),
-  }
+// The browser treats noscript contents as text when scripting is enabled.
+// Only the validated page number is needed to hydrate the interactive list.
+function readServerCatalogPage(): { page: number; links?: never } | null {
+  const marker = document.querySelector('noscript[data-search-catalog-page]')
+  const page = Number(marker?.getAttribute('data-search-catalog-page'))
+  return Number.isInteger(page) && page > 0 ? { page } : null
 }
 
-/**
- * Клиент loader НЕ читает: `/_expo/loaders/(tabs)/search` nginx не проксирует,
- * `useLoaderData` без данных в HTML ушёл бы туда за 404, и вместо каталога встал
- * бы экран ошибки loader'а. При гидрации указатель повторяется из серверного DOM;
- * при переходе внутри приложения его нет, со сменой параметров маршрута он
- * снимается, а смену поиска и фильтров внутри списка сообщает сам список (`dismiss`).
- */
-function useHydratedCatalogLinks(): SearchCatalogLinks | null {
-  const query = parseSearchCatalogQuery(searchParamsEntries(useLocalSearchParams<Record<string, string | string[]>>()))
-  const [server] = useState(readServerCatalogLinks)
-  return server && query.kind === 'catalog' && query.page === server.page ? server : null
+// Client navigation never requests the server-only Expo loader.
+function useHydratedCatalogPage() {
+  return useState(readServerCatalogPage)[0]
 }
 
-const useCatalogLinks = IS_SERVER ? useServerCatalogLinks : useHydratedCatalogLinks
+const useCatalogEntry = IS_SERVER ? useServerCatalogLinks : useHydratedCatalogPage
 // Numbered server requests are already validated by the request-aware loader,
 // which throws on invalid/unavailable later pages. Only client fallback HTML
 // needs to inspect current router params when the authoritative marker is absent.
@@ -108,14 +91,10 @@ function useClientCatalogQuery() {
 }
 const useCatalogQuery = IS_SERVER ? useServerCatalogQuery : useClientCatalogQuery
 
-/**
- * #3323/#3335: ссылки на статьи страницы каталога и соседние страницы. Указатель
- * рисует подвал списка (`RightColumn`) и скелетон до него — в серверном HTML и
- * после гидрации он стоит на одном месте, ниже карточек первого экрана.
- */
 export default function SearchCatalogLinksBoundary({ children }: { children: ReactNode }) {
-  const data = useCatalogLinks()
+  const entry = useCatalogEntry()
   const query = useCatalogQuery()
+  const data = IS_SERVER || (query.kind === 'catalog' && query.page === entry?.page) ? entry : null
   const [dismissed, setDismissed] = useState(false)
   // A numbered document must not reload the old slice after a real filter or departure edit.
   const dismiss = useCallback(() => {
@@ -127,7 +106,15 @@ export default function SearchCatalogLinksBoundary({ children }: { children: Rea
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
   }, [])
   const value = useMemo<SearchCatalogVisiblePage | null>(
-    () => (data && !dismissed ? { page: data.page, footer: <SearchCatalogLinksNav data={data} />, dismiss } : null),
+    () => data && !dismissed ? {
+      page: data.page,
+      dismiss,
+      noScriptLinks: (
+        <noscript data-search-catalog-page={data.page}>
+          {data.links ? <SearchCatalogLinksNav data={data} /> : null}
+        </noscript>
+      ),
+    } : null,
     [data, dismiss, dismissed],
   )
   // Only an authoritative SSR marker validates a numbered document. If an

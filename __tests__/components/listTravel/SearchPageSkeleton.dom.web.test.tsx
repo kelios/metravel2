@@ -82,14 +82,15 @@ it('shows the first-frame route title after the skeleton cards without adding an
   expect(host.querySelector('h1, [role="heading"]')).toBeNull()
 })
 
-it('renders the /search?page=N pointer after the card skeletons, below the first screen (#3335)', () => {
+it('keeps the no-script fallback in the scrollable skeleton without an interactive directory', () => {
   mockWidth = 0
   const { SearchCatalogPageContext } = require('@/components/listTravel/searchCatalogPageContext')
-  const footer = createElement('nav', { 'data-testid': 'search-catalog-links' }, createElement('a', { href: '/travels/a' }, 'A'))
-  const host = render(createElement(SearchCatalogPageContext.Provider, { value: { page: 2, footer, dismiss: () => undefined } }, createElement(SearchPageSkeleton)))
-  const nav = host.querySelector('[data-testid="search-catalog-links"]')!
+  const noScriptLinks = createElement('noscript', { 'data-search-catalog-page': '2' })
+  const value = { page: 2, noScriptLinks, dismiss: () => undefined }
+  const host = render(createElement(SearchCatalogPageContext.Provider, { value }, createElement(SearchPageSkeleton)))
+  const marker = host.querySelector('noscript[data-search-catalog-page="2"]')!
   const rows = host.querySelector('[data-testid="search-page-skeleton-rows"]')!
-  expect(rows.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(rows.contains(nav)).toBe(false)
-  expect(render(createElement(SearchPageSkeleton)).querySelector('[data-testid="search-catalog-links"]')).toBeNull()
+  expect(rows.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(host.querySelector('nav')).toBeNull()
+  expect(render(createElement(SearchPageSkeleton)).querySelector('noscript')).toBeNull()
 })

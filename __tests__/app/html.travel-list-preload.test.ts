@@ -171,6 +171,7 @@ describe('+html travel list preload script', () => {
     )
     expect(fetchMock).not.toHaveBeenCalled()
     observeChange()
+    expect(fakeDoc.querySelector).toHaveBeenCalledWith('noscript[data-search-catalog-page]')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const actual = new URL(String(fetchMock.mock.calls[0][0]))
     expect(actual.searchParams.get('page')).toBe(String(page))

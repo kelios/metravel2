@@ -103,9 +103,7 @@ jest.mock('@/components/listTravel/hooks/useListTravelData', () => ({
 }));
 
 // Серверный HTML указателя страницы 2 (как его отдаёт SSR-рантайм).
-const SERVER_NAV =
-  '<nav data-search-catalog-links="2"><h2>2</h2><ul><li><a href="/travels/statya-13">Статья 13</a></li></ul>' +
-  '<div data-pager=""><a href="/search" rel="prev">prev</a><a href="/search?page=3" rel="next">next</a></div></nav>';
+const SERVER_NAV = '<noscript data-search-catalog-page="2"></noscript>';
 
 // Экран web рисует настоящие <h1>/<nav>; RNTL пускает текст только в Text,
 // поэтому — общий рендерер, как в home-screen.h1.web.
@@ -144,8 +142,6 @@ const renderSearchPage = async () => {
 };
 
 const pointer = () => queryHost(container, (node) => node.type === 'nav');
-const pointerLinks = () =>
-  (pointer()?.queryAll((node) => node.type === 'a') ?? []).map((node) => node.props.href);
 const lastCanonical = () => mockCanonicals.at(-1);
 const typeSearch = async (text: string) => {
   const input = getOnlyHost(container, (node) => node.props.placeholder === 'Найти маршрут…' && typeof node.props.onChangeText === 'function');
@@ -166,16 +162,16 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
-it('keeps the server pointer and the page canonical while the catalogue is untouched', async () => {
+it('keeps the page canonical without an article directory in the interactive list', async () => {
   await renderSearchPage();
-  expect(pointerLinks()).toEqual(['/travels/statya-13', '/search', '/search?page=3']);
+  expect(pointer()).toBeNull();
   expect(lastCanonical()).toBe('https://metravel.by/search?page=2');
-  expect(mockDataInputs.at(-1)).toMatchObject({ numberedCatalogPage: 2 });
+  expect(mockDataInputs.at(-1)).toMatchObject({ numberedCatalogPage: 2, continuousCatalog: true });
 });
 
-it('drops the pointer and the page canonical after a search typed into the catalogue', async () => {
+it('drops the page canonical after a search typed into the catalogue', async () => {
   await renderSearchPage();
-  expect(pointer()).not.toBeNull();
+  expect(lastCanonical()).toBe('https://metravel.by/search?page=2');
 
   await typeSearch('Минск');
 
@@ -196,9 +192,9 @@ it.each([
   ['sort', 'popular_desc'],
   ['year', '2024'],
   ['moderation', 0],
-])('drops the pointer and the page canonical after the %s filter changes', async (field, value) => {
+])('drops the page canonical after the %s filter changes', async (field, value) => {
   await renderSearchPage();
-  expect(pointer()).not.toBeNull();
+  expect(lastCanonical()).toBe('https://metravel.by/search?page=2');
 
   await act(async () => mockOnSelect(field, value));
 
@@ -217,9 +213,9 @@ it.each([
 it('normalizes an unsupported sort without treating a no-op as a page-changing filter', async () => {
   await renderSearchPage();
   await act(async () => mockOnSelect('sort', 'new'));
-  expect(pointerLinks()).toEqual(['/travels/statya-13', '/search', '/search?page=3']);
+  expect(pointer()).toBeNull();
   expect(lastCanonical()).toBe('https://metravel.by/search?page=2');
   expect(new URLSearchParams(window.location.search).get('sort')).toBeNull();
   expect(mockDataInputs.at(-1)).not.toMatchObject({ queryParams: { sort: 'new' } });
-  expect(mockDataInputs.at(-1)).toMatchObject({ numberedCatalogPage: 2 });
+  expect(mockDataInputs.at(-1)).toMatchObject({ numberedCatalogPage: 2, continuousCatalog: true });
 });

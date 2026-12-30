@@ -61,8 +61,8 @@ function SearchScreen() {
     router.push('/travel/new' as any)
   }, [router])
 
-  // #3323/#3335: `/search?page=N` в canonical — только пока на экране указатель
-  // этой страницы (его даёт серверный HTML SSR-рантайма). На статике, при
+  // #3323/#3335: `/search?page=N` в canonical — только для подтверждённой
+  // сервером страницы. На статике, при
   // фильтрах и переходе внутри приложения — `/search`, как у серверного head.
   const catalogPage = useContext(SearchCatalogPageContext)
   const canonicalPath = pathname && pathname !== SEARCH_CATALOG_PATH

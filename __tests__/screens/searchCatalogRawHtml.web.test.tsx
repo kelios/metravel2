@@ -39,7 +39,7 @@ beforeAll(() => {
   }))
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => ({ primaryText: '#547769' }) }))
-  // #3335: экран каталога рисует указатель в подвале списка (из контекста границы).
+  // #3335: экран каталога рисует указатель в стартовом HTML без JS (из контекста границы).
   jest.doMock(path.resolve(__dirname, '../../app/(tabs)/search.tsx'), () => ({
     __esModule: true,
     default: CatalogScreen,
@@ -60,8 +60,8 @@ afterEach(() => {
 function CatalogScreen() {
   const { useContext, createElement: h } = require('react') as typeof import('react')
   const { SearchCatalogPageContext } = require('@/components/listTravel/searchCatalogPageContext')
-  const visible = useContext(SearchCatalogPageContext) as { footer: React.ReactNode } | null
-  return h('main', null, 'catalog', visible?.footer)
+  const visible = useContext(SearchCatalogPageContext) as { noScriptLinks: React.ReactNode } | null
+  return h('main', null, 'catalog', visible?.noScriptLinks)
 }
 
 const renderBoundary = () => {
@@ -75,7 +75,8 @@ describe('/search?page=N: server HTML', () => {
     const html = renderBoundary()
 
     expect(hrefsOf(html)).toEqual([...PAGE_2.links.map((link) => link.path), '/search', '/search?page=3'])
-    expect(html).toMatch(/^<main>catalog<nav /)
+    expect(html).toMatch(/^<main>catalog<noscript data-search-catalog-page="2"><nav /)
+    expect(html).toMatch(/<\/nav><\/noscript><\/main>$/)
     // Видимый номер страницы, без sr-only обрезки блока.
     expect(html).toMatch(/<h2>[^<]*\b2<\/h2>/)
     expect(html).not.toMatch(/clip-path|:focus-within/)

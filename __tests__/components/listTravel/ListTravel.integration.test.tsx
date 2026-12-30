@@ -699,6 +699,31 @@ describe('ListTravel Integration Tests', () => {
     expect(screen.getByRole('button', { name: 'Подборки', expanded: false })).toBeTruthy();
   });
 
+  it.each(['search', 'travelsby'])('keeps /%s results during a failed continuation and resumes after retry', async route => {
+    Object.assign(global, { __mockRouteName: route, __mockPathname: '/' + route });
+    window.history.replaceState(null, '', '/' + route);
+    const catalog = { ...mockUseListTravelData.getMockImplementation()!(), hasMore: true, total: 100 };
+    mockUseListTravelData.mockReturnValue({ ...catalog, isError: true, nextPageFailed: true });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (width: number) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
+          <ThemeProvider><ListTravel initialViewportWidth={width} /></ThemeProvider>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    );
+    const view = await render(tree(1440));
+    expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({ continuousCatalog: true }));
+    expect(screen.getByText('Mountain Trip')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('catalog-show-more-routes'));
+    expect(catalog.handleEndReached).toHaveBeenCalledTimes(1);
+
+    mockUseListTravelData.mockReturnValue(catalog);
+    await view.rerender(tree(1441));
+    expect(screen.queryByTestId('catalog-show-more-routes')).toBeNull();
+    expect(screen.getByTestId('catalog-auto-footer-placeholder')).toBeTruthy();
+  });
+
   it('names the guest Belarus monthly selection and points at the same panel before and after toggling', async () => {
     useAuthStore.setState({ isAuthenticated: false, userId: null });
     (global as any).__mockRouteName = 'travelsby';
