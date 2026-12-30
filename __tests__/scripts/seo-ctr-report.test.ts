@@ -93,3 +93,49 @@ describe('hasOwnAuthor', () => {
     expect(hasOwnAuthor(userIds)).toBe(expected);
   });
 });
+
+describe('ежемесячный отбор #4363', () => {
+  const { selectMonthly, finalPeriod, monthlyRow } = require('../../scripts/seo-ctr-report');
+  const days = Array.from({ length: 28 }, (_, i) => ({ keys: ['2026-02-' + String(i + 1).padStart(2, '0')] }));
+  it('проверяет все календарные дни, включая последний', () => {
+    expect(finalPeriod([...days].reverse())).toEqual({ startDate: '2026-02-01', endDate: '2026-02-28' });
+    expect(() => finalPeriod(days.slice(1))).toThrow(/28/);
+    expect(() => finalPeriod([...days.slice(1), days[1]])).toThrow(/28/);
+    expect(() => finalPeriod([...days.slice(1), { keys: ['2026-03-02'] }])).toThrow(/28/);
+  });
+  it('применяет границы только к кандидатам и вычитает саму страницу', () => {
+    const rows = [
+      page('a', 150, 0, 4), page('b', 10, 0.1, 3.9), page('c', 90, 0, 4.4),
+      page('d', 150, 0, 10), page('e', 100, 0.02, 10.1), page('f', 149, 0, 10.2),
+      page('alone', 999, 0, 6), page('outside', 800, 0, 3.45),
+    ];
+    expect(selectMonthly(rows)).toMatchObject([
+      { slug: 'a', expectedCtr: 0.01, peerImpressions: 100 },
+      { slug: 'd', expectedCtr: 2 / 249, peerImpressions: 249 },
+    ]);
+  });
+  it('не включает равные CTR, чужие хосты, границу 149 и оба адреса #4226', () => {
+    const equal = page('same', 300, 0.01, 7);
+    expect(selectMonthly([equal, page('other', 200, 0.01, 7)])).toEqual([]);
+    expect(selectMonthly([
+      page('ozero-glubokoe-samoe-prozrachnoe-ozero-v-belarusi', 300, 0, 7),
+      page('ozero-glubokoe-odno-iz-samykh-prozrachnykh-ozer-v-belarusi', 300, 0, 7),
+      page('small', 149, 0, 7), { ...page('guest', 300, 0, 7), keys: ['https://other.by/travels/guest'] },
+      page('peer', 200, 0.1, 7),
+    ])).toEqual([]);
+  });
+  it('исключает прежний адрес Сандомира #3521 из кандидатов, сохраняя его показы в сравнении', () => {
+    const rows = [page('sandomerzh', 150, 0, 5), page('route', 200, 0, 5), page('peer', 200, 0.05, 5)];
+    expect(selectMonthly(rows)).toMatchObject([{ slug: 'route', peerImpressions: 350, expectedCtr: 10 / 350 }]);
+  });
+  it('требует автора даже без запроса, сохраняет отвечающий лид и помечает офлайн', async () => {
+    const row = { slug: 'route', mainQuery: null };
+    for (const userIds of [null, '', '11,2']) {
+      expect(await monthlyRow(row, false, async () => ({ userIds }))).toBeNull();
+    }
+    expect(await monthlyRow(row, true, jest.fn())).toMatchObject({ authorVerified: false });
+    expect(await monthlyRow({ ...row, mainQuery: 'озеро' }, false, async () => ({
+      userIds: [1], description: 'озеро', meta_description: 'озеро',
+    }))).toMatchObject({ authorVerified: true, needsFix: false });
+  });
+});

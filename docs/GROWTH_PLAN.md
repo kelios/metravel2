@@ -210,6 +210,13 @@ npm run stats:summary -- --store-reports-dir .codex-temp/store-reports --json
 Ревью проводится около 8-го числа каждого месяца:
 
 - GSC: clicks, impressions, CTR, average position, indexed/excluded URLs;
+- В ежемесячный выпуск дайджеста включать отбор по #4363. Сверить открытые
+  замеры и адреса после перенаправлений в `scripts/lib/seo-ctr-monthly.js`.
+  Выполнить `npm run seo:ctr -- --monthly` и `npm run stats:behavior`.
+  В [журнале статей](ARTICLE_ATTENTION_LOG.md) записать запросы, период,
+  сравнение по позиции, решение и дату повторной проверки. Для правки
+  получить согласование автора, затем через 28 полных дней повторить замер
+  тех же страниц и запросов. Открытый замер исключает новую правку.
 - GA4/Yandex: users, sessions, engagement и landing pages;
 - GA4 attribution: `npm run stats:ga4 -- --channel-breakdown --days 30`;
   доля Unassigned <10% сессий, каждый остаточный источник объяснён. Долю брать
