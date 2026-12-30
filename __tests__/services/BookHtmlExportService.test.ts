@@ -101,8 +101,35 @@ describe('BookHtmlExportService', () => {
     expect(html).toContain('window.__metravelPrint')
     expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('</head>'))
     expect(html.indexOf('print-toolbar')).toBeGreaterThan(html.indexOf('<body>'))
+    expect(html.indexOf('<script>')).toBeGreaterThan(html.indexOf('</section>'))
+    expect(html.indexOf('</script>')).toBeLessThan(html.indexOf('</body>'))
+    expect(html.slice(0, html.indexOf('</head>'))).not.toContain('<script>')
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const printButton = document.querySelector<HTMLButtonElement>('#print-btn')
+    expect(printButton?.disabled).toBe(true)
+    expect(printButton?.style.cursor).toBe('progress')
+    expect(printButton?.getAttribute('aria-describedby')).toBe('print-status')
+    expect(document.getElementById('print-status')?.getAttribute('role')).toBe('status')
+    expect(html.indexOf('readyPrintButton.disabled = false')).toBeGreaterThan(html.indexOf('window.__metravelPrint = function'))
     // Повторный вызов панель не дублирует.
     expect(addWebPrintChrome(html)).toBe(html)
+  })
+
+  it('places the preloader after content even for an implicit body or fragment', () => {
+    for (const input of [
+      '<html><head></head><section class="pdf-page">page</section></html>',
+      '<section class="pdf-page">page</section>',
+    ]) {
+      const html = addWebPrintChrome(input)
+      expect(html.indexOf('print-toolbar')).toBeLessThan(html.indexOf('<section'))
+      expect(html.indexOf('<script>')).toBeGreaterThan(html.indexOf('</section>'))
+      expect(html.match(/<script>/g)).toHaveLength(1)
+      expect(addWebPrintChrome(html)).toBe(html)
+      if (input.includes('</html>')) {
+        expect(html.indexOf('print-toolbar')).toBeGreaterThan(html.indexOf('</head>'))
+        expect(html.indexOf('</script>')).toBeLessThan(html.indexOf('</html>'))
+      }
+    }
   })
 
   it('fails fast when generated html has no pdf pages', async () => {

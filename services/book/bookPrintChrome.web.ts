@@ -21,11 +21,11 @@ export function addBookPrintChrome(html: string): string {
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="rgb(249,115,22)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       <span>${i18nT('export:services.book.BookHtmlExportService.toolbar.instruction')}</span>
     </div>
-    <div id="print-status" style="font-size:12px;color:rgba(229,231,235,0.6);padding-left:24px;">
+    <div id="print-status" role="status" style="font-size:12px;color:rgba(229,231,235,0.6);padding-left:24px;">
       ${i18nT('export:services.book.BookHtmlExportService.toolbar.preparingImages')}
     </div>
   </div>
-  <button id="print-btn" onclick="window.__metravelPrint && window.__metravelPrint()" style="background:rgb(249,115,22);border:none;border-radius:10px;color:rgb(255,255,255);padding:10px 20px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(249,115,22,0.3);font-size:14px;white-space:nowrap;transition:opacity 0.2s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">
+  <button id="print-btn" disabled aria-describedby="print-status" onclick="window.__metravelPrint && window.__metravelPrint()" style="background:rgb(249,115,22);border:none;border-radius:10px;color:rgb(255,255,255);padding:10px 20px;font-weight:600;cursor:progress;opacity:0.75;box-shadow:0 2px 8px rgba(249,115,22,0.3);font-size:14px;white-space:nowrap;transition:opacity 0.2s;" onmouseover="if(!this.disabled)this.style.opacity='0.9'" onmouseout="if(!this.disabled)this.style.opacity='1'">
     ${i18nT('export:services.book.BookHtmlExportService.toolbar.print')}
   </button>
 </div>
@@ -243,6 +243,13 @@ export function addBookPrintChrome(html: string): string {
     });
   };
 
+  var readyPrintButton = document.getElementById('print-btn');
+  if (readyPrintButton) {
+    readyPrintButton.disabled = false;
+    readyPrintButton.style.opacity = '1';
+    readyPrintButton.style.cursor = 'pointer';
+  }
+
   try {
     var imgs = getImages();
     var total = imgs.length;
@@ -264,9 +271,9 @@ export function addBookPrintChrome(html: string): string {
 `;
 
   if (headIndex !== -1) {
-    result = result.slice(0, headIndex) + toolbarStyles + preloadScript + result.slice(headIndex);
+    result = result.slice(0, headIndex) + toolbarStyles + result.slice(headIndex);
   } else {
-    result = toolbarStyles + preloadScript + result;
+    result = toolbarStyles + result;
   }
 
   // Пересчитываем bodyIndex после вставки в head (старое значение стало невалидным)
@@ -276,8 +283,16 @@ export function addBookPrintChrome(html: string): string {
     const insertPos = bodyTagEnd + 1;
     result = result.slice(0, insertPos) + toolbarHtml + result.slice(insertPos);
   } else {
-    result = toolbarHtml + result;
+    const headEnd = result.indexOf('</head>');
+    const insertPos = headEnd === -1 ? 0 : headEnd + '</head>'.length;
+    result = result.slice(0, insertPos) + toolbarHtml + result.slice(insertPos);
   }
 
-  return result;
+  // A blocking stylesheet in <head> delays inline scripts and the HTML parser.
+  // Publish the book body before waiting for its fonts; the print handler still
+  // uses the same image/font readiness logic once the script executes.
+  const bodyEnd = result.lastIndexOf('</body>');
+  const htmlEnd = result.lastIndexOf('</html>');
+  const scriptPosition = bodyEnd !== -1 ? bodyEnd : htmlEnd !== -1 ? htmlEnd : result.length;
+  return result.slice(0, scriptPosition) + preloadScript + result.slice(scriptPosition);
 }
