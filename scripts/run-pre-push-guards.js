@@ -57,6 +57,7 @@ const {
 } = require('./lib/mandatoryRelatedGate')
 
 const { runEarlyReleaseAdmission } = require('./early-release-admission')
+const { prepareIsolatedGuardChildEnvironment } = require('./lib/reviewedNumericC67UaRecovery')
 
 const CHECK_NAME = 'pre-push-guards'
 const RELATED_LABEL = 'related tests'
@@ -67,10 +68,20 @@ const SKIPPED_EXIT_CODE = 75
 // Управляющие переменные preflight стражам и тестам не передаются: тест, который сам
 // запускает preflight, иначе получал `PREFLIGHT_SKIP_E2E=1` внешнего прогона и видел
 // три шага вместо четырёх (`run-preflight-checks.test.ts`, найдено шагом связанных тестов).
-const PREFLIGHT_CONTROL_ENV = Object.freeze(['PREFLIGHT_SKIP_E2E', PREFLIGHT_SELECTIVE_TESTS_ENV, PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV])
+const RELATED_WORKERS_ENV = 'MT_RELATED_MAX_WORKERS'
+const PREFLIGHT_CONTROL_ENV = Object.freeze(['PREFLIGHT_SKIP_E2E', PREFLIGHT_SELECTIVE_TESTS_ENV, PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV, RELATED_WORKERS_ENV])
+
+// Lower local concurrency only; never change the selected test set, requireComplete
+// evidence, exact source identity or mandatory execution. Default remains four.
+const relatedWorkerCount = (env = process.env) => {
+  const value = env[RELATED_WORKERS_ENV]
+  if (value === undefined) return RELATED_TESTS_RULE.maxWorkers
+  if (!/^[1-4]$/.test(value)) throw new Error('related tests: MT_RELATED_MAX_WORKERS must be an integer from 1 to 4')
+  return Number(value)
+}
 
 const guardEnv = () => {
-  const env = { ...process.env, [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
+  const env = { ...prepareIsolatedGuardChildEnvironment(process.env), [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
   for (const name of PREFLIGHT_CONTROL_ENV) delete env[name]
   return env
 }
@@ -212,6 +223,7 @@ const formatBundleProbeWarning = (additions) => {
 const main = () => {
   try {
     const args = parseArgs(process.argv.slice(2))
+    const maxWorkers = relatedWorkerCount()
     if (args.output === 'json' && !args.dryRun) {
       console.error(`${CHECK_NAME}: --json is supported only with --dry-run.`)
       process.exit(2)
@@ -304,9 +316,15 @@ const main = () => {
       console.error(formatGuardFailure(RELATED_LABEL, 1, `изменённые файлы не определены (${scopeError}): связанные тесты не выбраны`))
       process.exit(1)
     }
+    const verifyRelatedIdentity = () => {
+      if (identity && JSON.stringify(identity) !== JSON.stringify(exactIdentity(scope))) {
+        throw new Error('mandatory related: source identity changed during validation')
+      }
+    }
     let evidence = { suites: 0, passed: 0, pending: 0, todo: 0, nonExecutedAssertions: [] }
     if (related.selected.length) {
-      const { status, failed, evidence: actualEvidence } = runRelatedTests(related.selected, { env: guardEnv(), requireComplete: requiredFull || args.full || pushRequired })
+      console.log(CHECK_NAME + ': related Jest maxWorkers=' + maxWorkers)
+      const { status, failed, evidence: actualEvidence } = runRelatedTests(related.selected, { env: guardEnv(), maxWorkers, requireComplete: requiredFull || args.full || pushRequired, verifyIdentity: verifyRelatedIdentity })
       if (status !== 0) {
         console.error(formatGuardFailure(RELATED_LABEL, status, describeRelatedFailure(failed)))
         process.exit(status)
@@ -340,6 +358,7 @@ module.exports = {
   alreadyRunTests,
   describeRelatedFailure,
   guardEnv,
+  relatedWorkerCount,
   isJestStep,
   failureExitCode,
   formatGuardFailure,

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import childProcess from 'node:child_process'
 import { createHash } from 'node:crypto'
 
-const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, validateCommittedReleasePolicy, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
+const { POLICY, REFERENCE, ASSISTANT_RELEASE_MODE, FIRST_DISABLED_HISTORICAL_REFERENCE, readCommittedAssistantReleaseMode, assertAssistantBuildMode, assertAssistantCompilerActual, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, validateCommittedReleasePolicy, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
 
 const root = '/synthetic-release'
 const row = (name: string, char = 'a') => Buffer.from(`100644 blob ${char.repeat(40)}\t${name}\0`)
@@ -44,12 +44,12 @@ describe('reviewed stable numeric release policy', () => {
     jest.spyOn(fs, 'readFileSync').mockImplementation(((p: string) => p.endsWith(POLICY) ? bytes : ref) as any)
     jest.spyOn(childProcess, 'execFileSync').mockImplementation(((_cmd: string, args: string[]) => {
       if (args[0] === 'status') return Buffer.from(dirty ? ' M file' : '')
-      if (args[0] === 'log') return history
+      if (args[0] === 'log') return args[args.length-1] === ASSISTANT_RELEASE_MODE ? Buffer.alloc(0) : history
       if (args[0] === 'show') return args[1].endsWith(POLICY) ? bytes : ref
       if (args[0] === 'ls-tree') {
         if (!args.includes('--')) return tree
         if (args[args.length-1] === REFERENCE) return row(REFERENCE)
-        if (args[args.length-1] === ASYNC_DESCRIPTOR_EXPERIMENT) return Buffer.alloc(0)
+        if ([ASYNC_DESCRIPTOR_EXPERIMENT,ASSISTANT_RELEASE_MODE].includes(args[args.length-1])) return Buffer.alloc(0)
         return tracked ? trackedPolicy : Buffer.alloc(0)
       }
       throw new Error('unexpected command')
@@ -158,7 +158,7 @@ describe('early preflight delegates only the exact reviewed recovery segment', (
     jest.spyOn(fs,'realpathSync').mockImplementation((p: any) => p)
     jest.spyOn(fs,'lstatSync').mockImplementation((() => ({isFile: () => true})) as any)
     jest.spyOn(childProcess,'execFileSync').mockImplementation(((_cmd: string,args: string[]) => {
-      if (args[0] === 'log') return Buffer.from(history.join('\n'))
+      if (args[0] === 'log') return args[args.length-1] === ASSISTANT_RELEASE_MODE ? Buffer.alloc(0) : Buffer.from(history.join('\n'))
       if (args[0] === 'ls-tree') {
         if (!args.includes('--')) return tree
         const name = args[args.length-1]
@@ -209,5 +209,64 @@ describe('early preflight delegates only the exact reviewed recovery segment', (
     history = [current,'e'.repeat(40),...recovery.SKIPPED,prior]
     expect(() => validateCommittedReleasePreflight(root,current)).toThrow('LINEAGE_METADATA')
     expect(fs.lstatSync).not.toHaveBeenCalled()
+  })
+})
+
+// Synthetic source-lock fixtures only: a declaration never authorizes an ON run.
+describe('reviewed first assistant-disabled release mode', () => {
+  const revision = 'c'.repeat(40)
+  const referenceBytes = fs.readFileSync(require('node:path').resolve('config/granular-numeric-reference.json'))
+  // The actual tracked C65 descriptor is the fixture. A different v2 is not accepted.
+  if (hash(referenceBytes) !== FIRST_DISABLED_HISTORICAL_REFERENCE) throw new Error('First-disabled historical fixture changed; update only by reviewed successor protocol')
+  const binding = {bound:true,referenceBytes}
+  let tracked:Buffer
+  let declaration:Buffer
+  let past:Buffer
+  let actualHead:string
+  beforeEach(() => {
+    actualHead=revision
+    tracked = row(ASSISTANT_RELEASE_MODE)
+    declaration = Buffer.from(JSON.stringify({schema:'reviewed-assistant-release-mode-v1',task:5353,mode:'disabled',reference_sha256:hash(referenceBytes)}))
+    past = Buffer.alloc(0)
+    jest.spyOn(childProcess,'execFileSync').mockImplementation(((_cmd:string,args:string[]) => {
+      if (args[0] === 'rev-parse') return Buffer.from(actualHead+'\n')
+      if (args[0] === 'ls-tree') return tracked
+      if (args[0] === 'show') return declaration
+      if (args[0] === 'log') return past
+      throw new Error('unexpected command')
+    }) as any)
+  })
+  afterEach(() => jest.restoreAllMocks())
+  it('accepts explicit historical-reference-bound disabled with actual unset only', () => {
+    expect(readCommittedAssistantReleaseMode(root,revision,binding)).toBe('disabled')
+    expect(assertAssistantBuildMode(root,{source_sha:revision,flags:{EXPO_PUBLIC_AI_ASSISTANT:'<unset>'}},binding)).toBe('disabled')
+    for (const value of ['1','0','false','',undefined])
+      expect(() => assertAssistantBuildMode(root,{source_sha:revision,flags:{EXPO_PUBLIC_AI_ASSISTANT:value}},binding)).toThrow('Unverified')
+  })
+  it('rejects new mode, stale reference, unbound source and future unsupported descriptor', () => {
+    expect(() => readCommittedAssistantReleaseMode(root,revision,{...binding,bound:false})).toThrow()
+    expect(() => readCommittedAssistantReleaseMode(root,revision,{...binding,referenceBytes:Buffer.from('{}')})).toThrow()
+    const otherV2=Buffer.from(JSON.stringify({schema:'reviewed-stable-numeric-lineage-v2',release_sha:'f'.repeat(40)}))
+    declaration=Buffer.from(JSON.stringify({schema:'reviewed-assistant-release-mode-v1',task:5353,mode:'disabled',reference_sha256:hash(otherV2)}))
+    expect(() => readCommittedAssistantReleaseMode(root,revision,{bound:true,referenceBytes:otherV2})).toThrow()
+    declaration = Buffer.from(JSON.stringify({schema:'reviewed-assistant-release-mode-v1',task:5353,mode:'enabled',reference_sha256:hash(referenceBytes)}))
+    expect(() => readCommittedAssistantReleaseMode(root,revision,binding)).toThrow()
+    const future = Buffer.from(JSON.stringify({schema:'reviewed-stable-numeric-lineage-v3'}))
+    declaration = Buffer.from(JSON.stringify({schema:'reviewed-assistant-release-mode-v1',task:5353,mode:'disabled',reference_sha256:hash(future)}))
+    expect(() => readCommittedAssistantReleaseMode(root,revision,{bound:true,referenceBytes:future})).toThrow()
+  })
+  it('binds true compiler launch HEAD and both actual environments, even if captured context claims OFF', () => {
+    const context={source_sha:revision,flags:{EXPO_PUBLIC_AI_ASSISTANT:'<unset>'}}
+    expect(() => assertAssistantCompilerActual(root,context,{effective:{},childEnv:{}},'disabled')).not.toThrow()
+    for (const resolved of [{effective:{EXPO_PUBLIC_AI_ASSISTANT:'1'},childEnv:{}},{effective:{},childEnv:{EXPO_PUBLIC_AI_ASSISTANT:''}}])
+      expect(() => assertAssistantCompilerActual(root,context,resolved,'disabled')).toThrow('Unverified')
+    actualHead='f'.repeat(40)
+    expect(() => assertAssistantCompilerActual(root,context,{effective:{},childEnv:{}},'disabled')).toThrow('Unverified')
+  })
+  it('retains legacy paired only before enrollment; removal fails closed', () => {
+    tracked = Buffer.alloc(0)
+    expect(readCommittedAssistantReleaseMode(root,revision,binding)).toBe('legacy-paired')
+    past = Buffer.from('d'.repeat(40))
+    expect(() => readCommittedAssistantReleaseMode(root,revision,binding)).toThrow()
   })
 })

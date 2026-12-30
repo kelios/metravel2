@@ -3,6 +3,7 @@
 const path = require('node:path')
 const fs = require('node:fs')
 const { execFileSync, spawnSync } = require('node:child_process')
+const { readCommittedAssistantReleaseMode, validateCommittedReleasePolicy, validateCommittedPolicyAt } = require('./lib/granularNumericReleasePolicy')
 const { readReport } = require('./lib/bundleBudgetReport')
 
 const root = path.resolve(__dirname, '..')
@@ -37,6 +38,13 @@ function checkPair(sha, off, on, requireGrowth = false) {
   }
 }
 
+function checkDisabled(sha, off) {
+  // No ON verdict for this source. Still require real current OFF growth and
+  // hard-budget evidence, and no emitted/initial/rendered assistant screen.
+  checkVariant(off,sha,false,true)
+  if (!off.config.fingerprint || !off.toolchain.fingerprint) throw new Error('Expected canonical OFF production context')
+}
+
 function buildVariant(sha, enabled) {
   console.log(`Checking ${sha} with assistant ${enabled ? 'on' : 'off'}`)
   // Production-off baseline uses the absent flag, not an injected empty
@@ -63,21 +71,29 @@ if (require.main === module) {
   try {
     const args = process.argv.slice(2)
     const reports = args[0] === '--reports'
-    if ((reports && args.length !== 4) || (!reports && args.length > 1)) {
-      throw new Error('Usage: guard-assistant-bundle-variants.js [revision] | --reports <revision> <off.json> <on.json>')
+    if ((reports && ![3,4].includes(args.length)) || (!reports && args.length > 1)) {
+      throw new Error('Usage: guard-assistant-bundle-variants.js [revision] | --reports <revision> <off.json> [on.json, required for legacy paired mode]')
     }
     const revision = (reports ? args[1] : args[0]) ?? 'HEAD'
     const sha = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'], { cwd: root, encoding: 'utf8' }).trim()
+    const policy = validateCommittedReleasePolicy(root,sha)
+    const mode = readCommittedAssistantReleaseMode(root,sha,policy ? validateCommittedPolicyAt(root,sha) : undefined)
+    if (reports && args.length !== (mode === 'disabled' ? 3 : 4)) throw new Error('Report arguments disagree with committed assistant release mode')
     const off = reports ? readReport(args[2]) : buildVariant(sha, false)
-    const on = reports ? readReport(args[3]) : buildVariant(sha, true)
-    const budget = path.join(root, 'config/bundle-budget.json')
-    const requireGrowth = fs.existsSync(budget) && Boolean(JSON.parse(fs.readFileSync(budget,'utf8')).growthPolicy)
-    checkPair(sha, off, on, requireGrowth)
-    console.log(`Both assistant bundle variants passed for ${sha}`)
+    if (mode === 'disabled') {
+      checkDisabled(sha,off)
+      console.log(`Assistant-disabled OFF bundle passed for ${sha}; ON not built or qualified`)
+    } else {
+      const on = reports ? readReport(args[3]) : buildVariant(sha, true)
+      const budget = path.join(root, 'config/bundle-budget.json')
+      const requireGrowth = fs.existsSync(budget) && Boolean(JSON.parse(fs.readFileSync(budget,'utf8')).growthPolicy)
+      checkPair(sha, off, on, requireGrowth)
+      console.log(`Both assistant bundle variants passed for ${sha}`)
+    }
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1
   }
 }
 
-module.exports = { checkPair }
+module.exports = { checkPair, checkDisabled }

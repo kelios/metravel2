@@ -7,6 +7,8 @@ const { createHash } = require('node:crypto')
 const POLICY = 'config/granular-numeric-policy.json'
 const REFERENCE = 'config/granular-numeric-reference.json'
 const ASYNC_DESCRIPTOR_EXPERIMENT = 'config/granular-async-descriptor-experiment.json'
+const ASSISTANT_RELEASE_MODE = 'config/assistant-release-mode.json'
+const FIRST_DISABLED_HISTORICAL_REFERENCE = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
 const SCHEMA = 'reviewed-stable-numeric-release-v1'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const hex = (value, n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
@@ -97,6 +99,49 @@ function readCommittedAsyncDescriptorExperiment(root, revision, binding) {
   return true
 }
 
+// This first migration permits only explicit disabled mode. Removing a mode
+// already present in Git or selecting any other value is not an enablement.
+// A future enabled mode or OFF-only successor descriptor requires its own
+// independently reviewed versioned protocol, never an ambient flag.
+function readCommittedAssistantReleaseMode(root, revision, binding) {
+  assert(hex(revision,40))
+  const tracked = git(root,['ls-tree','-z',revision,'--',ASSISTANT_RELEASE_MODE])
+  if (!tracked.length) {
+    assert(!git(root,['log','--full-history','--format=%H','--max-count=1',revision,'--',ASSISTANT_RELEASE_MODE]).toString('utf8').trim())
+    return 'legacy-paired'
+  }
+  assert(/^100644 blob [a-f0-9]{40}\tconfig\/assistant-release-mode\.json\0$/.test(tracked.toString('utf8')))
+  assert(binding && binding.bound === true && binding.referenceBytes)
+  const bytes = git(root,['show',`${revision}:${ASSISTANT_RELEASE_MODE}`])
+  assert(bytes.length > 0 && bytes.length <= 1024)
+  const value = JSON.parse(bytes)
+  assert(exact(value,['schema','task','mode','reference_sha256'])
+    && value.schema === 'reviewed-assistant-release-mode-v1' && value.task === 5353
+    && value.mode === 'disabled' && value.reference_sha256 === FIRST_DISABLED_HISTORICAL_REFERENCE
+    && hash(binding.referenceBytes) === FIRST_DISABLED_HISTORICAL_REFERENCE)
+  // The first disabled source retains the genuine historical paired v2 input.
+  // An OFF-only successor needs a new reviewed descriptor implementation.
+  assert(JSON.parse(binding.referenceBytes).schema === 'reviewed-stable-numeric-lineage-v2')
+  return value.mode
+}
+
+function assertAssistantBuildMode(root, context, binding) {
+  const mode = readCommittedAssistantReleaseMode(root,context.source_sha,binding || validateCommittedPolicyAt(root,context.source_sha))
+  if (mode === 'disabled') assert(context.flags?.EXPO_PUBLIC_AI_ASSISTANT === '<unset>')
+  return mode
+}
+
+// Verify the actual compiler launch, not merely an earlier sanitized claim.
+// This helper receives mode only from the committed-policy reader above.
+function assertAssistantCompilerActual(root, context, resolved, mode) {
+  assert(hex(context.source_sha,40) && git(root,['rev-parse','HEAD']).toString('utf8').trim() === context.source_sha)
+  assert(['disabled','legacy-paired'].includes(mode))
+  if (mode === 'disabled') assert(context.flags?.EXPO_PUBLIC_AI_ASSISTANT === '<unset>'
+    && resolved && resolved.effective && resolved.childEnv
+    && !Object.hasOwn(resolved.effective,'EXPO_PUBLIC_AI_ASSISTANT')
+    && !Object.hasOwn(resolved.childEnv,'EXPO_PUBLIC_AI_ASSISTANT'))
+}
+
 // Early preflight for an exact resolved Git commit, not the operator checkout.
 // This proves only committed source binding. The canonical build must still
 // verify archives, allocator lineage, compiler context, budgets and bytes.
@@ -106,10 +151,12 @@ function validateCommittedReleasePolicy(root, revision) {
     const tracked = git(root,['ls-tree','-z',revision,'--',POLICY])
     if (!tracked.length) {
       assert(policyHistory(root,revision).length === 0)
+      assert(readCommittedAssistantReleaseMode(root,revision) === 'legacy-paired')
       return null
     }
     const binding = validateCommittedPolicyAt(root,revision)
     readCommittedAsyncDescriptorExperiment(root,revision,binding)
+    readCommittedAssistantReleaseMode(root,revision,binding)
     return binding.policy
   } catch {
     throw new Error('Unverified stable numeric release policy')
@@ -165,7 +212,11 @@ function validateCommittedReleasePreflight(root, revision) {
       const recovery809d = require('./reviewedNumericUnpublished809d')
       const recovery1c1e = require('./reviewedNumericUnpublished1c1e')
       const recovery7808 = require('./reviewedNumericUnpublished7808')
-      if (recovery7808.isRecoverySegment(skipped)) {
+      const recoveryC67 = require('./reviewedNumericC67UaRecovery')
+      if (recoveryC67.isRecoverySegment(skipped)) {
+        recoveryC67.verifyReviewedUnpublishedC67({root,canonicalRoot,history:skipped,
+          currentBinding:binding,previousSha:previous,currentSha:history[index]})
+      } else if (recovery7808.isRecoverySegment(skipped)) {
         recovery7808.verifyReviewedUnpublished7808({root,canonicalRoot,history:skipped,
           currentBinding:binding,previousSha:previous,currentSha:history[index]})
       } else if (recovery1c1e.isRecoverySegment(skipped)) {
@@ -266,4 +317,4 @@ function resolveNumericReplayMode(root) {
   return { mode: 'legacy' }
 }
 
-module.exports = { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, validateCommittedReleasePolicy, validateCommittedReleasePreflight, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
+module.exports = { POLICY, REFERENCE, ASSISTANT_RELEASE_MODE, FIRST_DISABLED_HISTORICAL_REFERENCE, readCommittedAssistantReleaseMode, assertAssistantBuildMode, assertAssistantCompilerActual, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, validateCommittedReleasePolicy, validateCommittedReleasePreflight, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }

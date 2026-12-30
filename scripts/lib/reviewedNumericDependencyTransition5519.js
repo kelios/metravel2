@@ -83,17 +83,23 @@ function verifyInputs(root,rev,r){
   const reportFingerprint=lock=>hash(JSON.stringify({versions,lockfile:{name:'yarn.lock',fingerprint:lock}}))
   requireThat(reportFingerprint(r.inputs['yarn.lock'].old)===r.old_report_toolchain&&reportFingerprint(r.inputs['yarn.lock'].new)===r.new_report_toolchain)
 }
-function verifyEvidence(root,canonical,r){
+function verifyEvidenceLogs(canonical,r){
   const dir=path.join(canonical,'.codex-temp/deploy/dependency-transitions')
   const content={};for(const [kind,digest] of Object.entries(r.evidence)){const bytes=read(path.join(dir,digest),4*1024*1024);requireThat(hash(bytes)===digest);content[kind]=bytes.toString('utf8')}
   requireThat(content.install_exit==='0\n'&&content.audit_exit==='0\n'&&content.manifest_lock===`${r.inputs['package.json'].new}  package.json\n${r.inputs['yarn.lock'].new}  yarn.lock\n`)
   requireThat(content.install_log.startsWith('yarn install v1.22.22\n')&&content.install_log.includes('Applying patches...')&&/Done in [0-9.]+s\.\s*$/.test(content.install_log))
   requireThat(content.audit_log.startsWith('yarn run v1.22.22\n$ node scripts/yarn-audit-high.js\n')&&content.audit_log.split('\n').filter(line=>/^yarn audit: OK \(high\/critical: 0, moderate: \d+, low: \d+\)$/.test(line)).length===1&&/Done in [0-9.]+s\.\s*$/.test(content.audit_log))
-  const deps=fs.realpathSync(path.join(root,'node_modules'));requireThat(deps===fs.realpathSync(path.join(canonical,'node_modules')))
-  requireThat(hash(read(path.join(deps,'.yarn-integrity'),16*1024*1024))===r.new_integrity_sha256&&require('./metroCacheInputs').getToolchainRevision(root)===r.new_context_toolchain)
+}
+function verifyInstalled5519Deps(deps,r){
+  requireThat(hash(read(path.join(deps,'.yarn-integrity'),16*1024*1024))===r.new_integrity_sha256)
   for(const name of ['expo','metro'])requireThat(json(read(path.join(deps,name,'package.json'),1024*1024)).version===r.versions[name])
   const forge=json(read(path.join(deps,'node-forge/package.json'),1024*1024));requireThat(forge.name==='node-forge'&&forge.version==='1.5.0')
   const integrity=json(read(path.join(deps,'.yarn-integrity'),16*1024*1024));const entries=Object.entries(integrity.lockfileEntries||{}).filter(([key])=>key.startsWith('node-forge@'));requireThat(entries.length===2&&equal(entries.map(([key])=>key).sort(),['node-forge@^1.4.0','node-forge@^1.5.0'])&&entries.every(([,value])=>value==='https://registry.yarnpkg.com/node-forge/-/node-forge-1.5.0.tgz#327a95429451fbe740c22f6874c195cdad133847'))
+}
+function verifyEvidence(root,canonical,r){
+  verifyEvidenceLogs(canonical,r)
+  const deps=fs.realpathSync(path.join(root,'node_modules'));requireThat(deps===fs.realpathSync(path.join(canonical,'node_modules'))&&require('./metroCacheInputs').getToolchainRevision(root)===r.new_context_toolchain)
+  verifyInstalled5519Deps(deps,r)
 }
 function readReviewedDependencyTransition(root,rev,binding){
   if(!git(root,['ls-tree','-z',rev,'--',FILE]).length)return null
@@ -148,8 +154,12 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
   if(!HISTORICAL_SHA_LIST.includes(rev))return false
   const head=git(root,['rev-parse','HEAD']).toString('utf8').trim()
   const parents=git(root,['rev-list','--parents','-n1',head]).toString('utf8').trim().split(' ')
-  let transitionSha=head,binding
-  if(equal(parents,[head,SKIPPED_SHA])){
+  let transitionSha=head,binding,retained5519=null
+  const recovery=require('./reviewedNumericC67UaRecovery')
+  if(recovery.isActive(root)){
+    const continuity=require('./reviewedNumericDependencyContinuity5519').verifyC67RecoveryContinuation(root,canonical,head)
+    transitionSha=continuity.anchorSha;binding=continuity.anchorBinding;retained5519=continuity.retained
+  }else if(equal(parents,[head,SKIPPED_SHA])){
     const history=releasePolicy.policyHistory(root,head)
     requireThat(equal(history.slice(0,3),[head,SKIPPED_SHA,BASE_SHA]))
     binding=releasePolicy.validateCommittedPolicyAt(root,head)
@@ -163,11 +173,28 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
   requireThat(transitionBytes&&hash(transitionBytes)===CURRENT_TRANSITION_SHA256)
   // Full archived transition verifier still measures the actual current
   // primary install, frozen audit and current Metro toolchain; not recursive.
-  const current=readReviewedDependencyTransition(root,transitionSha,binding)
-  if(transitionSha!==head){
-    requireThat(!tracked(root,head,FILE))
-    verifyInputs(root,head,current)
-    requireThat(hash(tracked(root,head,GROWTH))===current.new_growth_sha256)
+  let current
+  if(retained5519){
+    // Same exact #5519 receipt, original inputs, previous growth, actual install
+    // and audit logs. Only the directory was retained by independently reviewed
+    // C67 atomic adoption; its actual integrity drives the tracked historical
+    // context fingerprint. The live new primary is checked by the new verifier.
+    current=json(transitionBytes);verifyShape(current)
+    requireThat(binding.bound===true&&hash(binding.referenceBytes)===current.reference_sha256&&json(binding.referenceBytes).release_sha===current.base_sha)
+    git(root,['merge-base','--is-ancestor',current.base_sha,transitionSha]);verifyInputs(root,transitionSha,current)
+    const before=tracked(root,current.base_sha,GROWTH),after=tracked(root,transitionSha,GROWTH)
+    requireThat(hash(before)===current.old_growth_sha256&&hash(after)===current.new_growth_sha256);verifyGrowthTransition(json(before),json(after),current)
+    verifyEvidenceLogs(canonical,current);verifyInstalled5519Deps(retained5519,current)
+    const actualIntegrity=hash(readStable(path.join(retained5519,'.yarn-integrity'),16*1024*1024))
+    requireThat(contextToolchain(root,recovery.ACCEPTED,actualIntegrity).fingerprint===current.new_context_toolchain)
+    verifyInputs(root,recovery.ACCEPTED,current);requireThat(hash(tracked(root,recovery.ACCEPTED,GROWTH))===current.new_growth_sha256)
+  }else{
+    current=readReviewedDependencyTransition(root,transitionSha,binding)
+    if(transitionSha!==head){
+      requireThat(!tracked(root,head,FILE))
+      verifyInputs(root,head,current)
+      requireThat(hash(tracked(root,head,GROWTH))===current.new_growth_sha256)
+    }
   }
   verifyHistoricalChain(rev,tracked(root,rev,FILE),historical,current)
   const dir=path.join(canonical,'.codex-temp/deploy/dependency-transitions')
@@ -182,9 +209,11 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
     &&adoption.prior_main===SKIPPED_SHA&&adoption.expected_before_primary===adoption.after_private&&adoption.after_private===locator.old_ino
     &&adoption.expected_before_private===adoption.after_primary&&adoption.after_primary===locator.new_ino
     &&adoption.package_sha256===current.inputs['package.json'].new&&adoption.lock_sha256===current.inputs['yarn.lock'].new)
-  const old=locator.old_root,deps=fs.realpathSync(path.join(root,'node_modules'))
-  requireThat(typeof old==='string'&&path.isAbsolute(old)&&path.resolve(old)===old&&old.startsWith(path.dirname(canonical)+path.sep)
-    &&path.basename(old)==='node_modules'&&fs.realpathSync(old)===old&&old!==deps&&deps===fs.realpathSync(path.join(canonical,'node_modules')))
+  const old=locator.old_root,deps=retained5519||fs.realpathSync(path.join(root,'node_modules'))
+  requireThat(typeof old==='string'&&path.isAbsolute(old)&&path.resolve(old)===old&&(old.startsWith(path.dirname(canonical)+path.sep)||(retained5519!==null&&recovery.verifyIsolatedHistoricalRoots(root,canonical,retained5519,old)))
+    &&path.basename(old)==='node_modules'&&fs.realpathSync(old)===old&&old!==deps)
+  if(retained5519)requireThat(deps===retained5519&&deps!==fs.realpathSync(path.join(canonical,'node_modules')))
+  else requireThat(deps===fs.realpathSync(path.join(canonical,'node_modules')))
   const oldStat=fs.lstatSync(old),newStat=fs.lstatSync(deps)
   requireThat(oldStat.isDirectory()&&newStat.isDirectory()&&oldStat.uid===process.getuid()&&newStat.uid===process.getuid()
     &&oldStat.dev===locator.old_dev&&oldStat.ino===locator.old_ino&&oldStat.uid===locator.old_uid

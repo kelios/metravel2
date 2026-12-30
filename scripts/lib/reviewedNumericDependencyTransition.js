@@ -89,6 +89,7 @@ function readReviewedDependencyTransition(root,rev,binding){
   binding=binding||releasePolicy.validateCommittedPolicyAt(root,rev);requireThat(binding.bound===true)
   const bytes=tracked(root,rev,FILE);requireThat(bytes.length<=16384);const r=json(bytes);
   if(r.schema==='reviewed-numeric-dependency-transition-5519-v2')return require('./reviewedNumericDependencyTransition5519').readReviewedDependencyTransition(root,rev,binding)
+  if(r.schema===require('./reviewedNumericC67UaRecovery').SCHEMA)return require('./reviewedNumericC67UaRecovery').readActiveDependencyTransition(root,rev,binding)
   verifyShape(r)
   const descriptor=json(binding.referenceBytes);requireThat(descriptor.release_sha===r.base_sha&&hash(binding.referenceBytes)===r.reference_sha256)
   git(root,['merge-base','--is-ancestor',r.base_sha,rev]);verifyInputs(root,rev,r)

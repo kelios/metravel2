@@ -209,3 +209,156 @@ publication, the next reference binds that published archive and the active
 transition receipt must not be reused for a different source or context;
 historical evidence remains preserved. This does not authorize native signing
 or store rollout.
+
+### Exact C67 unpublished ua-parser-js security remediation (review template)
+
+C67 was pushed but its completed hosted dependency-audit failed on a newly
+published moderate ua-parser advisory. The accepted source remains C65 and the
+C67 dry pair is supplemental only. The dedicated direct-child verifier recognizes
+only that single skipped bound assignment, preserves the real C65 reference,
+requires a genuine independently authenticated stable-before/after C65/C57
+finalized and C67 absent registry snapshot and exact CI failure receipt. No new
+product code or modified audit allowlist/budget is permitted in the recovery.
+
+The two semver-compatible lock rows are the only dependency inputs changed. A
+new independently reviewed record must pin the actual frozen installation,
+ordinary green audit, exact lock and installed inventory, genuine returned
+atomic adoption with retained #5519 directory identity, and real changed
+context/report fingerprints. Growth appends exactly two context transitions for
+yarn.lock, with all prior rows, anchors, grants, caps and compression/toolchain
+versions unchanged. Historical #5400 and #5519 evidence and retained directories
+are still checked; the exact C67 recovery verifies the old accepted continuity
+at C65 while requiring the actual HEAD to be the reviewed direct child. No
+arbitrary historical HEAD or installation override is accepted. A following
+release must first enroll the actual published recovery and independently prove
+new finalized continuity; this narrow active record is not a blanket allowance.
+
+This source preparation is deliberately inoperable until reviewed real receipt
+pins and the full exact tree binding replace every pending value. It is not a
+published result, does not waive mandatory gates, and must not be used to fake
+registry/install evidence or bypass CI. Follow the ordinary focused tests,
+preflight, canonical OFF/ON measurements, hosted CI and actual rollout.
+
+The original V3b isolated ordinary install and audit passed, but its raw full
+inventory comparison failed. The immutable independent diagnostic preserves that
+exit 1 and identifies exactly one generated lightningcss file changed by a
+historically repeated non-idempotent postinstall transformation. A separately
+reviewed actual continuation is mandatory: identical 83,967 non-target paths,
+zero additions/deletions and no other difference, exact raw old/new generated
+file bytes and unchanged package manifest, actual old and new inventories
+unchanged before/after, no normalization or copying old code. Both fixed UA
+package payloads remain exact tar members. Verify the complete ordinary package
+root count and UA payloads in the actual primary and retained old installations;
+any package/scope/nested-node_modules symlink (including dangling), missing
+regular package manifest, unknown metadata or traversal/count mismatch fails
+closed. Exclude only the known regular Yarn metadata roots, never link targets.
+The original red diagnostic is not adoption or publication acceptance.
+
+The alternate isolated #5539 C67 recovery is one explicitly reviewed exact
+canonical root, with the original retained historical installs untouched. The
+atomic and isolated receipt schemas are mutually exclusive. No swap or move
+is claimed by the isolated receipt. Require actual authenticated origin and
+ordinary linked-worktree lease handoff, self-contained Git object closure,
+complete exact private archive transfer and independently verified private
+environment copies. Preserve original historical archive bytes, registry red
+and dry proofs; all canonical context, budgets, source binding, CI and live
+acceptance still run. The isolated path is not a generic root exception.
+This source template cannot execute until every independently reviewed actual
+receipt, whole-tree binding and actual isolated operational readiness exists.
+
+### Fresh admission after an expired independent observation (#5539)
+
+An expired exact V13 owner-continuity review is historical evidence only. It
+cannot be extended, replayed or chained after a gap. A distinct reviewed fresh
+admission must explicitly disclaim continuity during the missed interval. It
+must pin an independently observed current registry (exact C65/C57 finalized
+receipts and C67 absent, authentic current backend/helper), current authenticated
+owner/clean V13 source/no-busy before and after the observation, full raw
+retained/current/historical install and approved environment/archive/source
+readback, and current strict self-contained object inventory. The new candidate
+must be the same direct C67 recovery plus only the exact recovery binding and its
+reviewed tests/docs. The preserved V13 object inventory remains an immutable
+subset, and the original historical receipts and every previous chain edge are
+still verified. The actual current independent review may follow the end of the
+observation by at most ten minutes, lasts at most one hour, and does not replace
+any ordinary runtime checks, full exact canonical OFF/ON measurements, hosted
+CI, actual publication checks, or independent release acceptance. Missing or
+expired admission is HOLD; no synthetic observation, timestamp edit, or owner
+claim/release solely to fabricate provenance.
+
+The independently observed V13 generated cache changed from the actual empty
+retained state only when the ordinary staged lint and canonical Metro writers
+ran. Preserve the empty historical receipt and both exact observed writer
+outputs/logs. Initial fresh admission binds the new exact cache observation,
+not a generic exclusion or a rewritten frozen receipt. The next mandatory
+precommit legitimately updates ESLint's own file metadata cache; runtime
+revalidates every exact current reviewed lint target and actual calculated config
+through ESLint's installed metadata cache authority on a private copy. The
+ordinary zero-warning lint and all release gates still execute. Metro memo
+bytes, derived deploy-root key, actual plugin/toolchain salt and existing warm
+versus cold authoritative results remain exactly bound, because this narrow
+recovery changes no locale application input. An unrelated cache entry, altered
+Metro memo or invalid ESLint result fails closed.
+
+At runtime the current W2 and canonical Q must be clean and at the exact same
+candidate HEAD. The current reviewed delta supplies exact tracked source hashes;
+ESLint derives the lint scope from that delta. Before considering a dynamic
+metadata-cache result the verifier actually runs `ESLint({cache:false})` on
+these exact current paths, demands zero errors/warnings/fatal errors and
+rechecks source bytes, then uses the installed cache authority only on a private
+copy. The original generated files are never altered by this verification.
+The independently executed actual candidate uncached lint result is retained
+with ordinary release evidence, not substituted for the normal gate.
+
+### First explicitly assistant-disabled release mode
+
+The owner has explicitly excluded the assistant from ordinary production
+releases. The reviewed, tracked `config/assistant-release-mode.json` binds
+`reviewed-assistant-release-mode-v1`, task 5353, `mode: disabled`, and the
+exact pinned C65 historical reference SHA `7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373` (not any matching v2 declaration). It is included in the existing
+whole-tree policy binding. Legacy revisions before enrollment remain paired;
+removing the mode after enrollment, unknown mode, a nonregular declaration,
+wrong reference or attempted enablement fails closed. No ordinary command or
+ambient flag selects disabled mode. Canonical compiler/lineage/prepublication
+must observe effective `EXPO_PUBLIC_AI_ASSISTANT` unset; the actual Git HEAD must equal the captured context source and the actual resolved effective and child compiler environments must omit the key. Explicit `0`/`false`
+are not valid compiler flag shorthand. Both actual hard/growth and original
+OFF assistant HTML/initial-script/non-emitted chunk proofs remain required.
+`guard:bundle-budget:variants` reads exact committed mode: disabled accepts
+only a fresh current OFF report and emits **ON not built or qualified**; no
+ON archive is fabricated, reused as a current pass or produced by this mode.
+
+This first migration deliberately retains the genuine historical v2 C65
+paired reference byte-for-byte; it validates those historical archives only,
+not a current assistant-enabled build. The current final candidate still
+needs its own fresh canonical OFF, full required dependency tests, hosted CI
+and actual OFF publication/marker/health before it is accepted. An old dry
+OFF from a different SHA is not the final candidate's proof. All dependency,
+allocator, budget/growth and actual publication evidence stays unchanged.
+
+The next source's reference must advance from the actual first OFF-only
+publication. Existing v2 expects a same-source real ON archive, which this
+mode intentionally does not produce. A separately reviewed v3 OFF-only
+successor descriptor and lineage reader are mandatory before that next
+rebind; until implemented, successor advancement fails closed. Preserve the
+last genuine historical ON tip solely as dormant/unvalidated, not as current
+PASS or a renewed/advanced ledger. Never synthesize a current ON row. To
+explicitly enable the assistant later, obtain separate owner approval and a
+reviewed enablement protocol, prove actual accumulated current source,
+context/toolchain, preserved ON lineage/allocator and growth budgets without
+reset, produce fresh exact-current ON and applicable OFF evidence plus actual
+feature/quality/security tests, and verify any real activation. Until then
+this schema rejects any ON or enable mode; old ON evidence cannot unlock it.
+
+
+## Mandatory related worker memory
+
+Complete mandatory related runs keep the exact full test selection and exact
+native execution receipt. For this existing complete mode, Jest recycles an
+idle worker after a completed test file when its heap usage exceeds a fixed
+1 GiB (1,073,741,824 bytes). This is an idle-worker heap threshold, not an
+RSS limit or a host memory guarantee; a single test file can exceed it while
+running. The original host resource guard (including the 55% free-memory
+floor) remains mandatory. No test is skipped, split out of the selected
+scope, or accepted from a partial report. Ordinary diagnostic mode retains
+its existing Jest configuration. Explicit run-in-band invocations do not
+use worker recycling.

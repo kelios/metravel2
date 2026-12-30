@@ -120,6 +120,52 @@
           "before_sha256": "b082470387a7081f66ebab1fd385a6952f5dfb1c4078f0acece17dbc3ecdae61"
         }
       ]
+    },
+    {
+      "task": 5539,
+      "field": "report_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "f96326beb0025bbc3e504bdcd8188b98b896e9241e42e224fd1f59e055baa8cb",
+      "to": "3fd7dc285b8d195fe3cadf9fa373f9d3bcf065af45073a4a1a0e22a2f5fab17c",
+      "base_sha": "04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1",
+      "owner": "bind_release_candidate",
+      "reviewed_by": "release_path_now",
+      "reviewed_at": "2026-12-30T09:04:52.348779+00:00",
+      "reason": "Exact frozen ua-parser-js security recovery plus current tar 8.2.2 security update; no other package payload changes; actual install and audit independently reviewed.",
+      "inputs": [
+        {
+          "path": "yarn.lock",
+          "before_sha256": "5cdc9e2459ee4f064a5b187dbc0241fbe1269e50fb5770656f3c03f58775e03d"
+        }
+      ]
+    },
+    {
+      "task": 5539,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "6c03aa12edbe037768d46af9bd1b021c2b6c356c3499738b0853577348234ae8",
+      "to": "a11c9b34ca1edb63dffcea06bb35d88258dde4b4dea11df849430e73cb637303",
+      "base_sha": "04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1",
+      "owner": "bind_release_candidate",
+      "reviewed_by": "release_path_now",
+      "reviewed_at": "2026-12-30T10:08:38.247384+00:00",
+      "reason": "Exact frozen ua-parser-js security recovery plus current tar 8.2.2 security update; no other package payload changes; actual install and audit independently reviewed. Exact idempotent macOS loader transform, restored verified original fresh-driver payload; independent actual repair SHA-256 f06472acf7313ed28e6c2503376846032bc35ca30efacf9935a653c5f6044c4f.",
+      "inputs": [
+        {
+          "path": "yarn.lock",
+          "before_sha256": "5cdc9e2459ee4f064a5b187dbc0241fbe1269e50fb5770656f3c03f58775e03d"
+        },
+        {
+          "path": "scripts/fix-lightningcss.js",
+          "before_sha256": "75d40622117e175b4e2e6aba58e4ed3e8a3b021a6e753ac9256c0db86435e32e"
+        }
+      ]
     }
   ]
 }

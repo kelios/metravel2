@@ -5,7 +5,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { brotliDecompressSync } = require('node:zlib')
 const childProcess = require('node:child_process')
-const { readStableNumericPolicy } = require('./granularNumericReleasePolicy')
+const { readStableNumericPolicy, assertAssistantBuildMode } = require('./granularNumericReleasePolicy')
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const hex = (value,n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
 const assert = ok => { if (!ok) throw new Error('Unverified stable numeric release evidence') }
@@ -109,6 +109,7 @@ function validateFileRows(files,report) {
 function captureMeasuredBudget(root,policy,report,measured,htmlRows,htmlDir,jsDir) {
   root = fs.realpathSync(root)
   const context = contextOf(root)
+  assertAssistantBuildMode(root,context)
   const variant = assertReport(report,context)
   require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(root,context.source_sha,report.growth)
   assert(htmlDir === path.join(root,'dist/prod') && jsDir === path.join(htmlDir,JS_PREFIX.slice(0,-1)))
@@ -221,6 +222,7 @@ function verifyStableRelease(root,dist,stage) {
     if (!policy) return false
     phase = 'CONTEXT'
     const context = contextOf(root)
+    assertAssistantBuildMode(root,context)
     assert(dist === path.join(root,'dist/prod') && stage === path.join(root,'.codex-temp/deploy/ssr-release/client'))
     phase = 'REFERENCE'
     const reference = require('./granularPackingReplayReceipt').loadStableNumericReplay(root)
@@ -300,6 +302,7 @@ function archiveStableNumericReleaseEvidence(worktree,archive,context,report,gra
   try {
     const policy = readStableNumericPolicy(worktree)
     if (!policy) return null // Explicit dry experiments are not published lineage.
+    assertAssistantBuildMode(worktree,context)
     const variant = assertReport(report,context)
   require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(worktree,context.source_sha,report.growth)
     const numeric = require('./granularNumericIdEvidence')

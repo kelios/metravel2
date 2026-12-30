@@ -98,7 +98,7 @@ if (process.platform === 'darwin') {
   }
 }`;
 
-if (content.includes(originalCode)) {
+if (!content.includes('On macOS, always prefer ARM64 if available') && content.includes(originalCode)) {
   content = content.replace(originalCode, patchedCode);
   fs.writeFileSync(lightningcssPath, content, 'utf8');
   console.log('✓ Patched lightningcss for macOS ARM64 compatibility');

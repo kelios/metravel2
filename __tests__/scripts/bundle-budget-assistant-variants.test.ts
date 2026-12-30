@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { copyScriptWithLocalRequires, makeTempDir, removeDir, runIsolatedCli, runIsolatedGit } from './cli-test-utils'
 
 const runner = path.resolve('scripts/guard-assistant-bundle-variants.js')
-const { checkPair } = require(runner)
+const { checkPair, checkDisabled } = require(runner)
 const guardPath = 'scripts/guard-bundle-budget.js'
 const route = '(tabs)/assistant.html'
 const screen = 'AssistantScreen-abcdef.js'
@@ -107,6 +107,39 @@ describe('assistant release bundle variants', () => {
     expect(fs.existsSync(missingPath)).toBe(false)
     expect(runIsolatedCli(process.execPath, [fixture.runner, '--reports', sha, offPath, missingPath], fixture.repo))
       .toMatchObject({ status: 1, stderr: expect.stringContaining(`ENOENT: no such file or directory, stat '${missingPath}'`) })
+  })
+
+  it('requires current OFF growth and never counts a disabled assistant screen', () => {
+    const off=measure(fixture,root,false,false).report
+    const on=measure(fixture,root,true,true).report
+    const offGrowth={...off,growth:{pass:true,variant:'assistant-off'}}
+    expect(() => checkDisabled(off.sha,offGrowth)).not.toThrow()
+    expect(() => checkDisabled(off.sha,off)).toThrow('valid enrolled growth-policy verdict')
+    expect(() => checkDisabled(off.sha,{...on,growth:{pass:true,variant:'assistant-off'}})).toThrow('initial scripts')
+    expect(() => checkDisabled('0'.repeat(40),offGrowth)).toThrow('clean production build')
+    expect(() => checkDisabled(off.sha,{...offGrowth,verdict:'fail',breaches:[{label:'hard cap'}]})).toThrow('bundle budget fail')
+  })
+
+  it('committed first disabled policy invokes only actual OFF and never accepts a supplied ON report', () => {
+    const f=createGuardFixture(root)
+    const {repo,git,policy,inspectPolicy}=f
+    fs.mkdirSync(path.join(repo,'config'),{recursive:true})
+    const ref=fs.readFileSync(path.resolve('config/granular-numeric-reference.json'))
+    expect(createHash('sha256').update(ref).digest('hex')).toBe(policy.FIRST_DISABLED_HISTORICAL_REFERENCE)
+    const refSha=createHash('sha256').update(ref).digest('hex')
+    fs.writeFileSync(path.join(repo,policy.REFERENCE),ref)
+    fs.writeFileSync(path.join(repo,policy.ASSISTANT_RELEASE_MODE),JSON.stringify({schema:'reviewed-assistant-release-mode-v1',task:5353,mode:'disabled',reference_sha256:refSha}))
+    fs.writeFileSync(path.join(repo,'scripts','deploy-prod.sh'),'echo "$1 $DEPLOY ${EXPO_PUBLIC_AI_ASSISTANT:-off}" >> calls\nexit 42\n')
+    expect(git('add','config','scripts').status).toBe(0)
+    expect(git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','synthetic disabled declaration').status).toBe(0)
+    fs.writeFileSync(path.join(repo,policy.POLICY),JSON.stringify({schema:policy.SCHEMA,task:5353,mode:'stable',release_tree_sha256:inspectPolicy('fingerprintReleaseTree'),reference_sha256:refSha}))
+    expect(git('add',policy.POLICY).status).toBe(0)
+    expect(git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','synthetic source bind').status).toBe(0)
+    const sha=git('rev-parse','HEAD').stdout.trim()
+    expect(runIsolatedCli(process.execPath,[f.runner,'--reports',sha,'missing-off','missing-on'],repo)).toMatchObject({status:1,stderr:expect.stringContaining('Report arguments disagree')})
+    expect(fs.existsSync(path.join(repo,'calls'))).toBe(false)
+    expect(runIsolatedCli(process.execPath,[f.runner,sha],repo,{EXPO_PUBLIC_AI_ASSISTANT:'1'})).toMatchObject({status:1,stderr:expect.stringContaining('Build failed (exit 42)')})
+    expect(fs.readFileSync(path.join(repo,'calls'),'utf8').trim()).toBe(`${sha} 0 off`)
   })
 
   it('never counts a historical aggregate-only bridge reference as a current variant release PASS', () => {

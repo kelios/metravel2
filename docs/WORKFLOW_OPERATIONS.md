@@ -1569,3 +1569,7 @@ node scripts/prepare-bundle-growth-renewal.js --off-dry "$OFF_DRY" --off-publish
 
 ### Canonical publication evidence and Node selection
 The deploy wrapper selects the project Node before acquiring the build/worktree locks, retains its absolute executable for the final evidence archive, and restores its bin directory after promoting GNU rsync. A Homebrew rsync directory can also contain Node 20; it must not change the compiler/archiver toolchain. A successful website rollout is distinct from an eligible numeric evidence archive. If archive provenance is incomplete, retain original raw files, reports, and server receipt; never reclassify a dry run or recreate missing same-run evidence.
+
+### Strict related Jest execution (native pre-push)
+
+For mandatory complete selections, the native runner executes the exact sorted union in sequential batches of at most 128 suite paths, each in a fresh Jest coordinator with the existing configured worker count. It rejects duplicate selections, nonzero exits, missing/mismatched reports, focused/skipped/pending/todo assertions and source identity drift. The final exact native receipt includes each batch's selected/actual suite-set digest, raw reporter SHA-256, actual passing assertion count and the completed union digest. A failed/interrupted invocation never issues a complete receipt; no partial resume or reuse. Existing governance, full-selection triggers, host/resource guards and production checks remain required.

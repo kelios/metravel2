@@ -272,6 +272,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   let currentIndex = 0
   let currentBinding = releasePolicy.validateCommittedPolicyAt(root,current.source_sha)
   assert(equal(json(currentBinding.referenceBytes),receipt))
+  releasePolicy.assertAssistantBuildMode(root,current,currentBinding)
   const descriptorExperiment = releasePolicy.readCommittedAsyncDescriptorExperiment(root,current.source_sha,currentBinding)
   while (currentDescriptor.schema === SCHEMA) {
     descriptorShape(currentDescriptor,true)
@@ -291,7 +292,11 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     const recovery809d = require('./reviewedNumericUnpublished809d')
     const recovery1c1e = require('./reviewedNumericUnpublished1c1e')
     const recovery7808 = require('./reviewedNumericUnpublished7808')
-    if (recovery7808.isRecoverySegment(skipped)) {
+    const recoveryC67 = require('./reviewedNumericC67UaRecovery')
+    if (recoveryC67.isRecoverySegment(skipped)) {
+      recoveryC67.verifyReviewedUnpublishedC67({root,canonicalRoot,history:skipped,
+        currentBinding:currentBinding,previousSha,currentSha:history[currentIndex]})
+    } else if (recovery7808.isRecoverySegment(skipped)) {
       recovery7808.verifyReviewedUnpublished7808({root,canonicalRoot,history:skipped,currentBinding,
         previousSha,currentSha:history[currentIndex]})
     } else if (recovery1c1e.isRecoverySegment(skipped)) {

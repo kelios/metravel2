@@ -60,8 +60,8 @@ describe('leaflet source fallback removed; dependency cleanup still pending (#54
     expect(pkg.devDependencies?.html2canvas).toBeUndefined()
     const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'))
     expect(lock.toString('utf8')).toContain('html2canvas@^1.4.1:')
-    // #5519 exact independently reviewed frozen node-forge remediation;
+    // #5539 exact independently reviewed C67 ua-parser-js/tar transition;
     // html2canvas remains installed and its runtime fallback remains forbidden.
-    expect(createHash('sha256').update(lock).digest('hex')).toBe('5cdc9e2459ee4f064a5b187dbc0241fbe1269e50fb5770656f3c03f58775e03d')
+    expect(createHash('sha256').update(lock).digest('hex')).toBe('2a9a5e0e9dc95d7e8524c99546f36aa961f4f5adbc6cd22e21ff14e7f7d8aa66')
   })
 })

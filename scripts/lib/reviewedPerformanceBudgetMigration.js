@@ -212,9 +212,10 @@ function readReviewedMigration(root,rev,binding) {
       && report.sha===receipt.probe_sha&&report.dirty===false&&report.build_run_id===context.run_id&&report.measurement_status==='complete'&&report.verdict!=='error'&&report.errors.length===0&&report.config.fingerprint===receipt.old_budget_sha256&&context.budget_fingerprint===receipt.old_budget_sha256
       && context.browser_input_fingerprint===evidence.browserInputFingerprint(root,receipt.probe_sha)&&context.flags.NODE_ENV==='production'&&context.flags.METRAVEL_WEB_OUTPUT==='server'&&context.flags.EXPO_WEB_BUILD_MINIFY==='true'
       && (context.flags.EXPO_PUBLIC_AI_ASSISTANT==='1')===(variant==='assistant-on'))
-    const expectedRoot=path.join(path.dirname(canonicalRoot),'worktrees','deploy-prod'),expectedDeps=path.join(canonicalRoot,'node_modules')
+    const historicalRoot=require('./reviewedNumericC67UaRecovery').isolatedHistoricalPerformanceOrigin(root,canonicalRoot,rev,receiptBytes,variant,row)
+    const expectedRoot=path.join(path.dirname(historicalRoot),'worktrees','deploy-prod'),expectedDeps=path.join(historicalRoot,'node_modules')
     const layout=context.layout
-    requireThat(layout.canonical_root===canonicalRoot&&layout.project_root===expectedRoot&&layout.expected_project_root===expectedRoot
+    requireThat(layout.canonical_root===historicalRoot&&layout.project_root===expectedRoot&&layout.expected_project_root===expectedRoot
       && layout.dependency_root===expectedDeps&&layout.expected_dependency_root===expectedDeps
       && Date.parse(report.generated_at)>=Date.parse(context.captured_at)&&Date.parse(report.generated_at)<=Date.now()
       && context.flags.EXPO_WEB_BUILD_GENERATE_SOURCE_MAP==='false'&&context.flags.EXPO_PUBLIC_WEB_RUNTIME_SSR==='true'&&context.flags.EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR==='true')
@@ -226,7 +227,7 @@ function readReviewedMigration(root,rev,binding) {
     requireThat(Number.isFinite(started)&&Number.isFinite(persisted)&&started<=Date.parse(context.captured_at)&&persisted>=Date.parse(report.generated_at)&&persisted-started<=2*60*60*1000)
     const lines=prefix.toString('utf8').split(/\r?\n/)
     requireThat(lines[0]===`🚀 Прод-выкат ${receipt.probe_sha.slice(0,9)} из ${expectedRoot} (DEPLOY=0)`
-      && lines.filter(line=>line===`📊 Bundle budget report: ${path.join(canonicalRoot,'.codex-temp/deploy',row.report_name)}`).length===1)
+      && lines.filter(line=>line===`📊 Bundle budget report: ${path.join(historicalRoot,'.codex-temp/deploy',row.report_name)}`).length===1)
     requireThat(hash(read(path.join(canonicalRoot,'.codex-temp/deploy',row.report_name),4*1024*1024))===row.report_sha256)
     requireThat(require('./bundleGrowthPolicy').reportVariant(report)===variant)
     require('./bundleGrowthPolicy').validateMeasurement(report)

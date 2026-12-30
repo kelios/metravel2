@@ -1,0 +1,6 @@
+{
+  "schema": "reviewed-assistant-release-mode-v1",
+  "task": 5353,
+  "mode": "disabled",
+  "reference_sha256": "7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373"
+}

@@ -15,6 +15,8 @@ const allowListedModules =
 /** @type {import('jest').Config} */
 module.exports = {
   ...expoPreset,
+  // Complete related runs retain the full test selection; recycle an oversized idle worker.
+  ...(process.env.MT_RELATED_FORBID_FOCUS === '1' ? { workerIdleMemoryLimit: 1024 * 1024 * 1024 } : {}),
   // Prune ignored directories during discovery instead of filtering find output.
   haste: { ...expoPreset.haste, forceNodeFilesystemAPI: true },
   testEnvironment: 'jsdom',

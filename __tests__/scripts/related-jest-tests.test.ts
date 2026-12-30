@@ -26,6 +26,7 @@ const {
   findExecutableScriptReferences,
   patchedPackageOf,
   listTestFiles,
+  listGraphTests,
   moduleKey,
   mockSpecifierKey,
 } = require('@/scripts/related-jest-tests');
@@ -513,7 +514,12 @@ describe('tests of a changed extensionless executable (githooks)', () => {
 
   it('selects install-git-hooks.test.ts for pre-push and pre-commit-scope.test.ts for pre-commit in this repository', () => {
     const prePush = selectRelatedTests({ changedFiles: ['githooks/pre-push'], root: repoRoot });
-    expect(prePush.scriptLoaders).toEqual(['scripts/install-git-hooks.js']);
+    const recoveryLoader = 'scripts/lib/reviewedNumericC67UaRecovery.js';
+    const expectedLoaders = ['scripts/install-git-hooks.js', recoveryLoader];
+    const recoveryGraph = listGraphTests([recoveryLoader], repoRoot);
+    expect(recoveryGraph).toContain('__tests__/scripts/reviewedNumericC67UaRecovery.test.ts');
+    expect(prePush.scriptLoaders).toEqual(expectedLoaders);
+    expect(prePush.selected).toEqual(expect.arrayContaining(recoveryGraph));
     expect(prePush.selected).toContain('__tests__/scripts/install-git-hooks.test.ts');
 
     const preCommit = selectRelatedTests({ changedFiles: ['githooks/pre-commit'], root: repoRoot });
@@ -521,7 +527,24 @@ describe('tests of a changed extensionless executable (githooks)', () => {
       '__tests__/scripts/install-git-hooks.test.ts',
       '__tests__/scripts/pre-commit-scope.test.ts',
     ]));
-    // Выборка не раздувается: каталог хуков называют только их собственные тесты.
-    expect(preCommit.selected.length).toBeLessThanOrEqual(5);
+    expect(preCommit.scriptLoaders).toEqual(expectedLoaders);
+    expect(preCommit.selected).toEqual(expect.arrayContaining(recoveryGraph));
+    // The independently enumerated recovery graph is now legitimately selected.
+    // Keep the original bound for everything outside that graph.
+    expect(preCommit.selected.filter((test: string) => !recoveryGraph.includes(test)).length).toBeLessThanOrEqual(5);
   }, 60_000);
+});
+
+describe('mandatory related Jest memory recycle', () => {
+  it.each(['1', '0'])('normalizes the exact idle heap limit only for complete related mode %s', (mode) => {
+    const { JEST_BIN_PATH } = require('@/scripts/related-jest-tests');
+    const result = runCli(process.execPath, [JEST_BIN_PATH, '--showConfig'], {
+      cwd: repoRoot,
+      env: { MT_RELATED_FORBID_FOCUS: mode },
+    });
+    expect(result.status).toBe(0);
+    const { globalConfig } = JSON.parse(result.stdout);
+    if (mode === '1') expect(globalConfig.workerIdleMemoryLimit).toBe(1024 * 1024 * 1024);
+    else expect(globalConfig.workerIdleMemoryLimit).toBeUndefined();
+  });
 });

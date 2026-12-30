@@ -135,7 +135,7 @@ function verifyPublishedPair(root,canonical,descriptor){
     }
   }
 }
-function verifyAcceptedContinuation(root,canonical,head){
+function verifyAcceptedContinuationAt(root,canonical,head,expectedActualHead){
   const raw=tracked(root,head,FILE),r=verifyContinuityRecord(raw)
   requireThat(!tracked(root,head,TRANSITION))
   const registry=readStable(path.join(canonical,'.codex-temp/deploy/unpublished-lineage',`${r.registry_sha256}.json`),8192)
@@ -150,7 +150,20 @@ function verifyAcceptedContinuation(root,canonical,head){
   }
   requireThat(hash(tracked(root,C27_SHA,TRANSITION))===C27_TRANSITION)
   require('./reviewedNumericUnpublished1c1e').verifyReviewedUnpublished1c1e({root,canonicalRoot:canonical,history:[SKIPPED_SHA],currentBinding:anchorBinding,previousSha:PREVIOUS_SHA,currentSha:C27_SHA})
-  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===head)
+  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===expectedActualHead)
   return {anchorSha:C27_SHA,anchorBinding}
 }
-module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation}
+function verifyAcceptedContinuation(root,canonical,head){
+  return verifyAcceptedContinuationAt(root,canonical,head,head)
+}
+// C67 recovery is one exact direct-child exception, not an arbitrary historical
+// HEAD substitution. The new verifier first proves the real C65/C67 boundary,
+// actual active frozen installation and old retained installation identity.
+function verifyC67RecoveryContinuation(root,canonical,actualHead){
+  const recovery=require('./reviewedNumericC67UaRecovery')
+  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead&&recovery.isActive(root))
+  const retained=recovery.verifyActiveRetained5519(root,canonical,actualHead)
+  const anchor=verifyAcceptedContinuationAt(root,canonical,recovery.ACCEPTED,actualHead)
+  return {...anchor,retained}
+}
+module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation}

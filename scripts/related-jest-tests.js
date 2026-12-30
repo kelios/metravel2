@@ -35,6 +35,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawnSync } = require('child_process')
+const { createHash } = require('crypto')
 const { RELATED_TESTS_RULE } = require('./pre-push-guards')
 
 // Jest берётся от самого скрипта, а конфиг — из каталога проекта (`cwd`).
@@ -513,10 +514,47 @@ const relatedReportEvidence = (report, tests, realRoot) => {
   return counts
 }
 
+const suiteDigest = (tests) => createHash('sha256').update(uniqueSorted(tests).join('\0')).digest('hex')
+const PARTITION_SUITE_LIMIT = 128
+
+// Each batch is independently complete, and all batches must execute in this
+// invocation. No reuse/resume, even if a previous batch exited successfully.
+const runStrictRelatedPartitions = (tests, runBatch, verifyIdentity = () => {}) => {
+  const expected = uniqueSorted(tests)
+  if (expected.length !== tests.length) throw new Error('mandatory related: duplicate selected suite paths')
+  const completed = []
+  const partitions = []
+  const evidence = { suites: 0, passed: 0, pending: 0, todo: 0, nonExecutedAssertions: [] }
+  verifyIdentity()
+  for (let offset = 0; offset < expected.length; offset += PARTITION_SUITE_LIMIT) {
+    const batch = expected.slice(offset, offset + PARTITION_SUITE_LIMIT)
+    const result = runBatch(batch)
+    verifyIdentity()
+    if (result.status !== 0) return { status: result.status, failed: result.failed, evidence: null }
+    const actual = result.evidence
+    const digest = suiteDigest(batch)
+    if (!actual || actual.suites !== batch.length || !Number.isSafeInteger(actual.passed)
+        || actual.passed < batch.length || actual.pending !== 0 || actual.todo !== 0
+        || !Array.isArray(actual.nonExecutedAssertions) || actual.nonExecutedAssertions.length !== 0
+        || result.actualDigest !== digest || !/^[0-9a-f]{64}$/.test(result.reportDigest || '')) {
+      return { status: 1, failed: [], evidence: null }
+    }
+    completed.push(...batch)
+    evidence.suites += actual.suites
+    evidence.passed += actual.passed
+    partitions.push({ index: partitions.length + 1, suites: actual.suites, passed: actual.passed,
+      selectedDigest: digest, actualDigest: result.actualDigest, reportDigest: result.reportDigest })
+  }
+  if (completed.length !== expected.length || JSON.stringify(completed) !== JSON.stringify(expected)
+      || evidence.suites !== expected.length) throw new Error('mandatory related: partition union differs from selected tests')
+  return { status: 0, failed: [], evidence: { ...evidence, partitionSize: PARTITION_SUITE_LIMIT,
+    actualDigest: suiteDigest(completed), partitions } }
+}
+
 const completeRelatedReport = (report, tests, realRoot) => relatedReportEvidence(report, tests, realRoot) !== null
 
 /** Запуск выбранных тестов. Возвращает код Jest и красные файлы — их называет итоговая строка шага. */
-const runRelatedTests = (tests, { root = process.cwd(), env = process.env, maxWorkers = RELATED_TESTS_RULE.maxWorkers, requireComplete = false } = {}) => {
+const runRelatedBatch = (tests, { root = process.cwd(), env = process.env, maxWorkers = RELATED_TESTS_RULE.maxWorkers, requireComplete = false } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'related-jest-'))
   const outputFile = path.join(dir, 'result.json')
   try {
@@ -531,10 +569,17 @@ const runRelatedTests = (tests, { root = process.cwd(), env = process.env, maxWo
     ], { cwd: root, stdio: 'inherit', env: { ...env, MT_RELATED_FORBID_FOCUS: requireComplete ? '1' : '0' } })
     let failed = []
     let evidence = null
+    let actualDigest = null
+    let reportDigest = null
     try {
       const realRoot = fs.realpathSync(root)
-      const report = JSON.parse(fs.readFileSync(outputFile, 'utf8'))
+      const rawReport = fs.readFileSync(outputFile)
+      const report = JSON.parse(rawReport.toString('utf8'))
       evidence = relatedReportEvidence(report, tests, realRoot)
+      if (evidence) {
+        actualDigest = suiteDigest(report.testResults.map((suite) => toPosix(path.relative(realRoot, suite.name))))
+        reportDigest = createHash('sha256').update(rawReport).digest('hex')
+      }
       failed = uniqueSorted(report.testResults
         .filter((suite) => suite.status === 'failed')
         .map((suite) => toPosix(path.relative(realRoot, suite.name))))
@@ -542,11 +587,20 @@ const runRelatedTests = (tests, { root = process.cwd(), env = process.env, maxWo
       failed = []
     }
     const status = result.status ?? 1
-    return { status: status === 0 && requireComplete && !evidence ? 1 : status, failed, evidence }
+    return { status: status === 0 && requireComplete && !evidence ? 1 : status, failed, evidence, actualDigest, reportDigest }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 }
+
+// Bounded coordinators for strict execution maintain existing worker policy and
+// focus guard. Ordinary diagnostic invocations retain their prior behavior.
+const runRelatedTests = (tests, options = {}) => options.requireComplete
+  ? runStrictRelatedPartitions(tests, (batch) => {
+    console.log(`related Jest: fresh coordinator (${batch.length} suites)`)
+    return runRelatedBatch(batch, options)
+  }, options.verifyIdentity)
+  : runRelatedBatch(tests, options)
 
 /** Тесты из команды `test:governance`: тот же шаг уже выполняет их стражем списка. */
 const governanceTestsFromPackage = (root = process.cwd()) => {
@@ -575,6 +629,7 @@ module.exports = {
   selectRelatedTests,
   formatRelatedSelection,
   runRelatedTests,
+  runStrictRelatedPartitions,
   completeRelatedReport,
   relatedReportEvidence,
   governanceTestsFromPackage,

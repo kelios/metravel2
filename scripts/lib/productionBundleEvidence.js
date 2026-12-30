@@ -50,6 +50,10 @@ function verifyCompilerEnvironment(cwd, env) {
     const onlyActual = [...actual].filter(key => !expected.has(key))
     throw new Error(`Canonical web export compiler context mismatch; missing keys: ${onlyExpected.join(', ') || '<none>'}; added keys: ${onlyActual.join(', ') || '<none>'}; compare sanitized compiler names and dotenv digests`)
   }
+  const releasePolicy = require('./granularNumericReleasePolicy')
+  const policy = releasePolicy.validateCommittedReleasePolicy(cwd,context.source_sha)
+  const mode = policy ? releasePolicy.assertAssistantBuildMode(cwd,context) : 'legacy-paired'
+  releasePolicy.assertAssistantCompilerActual(cwd,context,resolved,mode)
   return resolved.childEnv
 }
 
