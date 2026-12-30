@@ -9,16 +9,24 @@ jest.mock('@/components/books/BooksFrame',()=>({BooksFrame:({children}:React.Pro
 jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()}),useLocalSearchParams:()=>({})}));
 jest.mock('@/utils/growthFunnelAnalytics',()=>({trackReadyBookEvent:jest.fn()}));
 
-it('downloads four distinct exact files and exposes print geometry without embedding PDFs',()=>{
+it('downloads five distinct exact files and exposes print geometry without embedding PDFs',()=>{
   const passport=museumPassportFixture(),{container}=render(<MuseumPassportDetails passport={passport}/>);
   const downloads=Array.from(container.querySelectorAll('a[download]'));
-  expect(downloads.map(anchor=>anchor.getAttribute('href'))).toEqual([passport.read.uri,passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri]);
-  expect(downloads.map(anchor=>anchor.getAttribute('download'))).toEqual(['read.pdf','booklet-a3.pdf','cover-a3.pdf','stickers-a4.pdf']);
+  expect(downloads.map(anchor=>anchor.getAttribute('href'))).toEqual([passport.read.uri,passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri,passport.envelope?.uri]);
+  expect(downloads.map(anchor=>anchor.getAttribute('download'))).toEqual(['read.pdf','booklet-a3.pdf','cover-a3.pdf','stickers-a4.pdf','envelope-a4.pdf']);
   expect(container.querySelector('iframe,object,embed')).toBeNull();
   expect(screen.getByText(translate('books:museumBookletHint'))).toBeTruthy();
   expect(screen.getByText(translate('books:museumWrapHint'))).toBeTruthy();
   expect(screen.getByText(translate('books:museumStickersHint'))).toBeTruthy();
+  expect(screen.getByText(translate('books:museumEnvelopeHint'))).toBeTruthy();
   expect(screen.getByText(/90 ppi/).textContent).toContain(translate('books:printNotCertified'));
+});
+
+it('offers no envelope for an edition published without one',()=>{
+  const {envelope,envelopePageCount,...earlier}=museumPassportFixture(),{container}=render(<MuseumPassportDetails passport={earlier}/>);
+  expect(envelope&&envelopePageCount).toBeTruthy();
+  expect(screen.queryByText(translate('books:museumEnvelope'))).toBeNull();
+  expect(container.querySelectorAll('a[download]')).toHaveLength(4);
 });
 
 it('keeps all numbered PDF destinations in the document with a native pre-hydration disclosure',()=>{
@@ -51,7 +59,7 @@ it('offers a direct A4 reading action and puts print disclosure before the print
   const note=within(printing).getByText(/90 ppi/);
   const downloads=Array.from(printing.querySelectorAll('a[download]'));
   expect(downloads.map(link=>link.getAttribute('href'))).toEqual([
-    passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri,
+    passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri,passport.envelope?.uri,
   ]);
   expect(note.compareDocumentPosition(downloads[0])&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -152,4 +160,36 @@ it('stores explicit museum marks only in this browser, restores and resets with 
   fireEvent.click(screen.getByRole('button',{name:translate('books:museumMarksClear')}));
   expect(mark(0)).toHaveProperty('checked',false);expect(localStorage.length).toBe(0);
   ui.unmount();localStorage.clear();
+});
+
+it('keeps earlier marks when a new revision has the same museum numbering, and only then',()=>{
+  const {sameMuseumNumbering}=require('@/components/books/useMuseumVisitMarks.web');
+  const [[revision,[earlier]]]=Object.entries(sameMuseumNumbering) as [string,string[]][];
+  const base=museumPassportFixture(),key=`mt:museum-visits:v1:${base.id}`;
+  const visited=(current:string,stored:string)=>{
+    localStorage.setItem(key,JSON.stringify({revision:stored,visited:[1,3]}));
+    const ui=render(<MuseumPassportDetails passport={{...base,revision:current}}/>);
+    const count=ui.container.querySelectorAll('input[type="checkbox"]:checked').length;
+    ui.unmount();return count;
+  };
+  expect(visited(revision,earlier)).toBe(2);
+  expect(visited(revision,'unknown.1')).toBe(0);
+  expect(visited('unknown.2',earlier)).toBe(0);
+  localStorage.clear();
+});
+
+it('declares the same numbering only for revisions whose published museum lists match',()=>{
+  const fs=require('node:fs') as typeof import('node:fs');
+  const {sameMuseumNumbering}=require('@/components/books/useMuseumVisitMarks.web');
+  const source=require('@/data/travelBooks/museumPassports/krakow.json');
+  const lists=new Map<string,string[]>([[source.revision,source.museums.map((museum:{name:string})=>museum.name)]]);
+  for(const file of fs.readdirSync('data/travelBooks/releases')){
+    for(const passport of JSON.parse(fs.readFileSync(`data/travelBooks/releases/${file}`,'utf8')).museumPassports??[]){
+      lists.set(passport.revision,passport.museums.map((museum:{title:string})=>museum.title));
+    }
+  }
+  for(const [revision,earlier] of Object.entries(sameMuseumNumbering) as [string,string[]][]){
+    expect(lists.get(revision)).toBeDefined();
+    for(const prior of earlier)expect(lists.get(prior)).toEqual(lists.get(revision));
+  }
 });

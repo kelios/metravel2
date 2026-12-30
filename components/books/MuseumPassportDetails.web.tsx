@@ -18,6 +18,7 @@ const [readingFile,...printFiles]=[
   ['booklet','museumBooklet','museumBookletHint'],
   ['wrapCover','museumWrap','museumWrapHint'],
   ['stickers','museumStickers','museumStickersHint'],
+  ['envelope','museumEnvelope','museumEnvelopeHint'],
 ] as const;
 type PassportFile=typeof readingFile|typeof printFiles[number];
 
@@ -51,13 +52,16 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
     <span className="rbe-route-p">{t('routePage',{page:formatNumber(museum.page)})}</span>
   </li>;});
   const previewOpened=()=>trackReadyBookEvent('ReadyBookPreviewOpened',passport,getActiveLocale());
-  const download=(key:PassportFile[0])=>trackReadyBookEvent('ReadyBookDownloadRequested',passport,getActiveLocale(),{artifactPurpose:key,artifactComponent:key==='stickers'?'stickers':key==='wrapCover'?'cover':'body'});
-  const fileOption=([key,title,hint]:PassportFile)=><li className="rbe-path" key={key}>
-    <h3>{t(title)}</h3><p>{t(hint)}</p>
-    <a className="rbe-btn rbe-btn-secondary" href={passport[key].uri} download={passport[key].uri.split('/').pop()} onClick={()=>download(key)}>
-      <EditionIcon name="download"/>{t('download')} · {formatArtifactSize(passport[key].bytes,t)}<span className="rbe-sr"> · {t(title)}</span>
-    </a>
-  </li>;
+  const download=(key:PassportFile[0])=>trackReadyBookEvent('ReadyBookDownloadRequested',passport,getActiveLocale(),{artifactPurpose:key,artifactComponent:key==='stickers'||key==='envelope'?'stickers':key==='wrapCover'?'cover':'body'});
+  const fileOption=([key,title,hint]:PassportFile)=>{
+    const file=passport[key];
+    return file&&<li className="rbe-path" key={key}>
+      <h3>{t(title)}</h3><p>{t(hint)}</p>
+      <a className="rbe-btn rbe-btn-secondary" href={file.uri} download={file.uri.split('/').pop()} onClick={()=>download(key)}>
+        <EditionIcon name="download"/>{t('download')} · {formatArtifactSize(file.bytes,t)}<span className="rbe-sr"> · {t(title)}</span>
+      </a>
+    </li>;
+  };
   useEffect(()=>{trackReadyBookEvent('ReadyBookViewed',passport,getActiveLocale());},[passport]);
   return <BooksFrame title={passport.title} path={`/books/${passport.slug}`} description={passport.summary} heading={false}>
     <div className="rbe rmd">

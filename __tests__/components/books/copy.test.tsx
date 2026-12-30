@@ -309,6 +309,8 @@ const LEGACY_MODES = {
     'museumWrapHint',
     'museumStickers',
     'museumStickersHint',
+    'museumEnvelope',
+    'museumEnvelopeHint',
     'museumResolution',
     'museumAccessNote',
     'museumShowAll',
@@ -490,8 +492,8 @@ it('preserves every existing literal-key registration and dispatch mode',()=>{
     expect(entries.map(([,name,key])=>[name,key])).toEqual(expected.map(key=>[key,key]));
   }
   const all=Object.values(LEGACY_MODES).flat();
-  expect(all).toHaveLength(388);
-  expect(new Set(all).size).toBe(388);
+  expect(all).toHaveLength(390);
+  expect(new Set(all).size).toBe(390);
   for(const key of [...EDITION_KEYS.filter(key=>key!=='providerSummary'),...EDITION_PLURALS.filter(key=>!key.startsWith('providerCities'))]){
     expect(all).toContain(key);
   }

@@ -5,6 +5,7 @@ import {sha256} from './manifest';
 export const museumPassportFiles = {
   read: ['read.pdf', 'application/pdf'], booklet: ['booklet-a3.pdf', 'application/pdf'],
   wrapCover: ['cover-a3.pdf', 'application/pdf'], stickers: ['stickers-a4.pdf', 'application/pdf'],
+  envelope: ['envelope-a4.pdf', 'application/pdf'],
   cover: ['cover.webp', 'image/webp'], preview: ['preview.webp', 'image/webp'],
 } as const;
 const asset = (mime: 'application/pdf' | 'image/webp') => z.strictObject({
@@ -20,13 +21,18 @@ export const museumPassportSchema = z.strictObject({
   bookletPageCount: z.number().int().positive(), stickersPageCount: z.number().int().positive(),
   museums: z.array(z.strictObject({number: z.number().int().positive(), title: nonempty, page: z.number().int().positive()})).min(1),
   read: asset('application/pdf'), booklet: asset('application/pdf'), wrapCover: asset('application/pdf'),
-  stickers: asset('application/pdf'), cover: asset('image/webp'), preview: asset('image/webp'),
+  stickers: asset('application/pdf'),
+  // Editions published before the sticker envelope stay valid without it.
+  envelope: asset('application/pdf').optional(), envelopePageCount: z.number().int().positive().optional(),
+  cover: asset('image/webp'), preview: asset('image/webp'),
 }).superRefine((passport, ctx) => {
   const fail = (message: string) => ctx.addIssue({code: 'custom', message});
   const base = `https://metravel.by/travel-books/${passport.id}/${passport.revision}/`;
   for (const [key, [filename]] of Object.entries(museumPassportFiles)) {
-    if (passport[key as keyof typeof museumPassportFiles].uri !== base + filename) fail('Museum passport assets must use its exact revision and purpose');
+    const file = passport[key as keyof typeof museumPassportFiles];
+    if (file && file.uri !== base + filename) fail('Museum passport assets must use its exact revision and purpose');
   }
+  if (Boolean(passport.envelope) !== Boolean(passport.envelopePageCount)) fail('A sticker envelope needs both its file and its page count');
   if (passport.bookletPageCount * 2 !== passport.logicalPageCount) fail('A3 booklet sides must match padded A4 reading pages');
   if (passport.museumCount !== passport.museums.length || passport.museums.some((museum, index) => museum.number !== index + 1 || museum.page > passport.logicalPageCount)) fail('Museum contents must match the numbered edition');
   if (new Set(passport.museums.map(museum => museum.title)).size !== passport.museums.length) fail('Museum contents cannot contain duplicate places');

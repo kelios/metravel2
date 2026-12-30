@@ -312,7 +312,7 @@ describe('production web locale catalog compilation', () => {
     const filename = path.resolve(ROOT, 'components/books/bookCopy.ts')
     const source = fs.readFileSync(filename, 'utf8')
     const keys = [...source.matchAll(/'books:(\w+)'/g)].map(([, key]) => key)
-    expect(keys).toHaveLength(388)
+    expect(keys).toHaveLength(390)
     const transform = (file: string, envName = 'production', platform = 'web') => transformSync(source, {
       configFile: false, babelrc: false, filename: file, envName, caller: { name: 'metro', platform },
       parserOpts: { plugins: ['typescript'] },

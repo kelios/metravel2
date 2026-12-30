@@ -60,7 +60,7 @@ function collectAssets(manifests) {
       if (typeof passport.id !== 'string' || typeof passport.revision !== 'string' || typeof passport.slug !== 'string' ||
           !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(passport.id) || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(passport.revision) ||
           !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(passport.slug)) throw new Error('Invalid museum passport identity');
-      for (const [key, name, mime] of [['read','read.pdf','application/pdf'],['booklet','booklet-a3.pdf','application/pdf'],['wrapCover','cover-a3.pdf','application/pdf'],['stickers','stickers-a4.pdf','application/pdf'],['cover','cover.webp','image/webp'],['preview','preview.webp','image/webp']]) {
+      for (const [key, name, mime] of [['read','read.pdf','application/pdf'],['booklet','booklet-a3.pdf','application/pdf'],['wrapCover','cover-a3.pdf','application/pdf'],['stickers','stickers-a4.pdf','application/pdf'],...(passport.envelope===undefined?[]:[['envelope','envelope-a4.pdf','application/pdf']]),['cover','cover.webp','image/webp'],['preview','preview.webp','image/webp']]) {
         const file = passport[key], relative = `${passport.id}/${passport.revision}/${name}`;
         const cap = mime === 'image/webp' ? 2*1024*1024 : 100*1024*1024;
         if (!file || file.uri !== BASE + relative || file.mime !== mime || !Number.isSafeInteger(file.bytes) || file.bytes < 1 || file.bytes > cap || !/^[a-f0-9]{64}$/.test(file.sha256)) throw new Error('Invalid museum passport resource: ' + relative);

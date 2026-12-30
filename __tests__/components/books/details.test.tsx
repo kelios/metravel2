@@ -479,7 +479,7 @@ it('renders a museum passport and its exact downloads in first HTML with its own
   jest.mocked(findMuseumPassport).mockReturnValue(passport);
   const html=renderToStaticMarkup(<BookRoute/>),host=document.createElement('div');host.innerHTML=html;
   expect(host.querySelector('h1')?.textContent).toBe(passport.title);
-  expect(Array.from(host.querySelectorAll('a[download]')).map(anchor=>anchor.getAttribute('href'))).toEqual([passport.read.uri,passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri]);
+  expect(Array.from(host.querySelectorAll('a[download]')).map(anchor=>anchor.getAttribute('href'))).toEqual([passport.read.uri,passport.booklet.uri,passport.wrapCover.uri,passport.stickers.uri,passport.envelope?.uri]);
   expect(host.textContent).toContain('Muzeum 1');
   const metadata=generateMetadata(undefined,{slug:passport.slug});
   expect(metadata.title).toContain(passport.title);

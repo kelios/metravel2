@@ -230,6 +230,8 @@ const parameterized = {
   museumWrapHint: 'books:museumWrapHint',
   museumStickers: 'books:museumStickers',
   museumStickersHint: 'books:museumStickersHint',
+  museumEnvelope: 'books:museumEnvelope',
+  museumEnvelopeHint: 'books:museumEnvelopeHint',
   museumResolution: 'books:museumResolution',
   museumAccessNote: 'books:museumAccessNote',
   museumShowAll: 'books:museumShowAll',

@@ -9,8 +9,10 @@ import hashlib
 import io
 import json
 import math
+import re
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pymupdf
 import qrcode
@@ -23,6 +25,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from museum_passport_envelope import envelope, last_page_slot
+
 
 INK = colors.HexColor('#3a3a3a')
 MUTED = colors.HexColor('#636363')
@@ -30,6 +34,7 @@ SAGE = colors.HexColor('#547769')
 RULE = colors.HexColor('#e6dfd5')
 FILES = {'read': 'read.pdf', 'booklet': 'booklet-a3.pdf',
          'wrapCover': 'cover-a3.pdf', 'stickers': 'stickers-a4.pdf',
+         'envelope': 'envelope-a4.pdf',
          'cover': 'cover.webp', 'preview': 'preview.webp'}
 FONT_FILES = {
     'Body': 'docs/design/travel-memory-books-v1/assets/fonts/NotoSans-Regular.ttf',
@@ -93,7 +98,7 @@ def text(c, value, x, y, size=9, font='Body', color=INK, align='left'):
 
 def lines_for(value, width, size, font='Body'):
     result, line = [], ''
-    for word in value.split():
+    for word in value.split(' '):  # Keeps no-break spaces inside a word.
         trial = f'{line} {word}'.strip()
         if line and pdfmetrics.stringWidth(trial, font, size) > width:
             result.append(line)
@@ -192,6 +197,11 @@ def card(c, item, x, y, width, height):
     qr(c, item['officialUrl'], x + width - 21 * mm, y + 1 * mm, 16 * mm)
 
 
+def drawing_kit():
+    """Shared primitives handed to the envelope module, which owns only its geometry."""
+    return SimpleNamespace(text=text, paragraph=paragraph, brand=brand, sticker_art=sticker_art)
+
+
 def reading_pdf(out, museums, date, logo):
     w, h = A4
     card_pages = math.ceil(len(museums) / 4)
@@ -218,6 +228,7 @@ def reading_pdf(out, museums, date, logo):
         ('Сохраните воспоминание', 'После посещения впишите дату, обведите оценку, вклейте наклейку или билет. Названия музеев сохранены на польском языке.'),
         ('Книжка A3', 'Файл booklet-a3.pdf уже разложен для буклетной печати. A3, альбомная ориентация, двусторонняя печать, переворот по короткой стороне, масштаб 100%. Не включайте режим «буклет» повторно.'),
         ('Обложка и наклейки', 'Обложку cover-a3.pdf печатайте отдельно на A3, с одной стороны, в масштабе 100%. Слева задняя сторона, справа лицевая. Наклейки stickers-a4.pdf - A4, односторонняя печать, масштаб 100%; вырезать по светлому контуру.'),
+        ('Конверт для наклеек', 'Файл envelope-a4.pdf печатайте на обычной бумаге A4, с одной стороны, в масштабе 100%. Лист\u00a01 - для страниц\u00a0A4, лист\u00a02 - для книжки\u00a0A5 (буклет A3, уменьшенный до бумаги\u00a0A4), лист\u00a03 - сборка по шагам. Готовый конверт приклейте в рамку на последней\u00a0странице.'),
         ('О составе', f'Условия индивидуального посещения проверены {date}. Закрытые места, посещение только группой и неподтверждённый доступ в этот выпуск не включены. Сезонные места отмечены. Это подборка, а не обещание полноты каталога.'),
     ]
     for heading, body in instructions:
@@ -258,11 +269,27 @@ def reading_pdf(out, museums, date, logo):
                 f'Посещено: ______ / {len(museums)}',
             ]
             for value in paragraphs:
-                yy = paragraph(c, value, 18 * mm, yy - 12 * mm, w - 36 * mm, 10, 15)
+                yy = paragraph(c, value, 18 * mm, yy - 9 * mm, w - 36 * mm, 10, 15)
+            last_page_slot(c, drawing_kit())
         c.showPage()
         current += 1
     c.save()
     return total
+
+
+def stable_form_names(doc):
+    """PyMuPDF puts a random token into embedded-page names; equal inputs must give equal bytes."""
+    token = re.compile(r'(fzFrm-)[\w-]+-(\d+)\b')
+    for xref in range(1, doc.xref_length()):
+        source = doc.xref_object(xref)
+        if token.search(source):
+            names = [''.join(match) for match in token.findall(source)]
+            ensure(len(set(names)) == len(names), 'Embedded page names collide')
+            doc.update_object(xref, token.sub(r'\1\2', source))
+        if doc.xref_is_stream(xref):
+            stream = doc.xref_stream(xref)
+            if b'fzFrm-' in stream:
+                doc.update_stream(xref, token.sub(r'\1\2', stream.decode('latin-1')).encode('latin-1'))
 
 
 def impose(read_path, out):
@@ -278,6 +305,7 @@ def impose(read_path, out):
             for side, number in enumerate(pair):
                 page.show_pdf_page(pymupdf.Rect(side * w / 2, 0, (side + 1) * w / 2, h), src, number)
             sequence.append([i + 1 for i in pair])
+    stable_form_names(dst)
     dst.save(out, garbage=4, deflate=True, no_new_id=True)
     ensure(sorted(n for pair in sequence for n in pair) == list(range(1, count + 1)), 'Imposition must contain every reading page exactly once')
     return sequence
@@ -359,7 +387,7 @@ def rights_proof(out, data, assets, root):
     artifacts = []
     for key, filename in FILES.items():
         ids = ['source-text', 'logo', 'font-lora', 'font-noto']
-        if key in ('wrapCover', 'stickers', 'cover'):
+        if key in ('wrapCover', 'stickers', 'envelope', 'cover'):
             ids.append('paper-art')
         artifacts.append({'id': filename, 'sha256': assets[key]['sha256'], 'materialIds': ids})
     (out / 'rights.json').write_text(json.dumps({'schemaVersion': 1, 'bookId': data['id'], 'revision': data['revision'],
@@ -389,6 +417,7 @@ def main():
     count = reading_pdf(out / FILES['read'], museums, data['checkedAt'], logo)
     sequence = impose(out / FILES['read'], out / FILES['booklet'])
     sticker_count = stickers(out / FILES['stickers'], museums, atlases, logo)
+    envelope_count = envelope(out / FILES['envelope'], drawing_kit(), museums, atlases, logo)
     w, h = landscape(A3)
     render_webp(out / FILES['wrapCover'], out / FILES['cover'], clip=pymupdf.Rect(w / 2, 0, w, h))
     render_webp(out / FILES['read'], out / FILES['preview'], page=2)
@@ -402,15 +431,16 @@ def main():
     rights_proof(out, data, assets, root)
     payload = {'id': data['id'], 'slug': data['slug'], 'revision': data['revision'],
                'title': 'Музейный паспорт Кракова',
-               'summary': f'{len(museums)} мест для индивидуального посещения: карточки музеев, обложка и наклейки в стиле «Бумажный театр».',
+               'summary': f'{len(museums)} мест для индивидуального посещения: карточки музеев, обложка, наклейки и конверт для них в стиле «Бумажный театр».',
                'country': 'PL', 'contentLocale': 'ru', 'museumCount': len(museums),
                'logicalPageCount': count, 'bookletPageCount': len(sequence), 'stickersPageCount': sticker_count,
+               'envelopePageCount': envelope_count,
                'quality': {'printReady': False, 'minIllustrationPpi': round(ppi, 1)},
                'museums': [{'number': item['number'], 'title': item['name'], 'page': item['page']} for item in museums], **assets}
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / 'passports.json').write_text(json.dumps({'schemaVersion': 1, 'passports': [payload]}, ensure_ascii=False, indent=2) + '\n')
     # Validate bytes and structure independently from the renderer's bookkeeping.
-    for key, pages, expected in [('read', count, A4), ('booklet', len(sequence), landscape(A3)), ('wrapCover', 1, landscape(A3)), ('stickers', sticker_count, A4)]:
+    for key, pages, expected in [('read', count, A4), ('booklet', len(sequence), landscape(A3)), ('wrapCover', 1, landscape(A3)), ('stickers', sticker_count, A4), ('envelope', envelope_count, A4)]:
         doc = pymupdf.open(out / FILES[key])
         ensure(len(doc) == pages, f'PDF page count differs: {key}')
         ensure(all(abs(page.rect.width - expected[0]) < .1 and abs(page.rect.height - expected[1]) < .1 for page in doc), f'PDF physical dimensions differ: {key}')
@@ -422,10 +452,11 @@ def main():
     ensure(all(item['name'] in normal_read and item['name'] in normal_stickers for item in museums), 'The passport and stickers must contain every selected museum')
     report = {'schemaVersion': 1, 'passports': [{'id': data['id'], 'revision': data['revision'], 'digitalPass': True,
               'logicalPageCount': count, 'bookletPageCount': len(sequence), 'stickersPageCount': sticker_count,
+               'envelopePageCount': envelope_count,
               'assets': {key: value['sha256'] for key, value in assets.items()}}],
               'imposition': sequence, 'sourceIds': source_ids, 'artworkMinPpi': round(ppi, 1)}
     (args.output / 'validation.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
-    print(json.dumps({'edition': str(out), 'museums': len(museums), 'logicalPages': count, 'A3Sides': len(sequence), 'stickerPages': sticker_count, 'artworkPpi': round(ppi, 1)}))
+    print(json.dumps({'edition': str(out), 'museums': len(museums), 'logicalPages': count, 'A3Sides': len(sequence), 'stickerPages': sticker_count, 'envelopePages': envelope_count, 'artworkPpi': round(ppi, 1)}))
 
 
 if __name__ == '__main__':
