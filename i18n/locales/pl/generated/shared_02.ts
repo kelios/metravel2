@@ -274,7 +274,6 @@ export const sharedGenerated2 = {
   "utils.safeJsonParse.pustoy_otvet_ot_servera_fc178b46": "Pusta odpowiedź z serwera",
   "utils.secureStorage.oshibka_pri_sohranenii_v_secure_storage_d1fc71d2": "Błąd podczas zapisywania w bezpiecznym magazynie",
   "utils.shareTravel.podelitsya_marshrutom_value1_3d1ef4de": "Udostępnij trasę „{{value1}}”",
-  "utils.travelDetailsSecure.naydi_mesto_dlya_puteshestviya_i_podelis_svo_0f229be4": "Znajdź miejsce do podróży i podziel się swoimi doświadczeniami.",
   "utils.travelRouteDownload.sohranit_fayl_marshruta_7edbd35d": "Zapisz plik trasy",
   "utils.openBookPreviewWindow.title": "Przygotowujemy wersję drukowaną...",
   "utils.travelTextLossGuard.sohranit_6bb2a5f7": "Zapisz",

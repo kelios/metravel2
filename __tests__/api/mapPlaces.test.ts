@@ -19,10 +19,10 @@ import {
 import {
   fetchAllMapPlaceSources,
   fetchMapClusters,
-  fetchMapPlaceSources,
   fetchTravelsForMap,
   fetchTravelsNearRoute,
 } from '@/api/map';
+import { fetchMapPlaceSources } from '@/api/map/placeSources'
 import {
   LIBRARY_PLACE_UUID,
   RAW_FLAT_LIBRARY_ROW_A,

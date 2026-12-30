@@ -2,11 +2,11 @@ import React from 'react';
 import { Text } from 'react-native';
 import { render } from '@testing-library/react-native';
 
-import { FiltersProvider, useFiltersContext, useFilterState, useFilterMetrics, useFilterNearby, useFilterActions } from '@/context/MapFiltersContext';
+import { FiltersProvider, useFilterState, useFilterMetrics, useFilterNearby, useFilterActions } from '@/context/MapFiltersContext';
 import { makeFiltersContext } from '../utils/makeFiltersContext';
 
 function BusyProbe() {
-  const { isBusy } = useFiltersContext();
+  const { isBusy } = useFilterState();
   return <Text testID="busy">{String(Boolean(isBusy))}</Text>;
 }
 
@@ -34,7 +34,7 @@ describe('FiltersProvider context memo (ST-2)', () => {
   it('keeps the context value referentially stable when nothing changed', async () => {
     const seen: unknown[] = [];
     function IdentityProbe() {
-      seen.push(useFiltersContext());
+      seen.push(useFilterState());
       return null;
     }
     const base = makeFiltersContext();

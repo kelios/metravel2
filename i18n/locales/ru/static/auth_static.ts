@@ -86,7 +86,6 @@ export const authStaticResources = {
   "authScreen.returnToRoute": "Вернуться к маршруту",
   "registration.passwordRequirements": "Не менее 8 символов, включая заглавную и строчную латинские буквы и цифру.",
   "password.changeFailed": "Ошибка при изменении пароля",
-  "password.goToLogin": "Перейти ко входу",
   "password.requestNewLink": "Запросить новую ссылку",
   "utils.registrationPasswordStrength.silnyy_ac37343d": "Сильный",
   "utils.registrationPasswordStrength.slabyy_14e7800f": "Слабый",

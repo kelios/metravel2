@@ -1,6 +1,4 @@
-import { ApiError } from '@/api/clientErrors'
 import {
-  isAdventBackendMissing,
   isValidAdventCampaign,
   isYearInReviewEmpty,
   normalizeAdventCampaign,
@@ -58,13 +56,6 @@ describe('advent server contract (#2867, #2868)', () => {
       '3': '2026-12-03',
     })
     expect(alignServerOwnedTasks(local, undefined, new Set())).toBe(local)
-  })
-
-  it('treats 404/501 as "backend not deployed" and other errors as real failures', () => {
-    expect(isAdventBackendMissing(new ApiError(404, 'x'))).toBe(true)
-    expect(isAdventBackendMissing(new ApiError(501, 'x'))).toBe(true)
-    expect(isAdventBackendMissing(new ApiError(500, 'x'))).toBe(false)
-    expect(isAdventBackendMissing(new Error('x'))).toBe(false)
   })
 
   it('normalizes year in review from lists or numbers and detects an empty year', () => {

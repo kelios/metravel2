@@ -29,14 +29,6 @@ export type QuestMapPngMessage = {
 
 const PNG_DATA_URL_PREFIX = 'data:image/png;base64,';
 
-export function isQuestMapPngMessage(value: unknown): value is QuestMapPngMessage {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        (value as { type?: unknown }).type === QUEST_MAP_PNG_MESSAGE_TYPE
-    );
-}
-
 /**
  * Пишет PNG data-URL из WebView в кэш-файл и открывает нативный share-лист.
  * Возвращает true только если файл записан и share вызван; иначе false —

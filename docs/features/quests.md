@@ -455,7 +455,7 @@ pending) долговечность такого нового маркера н�
 | `useQuestBundle` / `useQuestRatingMeta` / `useQuestCompletionMeta` / `useQuestPioneerMeta` | `hooks/useQuestsApi.ts`, `hooks/useQuest*Meta.ts`, `hooks/questBundleQuery.ts` | `['quest-bundle', slug, locale]` | один сырой бандл для страницы, breadcrumbs и метаданных; полный каталог для детали не загружается (#1992) |
 | `useQuestReviews` | `hooks/useQuestsApi.ts` | `['quest', questId, 'reviews']` | `staleTime` 60 с |
 | `useQuestReview` | `hooks/useQuestReview.ts` | `['questUserReview', userId, id]` | один `POST /quest-reviews/`; personal review изолирован по аккаунту, после успеха инвалидируются каталог/detail/публичная читалка |
-| `useQuestForLocation` | `hooks/useQuestForLocation.ts` | `['quests-near-location', key, locale]` | серверный score/distance; при `404` — клиентский фолбэк по каталогу |
+| `useQuestsForLocation` | `hooks/useQuestForLocation.ts` | `['quests-near-location', key, locale]` | серверный score/distance; при `404` — клиентский фолбэк по каталогу |
 | `useTravelsForQuest` | `hooks/useTravelsForQuest.ts` | `['travels-for-quest', term]` | обратная перелинковка квест → travel |
 
 `questBundleQueryOptions` задаёт единый запрос для страницы, мета-хуков,
@@ -2242,7 +2242,7 @@ HTML (поисковики, no-JS, первый кадр): `useSyncExternalStore
   `questReview`;
 - хуки — `useQuestsApi`, `useQuestWizardProgress`, `useQuestProgressSync.offline`,
   `useQuestProgressSync.questSwitch` (смена квеста не уносит очередь и «Пройден»
-  предыдущего, #1906), `useQuestForLocation`;
+  предыдущего, #1906), `useQuestForLocation.test.tsx`;
 - визард — `questStepCardAttemptGuards`, `questStepCardFarSkip`,
   `questFinalePartialCompletion`, `QuestWizard.guestGate`,
   `QuestWizard.offline`, `questWizardHelpers`, `questWizardTouchTargets`,

@@ -385,8 +385,6 @@ const COUNTED_NOUN_ALLOWLIST: Record<string, string> = {
     'лимит — константа FACEBOOK_PUBLISH_PHOTO_MAX_COUNT = 10: PL «10 zdjęć», RU/BE/UK «фото/фота» не склоняются',
   'travel:components.travel.gallery.ImageGallery.maksimum_value1_izobrazheniy_73dec95a':
     'maxImages по умолчанию 10, единственный вызов (GallerySection) передаёт 10: «10 изображений», PL «10 obrazów»',
-  'travel:components.travel.ImageGalleryComponent.maxImagesMessage':
-    'maxImages по умолчанию 10, единственный вызов (GallerySection) передаёт 10: PL «10 zdjęć», RU/BE/UK «фото/фота»',
   'tripsStatic:plan.orderSuggestion.hint.tooMany':
     'максимум — константа ROUTE_ORDER_MAX_POINTS = 50: «до 50 точек», PL «do 50 punktów»',
 }

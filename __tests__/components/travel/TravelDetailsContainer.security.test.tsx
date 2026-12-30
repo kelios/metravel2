@@ -4,12 +4,9 @@
  */
 
 import {
-  validateYoutubeId,
   safeGetYoutubeId,
-  stripHtml,
-  createSafeImageUrl,
-  getSafeOrigin,
 } from '@/utils/travelDetailsSecure';
+import { validateYoutubeId, createSafeImageUrl } from '@/utils/travelMedia'
 
 describe('TravelDetailsContainer - Security & Sanitization', () => {
   describe('YouTube ID Validation', () => {
@@ -41,35 +38,6 @@ describe('TravelDetailsContainer - Security & Sanitization', () => {
     });
   });
 
-  describe('HTML Sanitization', () => {
-    it('should strip HTML tags', () => {
-      expect(stripHtml('<p>Hello <strong>world</strong></p>')).toBe('Hello world');
-      expect(stripHtml('<div><span>Test</span></div>')).toBe('Test');
-    });
-
-    it('should remove script tags and content', () => {
-      const xssAttempt = 'Hello <script>alert("xss")</script> world';
-      expect(stripHtml(xssAttempt)).not.toContain('script');
-      expect(stripHtml(xssAttempt)).not.toContain('alert');
-    });
-
-    it('should remove style tags and content', () => {
-      const withStyles = 'Text <style>body{display:none}</style> more';
-      expect(stripHtml(withStyles)).not.toContain('style');
-      expect(stripHtml(withStyles)).not.toContain('display');
-    });
-
-    it('should normalize whitespace', () => {
-      expect(stripHtml('Hello    world')).toBe('Hello world');
-      expect(stripHtml('Text\n\nwith\n\nnewlines')).toBe('Text with newlines');
-    });
-
-    it('should provide default fallback text', () => {
-      expect(stripHtml('')).toBe('Найди место для путешествия и поделись своим опытом.');
-      expect(stripHtml(null)).toBe('Найди место для путешествия и поделись своим опытом.');
-    });
-  });
-
   describe('URL Safety', () => {
     it('should create safe versioned image URLs', () => {
       const url = createSafeImageUrl('https://cdn.example.com/image.jpg', '2025-01-01', 123);
@@ -81,17 +49,6 @@ describe('TravelDetailsContainer - Security & Sanitization', () => {
       expect(createSafeImageUrl('')).toBe('');
       expect(createSafeImageUrl(undefined)).toBe('');
       expect(createSafeImageUrl(undefined as unknown as string)).toBe('');
-    });
-
-    it('should extract safe origins', () => {
-      expect(getSafeOrigin('https://example.com/path')).toBe('https://example.com');
-      expect(getSafeOrigin('https://sub.example.com:3000/path')).toBe('https://sub.example.com:3000');
-    });
-
-    it('should return null for invalid URLs', () => {
-      expect(getSafeOrigin('not a url')).toBeNull();
-      expect(getSafeOrigin('')).toBeNull();
-      expect(getSafeOrigin(undefined)).toBeNull();
     });
   });
 });

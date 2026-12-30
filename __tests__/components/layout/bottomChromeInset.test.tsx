@@ -14,11 +14,11 @@ import {
   useNativeScrollNoticeReserve,
   WEB_BOTTOM_CHROME_INSET,
   webBottomChromeInset,
-  webDockReserve,
   webFloatingAnchor,
   useWebFooterHeightPublisher,
   useWebScreenBottomBarPublisher,
 } from '@/components/layout/bottomChromeInset'
+import { webDockReserve } from '@/components/layout/webBottomChromeCss'
 import { releaseBottomChromeReserve, resetBottomChromeReserve, setBottomChromeReserve } from '@/utils/bottomChromeReserve'
 
 let mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }

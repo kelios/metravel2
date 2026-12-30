@@ -1,7 +1,7 @@
 import { DEFAULT_BOOK_SETTINGS } from '@/types/bookSettings'
 import type { TravelForBook } from '@/types/pdf-export'
 import type { ParsedRoutePreview } from '@/types/travelRoutes'
-import { buildTravelMeta, getMapPageCount } from '@/services/pdf-export/generators/v2/runtime/bookData'
+import { buildTravelMeta } from '@/services/pdf-export/generators/v2/runtime/bookData'
 import { planMapPages, mapHasElevation } from '@/services/pdf-export/generators/v2/runtime/mapPagePlan'
 import { RuntimeMapRenderer } from '@/services/pdf-export/generators/v2/runtime/renderers/MapPageRenderer'
 import { getThemeConfig } from '@/services/pdf-export/themes/PdfThemeConfig'
@@ -37,7 +37,6 @@ describe('shared map plan #5259', () => {
       const cards = firstMeta.locations.map((_, n) => '<i data-test-point="' + n + '"></i>')
       const plan = planMapPages(cards, mapHasElevation(preview))
       expect(plan.pageCount).toBe(expected)
-      expect(getMapPageCount(count, !!preview)).toBe(expected)
       expect([...plan.firstPageCards, ...plan.continuations.flat()]).toEqual(cards)
       expect(plan.firstPageCards).toHaveLength(preview ? 0 : Math.min(count, 6))
       expect(plan.continuations.every(chunk => chunk.length > 0 && chunk.length <= 10)).toBe(true)

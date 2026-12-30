@@ -1970,8 +1970,8 @@ html[data-season] [data-header-logo-travel] {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
-/* #4410: резерв панели «В дорогу» статьи до загрузки блока (TravelInTripPanel.web.tsx,
-   IN_TRIP_RESERVE — значения сверяет тест): служебная часть + подпись состава + строки-ссылки
+/* #4410: резерв панели «В дорогу» статьи до загрузки блока (TravelInTripPanel.web.tsx;
+   значения сверяет тест): служебная часть + подпись состава + строки-ссылки
    и строки заданий маршрута, каждая своей высоты. Состав — словами в атрибуте. */
 [data-in-trip-reserve]{--in-trip-chrome:143px;--in-trip-summary:22px;--in-trip-link:93px;--in-trip-tasks:132px;--in-trip-print:24px;--in-trip-has-print:0;--in-trip-has-summary:0;--in-trip-links:0;--in-trip-task-rows:0;min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks) + var(--in-trip-has-print) * var(--in-trip-print))}
 [data-in-trip-reserve~="print"]{--in-trip-has-print:1}

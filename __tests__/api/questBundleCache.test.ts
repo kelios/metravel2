@@ -19,7 +19,7 @@ import { verifyUnfinishedQuest } from '@/api/questResume'
 import * as resume from '@/utils/lastUnfinishedQuest'
 import packageStore from '@/services/offline/packageStore'
 import { offlineCatalog } from '@/services/offline/offlineCatalog'
-import { __resetQuestBundleDenialProcessForTests, ensureQuestBundleDenialDurable, questBundleDenialKey, withQuestBundleValidation } from '@/services/offline/questBundleDenial'
+import { __resetQuestBundleDenialProcessForTests, ensureQuestBundleDenialDurable, QUEST_BUNDLE_DENIAL_PREFIX, withQuestBundleValidation } from '@/services/offline/questBundleDenial'
 import { readQuestOffline, saveQuestOffline } from '@/services/offline/questOfflineAdapter'
 import { apiClient, ApiError } from '@/api/client'
 import { fetchQuestByQuestId, fetchQuestsCompactCatalog, fetchQuestsList } from '@/api/quests'
@@ -30,11 +30,12 @@ import {
   readCachedQuestsList,
   writeCachedQuestsList,
   QUEST_BUNDLE_CACHE_PREFIX,
-  LEGACY_QUEST_LIST_CACHE_KEY,
-  questListCacheKey,
 } from '@/api/questBundleCache'
+import { LEGACY_QUEST_LIST_CACHE_KEY, questListCacheKey } from '@/api/questListCache'
 import { adaptBundle, adaptMeta } from '@/utils/questAdapters'
 import { filterQuestsCompletedByOthers } from '@/utils/questCatalogSelection'
+
+const questBundleDenialKey = (questId: string) => `${QUEST_BUNDLE_DENIAL_PREFIX}${encodeURIComponent(questId)}`;
 
 jest.mock('@/api/client', () => ({
   apiClient: { request: jest.fn(), get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },

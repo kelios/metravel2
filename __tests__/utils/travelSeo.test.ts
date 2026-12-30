@@ -1,12 +1,9 @@
 import {
   buildTravelPath,
-  buildTravelSeoFallbackDescription,
-  buildTravelSeoFallbackTitle,
   buildTravelSeoTitle,
   createTravelArticleJsonLd,
   createTravelBreadcrumbJsonLd,
   createTravelStructuredData,
-  getTravelSeoDescription,
   stripHtmlForSeo,
 } from '@/utils/travelSeo';
 
@@ -28,31 +25,12 @@ describe('travelSeo', () => {
       'Смолевуд: натурная площадка Беларусьфильма под Минском',
     );
     expect(buildTravelSeoTitle('')).toBe('MeTravel');
-    expect(getTravelSeoDescription('<p>Hello <strong>world</strong></p>')).toBe('Hello world');
-    expect(getTravelSeoDescription('')).toBe('Найди место для путешествия и поделись своим опытом.');
   });
 
-  // Сниппет чистится от декора, а название — нет: правило служебной строки
-  // не должно резать осмысленный заголовок.
-  it('cleans the snippet lead but leaves names untouched', () => {
-    expect(getTravelSeoDescription('<p>🏰 Форты Первой мировой 📍 Местоположение</p>')).toBe(
-      'Форты Первой мировой Местоположение',
-    );
-    expect(getTravelSeoDescription('<p>Краков - Каспровый Верх (107км 1 час 40 минут) Каспровый Верх (1987 м)</p>')).toBe(
-      'Каспровый Верх (1987 м)',
-    );
+  // Правило служебной строки сниппета не должно резать осмысленный заголовок.
+  it('leaves names untouched', () => {
     expect(stripHtmlForSeo('Маршрут Краков - Закопане (107 км) за день')).toBe(
       'Маршрут Краков - Закопане (107 км) за день',
-    );
-  });
-
-  it('builds unique slug/id fallbacks for incomplete travel SEO data', () => {
-    expect(buildTravelSeoFallbackTitle('park-grudek-v-iavozhno-polskie-maldivy')).toBe(
-      'Park grudek iavozhno polskie maldivy | MeTravel',
-    );
-    expect(buildTravelSeoFallbackTitle(628)).toBe('Путешествие 628 | MeTravel');
-    expect(buildTravelSeoFallbackDescription('vitebsk-chto-mozhno-posmotret')).toContain(
-      'Маршрут Vitebsk chto mozhno posmotret на MeTravel',
     );
   });
 

@@ -1,8 +1,5 @@
-import { detectHeicLike } from '@/utils/heicLikeFile';
-import { isHeicLikeFile as nativeIsHeicLikeFile } from '@/utils/webImageUpload.native';
+import { detectHeicLike, isHeicLikeFile } from '@/utils/heicLikeFile';
 import {
-  compressWebRasterImage,
-  isHeicLikeFile,
   prepareWebImageFileForUpload,
   HeicConversionError,
 } from '@/utils/webImageUpload.web';
@@ -45,11 +42,10 @@ describe('webImageUpload', () => {
     ['photo.heic.jpg', 'image/jpeg', false],
     ['photo.heic?foo', 'application/octet-stream', false],
     ['', '', false],
-  ])('uses one metadata contract on both adapters: %s %s', (name, type, expected) => {
+  ])('uses one metadata contract for the file and its name/type: %s %s', (name, type, expected) => {
     const file = { name, type } as File;
     expect(detectHeicLike(name, type)).toBe(expected);
     expect(isHeicLikeFile(file)).toBe(expected);
-    expect(nativeIsHeicLikeFile(file)).toBe(expected);
   });
 
   it('converts HEIC to JPEG file for upload', async () => {
@@ -172,7 +168,7 @@ describe('webImageUpload', () => {
   // #1164: раньше решение принималось только по весу файла — фото 6000×4000 на 8 МБ
   // уезжало целиком, чтобы сервер срезал его до 1920. Теперь основной признак —
   // размер в пикселях, а вес остался вторым триггером.
-  describe('compressWebRasterImage — решение по пикселям, не по весу (#1164)', () => {
+  describe('решение о сжатии — по пикселям, не по весу (#1164)', () => {
     let toBlobCalls: Array<{ type: string; quality: number }> = [];
     let canvasSizes: Array<{ width: number; height: number }> = [];
 
@@ -226,7 +222,7 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(6000, 4000, 400 * 1024);
       const source = new File([new Uint8Array(5 * 1024 * 1024)], 'sunset.jpg', { type: 'image/jpeg' });
 
-      const result = await compressWebRasterImage(source);
+      const result = await prepareWebImageFileForUpload(source);
 
       expect(result).not.toBe(source);
       expect(result.size).toBeLessThan(source.size);
@@ -238,7 +234,7 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(1600, 1200, 100 * 1024);
       const source = new File([new Uint8Array(3 * 1024 * 1024)], 'small.jpg', { type: 'image/jpeg' });
 
-      expect(await compressWebRasterImage(source)).toBe(source);
+      expect(await prepareWebImageFileForUpload(source)).toBe(source);
       expect(toBlobCalls).toHaveLength(0);
     });
 
@@ -248,7 +244,7 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(2000, 2000, 700 * 1024);
       const source = new File([new Uint8Array(9 * 1024 * 1024 + 1)], 'poster.png', { type: 'image/png' });
 
-      const result = await compressWebRasterImage(source);
+      const result = await prepareWebImageFileForUpload(source);
 
       expect(result).not.toBe(source);
       expect(result.size).toBeLessThan(source.size);
@@ -262,7 +258,7 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(2500, 1800, 300 * 1024);
       const source = new File([new Uint8Array(4 * 1024 * 1024)], 'print.jpg', { type: 'image/jpeg' });
 
-      expect(await compressWebRasterImage(source)).toBe(source);
+      expect(await prepareWebImageFileForUpload(source)).toBe(source);
       expect(toBlobCalls).toHaveLength(0);
     });
 
@@ -272,7 +268,7 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(4032, 3024, 500 * 1024);
       const source = new File([new Uint8Array(5 * 1024 * 1024)], 'review.jpg', { type: 'image/jpeg' });
 
-      const result = await compressWebRasterImage(source, { maxSide: 1920 });
+      const result = await prepareWebImageFileForUpload(source, { maxSide: 1920 });
 
       expect(result).not.toBe(source);
       expect(canvasSizes[0]).toEqual({ width: 1920, height: 1440 });
@@ -282,8 +278,8 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(2400, 1600, 300 * 1024);
       const source = new File([new Uint8Array(3 * 1024 * 1024)], 'mid.jpg', { type: 'image/jpeg' });
 
-      expect(await compressWebRasterImage(source)).toBe(source);
-      const result = await compressWebRasterImage(source, { maxSide: 1920 });
+      expect(await prepareWebImageFileForUpload(source)).toBe(source);
+      const result = await prepareWebImageFileForUpload(source, { maxSide: 1920 });
       expect(result).not.toBe(source);
       expect(canvasSizes[0]).toEqual({ width: 1920, height: 1280 });
     });
@@ -305,7 +301,7 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(6000, 4000, 10 * 1024);
       const source = new File([new Uint8Array(3)], 'thumb.jpg', { type: 'image/jpeg' });
 
-      expect(await compressWebRasterImage(source)).toBe(source);
+      expect(await prepareWebImageFileForUpload(source)).toBe(source);
       expect(URL.createObjectURL).not.toHaveBeenCalled();
       expect(toBlobCalls).toHaveLength(0);
     });
@@ -329,7 +325,7 @@ describe('webImageUpload', () => {
         global.Image = SilentImage as unknown as typeof Image;
 
         const source = new File([new Uint8Array(6 * 1024 * 1024)], 'broken.jpg', { type: 'image/jpeg' });
-        const pending = compressWebRasterImage(source);
+        const pending = prepareWebImageFileForUpload(source);
         jest.advanceTimersByTime(5000);
 
         expect(await pending).toBe(source);
@@ -344,8 +340,8 @@ describe('webImageUpload', () => {
       const svg = new File([new Uint8Array(64)], 'logo.svg', { type: 'image/svg+xml' });
       const gif = new File([new Uint8Array(64)], 'anim.gif', { type: 'image/gif' });
 
-      expect(await compressWebRasterImage(svg)).toBe(svg);
-      expect(await compressWebRasterImage(gif)).toBe(gif);
+      expect(await prepareWebImageFileForUpload(svg)).toBe(svg);
+      expect(await prepareWebImageFileForUpload(gif)).toBe(gif);
       expect(toBlobCalls).toHaveLength(0);
     });
 
@@ -353,14 +349,14 @@ describe('webImageUpload', () => {
       mockCanvasPipeline(3000, 2000, 6 * 1024 * 1024);
       const source = new File([new Uint8Array(2 * 1024 * 1024)], 'already-tight.jpg', { type: 'image/jpeg' });
 
-      expect(await compressWebRasterImage(source)).toBe(source);
+      expect(await prepareWebImageFileForUpload(source)).toBe(source);
     });
 
     it('дожимает кадр тяжелее 10 МБ, пока JPEG не влезет в лимит сервера', async () => {
       mockCanvasPipeline(4000, 3000, [11 * 1024 * 1024, 11 * 1024 * 1024, 800 * 1024]);
       const source = new File([new Uint8Array(12 * 1024 * 1024)], 'phone.jpg', { type: 'image/jpeg' });
 
-      const result = await compressWebRasterImage(source);
+      const result = await prepareWebImageFileForUpload(source);
 
       expect(result).not.toBe(source);
       expect(result.type).toBe('image/jpeg');

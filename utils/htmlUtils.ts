@@ -23,10 +23,6 @@ const INVALID_ANCHOR_CHARS = /[^\p{L}\p{N}\-_]+/gu;
 // Derive the non-global validator from the literal (including any compiler
 // transformation for the target JS engine), never from a second alphabet.
 export const INVALID_ANCHOR_ID_PATTERN = new RegExp(INVALID_ANCHOR_CHARS.source, INVALID_ANCHOR_CHARS.flags.replace('g', ''));
-export function isCanonicalAnchorId(value: unknown): value is string {
-    return typeof value === 'string' && value.length > 0 && value === value.toLowerCase() &&
-        !INVALID_ANCHOR_ID_PATTERN.test(value) && !/^-|-$|--/.test(value);
-}
 
 /**
  * Normalizes a string to be used as an anchor ID. The native host sends this

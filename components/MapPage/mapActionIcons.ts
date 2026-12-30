@@ -25,19 +25,3 @@ export const MAP_ACTION_ICON = {
   reset: 'rotate-ccw',
   route: 'git-branch',
 } as const satisfies Record<string, FeatherIconName>
-
-/** Иконки, которые пользователь читает как «где я / навигатор» — не для маршрута и сброса. */
-export const MAP_GEOLOCATION_LOOKALIKE_ICONS: readonly FeatherIconName[] = [
-  'navigation',
-  'navigation-2',
-  'crosshair',
-  'compass',
-]
-
-/** Иконки «развернуть/свернуть» — не для сброса. */
-export const MAP_EXPAND_LOOKALIKE_ICONS: readonly FeatherIconName[] = [
-  'maximize',
-  'maximize-2',
-  'minimize',
-  'minimize-2',
-]

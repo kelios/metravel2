@@ -127,7 +127,6 @@ export const books = {
   "color": "Кольорові",
   "noBackground": "Без тла",
   "guideTitle": "Як надрукувати",
-  "guideLanguage": "Редакційна інструкція російською, польська записка для друкарні.",
   "guideOpen": "Повна інструкція з друку",
 
   "providerTitle": "Де надрукувати",

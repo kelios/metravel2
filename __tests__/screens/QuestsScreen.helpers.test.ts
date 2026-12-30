@@ -12,8 +12,8 @@ import {
   isKidsQuest,
   isBikeQuest,
   resolveQuestMapCenter,
-  resolveStoredQuestCatalogSelection,
 } from '@/screens/tabs/QuestsScreen.helpers';
+import { resolveStoredQuestCatalogSelection } from '@/utils/questCatalogSelection';
 
 import { haversineKm } from '@/utils/geo';
 

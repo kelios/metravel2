@@ -463,10 +463,9 @@ function unwrapLayoutWrappers(html: string): string {
 }
 
 /**
- * Removes smart image layout classes from HTML.
- * Useful for re-processing or when raw HTML is needed.
+ * Снимает прежнюю раскладку перед новой группировкой. Выравнивание одиночного кадра остаётся.
  */
-function removeImageLayoutClassesInternal(html: string, preserveSingleImageLayout: boolean): string {
+function removeImageLayoutClasses(html: string): string {
   if (!html || typeof html !== 'string') return html ?? '';
 
   let result = html;
@@ -476,16 +475,12 @@ function removeImageLayoutClassesInternal(html: string, preserveSingleImageLayou
   // Normalize surrounding whitespace while stripping classes so repeated passes
   // stay idempotent and do not surface a phantom draft.
   result = result.replace(/<p[^>]*>[\s\S]*?<\/p>/gi, (paragraphHtml) => {
-    const preserveLayout = preserveSingleImageLayout && isSingleImageParagraph(paragraphHtml);
+    const preserveLayout = isSingleImageParagraph(paragraphHtml);
     return paragraphHtml.replace(/^<p[^>]*>/i, (paragraphStart) =>
       stripClassesFromParagraph(paragraphStart, preserveLayout?SINGLE_IMAGE_LAYOUT_TOKENS.filter(token=>token.startsWith('figure-')):SINGLE_IMAGE_LAYOUT_TOKENS)
     );
   });
   return result;
-}
-
-export function removeImageLayoutClasses(html: string): string {
-  return removeImageLayoutClassesInternal(html, false);
 }
 
 /**
@@ -496,6 +491,6 @@ export function applySmartImageLayout(html: string): string {
   // Explicit single-image alignment is authored content, not a stale generated
   // grid. Keep it while rebuilding group wrappers so PDF export and repeated
   // saves do not silently flip left/right or turn a forced wide image into a float.
-  const cleaned = removeImageLayoutClassesInternal(html, true);
+  const cleaned = removeImageLayoutClasses(html);
   return groupConsecutiveImages(cleaned);
 }

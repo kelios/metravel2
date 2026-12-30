@@ -10,6 +10,4 @@ export const seoGenerated1 = {
   "utils.discoverySeo.katalog_kvestov_ffeb5cb5": "Katalog questów",
   "utils.discoverySeo.marshruty_i_tochki_na_karte_66b1e613": "Trasy i punkty na mapie",
   ...questSeo,
-  "utils.travelSeo.marshrut_value1_na_metravel_opisanie_poezdki_148133d5": "Trasa {{value1}} na MeTravel: opis wycieczki, zdjęcia, mapa i wskazówki dotyczące podróży.",
-  "utils.travelSeo.puteshestvie_value1_49e1afe0": "Podróżuj {{value1}}",
 } as const

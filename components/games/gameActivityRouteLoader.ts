@@ -12,7 +12,7 @@ import { gameActivityNotFoundMarker, type GameActivityNotFound } from './gameAct
 import { parseColoringSheets, parseGamesMediaManifest } from './gamesMedia'
 import { fetchGameCatalogPages, gameCatalogPath } from './gameCatalogPages'
 
-export { isGameActivityNotFound, type GameActivityNotFound } from './gameActivityNotFound'
+export { type GameActivityNotFound } from './gameActivityNotFound'
 
 /** `null` — у сервера данных нет (сборка без SSR, шаблон маршрута, сбой источника): экран читает их сам. */
 export type GameActivityLoaderPayload = { kind: 'activity'; activity: GameActivity } | GameActivityNotFound | null

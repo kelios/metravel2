@@ -14,7 +14,6 @@ export {
   optimizeImageUrl,
   buildVersionedImageUrl,
   buildGalleryFrameBaseUrl,
-  getPreferredImageFormat,
   getOptimalImageWidth,
 } from './imageProxy';
 
@@ -25,5 +24,4 @@ export {
 // собирать в вызывающем коде в обход лестницы прокси.
 export {
   generateSrcSet,
-  buildResponsiveImageProps,
 } from './imageSrcSet';

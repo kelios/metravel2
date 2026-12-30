@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 
 import { useTravelDetails } from '@/hooks/useTravelDetails'
-import { normalizeTravelItem } from '@/api/travelsApi'
+import { normalizeTravelItem } from '@/api/travelsNormalize'
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),

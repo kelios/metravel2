@@ -2,7 +2,6 @@ import { buildNearLocationQuery } from '@/api/nearLocationQuery';
 // src/api/quests.ts
 // API модуль для работы с квестами через бэкенд
 import { apiClient, ApiError } from '@/api/client';
-import { asQuestUpgradeError } from '@/api/questProtocol';
 import { handleQuestBundleFailure, readQuestBundleDenial, withQuestBundleValidation } from '@/services/offline/questBundleDenial';
 import { LONG_TIMEOUT } from '@/api/apiConfig';
 import { unwrapList } from '@/api/clientResponse';
@@ -424,19 +423,6 @@ export async function fetchQuestByQuestId(
     });
 }
 
-/** Получить полный бандл квеста по числовому ID */
-export async function fetchQuestById(
-    id: number,
-    locale: string = getQuestContentLocale(),
-): Promise<ApiQuestBundle> {
-    try {
-        const bundle = await apiClient.get<ApiQuestBundle>(withQuestLang(`/quests/${id}/`, locale), undefined, { cache: 'no-store' });
-        return normalizeQuestBundle(bundle);
-    } catch (error) {
-        throw asQuestUpgradeError(error) ?? error;
-    }
-}
-
 // ---- Прогресс ----
 
 /** Получить все прогрессы текущего пользователя */
@@ -459,7 +445,7 @@ const isUnpublishedQuestNotFound = (err: ApiError): boolean => {
 /**
  * Прочитать прогресс, НЕ создавая его. `null` — прохождения ещё нет.
  *
- * Отдельно от `fetchOrCreateProgress`, потому что открытие экрана квеста не
+ * Отдельно от `withQuestProgress`, потому что открытие экрана квеста не
  * должно оставлять строку прохождения: до #1803 каждый просмотр создавал
  * пустую запись, и восьмая часть «стартов» на проде оказалась просмотрами.
  */
@@ -549,7 +535,7 @@ const readOrCreateProgress = async (questId: string, lineageId: number, assertOw
  * работу эксклюзивно: следующий писатель получает запись уже с результатом
  * предыдущего, а не ту же устаревшую базу.
  *
- * `task` НЕ должен сам звать `withQuestProgress`/`fetchOrCreateProgress` по
+ * `task` НЕ должен сам звать `withQuestProgress` по
  * тому же квесту — это самоблокировка очереди.
  *
  * `lineageId` — поколение снапшота, `id` строки, с которой он согласован. Если он
@@ -578,23 +564,6 @@ export async function withQuestProgress<T>(
     });
     questProgressWriters.set(questId, tail);
     return run;
-}
-
-/**
- * Получить или создать прогресс по quest_id. Зовётся только там, где игрок уже
- * начал прохождение и строку создать НАДО (отправка снапшота), — на чтении при
- * открытии экрана используется `fetchQuestProgress`.
- *
- * Идёт через ту же очередь: POST на `/quest-progress/` не идемпотентен, и
- * второй создатель получает ошибку.
- */
-export async function fetchOrCreateProgress(questId: string): Promise<ApiQuestProgress> {
-    return withQuestProgress(questId, async (progress) => progress);
-}
-
-/** Создать прогресс */
-export async function createProgress(data: ApiQuestProgressCreate): Promise<ApiQuestProgress> {
-    return apiClient.post<ApiQuestProgress>('/quest-progress/', data);
 }
 
 /** Обновить прогресс (PATCH) */

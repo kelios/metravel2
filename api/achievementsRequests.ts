@@ -17,10 +17,8 @@ import type {
   RareAward,
   RareAwardCatalogItem,
   RareAwardGrant,
-  Badge,
 } from '@/api/achievementsTypes';
 import type {
-  BadgeDto,
   GrantResponseDto,
   MyAchievementsDto,
   PeerBadgeDto,
@@ -31,7 +29,6 @@ import type {
   TravelPeerBadgesDto,
 } from '@/api/achievementsNormalizers';
 import {
-  mapBadge,
   mapMy,
   mapPeerBadge,
   mapPeerReceived,
@@ -85,20 +82,6 @@ const shouldFallbackPeerToMock = (error: unknown): boolean => {
 };
 
 // ── Публичные fetch-функции ─────────────────────────────────────────────────
-
-export async function fetchBadgeCatalog(locale: SupportedLocale = getActiveLocale()): Promise<Badge[]> {
-  if (USE_MOCK) return (await loadAchievementsMock()).MOCK_BADGES;
-  try {
-    const dto = await apiClient.get<BadgeDto[]>(`/achievements/badges/?lang=${locale}`);
-    return (dto ?? []).map(mapBadge);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[achievements] badges catalog → mock fallback');
-      return (await loadAchievementsMock()).MOCK_BADGES;
-    }
-    throw error;
-  }
-}
 
 export async function fetchMyAchievements(locale: SupportedLocale = getActiveLocale(), scope: AchievementOwnerTransport): Promise<MyAchievements> {
   return withAchievementOwner(scope, async () => mapMy(await apiClient.request<MyAchievementsDto>(

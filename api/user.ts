@@ -429,11 +429,6 @@ export const unsubscribeFromUser = async (userId: string | number, beforeFetch?:
     return beforeFetch ? apiClient.delete<null>(path, undefined, { beforeFetch, ...(scopedMutation ? { scopedMutation } : {}) }) : apiClient.delete<null>(path);
 };
 
-export const fetchMySubscriptions = async (): Promise<UserProfileDto[]> => {
-    const res = await apiClient.get<MaybePaginated<UserProfileDto>>('/user/subscriptions/');
-    return unwrapList(res);
-};
-
 export const fetchMySubscribers = async (): Promise<UserProfileDto[]> => {
     const res = await apiClient.get<MaybePaginated<UserProfileDto>>('/user/subscribers/');
     return unwrapList(res);

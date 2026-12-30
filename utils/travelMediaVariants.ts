@@ -208,23 +208,6 @@ export function selectWidthCandidates<T extends { width: number }>(
   return Array.from(chosen.values()).sort((a, b) => a.width - b.width)
 }
 
-/**
- * #1167: фронт больше НЕ запрашивает `lqip_url`.
- *
- * Смысл LQIP — показать что-то до прихода основной картинки. С #1127 в манифесте
- * есть `blurhash` и `dominant_color`: подложка рисуется из данных, без сетевого
- * запроса вообще. `lqip_url` при этом оставался фолбэком и был реальным файлом,
- * который реально качался — то есть на слот приходилось ДВА запроса вместо одного,
- * и на каждую картинку в библиотеке приходился лишний вариант (`?w=32&q=35`).
- *
- * Хелпер оставлен только для чтения поля из манифеста в тестах/скриптах; в
- * рендер-путь он не входит. Прекращение выдачи `lqip_url` на бэкенде — отдельная
- * задача, до неё поле просто игнорируется.
- */
-export function getMediaLqipUrl(entry: TravelMediaImage | null | undefined): string | null {
-  return resolveMediaVariantUrl(entry?.lqip_url)
-}
-
 const DOMINANT_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 
 export type MediaPlaceholderData = {

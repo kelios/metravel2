@@ -324,7 +324,6 @@ const renderWithProviders = async (ui: any) => {
 
 const mapWebModule = require('@/components/MapPage/Map.web')
 MapPageComponent = mapWebModule.default
-const { shouldUseDarkMapTiles } = mapWebModule
 
 afterAll(() => {
   RN.Platform.OS = originalPlatformOS
@@ -359,15 +358,6 @@ describe('MapPageComponent (Map.web.tsx)', () => {
     expect(getByText(/Ширина коридора в каждую сторону: 3 км/)).toBeTruthy()
     await rerender(<MapPageComponent {...props} routeResultsConfirmed={false} />)
     expect(queryByTestId('no-points-message')).toBeNull()
-  })
-
-  it('keeps the web base map on light OSM tiles for every theme', () => {
-    // Базовая подложка карты больше не зависит от темы приложения: пользователь
-    // хочет обычный (светлый) цвет карты даже в тёмной теме UI.
-    expect(shouldUseDarkMapTiles('dark')).toBe(false)
-    expect(shouldUseDarkMapTiles('auto')).toBe(false)
-    expect(shouldUseDarkMapTiles('light')).toBe(false)
-    expect(shouldUseDarkMapTiles(undefined)).toBe(false)
   })
 
   beforeEach(() => {

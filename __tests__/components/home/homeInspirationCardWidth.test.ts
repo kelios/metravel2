@@ -6,7 +6,7 @@
 // шире 1136, gap 16.
 
 import { getShowcaseCardWidth, getShowcaseColumns, getShowcaseRenderCount } from '@/components/home/homeShowcaseGrid'
-import { COVER_WIDTH_LADDER } from '@/components/listTravel/travelListItemHelpers'
+import { COVER_WIDTH_LADDER } from '@/components/listTravel/travelCardCover'
 
 // Ширина карточки по фактическим полям секции при узкой полосе скроллбара 0.
 function actualCardWidth(viewportWidth: number) {

@@ -13,13 +13,13 @@ import {
   NATIVE_BASE_MIN_ZOOM_FALLBACK,
   NATIVE_BASE_MIN_ZOOM_SCRIPT,
   buildNativeTileBridgeScript,
-  resolveBaseMinZoom,
 } from '@/components/MapPage/Map/nativeTileBridgeScript';
 import {
   TILE_FETCH_RETRY_DELAYS_MS,
   fetchTileWithRetry,
 } from '@/components/MapPage/Map/tileFetchRetry';
-import { LEAFLET_INLINE_VERSION, LEAFLET_JS } from '@/utils/leafletInlineAsset';
+import { resolveBaseMinZoom } from '@/__tests__/helpers/nativeBaseMinZoom';
+import { LEAFLET_JS } from '@/utils/leafletInlineAsset';
 import { buildNativeMapLayersScript } from '@/components/MapPage/Map/nativeMapLayersScript';
 
 // iPhone 13 mini (модель, на которой владелец воспроизвёл серую подложку).
@@ -243,7 +243,6 @@ describe('#1561 native base-tile lifecycle', () => {
         new Function(LEAFLET_JS)();
         const inline = globals.L;
         expect(inline).toBeDefined();
-        expect(inline?.version).toBe(LEAFLET_INLINE_VERSION);
         expect(inline?.version).toBe(L.version);
         expect(typeof inline?.GridLayer?.prototype?._removeTile).toBe('function');
         expect(typeof inline?.GridLayer?.prototype?._wrapCoords).toBe('function');
@@ -253,7 +252,7 @@ describe('#1561 native base-tile lifecycle', () => {
     });
   });
 
-  describe('resolveBaseMinZoom', () => {
+  describe('нижний зум из NATIVE_BASE_MIN_ZOOM_SCRIPT', () => {
     it('держит мир не уже экрана на реальных вьюпортах', () => {
       // z2 = 1024 px мира ≥ 812 px высоты iPhone 13 mini; z1 = 512 px — уже.
       expect(resolveBaseMinZoom(375, 812)).toBe(2);
@@ -270,26 +269,19 @@ describe('#1561 native base-tile lifecycle', () => {
       expect(resolveBaseMinZoom(1e9, 1e9)).toBe(NATIVE_BASE_MIN_ZOOM_CEILING);
     });
 
-    // Формула живёт в двух видах: TS-функция (тесты/RN) и инлайн-JS для WebView.
-    // Разъехавшись, они дадут «зелёный» юнит при сломанной подложке на устройстве.
     it.each([
-      [375, 812],
-      [390, 844],
-      [430, 932],
-      [375, 400],
-      [768, 1024],
-      [1366, 1024],
-      [0, 0],
-      [4000, 4000],
-    ])('инлайн-резолвер WebView совпадает с resolveBaseMinZoom на %ix%i', (width, height) => {
+      [390, 844, 2],
+      [375, 400, 1],
+      [768, 1024, 2],
+      [1366, 1024, 3],
+      [4000, 4000, 4],
+    ])('стартовая граница и резолвер WebView на %ix%i дают z%i', (width, height, expected) => {
       const win = window as BridgeWindow;
       setViewport(width, height);
       new Function(NATIVE_BASE_MIN_ZOOM_SCRIPT)();
 
-      expect(win.__metravelBaseMinZoom).toBe(resolveBaseMinZoom(width, height));
-      expect(win.__metravelResolveBaseMinZoom?.(width, height)).toBe(
-        resolveBaseMinZoom(width, height),
-      );
+      expect(win.__metravelBaseMinZoom).toBe(expected);
+      expect(win.__metravelResolveBaseMinZoom?.(width, height)).toBe(expected);
     });
   });
 

@@ -213,7 +213,7 @@ const isCreateElementCall = (call) => {
 
 // Первый аргумент `createElement`: строка, в том числе шаблонная (`` `h${level}` ``
 // в `BelarusTravelHub.web.tsx`), — DOM-тег; идентификатор со строчной буквы —
-// переменная с DOM-тегом (`tag` в `ResponsiveText`); прочее — компонент.
+// переменная с DOM-тегом (`const tag = 'h2'`); прочее — компонент.
 const isIntrinsicCreateElementTarget = (argument) => {
   const target = unwrapExpression(argument)
   if (!target) return false

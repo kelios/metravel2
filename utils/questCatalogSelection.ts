@@ -259,15 +259,6 @@ export function resolveStoredQuestCatalogSelection(savedId: string | null): stri
 }
 
 /**
- * #2320: сохранённый срез, сужающий каталог, — тот же предикат, по которому
- * каталог прячет SEO-вводку (`filtersActive` в `QuestsScreen`): любой
- * восстановленный выбор, кроме «Все квесты».
- */
-export function isNarrowingStoredQuestCatalogSelection(savedId: string | null): boolean {
-    return resolveStoredQuestCatalogSelection(savedId) !== ALL_QUESTS_ID;
-}
-
-/**
  * Подборки в адресе каталога (#3606): слаг → id выбора. Одна таблица для чтения адреса
  * (`utils/questCatalogUrl.ts`), записи (`utils/questCatalogUrlWrite.ts`) и скрипта
  * первого кадра.

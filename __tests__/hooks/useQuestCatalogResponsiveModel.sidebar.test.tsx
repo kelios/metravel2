@@ -9,7 +9,7 @@ import { act, renderHook } from '@testing-library/react-native'
 
 import { useQuestCatalogResponsiveModel, type QuestCatalogResponsiveOptions } from '@/hooks/useQuestCatalogResponsiveModel'
 import * as responsive from '@/hooks/useResponsive'
-import { QUESTS_GRID_WEB_GAP, QUESTS_LANDING_CONTENT_WIDTH } from '@/constants/questLayout'
+import { QUESTS_GRID_WEB_GAP } from '@/constants/questLayout'
 
 const setViewport = async (width: number, height = 900) => {
   await act(() => {
@@ -92,7 +92,7 @@ describe('карточка совпадает с треком грида', () =>
 
   const landingOptions = {
     hasSidebar: false,
-    contentMaxWidth: QUESTS_LANDING_CONTENT_WIDTH,
+    contentMaxWidth: 840,
     columnGap: QUESTS_GRID_WEB_GAP,
   }
 

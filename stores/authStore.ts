@@ -119,7 +119,6 @@ const rollbackPersistedCredentials = async (expectedMark: number): Promise<void>
 // Ре-экспортируем для обратной совместимости существующих импортов из этого файла.
 import { INITIAL_AUTH_STATE, type AuthStore } from '@/stores/authState';
 
-export { INITIAL_AUTH_STATE } from '@/stores/authState';
 export type { AuthState, AuthStore } from '@/stores/authState';
 
 // Epoch counter to guard against races where an in-flight auth check

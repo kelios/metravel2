@@ -113,7 +113,7 @@ const RU_OPENING_HOURS = /(^|[^а-яё])час(ы|ов|ам|ами|ах)\s+ра�
 const RU_BADGE_WORD = /(^|[^а-яё])знач(ок|ка|ку|ком|ке|ки|ков|кам|ками|ках)(?![а-яё])/i
 
 // Одна шкала сложности на всех поверхностях: бейдж и карточка квеста, попап
-// карты, каталог города, фильтр путешествий. В PL слово согласуется с «poziom»
+// карты, каталог города. В PL слово согласуется с «poziom»
 // и «quest» (мужской род), а не с тем, что вернул перевод одиночного слова.
 const DIFFICULTY_SCALE_KEYS = new RegExp(
   [
@@ -121,7 +121,6 @@ const DIFFICULTY_SCALE_KEYS = new RegExp(
     'QuestCard\\.(legko|sredne|slozhno)_',
     'QuestForCityCard\\.difficulty\\.(easy|medium|hard)$',
     'routeDifficulty(Easy|Medium|Hard)$',
-    'useTravelFilters\\.complexity\\.(easy|medium|hard)$',
   ].join('|'),
 )
 
@@ -208,13 +207,13 @@ const TERMS: Term[] = [
   {
     name: '«авто» — автоматический выбор или автомобиль, не автомат',
     ru: /^авто$/i,
-    minEntries: 3,
+    minEntries: 2,
     locales: { pl: { forbidden: /^automat$/i } },
   },
   {
     name: '«лёгкий» — уровень сложности, не свет',
     ru: /^л[её]гк(ий|ая|ое|о)$/i,
-    minEntries: 5,
+    minEntries: 4,
     locales: {
       en: { required: /^easy$/i },
       pl: { required: /^łatw/i },
@@ -223,7 +222,7 @@ const TERMS: Term[] = [
   {
     name: '«средний» — уровень, не среднее арифметическое',
     ru: /^средн(ий|яя|ее|е)$/i,
-    minEntries: 6,
+    minEntries: 5,
     locales: {
       en: { required: /^(moderate|medium)$/i },
       pl: { required: /^średni/i },
@@ -232,7 +231,7 @@ const TERMS: Term[] = [
   {
     name: '«сложный» — трудный, не составной',
     ru: /^сложн(ый|ая|ое|о)$/i,
-    minEntries: 5,
+    minEntries: 4,
     locales: {
       en: { required: /^hard$/i },
       pl: { required: /^trudn/i },
@@ -253,7 +252,7 @@ const TERMS: Term[] = [
     name: 'шкала сложности — одни слова на всех поверхностях',
     ru: /./,
     keys: DIFFICULTY_SCALE_KEYS,
-    minEntries: 15,
+    minEntries: 12,
     locales: {
       en: { required: /^(easy|moderate|hard)$/i },
       pl: { required: /^(łatwy|średni|trudny)$/i },
@@ -559,13 +558,10 @@ it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('names the badge grant action t
   expect(achievements[`${key}.actions.revoke`]).not.toMatch(/pick up/i)
 })
 
-it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('uses the same wishlist name in common feedback and travel buttons: %s', (locale) => {
+it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('uses the profile wishlist name in common feedback: %s', (locale) => {
   const common = resources[locale].common as Record<string, string>
-  const travel = resources[locale].travel as Record<string, string>
   const profile = resources[locale].profile as Record<string, string>
   const name = profile['components.profile.ProfileTabs.hochu_poehat_6d285e47']
-  expect(common['feedback.favoriteAdded']).toBe(travel['components.travel.FavoriteButton.dobavleno_v_hochu_poehat_442a2566'])
-  expect(common['feedback.favoriteRemoved']).toBe(travel['components.travel.FavoriteButton.udaleno_iz_hochu_poehat_3ea076cb'])
   for (const key of ['feedback.favoriteAdded', 'feedback.favoriteRemoved', 'feedback.favoriteError']) expect(common[key]).toContain(name)
   expect(common['feedback.favoriteAdded']).not.toMatch(/избранн|абран|обран|ulubion|favorites/i)
   expect(common['feedback.favoriteRemoved']).not.toMatch(/избранн|абран|обран|ulubion|favorites/i)

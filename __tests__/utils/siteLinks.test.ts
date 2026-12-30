@@ -4,12 +4,15 @@ import path from 'path'
 import {
   APP_PARAM_ROUTE_ROOTS,
   APP_ROUTE_ROOTS,
-  APP_WEB_ONLY_ROUTE_ROOTS,
   isAppRoutePath,
   resolveAppRouteForSiteUrl,
   resolveSitePath,
   isSiteArticlePath,
 } from '@/utils/siteLinks'
+
+// Экраны сайта с пустым native fallback: ссылки на них остаются в системном браузере.
+// `be`/`en`/`pl`/`uk` — корни языковых версий сайта: у приложения нет `/<locale>/…`.
+const APP_WEB_ONLY_ROUTE_ROOTS: ReadonlySet<string> = new Set(['be', 'books', 'en', 'pl', 'uk'])
 
 const APP_DIR = path.resolve(__dirname, '../../app')
 

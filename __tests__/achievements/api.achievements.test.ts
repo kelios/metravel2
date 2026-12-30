@@ -32,13 +32,12 @@ jest.mock('@/i18n/format', () => ({ getActiveLocale: jest.fn(() => 'ru') }))
 import { apiClient, ApiError } from '@/api/client'
 import { getActiveLocale } from '@/i18n/format'
 import {
-  fetchBadgeCatalog,
   fetchMyAchievements,
   fetchOwnPeerAchievements,
   fetchUserAchievements,
 } from '@/api/achievements'
+import { mapBadge } from '@/api/achievementsNormalizers'
 import {
-  MOCK_BADGES,
   MOCK_MY_ACHIEVEMENTS,
   MOCK_PUBLIC_ACHIEVEMENTS,
 } from '@/api/achievementsMock'
@@ -117,20 +116,17 @@ describe('#2697 achievement request locale', () => {
     ;(global as any).__DEV__ = false
   })
 
-  it.each(locales)('requests catalog, own and public descriptions in explicit %s', async (locale) => {
+  it.each(locales)('requests own and public descriptions in explicit %s', async (locale) => {
     // The explicit request locale wins even when the UI has already moved on.
     mockGetActiveLocale.mockReturnValue(locale === 'en' ? 'pl' : 'en')
     const badge = badgeDto({ description: `server-${locale}` })
-    mockGet.mockResolvedValueOnce([badge])
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [userBadgeDto({ badge })] })
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [userBadgeDto({ badge })] })
 
-    expect((await fetchBadgeCatalog(locale))[0].description).toBe(`server-${locale}`)
     expect((await fetchMyAchievements(locale, ownerScope)).earned[0].badge.description).toBe(`server-${locale}`)
     expect((await fetchUserAchievements(42, locale)).earned[0].badge.description).toBe(`server-${locale}`)
 
     expect(mockGet.mock.calls).toEqual([
-      [`/achievements/badges/?lang=${locale}`],
       [`/achievements/me/?lang=${locale}`, 15000, { method: 'GET', ...ownerOptions }],
       [`/achievements/user/42/?lang=${locale}`, undefined, { skipAuth: true }],
     ])
@@ -138,16 +134,13 @@ describe('#2697 achievement request locale', () => {
 
   it.each(locales)('defaults all reads to the applied %s locale', async (locale) => {
     mockGetActiveLocale.mockReturnValue(locale)
-    mockGet.mockResolvedValueOnce([])
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [] })
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [] })
 
-    await fetchBadgeCatalog()
     await fetchMyAchievements(undefined, ownerScope)
     await fetchUserAchievements('public-user')
 
     expect(mockGet.mock.calls.map(([url]) => url)).toEqual([
-      `/achievements/badges/?lang=${locale}`,
       `/achievements/me/?lang=${locale}`,
       `/achievements/user/public-user/?lang=${locale}`,
     ])
@@ -165,53 +158,41 @@ describe('#2697 achievement request locale', () => {
   })
 
   it('captures the default locale at request start while another locale becomes active', async () => {
-    let resolveCatalog!: (value: unknown) => void
+    const response = (description: string) => ({ rank: rankDto(), earned_badges: [userBadgeDto({ badge: badgeDto({ description }) })] })
+    let resolvePending!: (value: unknown) => void
     mockGetActiveLocale.mockReturnValue('pl')
-    mockGet.mockReturnValueOnce(new Promise((resolve) => { resolveCatalog = resolve }))
+    mockGet.mockReturnValueOnce(new Promise((resolve) => { resolvePending = resolve }))
 
-    const pending = fetchBadgeCatalog()
+    const pending = fetchUserAchievements(42)
     mockGetActiveLocale.mockReturnValue('en')
-    mockGet.mockResolvedValueOnce([badgeDto({ description: 'English response' })])
-    const current = await fetchBadgeCatalog()
-    resolveCatalog([badgeDto({ description: 'Polska odpowiedź' })])
+    mockGet.mockResolvedValueOnce(response('English response'))
+    const current = await fetchUserAchievements(42)
+    resolvePending(response('Polska odpowiedź'))
 
-    expect(current[0].description).toBe('English response')
-    expect((await pending)[0].description).toBe('Polska odpowiedź')
+    expect(current.earned[0].badge.description).toBe('English response')
+    expect((await pending).earned[0].badge.description).toBe('Polska odpowiedź')
     expect(mockGet.mock.calls.map(([url]) => url)).toEqual([
-      '/achievements/badges/?lang=pl',
-      '/achievements/badges/?lang=en',
+      '/achievements/user/42/?lang=pl',
+      '/achievements/user/42/?lang=en',
     ])
   })
 
   it('preserves server Russian fallback descriptions for a non-Russian request', async () => {
     const description = 'Серверное описание без перевода'
     const badge = badgeDto({ description })
-    mockGet.mockResolvedValueOnce([badge])
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [userBadgeDto({ badge })] })
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [userBadgeDto({ badge })] })
 
-    expect((await fetchBadgeCatalog('pl'))[0].description).toBe(description)
     expect((await fetchMyAchievements('pl', ownerScope)).earned[0].badge.description).toBe(description)
     expect((await fetchUserAchievements(42, 'pl')).earned[0].badge.description).toBe(description)
   })
 })
 
-// ── fetchBadgeCatalog ──────────────────────────────────────────────────────────
+// ── mapBadge ───────────────────────────────────────────────────────────────────
 
-describe('fetchBadgeCatalog', () => {
-  beforeEach(() => {
-    jest.clearAllMocks()
-    ;(global as any).__DEV__ = false
-  })
-
-  it('maps snake_case DTO to camelCase Badge domain objects', async () => {
-    const dto = badgeDto()
-    mockGet.mockResolvedValueOnce([dto])
-
-    const badges = await fetchBadgeCatalog()
-
-    expect(badges).toHaveLength(1)
-    const b = badges[0]
+describe('mapBadge', () => {
+  it('maps snake_case DTO to camelCase Badge domain objects', () => {
+    const b = mapBadge(badgeDto() as never)
     expect(b.id).toBe(1)
     expect(b.slug).toBe('test-badge')
     expect(b.name).toBe('Test Badge')
@@ -228,31 +209,27 @@ describe('fetchBadgeCatalog', () => {
     expect((b as any).image_url).toBeUndefined()
   })
 
-  it('normalizes unknown tier to "none"', async () => {
-    mockGet.mockResolvedValueOnce([badgeDto({ tier: 'ultra_rare' })])
-    const [b] = await fetchBadgeCatalog()
+  it('normalizes unknown tier to "none"', () => {
+    const b = mapBadge(badgeDto({ tier: 'ultra_rare' }) as never)
     expect(b.tier).toBe('none')
   })
 
-  it('normalizes null tier to "none"', async () => {
-    mockGet.mockResolvedValueOnce([badgeDto({ tier: null })])
-    const [b] = await fetchBadgeCatalog()
+  it('normalizes null tier to "none"', () => {
+    const b = mapBadge(badgeDto({ tier: null }) as never)
     expect(b.tier).toBe('none')
   })
 
-  it('accepts all valid tiers', async () => {
+  it('accepts all valid tiers', () => {
     const tiers = ['none', 'bronze', 'silver', 'gold', 'platinum', 'legendary'] as const
     for (const tier of tiers) {
-      mockGet.mockResolvedValueOnce([badgeDto({ tier })])
-      const [b] = await fetchBadgeCatalog()
+      const b = mapBadge(badgeDto({ tier }) as never)
       expect(b.tier).toBe(tier)
     }
   })
 
-  it('uses defaults for absent optional fields', async () => {
+  it('uses defaults for absent optional fields', () => {
     const minimal = { id: 5, slug: 'min', name: 'Min' }
-    mockGet.mockResolvedValueOnce([minimal])
-    const [b] = await fetchBadgeCatalog()
+    const b = mapBadge(minimal as never)
 
     expect(b.description).toBe('')
     expect(b.categorySlug).toBe('other')
@@ -264,22 +241,18 @@ describe('fetchBadgeCatalog', () => {
     expect(b.order).toBe(5) // falls back to id
   })
 
-  it('normalizes empty string image_url to null', async () => {
-    mockGet.mockResolvedValueOnce([badgeDto({ image_url: '' })])
-    const [b] = await fetchBadgeCatalog()
+  it('normalizes empty string image_url to null', () => {
+    const b = mapBadge(badgeDto({ image_url: '' }) as never)
     expect(b.imageUrl).toBeNull()
   })
 
-  it('maps extended badge fields (image_status/award_type/target/category id+icon)', async () => {
-    mockGet.mockResolvedValueOnce([
-      badgeDto({
+  it('maps extended badge fields (image_status/award_type/target/category id+icon)', () => {
+    const b = mapBadge(badgeDto({
         image_status: 'ready',
         award_type: 'peer',
         target: 'travel',
         category: { id: 7, slug: 'community', name: 'Сообщество', order: 2, icon: 'users' },
-      }),
-    ])
-    const [b] = await fetchBadgeCatalog()
+      }) as never)
     expect(b.imageStatus).toBe('ready')
     expect(b.awardType).toBe('peer')
     expect(b.target).toBe('travel')
@@ -287,9 +260,8 @@ describe('fetchBadgeCatalog', () => {
     expect(b.categoryIcon).toBe('users')
   })
 
-  it('defaults extended badge fields to null when absent', async () => {
-    mockGet.mockResolvedValueOnce([{ id: 3, slug: 's', name: 'N' }])
-    const [b] = await fetchBadgeCatalog()
+  it('defaults extended badge fields to null when absent', () => {
+    const b = mapBadge({ id: 3, slug: 's', name: 'N' } as never)
     expect(b.imageStatus).toBeNull()
     expect(b.awardType).toBeNull()
     expect(b.target).toBeNull()
@@ -297,34 +269,9 @@ describe('fetchBadgeCatalog', () => {
     expect(b.categoryIcon).toBeNull()
   })
 
-  it('preserves non-empty image_url', async () => {
-    mockGet.mockResolvedValueOnce([badgeDto({ image_url: 'https://s3.example.com/img.png' })])
-    const [b] = await fetchBadgeCatalog()
+  it('preserves non-empty image_url', () => {
+    const b = mapBadge(badgeDto({ image_url: 'https://s3.example.com/img.png' }) as never)
     expect(b.imageUrl).toBe('https://s3.example.com/img.png')
-  })
-
-  it('returns empty array when API returns empty array', async () => {
-    mockGet.mockResolvedValueOnce([])
-    expect(await fetchBadgeCatalog()).toEqual([])
-  })
-
-  it('returns mock fallback on ApiError(404) in __DEV__', async () => {
-    ;(global as any).__DEV__ = true
-    mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
-    const result = await fetchBadgeCatalog()
-    expect(result).toBe(MOCK_BADGES)
-  })
-
-  it('re-throws ApiError(404) when NOT in __DEV__', async () => {
-    ;(global as any).__DEV__ = false
-    mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
-    await expect(fetchBadgeCatalog()).rejects.toBeInstanceOf(ApiError)
-  })
-
-  it('re-throws non-ApiError regardless of __DEV__', async () => {
-    ;(global as any).__DEV__ = true
-    mockGet.mockRejectedValueOnce(new Error('Network error'))
-    await expect(fetchBadgeCatalog()).rejects.toThrow('Network error')
   })
 })
 

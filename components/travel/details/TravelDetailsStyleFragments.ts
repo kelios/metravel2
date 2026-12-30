@@ -53,22 +53,3 @@ export const COMPACT_TYPOGRAPHY = {
     desktop: 13,
   },
 } as const
-
-export const FLUID_TYPOGRAPHY = {
-  hero: {
-    minSize: 24,
-    maxSize: 32,
-  },
-  h1: {
-    minSize: 22,
-    maxSize: 24,
-  },
-  h2: {
-    minSize: 18,
-    maxSize: 20,
-  },
-  body: {
-    minSize: 14,
-    maxSize: 16,
-  },
-} as const

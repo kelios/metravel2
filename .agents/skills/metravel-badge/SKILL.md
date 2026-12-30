@@ -35,8 +35,8 @@ points, threshold, image). Фронт хранит **визуальные ток
 3. **Тир соответствует усилию.** `bronze→legendary` по возрастанию порога
    (`threshold`) и очков (`points`). Серия одной темы — разные тиры, один
    `categorySlug`.
-4. **Иконка и цвет из единых токенов.** Иконку выбирает `badgeIcon(categorySlug,
-   slug)` в `components/achievements/badgeVisuals.ts` (Feather), цвет тира — из
+4. **Мотив и цвет из единых токенов.** Мотив эмблемы выбирает `badgeMotif(categorySlug,
+   slug)` в `components/achievements/badgeVisuals.ts`, цвет тира — из
    `TIER_VISUALS`. Цвета тиров обязаны совпадать с `ACHIEVEMENTS_BADGE_PROMPTS.md`.
 
 ## Шаги
@@ -48,8 +48,8 @@ points, threshold, image). Фронт хранит **визуальные ток
 `target`.
 
 ### 2. Визуал на фронте
-- Если для `categorySlug`/`slug` нет подходящей Feather-иконки в `badgeIcon()` —
-  добавь slug-keyword override или category-fallback в
+- Если для `categorySlug`/`slug` нет подходящего мотива в `badgeMotif()` —
+  добавь хинт в `SLUG_MOTIF_HINTS` или дефолт категории в `CATEGORY_MOTIFS`,
   `components/achievements/badgeVisuals.ts`. Покрой кейс в
   `__tests__/achievements/badgeVisuals.test.ts`.
 - Новый тир/цвет — крайне редко; только синхронно с

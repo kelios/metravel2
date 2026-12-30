@@ -6,7 +6,7 @@ import { devError, devWarn } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession';
 import { translate as i18nT } from '@/i18n';
-import { DEFAULT_TIMEOUT, GET_TRAVELS, GET_TRAVELS_OF_MONTH, GET_TRAVELS_RANDOM, withOptionalLimit } from './transport';
+import { DEFAULT_TIMEOUT, GET_TRAVELS, GET_TRAVELS_OF_MONTH, withOptionalLimit } from './transport';
 
 export const fetchTravelsNear = async (
   travel_id: number,
@@ -83,25 +83,5 @@ export const fetchTravelsOfMonth = async (options?: ApiOptions & { countryId?: n
     devWarn('Error fetching fetchTravelsOfMonth:', e);
     if (options?.throwOnError) throw e;
     return {} as TravelsMap;
-  }
-};
-
-export const fetchTravelsRandom = async (options?: ApiOptions): Promise<unknown[]> => {
-  try {
-    const urlTravel = withOptionalLimit(GET_TRAVELS_RANDOM, options?.limit);
-    const res = await fetchPublicWithSession(urlTravel, { signal: options?.signal }, DEFAULT_TIMEOUT);
-    if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}: ${res.statusText}`);
-      if (options?.throwOnError) throw err;
-      return [];
-    }
-    return await safeJsonParse<unknown[]>(res, []);
-  } catch (e: unknown) {
-    if (e instanceof Error && e.name === 'AbortError') {
-      throw e;
-    }
-    devWarn('Error fetching fetchTravelsRandom:', e);
-    if (options?.throwOnError) throw e;
-    return [];
   }
 };

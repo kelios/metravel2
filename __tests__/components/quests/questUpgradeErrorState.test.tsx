@@ -6,7 +6,9 @@ import { translate as i18nT } from '@/i18n'
 import { beginAuthPublication } from '@/utils/authTransition'
 import { flushQuestUpgradeDrafts, mergeQuestUpgradeDrafts, readQuestUpgradeDrafts } from '@/utils/questUpgradeDraft'
 import { openQuestUpgrade } from '@/utils/questUpgradeAction'
-import { questBundleDenialKey, withQuestBundleValidation } from '@/services/offline/questBundleDenial'
+import { QUEST_BUNDLE_DENIAL_PREFIX, withQuestBundleValidation } from '@/services/offline/questBundleDenial'
+
+const questBundleDenialKey = (questId: string) => `${QUEST_BUNDLE_DENIAL_PREFIX}${encodeURIComponent(questId)}`;
 
 jest.mock('@/utils/questUpgradeAction', () => ({ openQuestUpgrade: jest.fn() }))
 const colors = getThemedColors(false)

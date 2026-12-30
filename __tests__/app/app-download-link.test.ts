@@ -1,4 +1,5 @@
-import { APP_STORE_APP_URL, APP_STORE_LISTING_URLS, GOOGLE_PLAY_APP_URL } from '@/constants/appStore'
+import { APP_STORE_LISTING_URLS } from '@/constants/appStore'
+import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appIdentity'
 
 describe('app download link', () => {
   it('uses the public Google Play production listing URL', () => {

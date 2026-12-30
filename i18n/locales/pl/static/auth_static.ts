@@ -86,7 +86,6 @@ export const authStaticResources = {
   "authScreen.returnToRoute": "Wróć do trasy",
   "registration.passwordRequirements": "Co najmniej 8 znaków, w tym wielka i mała litera alfabetu łacińskiego oraz cyfra.",
   "password.changeFailed": "Błąd podczas zmiany hasła",
-  "password.goToLogin": "Przejdź do logowania",
   "password.requestNewLink": "Poproś o nowy link",
   "utils.registrationPasswordStrength.silnyy_ac37343d": "Silny",
   "utils.registrationPasswordStrength.slabyy_14e7800f": "Słaby",

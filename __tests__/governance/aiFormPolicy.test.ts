@@ -16,9 +16,11 @@ it('keeps the neutral wire contract free of imports and feature side effects', (
     expect(node).toMatchObject({ source: null })
     expect('declaration' in node && node.declaration).toBeTruthy()
   }
-  for (const key of Object.keys(formPolicy) as Array<keyof typeof formPolicy>) {
-    expect(featurePolicy[key]).toBe(formPolicy[key])
-  }
+  // Политика фичи отдаёт только нужные прод-коду имена, и каждое — то же значение, а не копия.
+  const feature = featurePolicy as Record<string, unknown>
+  const shared = (Object.keys(formPolicy) as Array<keyof typeof formPolicy>).filter((key) => key in feature)
+  expect(shared.length).toBeGreaterThan(0)
+  for (const key of shared) expect(feature[key]).toBe(formPolicy[key])
 })
 
 it('retains synchronous normalization limits and field values', () => {

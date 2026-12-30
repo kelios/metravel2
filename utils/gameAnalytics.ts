@@ -140,9 +140,6 @@ export function trackGameCatalogFilter(action: GameCatalogFilterAction, resultsC
   })
 }
 
-/** События блока занятий (#4275, #4278, #4281, #4282): показ блока и переход из него. */
-export const GAME_SLOT_ANALYTICS_EVENTS = ['game_slot_impression', 'game_slot_click'] as const
-
 /**
  * Где стоит блок: панель под текстом статьи (строка-вход в начале статьи событий не шлёт),
  * интро и финал квеста, рельс города квестов, строка карточки места, набор планировщика,

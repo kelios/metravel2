@@ -5,8 +5,6 @@
 import {
   validateField,
   validateStep,
-  getStepProgress,
-  isReadyForModeration,
   validateReadyForModeration,
   getQualityScore,
   STEP_VALIDATION_RULES,
@@ -175,6 +173,13 @@ describe('travelWizardValidation', () => {
       expect(resultValid.isValid).toBe(true);
     });
 
+    it('step 2 required messages use plural agreement for route points and countries (D-008)', () => {
+      const messages = validateStep(2, {} as TravelFormData).errors.map((error) => error.message);
+      expect(messages).toContain('Точки маршрута обязательны для заполнения');
+      expect(messages).toContain('Страны маршрута обязательны для заполнения');
+      expect(messages).not.toContain('Точки маршрута обязательно для заполнения');
+    });
+
     it('should return warnings for recommended fields on step 3', () => {
       const formData: Partial<TravelFormData> = {
         gallery: [], // Empty - should trigger warning
@@ -227,7 +232,6 @@ describe('travelWizardValidation', () => {
 
       const result = validateStep(3, formData as TravelFormData);
       expect(result.warnings.some(w => w.field === 'coverImage')).toBe(false);
-      expect(getStepProgress(3, formData as TravelFormData)).toBe(50);
     });
 
     it.each(['note', 'full'] as const)('does not count a gallery fallback as a cover for %s', (publication_format) => {
@@ -241,7 +245,6 @@ describe('travelWizardValidation', () => {
       } as unknown as TravelFormData;
 
       expect(validateStep(3, formData).warnings.some(w => w.field === 'coverImage')).toBe(true);
-      expect(getStepProgress(3, formData)).toBe(0);
       expect(getQualityScore(formData).suggestions).toContain('Добавьте главное изображение');
       expect(getQualityScore(formData).score).toBe(0);
     });
@@ -297,64 +300,7 @@ describe('travelWizardValidation', () => {
     });
   });
 
-  describe('getStepProgress', () => {
-    it('should calculate progress for step 1', () => {
-      const formDataEmpty: Partial<TravelFormData> = {
-        name: '',
-        description: '',
-      };
-      
-      const progressEmpty = getStepProgress(1, formDataEmpty as TravelFormData);
-      expect(progressEmpty).toBe(0);
-      
-      const formDataPartial: Partial<TravelFormData> = {
-        name: 'Test',
-        description: '',
-      };
-      
-      const progressPartial = getStepProgress(1, formDataPartial as TravelFormData);
-      expect(progressPartial).toBe(50);
-      
-      const formDataFull: Partial<TravelFormData> = {
-        name: 'Test',
-        description: 'Description',
-      };
-      
-      const progressFull = getStepProgress(1, formDataFull as TravelFormData);
-      expect(progressFull).toBe(100);
-    });
-
-    it('should return 100 for steps without rules', () => {
-      const progress = getStepProgress(99, {} as TravelFormData);
-      expect(progress).toBe(100);
-    });
-  });
-
   describe('isReadyForModeration', () => {
-    it('should return false when required fields are missing', () => {
-      const formData: Partial<TravelFormData> = {
-        name: 'Test',
-        description: 'Short',
-      };
-      
-      const result = isReadyForModeration(formData as TravelFormData);
-      expect(result.ready).toBe(false);
-      expect(result.missingFields.length).toBeGreaterThan(0);
-    });
-
-    it('should return true when all required fields are filled', () => {
-      const formData: Partial<TravelFormData> = {
-        name: 'Valid Travel Name',
-        description: 'A'.repeat(60),
-        coordsMeTravel: [{ lat: 50, lng: 30, country: 1, address: 'Test', categories: [], image: '', id: 1 }],
-        countries: ['1'],
-        categories: ['1'],
-      };
-      
-      const result = isReadyForModeration(formData as TravelFormData);
-      expect(result.ready).toBe(true);
-      expect(result.missingFields.length).toBe(0);
-    });
 
     it('should reject moderation when description is empty', () => {
       const formData: Partial<TravelFormData> = {

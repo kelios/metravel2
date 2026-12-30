@@ -116,6 +116,8 @@ const PRE_PUSH_GUARDS = Object.freeze([
   prePush('guard:ugc-actions', [SOURCE_LINT], 'Действия над пользовательским контентом.'),
   prePush('guard:unimported-modules', [SOURCE_LINT],
     'DEAD-MODULE-NO-IMPORTER-001. Коммит `4c8a9f7eb` увёл в main красный страж: `import()` по шаблонной строке прячет модуль от графа (починено `305d4238b`).'),
+  prePush('guard:dead-exports', [SOURCE_LINT],
+    'BUNDLE-DEAD-EXPORT-001 (#5540): Metro не выбрасывает экспорт без вызовов, и он занимает место в `total.gzip`.'),
   prePush('sync:agent-skills:check', [SOURCE_LINT], '`.agents/skills` совпадает с источником `.claude/skills` и `.claude/commands`.'),
   prePush('sync:copilot-skills:check', [SOURCE_LINT], '`.github/skills` совпадает с источником.'),
   prePush('guard:advent-config', [SOURCE_LINT], 'Схема конфига адвент-календаря.'),

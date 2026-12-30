@@ -207,10 +207,3 @@ export const PRESET_CATEGORIES: Record<PresetCategory, { name: string; descripti
     get description() { return i18nT('common:pdfPresets.category.print.description') },
   },
 };
-
-/**
- * Получить пресет по ID
- */
-export function getPresetById(id: string): BookPreset | undefined {
-  return BOOK_PRESETS.find((preset) => preset.id === id);
-}

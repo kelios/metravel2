@@ -34,22 +34,6 @@ export const buildMapUrl = (coord?: string) => {
   return p ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}` : '';
 };
 
-export const buildAppleMapsUrl = (coord?: string) => {
-  const p = parseCoord(coord);
-  return p ? `https://maps.apple.com/?q=${encodeURIComponent(`${p.lat},${p.lon}`)}` : '';
-};
-
-export const buildYandexMapsUrl = (coord?: string) => {
-  const p = parseCoord(coord);
-  return p ? `https://yandex.ru/maps/?pt=${encodeURIComponent(`${p.lon},${p.lat}`)}&z=16&l=map` : '';
-};
-
-export const buildOsmUrl = (coord?: string) => {
-  const p = parseCoord(coord);
-  if (!p) return '';
-  return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(String(p.lat))}&mlon=${encodeURIComponent(String(p.lon))}#map=16/${encodeURIComponent(String(p.lat))}/${encodeURIComponent(String(p.lon))}`;
-};
-
 export { openExternal } from '@/utils/openExternalWithToast';
 
 export const stripCountryFromCategoryString = (raw: string | null | undefined, address?: string | null) => {

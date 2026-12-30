@@ -11,7 +11,6 @@ const FileSystem = require('expo-file-system/legacy');
 const Sharing = require('expo-sharing');
 
 import {
-  isQuestMapPngMessage,
   QUEST_MAP_PNG_MESSAGE_TYPE,
   QUEST_MAP_PNG_RENDERER_SCRIPT,
   saveAndShareQuestMapPng,
@@ -61,16 +60,6 @@ describe('saveAndShareQuestMapPng', () => {
     );
     expect(FileSystem.writeAsStringAsync).toHaveBeenCalled();
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
-  });
-});
-
-describe('isQuestMapPngMessage', () => {
-  it('recognises the WebView PNG payload and rejects other messages', () => {
-    expect(
-      isQuestMapPngMessage({ type: QUEST_MAP_PNG_MESSAGE_TYPE, ok: true, dataUrl: PNG_DATA_URL })
-    ).toBe(true);
-    expect(isQuestMapPngMessage({ type: 'quest-map-status' })).toBe(false);
-    expect(isQuestMapPngMessage(null)).toBe(false);
   });
 });
 

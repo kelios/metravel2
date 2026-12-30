@@ -163,24 +163,22 @@ export function getQuestCatalogHeading(input: {
 // его бандл незачем. Здесь они ре-экспортируются, чтобы у экрана остался один
 // вход за своими константами.
 export {
-    STORAGE_SELECTED_CITY,
-    ALL_QUESTS_ID,
-    NEARBY_ID,
-    KIDS_FILTER_ID,
-    BIKE_FILTER_ID,
-    REVIEWED_FILTER_ID,
-    COMPLETED_FILTER_ID,
-    COMPLETED_BY_OTHERS_FILTER_ID,
-    THEME_FILTER_PREFIX,
-    toThemeSelectionId,
-    parseThemeSelectionId,
-    UNCOMPLETED_FILTER_ID,
-    // Срез по личному статусу прохождения: правило одно на каталог (#1791) и
-    // профиль (#1794) и лежит рядом со своими id.
-    filterQuestsByCompletion,
-    filterQuestsCompletedByOthers,
-    countQuestCompletions,
-    resolveStoredQuestCatalogSelection,
+  STORAGE_SELECTED_CITY,
+  ALL_QUESTS_ID,
+  NEARBY_ID,
+  KIDS_FILTER_ID,
+  BIKE_FILTER_ID,
+  REVIEWED_FILTER_ID,
+  COMPLETED_FILTER_ID,
+  COMPLETED_BY_OTHERS_FILTER_ID,
+  toThemeSelectionId,
+  parseThemeSelectionId,
+  UNCOMPLETED_FILTER_ID,
+  // Срез по личному статусу прохождения: правило одно на каталог (#1791) и
+  // профиль (#1794) и лежит рядом со своими id.
+  filterQuestsByCompletion,
+  filterQuestsCompletedByOthers,
+  countQuestCompletions,
 } from '@/utils/questCatalogSelection';
 // «Поблизости» остаётся единым продуктовым порогом, без пользовательского
 // селектора и окружности радиуса на карте. 10 км резали город пополам (из
@@ -214,9 +212,6 @@ export function filterKidsQuests<T extends { tags?: string[] | null }>(quests: T
     return quests.filter((quest) => isKidsQuest(quest.tags));
 }
 
-// Канонический тег велоквестов и предикат живут в utils/questAudience.ts —
-// их используют и карточки каталога, и городские лендинги.
-export { BIKE_QUEST_TAG } from '@/utils/questAudience';
 export { isBikeQuest };
 
 export function filterBikeQuests<T extends { tags?: string[] | null }>(quests: T[]): T[] {

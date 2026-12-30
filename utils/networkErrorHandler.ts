@@ -1,26 +1,13 @@
 // src/utils/networkErrorHandler.ts
 // УЛУЧШЕНИЕ: Глобальный обработчик сетевых ошибок
 
-import { Platform } from 'react-native';
 import { ApiError } from '@/api/client';
-import { showToast } from '@/utils/toast';
 import { translate as i18nT } from '@/i18n'
 import {
-    describeNativeNetworkFailure,
-    describeNetworkFailure,
-    hasOfflineFlag,
-    isTimeoutFailure,
-    withFailureTag,
+  hasOfflineFlag,
+  isTimeoutFailure,
+  withFailureTag,
 } from '@/utils/networkFailureTag';
-
-// Тег сетевого сбоя живёт в лист-модуле (#1943): им пользуется и
-// `utils/userFriendlyErrors.ts`, через который говорят все методы входа.
-export { describeNativeNetworkFailure, describeNetworkFailure };
-
-
-const showToastMessage = async (payload: any) => {
-    await showToast(payload);
-};
 
 /**
  * Проверяет, является ли ошибка сетевой
@@ -153,84 +140,4 @@ export const getUserFriendlyNetworkError = (error: any): string => {
 
     // Возвращаем сообщение об ошибке или дефолтное
     return error?.message || i18nT('errorsStatic:utils.network.unknownError');
-};
-
-/**
- * Обрабатывает сетевую ошибку и показывает уведомление пользователю
- */
-export const handleNetworkError = (
-    error: any,
-    options?: {
-        showToast?: boolean;
-        toastType?: 'error' | 'info' | 'warning';
-        onRetry?: () => void;
-        silent?: boolean;
-    }
-): void => {
-    const {
-        showToast = true,
-        toastType = 'error',
-        onRetry,
-        silent = false,
-    } = options || {};
-
-    if (silent) {
-        return;
-    }
-
-    const message = getUserFriendlyNetworkError(error);
-
-    // Логируем ошибку в dev режиме
-    if (__DEV__) {
-        console.error('[NetworkErrorHandler]', error);
-    }
-
-    // Показываем Toast уведомление
-    if (showToast && Platform.OS === 'web') {
-        void showToastMessage({
-            type: toastType,
-            text1: isNetworkError(error) ? i18nT('errors:utils.networkErrorHandler.net_podklyucheniya_d70bb618') : i18nT('errors:utils.networkErrorHandler.oshibka_de1b2f1a'),
-            text2: message,
-            visibilityTime: isNetworkError(error) ? 5000 : 4000,
-        });
-    }
-
-    // Если есть callback для повтора, можно его вызвать
-    if (onRetry && isNetworkError(error)) {
-        // Можно автоматически повторить при восстановлении сети
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            const handleOnline = () => {
-                window.removeEventListener('online', handleOnline);
-                onRetry();
-            };
-            window.addEventListener('online', handleOnline);
-        }
-    }
-};
-
-/**
- * Обертка для async функций с автоматической обработкой ошибок
- */
-export const withNetworkErrorHandler = async <T>(
-    fn: () => Promise<T>,
-    options?: {
-        showToast?: boolean;
-        onError?: (error: any) => void;
-        silent?: boolean;
-    }
-): Promise<T | null> => {
-    try {
-        return await fn();
-    } catch (error) {
-        handleNetworkError(error, {
-            showToast: options?.showToast,
-            silent: options?.silent,
-        });
-
-        if (options?.onError) {
-            options.onError(error);
-        }
-
-        return null;
-    }
 };

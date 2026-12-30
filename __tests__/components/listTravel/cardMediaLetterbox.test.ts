@@ -14,8 +14,8 @@ import path from 'node:path'
 
 import {
   CARD_MEDIA_SLOT_RATIO,
-  resolveCoverSlotGeometry,
 } from '@/components/listTravel/travelListItemHelpers'
+import { resolveCoverSlotGeometry } from '@/components/listTravel/travelCardCover'
 
 /**
  * Соотношения сторон обложек прод-выдачи. Замер 2026-08-23 по всем 360

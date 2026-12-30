@@ -87,10 +87,6 @@ const importFailure = (code: TripRouteImportErrorCode): TripRouteImportResult =>
   error: { code },
 });
 
-export const createTripRouteImportFailure = (
-  code: TripRouteImportErrorCode,
-): TripRouteImportResult => importFailure(code);
-
 const extensionFromFileName = (fileName: string): string => {
   const match = fileName.trim().toLowerCase().match(/\.([^.]+)$/);
   return match?.[1] ?? '';

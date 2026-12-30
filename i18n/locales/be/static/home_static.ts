@@ -193,7 +193,6 @@ export const homeStaticResources = {
   "components.home.HomeInspirationSections.bez_nochlega_1832bda6": "Без начлегу",
   "components.home.HomeInspirationSections.do_100_km_f0bf8037": "Да 100 км",
   "components.home.HomeInspirationSections.do_30_km_4dac04f8": "Да 30 км",
-  "components.home.HomeInspirationSections.do_60_km_a479d6ea": "Да 60 км",
   "components.home.HomeInspirationSections.gora_12fcc647": "Гара",
   "components.home.HomeInspirationSections.gorod_c7c1f594": "Горад",
   "components.home.HomeInspirationSections.gorod_i_kvesty_1d72cff3": "Горад і квэсты",

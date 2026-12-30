@@ -321,23 +321,3 @@ export async function removeSecureItems(keys: string[]): Promise<void> {
     if (result.status === 'rejected') throw result.reason;
   }
 }
-
-/**
- * Проверка доступности безопасного хранилища
- */
-export async function isSecureStorageAvailable(): Promise<boolean> {
-  try {
-    if (Platform.OS === 'web') {
-      return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
-    } else {
-      try {
-        const SecureStore = require('expo-secure-store');
-        return SecureStore.isAvailableAsync ? await SecureStore.isAvailableAsync() : true;
-      } catch {
-        return false;
-      }
-    }
-  } catch {
-    return false;
-  }
-}

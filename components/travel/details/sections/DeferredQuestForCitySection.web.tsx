@@ -3,7 +3,7 @@ import React, { Suspense } from 'react'
 import type { DeferredQuestForCitySectionProps } from '@/components/travel/details/sections/DeferredQuestForCitySection.types'
 
 // #1393: блок «Пройдите квест по этому городу» тянул за собой весь слой данных
-// квестов — `useQuestForLocation` → `utils/questAdapters` → `utils/geoCountry` →
+// квестов — `useQuestsForLocation` → `utils/questAdapters` → `utils/geoCountry` →
 // таблицу контуров стран `utils/geoCountryOutlines` (47 КБ raw). Travel-детали —
 // это основная масса сгенерированных страниц, поэтому статический импорт держал
 // таблицу контуров в стартовом графе почти всего сайта.

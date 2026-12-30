@@ -1,5 +1,4 @@
 import {
-  getTravelStatusCalendarDate,
   parseTravelStatusDateParts,
   type TravelStatus,
   type TravelStatusEntry,
@@ -31,25 +30,4 @@ export const getExplicitTravelStatusDate = (
   const dateField = getDateFieldForTravelStatus(entry.status)
   const value = entry[dateField]
   return parseTravelStatusDateParts(value) ? value : undefined
-}
-
-export const getTravelStatusDisplayCalendarDate = (
-  entry: TravelStatusCalendarDisplayEntry
-): string | undefined =>
-  getTravelStatusCalendarDate(entry) ?? entry._fallbackCalendarDate
-
-export const travelStatusEntryMatchesSelectedDate = (
-  entry: TravelStatusCalendarDisplayEntry,
-  selectedDate: string | null | undefined
-): boolean => {
-  if (!selectedDate) return true
-
-  const explicitDate = getExplicitTravelStatusDate(entry)
-  if (explicitDate) return explicitDate === selectedDate
-
-  const selectedParts = parseTravelStatusDateParts(selectedDate)
-  const displayParts = parseTravelStatusDateParts(getTravelStatusDisplayCalendarDate(entry))
-  if (!selectedParts || !displayParts) return false
-
-  return selectedParts.year === displayParts.year && selectedParts.month === displayParts.month
 }

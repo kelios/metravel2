@@ -2,12 +2,11 @@ import fs from 'fs';
 import path from 'path';
 
 import {
-  ANDROID_APP_LINK_PATHS,
   classifyIncomingAppLink,
-  isAndroidAppLinkPath,
   mapIncomingAppLinkToHref,
   mapNotificationPayloadToHref,
 } from '@/utils/incomingAppLinks';
+import { ANDROID_APP_LINK_PATHS, isAndroidAppLinkPath } from '@/utils/incomingAppLinkPolicy';
 
 const { AASA_ROUTE_POLICY_CASES } = require('../../scripts/ios-release-guard-lib') as {
   AASA_ROUTE_POLICY_CASES: ReadonlyArray<{ id: string; path: string; allowed: boolean }>;

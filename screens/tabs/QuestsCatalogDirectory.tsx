@@ -1,6 +1,6 @@
 import type { QuestDirectoryProps } from './questsCatalogDirectoryContract'
 
-export { QUEST_DIRECTORY_QUEST_LIMIT, type QuestDirectoryLink } from './questsCatalogDirectoryContract'
+export { type QuestDirectoryLink } from './questsCatalogDirectoryContract'
 
 /**
  * Указатель каталога — ссылочный HTML для сайта (#3218). В приложении страны и

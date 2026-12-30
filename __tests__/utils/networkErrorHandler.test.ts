@@ -1,16 +1,12 @@
 // __tests__/utils/networkErrorHandler.test.ts
 import { Platform } from 'react-native';
-import { showToast } from '@/utils/toast';
-import { 
-  handleNetworkError, 
+import {
   isNetworkError,
   isAuthError,
   isServerError,
   getUserFriendlyNetworkError,
-  describeNativeNetworkFailure,
-  describeNetworkFailure,
-  withNetworkErrorHandler
 } from '@/utils/networkErrorHandler';
+import { describeNativeNetworkFailure, describeNetworkFailure } from '@/utils/networkFailureTag';
 import { ApiError } from '@/api/client';
 import { restoreWindowStubs, stubWindowProperties } from '../helpers/windowStubs';
 
@@ -170,89 +166,6 @@ describe('networkErrorHandler', () => {
     it('falls back to original message for ApiError with non-special status', () => {
       const error = new ApiError(418, 'I am a teapot');
       expect(getUserFriendlyNetworkError(error)).toContain('teapot');
-    });
-  });
-
-  describe('handleNetworkError', () => {
-    it('should handle network error without throwing', () => {
-      const error = new Error('Network failed');
-      expect(() => handleNetworkError(error)).not.toThrow();
-    });
-
-    it('should respect silent option', () => {
-      const error = new Error('Network failed');
-      expect(() => handleNetworkError(error, { silent: true })).not.toThrow();
-      expect(showToast).not.toHaveBeenCalled();
-    });
-
-    it('should call onRetry for network errors', () => {
-      const error = new Error('network failed');
-      const onRetry = jest.fn();
-      
-      // handleNetworkError sets up event listener but doesn't call onRetry immediately
-      expect(() => handleNetworkError(error, { onRetry })).not.toThrow();
-    });
-
-    it('shows toast on web for network errors when showToast is true', () => {
-      const error = new Error('Network request failed');
-      handleNetworkError(error);
-
-      expect(showToast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'error',
-          text1: 'Нет подключения',
-        })
-      );
-    });
-
-    it('does not show toast when showToast is false', () => {
-      const error = new Error('Network request failed');
-      handleNetworkError(error, { showToast: false });
-      expect(showToast).not.toHaveBeenCalled();
-    });
-
-    it('registers online listener and calls onRetry when online event fires', () => {
-      const error = new Error('Network request failed');
-      const onRetry = jest.fn();
-
-      handleNetworkError(error, { onRetry });
-
-      const add = (global.window as any).addEventListener as jest.Mock;
-      expect(add).toHaveBeenCalledWith('online', expect.any(Function));
-
-      const handler = add.mock.calls.find((c: any[]) => c[0] === 'online')?.[1];
-      expect(typeof handler).toBe('function');
-
-      handler();
-      expect((global.window as any).removeEventListener).toHaveBeenCalledWith('online', handler);
-      expect(onRetry).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('withNetworkErrorHandler', () => {
-    it('should return result on success', async () => {
-      const fn = jest.fn().mockResolvedValue('success');
-      const result = await withNetworkErrorHandler(fn);
-      
-      expect(result).toBe('success');
-      expect(fn).toHaveBeenCalled();
-    });
-
-    it('should return null on error', async () => {
-      const fn = jest.fn().mockRejectedValue(new Error('Failed'));
-      const result = await withNetworkErrorHandler(fn, { silent: true });
-      
-      expect(result).toBeNull();
-    });
-
-    it('should call onError callback', async () => {
-      const error = new Error('Failed');
-      const fn = jest.fn().mockRejectedValue(error);
-      const onError = jest.fn();
-      
-      await withNetworkErrorHandler(fn, { onError, silent: true });
-      
-      expect(onError).toHaveBeenCalledWith(error);
     });
   });
 });

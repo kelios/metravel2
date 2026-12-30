@@ -6,7 +6,6 @@ import {
   buildResponsiveImagePropsFromMedia,
   buildResponsiveImagePropsPreferringMedia,
   findGalleryMediaImage,
-  getMediaLqipUrl,
   getMediaPlaceholderData,
   resolveMediaAspectRatio,
   resolveMediaVariantUrl,
@@ -272,19 +271,6 @@ describe('utils/travelMediaVariants', () => {
         )
         expect(preferred).toEqual(buildResponsiveImageProps(baseUrl, options))
       })
-    })
-  })
-
-  describe('getMediaLqipUrl', () => {
-    it('резолвит backend lqip_url', () => {
-      expect(getMediaLqipUrl(mediaEntry)).toBe(
-        'https://metravel.by/gallery/563/gallery/abc.webp?w=32&q=35&fit=cover',
-      )
-    })
-
-    it('без lqip_url → null', () => {
-      expect(getMediaLqipUrl({ ...mediaEntry, lqip_url: null })).toBeNull()
-      expect(getMediaLqipUrl(null)).toBeNull()
     })
   })
 

@@ -14,7 +14,7 @@ export const PER_PAGE = 20;
 
 export const RECOMMENDATIONS_VISIBLE_KEY = 'recommendations_visible';
 
-export { BREAKPOINTS, GRID_COLUMNS, calculateColumns } from '@/components/listTravel/travelCatalogGeometry'
+export { BREAKPOINTS, calculateColumns } from '@/components/listTravel/travelCatalogGeometry'
 
 export const TRAVEL_CARD_IMAGE_HEIGHT = DESIGN_TOKENS.cardImageHeights.medium;
 export const STALE_TIME = {

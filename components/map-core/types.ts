@@ -194,57 +194,6 @@ export interface MapCoreProps {
 // Conversion helpers
 // ---------------------------------------------------------------------------
 
-/** Parse "lat, lng" or "lat,lng" string into coordinates */
-export const parseCoordString = (coord: string): { lat: number; lng: number } | null => {
-  if (!coord) return null;
-  const parts = coord.split(',').map(s => s.trim());
-  if (parts.length !== 2) return null;
-  const lat = parseFloat(parts[0]);
-  const lng = parseFloat(parts[1]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-  return { lat, lng };
-};
-
-/** Convert a LegacyMapPoint to a MapMarker */
-export const legacyPointToMarker = (point: LegacyMapPoint, index: number): MapMarker | null => {
-  const id = point.id != null && String(point.id).trim()
-    ? String(point.id)
-    : `idx-${index}`;
-
-  const coords = parseCoordString(point.coord);
-  if (!coords) return null;
-
-  // Normalize categoryName from complex union to string
-  let categoryName: string | undefined;
-  if (typeof point.categoryName === 'string') {
-    categoryName = point.categoryName;
-  } else if (point.categoryName && typeof point.categoryName === 'object' && !Array.isArray(point.categoryName)) {
-    categoryName = point.categoryName.name;
-  }
-
-  // Merge categoryIds from various sources
-  const categoryIds: Array<string | number> = [
-    ...(point.categoryIds ?? []),
-    ...(point.category_ids ?? []),
-    ...(point.categoryId != null ? [point.categoryId] : []),
-    ...(point.category_id != null ? [point.category_id] : []),
-  ];
-
-  return {
-    id,
-    lat: coords.lat,
-    lng: coords.lng,
-    address: point.address || undefined,
-    imageUrl: point.travelImageThumbUrl,
-    categoryName,
-    categoryIds: categoryIds.length > 0 ? categoryIds : undefined,
-    travelUrl: point.urlTravel,
-    articleUrl: point.articleUrl,
-    updatedAt: point.updated_at,
-  };
-};
-
 /**
  * Backward-compatible alias for LegacyMapPoint.
  * Consumers that used `import { Point } from '...'` can use this instead.
@@ -306,5 +255,3 @@ export const normalizePoint = (input: unknown, index: number): LegacyMapPoint =>
     travelId: raw.travelId as LegacyMapPoint['travelId'],
   };
 };
-
-

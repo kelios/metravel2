@@ -91,23 +91,6 @@ export type Breakpoint = keyof Metrics['breakpoints'];
 export type BorderRadius = keyof Metrics['borderRadius'];
 export type Elevation = keyof Metrics['elevation'];
 
-// Helper function to get breakpoint value
-export const getBreakpoint = (breakpoint: Breakpoint): number => {
-  return METRICS.breakpoints[breakpoint];
-};
-
-// Media query helper
-export const media = {
-  minWidth: (breakpoint: Breakpoint) =>
-    `@media (min-width: ${getBreakpoint(breakpoint)}px)`,
-  maxWidth: (breakpoint: Breakpoint) =>
-    `@media (max-width: ${getBreakpoint(breakpoint) - 1}px)`,
-  between: (min: Breakpoint, max: Breakpoint) =>
-    `@media (min-width: ${getBreakpoint(min)}px) and (max-width: ${
-      getBreakpoint(max) - 1
-    }px)`,
-} as const;
-
 // Common layout patterns
 export const LAYOUT = {
   // Standard content padding

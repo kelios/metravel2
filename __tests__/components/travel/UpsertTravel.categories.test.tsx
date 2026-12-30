@@ -20,7 +20,7 @@ jest.mock('expo-image-picker', () => {
     };
 });
 
-import { normalizeCategoryTravelAddress, normalizeTravelCategories, initFilters } from '@/components/travel/UpsertTravel';
+import { normalizeCategoryTravelAddress, normalizeTravelCategories, initFilters } from '@/hooks/useTravelFilters';
 
 describe('normalizeTravelCategories', () => {
     it('нормализует объекты с разными ключами id/name', () => {

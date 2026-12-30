@@ -12,8 +12,8 @@
     "utils"
   ],
   "totals": {
-    "styleCast": 1080,
-    "logicCast": 1000,
+    "styleCast": 1079,
+    "logicCast": 999,
     "tsIgnore": 21,
     "tsExpectError": 1,
     "eslintDisable": 23
@@ -27,8 +27,8 @@
       "eslintDisable": 0
     },
     "components": {
-      "styleCast": 1000,
-      "logicCast": 853,
+      "styleCast": 999,
+      "logicCast": 852,
       "tsIgnore": 21,
       "tsExpectError": 1,
       "eslintDisable": 14
@@ -724,13 +724,6 @@
     "components/layout/ResponsiveStack.tsx": {
       "styleCast": 0,
       "logicCast": 2,
-      "tsIgnore": 0,
-      "tsExpectError": 0,
-      "eslintDisable": 0
-    },
-    "components/layout/ResponsiveText.tsx": {
-      "styleCast": 1,
-      "logicCast": 1,
       "tsIgnore": 0,
       "tsExpectError": 0,
       "eslintDisable": 0

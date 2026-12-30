@@ -1,7 +1,4 @@
-import {
-  getRoutingConfigDiagnosticsCore,
-  resolveRoutingApiKeyWithSourceCore,
-} from '@/utils/runtimeConfigContract';
+import { resolveRoutingApiKeyWithSourceCore } from '@/utils/runtimeConfigContract';
 import type {
   RoutingApiEnv,
   RoutingApiKeyResolution,
@@ -16,17 +13,4 @@ export const resolveRoutingApiKey = (env: RoutingApiEnv = (process as any)?.env 
   return resolveRoutingApiKeyWithSourceCore(env).key;
 };
 
-export const resolveRoutingApiKeyWithSource = (
-  env: RoutingApiEnv = (process as any)?.env ?? {}
-): RoutingApiKeyResolution => {
-  return resolveRoutingApiKeyWithSourceCore(env);
-};
-
-export const getRoutingConfigDiagnostics = (
-  env: RoutingApiEnv = (process as any)?.env ?? {}
-): RoutingConfigDiagnostic[] => {
-  return getRoutingConfigDiagnosticsCore(env);
-};
-
 export type { RoutingApiEnv, RoutingApiKeyResolution, RoutingConfigDiagnostic };
-

@@ -5,18 +5,12 @@
 
 import type { BookSettings } from './BookSettingsModal.types'
 import {
-  PREMIUM_COVER_TYPES,
-  PREMIUM_GALLERY_LAYOUTS,
-  PREMIUM_CAPTION_POSITIONS,
   isPremiumCoverType,
   isPremiumGalleryLayout,
   isPremiumCaptionPosition,
 } from '@/services/pdf-export/premiumSettingsGate'
 
 export {
-  PREMIUM_COVER_TYPES,
-  PREMIUM_GALLERY_LAYOUTS,
-  PREMIUM_CAPTION_POSITIONS,
   isPremiumCoverType,
   isPremiumGalleryLayout,
   isPremiumCaptionPosition,

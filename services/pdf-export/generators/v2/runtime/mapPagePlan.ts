@@ -11,10 +11,6 @@ function mapPageCapacity(locationCount: number, hasElevation: boolean) {
   return { first, continuation, pageCount }
 }
 
-export function getMapPageCount(locationCount: number, hasElevation = false): number {
-  return mapPageCapacity(locationCount, hasElevation).pageCount
-}
-
 export function planMapPages<T>(locations: readonly T[], hasElevation: boolean) {
   const capacity = mapPageCapacity(locations.length, hasElevation)
   const firstPageCards = locations.slice(0, capacity.first)

@@ -1,6 +1,5 @@
 // __tests__/services/pdf-export/themes/themeTiers.test.ts
 import {
-  FREE_PDF_THEMES,
   PDF_THEME_TIERS,
   getThemeTier,
   isPremiumTheme,
@@ -16,16 +15,9 @@ describe('themeTiers', () => {
     }
   })
 
-  it('FREE_PDF_THEMES = ровно ожидаемые 5', () => {
-    expect([...FREE_PDF_THEMES].sort()).toEqual(
-      ['black-white', 'classic', 'dark', 'light', 'minimal'].sort()
-    )
-  })
-
-  it('все free-темы помечены тиром free в карте', () => {
-    for (const name of FREE_PDF_THEMES) {
-      expect(PDF_THEME_TIERS[name]).toBe('free')
-    }
+  it('бесплатны ровно ожидаемые 5 тем', () => {
+    const free = Object.entries(PDF_THEME_TIERS).filter(([, tier]) => tier === 'free').map(([name]) => name)
+    expect(free.sort()).toEqual(['black-white', 'classic', 'dark', 'light', 'minimal'])
   })
 
   it('isPremiumTheme различает free и premium', () => {

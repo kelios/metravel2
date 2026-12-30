@@ -14,7 +14,6 @@ export const QUEST_CARD_BASE_HEIGHT = 260
  * при приходе данных. Замер в браузере: сетка 900/1280 — 155 px, телефон 125–147 px.
  */
 export const QUEST_CARD_DETAILS_HEIGHT = 155
-export const QUESTS_LANDING_CONTENT_WIDTH = 840
 export const QUESTS_LANDING_PADDING = DESIGN_TOKENS.spacing.lg
 
 /**

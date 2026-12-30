@@ -5,13 +5,16 @@
 import { guardAnswer } from '@/scripts/ai-assist/answerGuard'
 import { parseAskSseEvent } from '@/api/aiAssist/askProvider'
 import { judgeCard, parseConditions, TRAIL_ESTIMATE_SLACK, TRAIL_MIN_DAYS_FROM, TRAIL_MIN_DAYS_SHARE } from '@/api/aiAssist/questionConditions'
-import { type AiWorldTrail, LOAD_STEP_RU, LOAD_STEPS, monthRanges, monthsLabelRu, parseWorldTrail, roundAltitude, roundClimb, trailFactsLine, WORLD_OSM_LAYER_PUBLIC_PATH } from '@/api/aiAssist/trailFacts'
+import { type AiWorldTrail, LOAD_STEP_RU, LOAD_STEPS, monthRanges, monthsLabelRu, parseWorldTrail, roundAltitude, roundClimb, trailFactsLine } from '@/api/aiAssist/trailFacts'
 import type { AiSource } from '@/api/aiAssist/types'
 import { asksForWorldTrails, borrowedPlaceWords, gazetteerPlace, gazetteerWords, namesTrail, ownPlaceNames, selectWorldTrails, titleKeys, type WorldCandidate } from '@/scripts/ai-assist/worldTrails'
 import { toTrailCard, trailTitle } from '@/scripts/ai-index/world/cards'
 import { MOUNTAIN_SYSTEMS } from '@/scripts/ai-index/world/mountains'
 
 import { WORLD_OPEN_LAYER, WORLD_OSM_LAYER, worldFakeVector } from '../../fixtures/worldTrails'
+
+// Слой полей из OSM выкладывается под ODbL как производная база; адрес отдаёт служба (`AI_WORLD_LAYER_URL`).
+const WORLD_OSM_LAYER_PUBLIC_PATH = '/assets/data/world-trails-osm.jsonl'
 
 const YEAR = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 

@@ -211,7 +211,6 @@ canonical-путь — поля прямо в `rank`.
 
 | Хук | Ключ | Enabled / особенности |
 |-----|------|-----------------------|
-| `useBadgeCatalog` | `['achievements','badges',locale]` | всегда |
 | `useMyAchievements` | `['achievements','me',owner,locale]` | `isAuthenticated && options.enabled`; таймаут запроса 15 000 мс |
 | `useUserAchievements` | `['achievements','user',String(userId),viewer,locale]` | известная цель, `authReady` и разрешённый viewer; `skipAuth` только для гостя |
 | `usePeerBadgeCatalog` | `['achievements','peer-catalog']` | всегда |
@@ -402,8 +401,7 @@ BadgeMedal
   линия `#F0E2C8`) — не нейтральный чёрный.
 - **Мотив линии** (`badgeMotif`): сначала regex-хинты по slug (в т.ч. кириллические —
   `профиль`, `поход`, `вело`, `квест`, `маршрут`, `стран`), первое совпадение
-  выигрывает; иначе дефолт по категории. Отдельно живёт `badgeIcon()` — Feather-иконка
-  для legacy-потребителей и a11y.
+  выигрывает; иначе дефолт по категории.
 
 Locked-значок: `opacity 0.5` + скрим + бейдж-замок в углу + полоса
 `current/threshold` под медалью. Медиа значка обязано идти через `ImageCardMedia`

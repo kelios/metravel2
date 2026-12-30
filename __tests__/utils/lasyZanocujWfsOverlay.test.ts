@@ -1,4 +1,5 @@
-import { __wfsXmlToGeoJson, filterGeoJsonByBBox } from '@/utils/mapWebOverlays/lasyZanocujWfsOverlay';
+import { wfsXmlToGeoJson as __wfsXmlToGeoJson } from '@/utils/mapWebOverlays/wfsXmlParser';
+import { filterGeoJsonByBBox } from '@/utils/mapWebOverlays/geoJsonUtils';
 
 describe('lasyZanocujWfsOverlay', () => {
   it('parses a minimal WFS GML FeatureCollection into GeoJSON', () => {

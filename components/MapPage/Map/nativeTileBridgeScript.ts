@@ -26,25 +26,6 @@ export const NATIVE_BASE_MIN_ZOOM_CEILING = 6;
 /** Запасной нижний зум, если WebView не отдал размеры окна. */
 export const NATIVE_BASE_MIN_ZOOM_FALLBACK = 2;
 
-/**
- * Нижняя граница зума базовой подложки для конкретного экрана.
- *
- * Ниже неё один мир Leaflet физически уже/ниже вьюпорта: тайлов на остальную
- * площадь просто НЕ существует, и «карта» превращается в серое поле с
- * крошечным квадратом мира посередине — ровно то, что владелец увидел на
- * iPhone после нескольких отдалений. Берём `max(width, height)`, чтобы граница
- * не прыгала при повороте устройства.
- */
-export const resolveBaseMinZoom = (
-  viewportWidth: number,
-  viewportHeight: number,
-): number => {
-  const side = Math.max(Number(viewportWidth) || 0, Number(viewportHeight) || 0);
-  if (!Number.isFinite(side) || side <= 0) return NATIVE_BASE_MIN_ZOOM_FALLBACK;
-  const needed = Math.ceil(Math.log2(side / NATIVE_TILE_SIZE));
-  return Math.max(0, Math.min(NATIVE_BASE_MIN_ZOOM_CEILING, needed));
-};
-
 /** Имя глобалки с вычисленным нижним зумом (читает `L.map({ minZoom })`). */
 export const NATIVE_BASE_MIN_ZOOM_GLOBAL = '__metravelBaseMinZoom';
 
@@ -58,11 +39,17 @@ export const NATIVE_BASE_MIN_ZOOM_RESOLVER_GLOBAL = '__metravelResolveBaseMinZoo
  * Скрипт-преамбула: считает нижний зум ДО инициализации карты. Ставится в
  * bodyScript непосредственно перед `L.map(...)`.
  *
+ * Ниже этой границы один мир Leaflet физически уже/ниже вьюпорта: тайлов на
+ * остальную площадь просто НЕ существует, и «карта» превращается в серое поле с
+ * крошечным квадратом мира посередине — ровно то, что владелец увидел на iPhone
+ * после нескольких отдалений (#1561). Берём `max(width, height)`, чтобы граница
+ * не прыгала при повороте устройства.
+ *
  * Стартовый замер берётся из `window.innerWidth/innerHeight` и по определению
  * одноразовый — вьюпорт WebView меняется позже (RN-layout, поворот). За
  * актуальностью границы следит `resize`-хук из `buildNativeTileBridgeScript`.
  */
-export const NATIVE_BASE_MIN_ZOOM_SCRIPT = `        // #1561 — см. resolveBaseMinZoom: ниже этой границы мир уже экрана и
+export const NATIVE_BASE_MIN_ZOOM_SCRIPT = `        // #1561 — ниже этой границы мир уже экрана и
         // подложка вырождается в серое поле, потому что тайлов на остальную
         // площадь не существует.
         window.${NATIVE_BASE_MIN_ZOOM_RESOLVER_GLOBAL} = function(viewportWidth, viewportHeight) {

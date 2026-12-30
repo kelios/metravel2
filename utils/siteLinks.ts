@@ -67,7 +67,7 @@ export function resolveSitePath(href?: string | null): string | null {
 /**
  * Корневые сегменты экранов `app/` (expo-router), доступных на native и имеющих index.
  * Пустая строка — главная. Тест `__tests__/utils/siteLinks.test.ts` сверяет их вместе
- * с APP_WEB_ONLY_ROUTE_ROOTS с файловой системой: пропущенный native-экран открылся
+ * со своим списком web-only корней с файловой системой: пропущенный native-экран открылся
  * бы в браузере, а удалённый — в +not-found.
  */
 export const APP_ROUTE_ROOTS: ReadonlySet<string> = new Set([
@@ -126,12 +126,6 @@ export const APP_PARAM_ROUTE_ROOTS: ReadonlySet<string> = new Set([
   'travels',
   'user',
 ])
-
-/**
- * Экраны сайта с пустым native fallback: ссылки на них остаются в системном браузере.
- * `be`/`en`/`pl`/`uk` — корни языковых версий сайта: у приложения нет `/<locale>/…`.
- */
-export const APP_WEB_ONLY_ROUTE_ROOTS: ReadonlySet<string> = new Set(['be', 'books', 'en', 'pl', 'uk'])
 
 /** Есть ли у пути сайта экран приложения. `/api/…`, `/media/…`, `/board` — нет. */
 export function isAppRoutePath(path: string): boolean {

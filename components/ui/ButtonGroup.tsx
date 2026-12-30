@@ -64,8 +64,6 @@ type ButtonGroupProps = {
  * Порядок кнопок задаёт вызывающий: второстепенное действие слева, главное справа.
  * Гейт — `npm run guard:button-groups`: соседние `<Button>` вне группы не проходят.
  */
-export { BUTTON_GROUP_MAX_ITEM_WIDTH, BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/buttonGroupLayout';
-
 function isIconOnlyChild(child: React.ReactElement<Record<string, unknown>>): boolean {
   return child.type === IconButton || child.props.iconOnly === true;
 }

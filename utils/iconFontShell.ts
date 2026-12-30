@@ -22,7 +22,7 @@ import {
   ICON_FONT_READY_CLASS,
 } from '@/utils/iconFontContract'
 
-export { ICON_FONT_ATTR, ICON_FONT_DATASET, ICON_FONT_FAMILY, ICON_FONT_READY_CLASS } from '@/utils/iconFontContract'
+export { ICON_FONT_FAMILY } from '@/utils/iconFontContract'
 
 /** Картинки первого экрана, которым шрифт иконок уступает канал. */
 export const ICON_FONT_LCP_IMAGE_SELECTOR = 'img[data-ssg-lcp],img[data-lcp],img[data-ssg-map-tile]'

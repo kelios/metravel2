@@ -63,25 +63,6 @@ const TRAVEL_QUOTE_KEYS = [
   ['export:services.pdfExport.quotes.travel.q50.text', 'export:services.pdfExport.quotes.travel.q50.author'],
 ] as const satisfies readonly QuoteKeys[];
 
-const GALLERY_QUOTE_KEYS = [
-  ['export:services.pdfExport.quotes.gallery.q01.text', 'export:services.pdfExport.quotes.gallery.q01.author'],
-  ['export:services.pdfExport.quotes.gallery.q02.text', 'export:services.pdfExport.quotes.gallery.q02.author'],
-  ['export:services.pdfExport.quotes.gallery.q03.text', 'export:services.pdfExport.quotes.gallery.q03.author'],
-  ['export:services.pdfExport.quotes.gallery.q04.text', 'export:services.pdfExport.quotes.gallery.q04.author'],
-  ['export:services.pdfExport.quotes.gallery.q05.text', 'export:services.pdfExport.quotes.gallery.q05.author'],
-  ['export:services.pdfExport.quotes.gallery.q06.text', 'export:services.pdfExport.quotes.gallery.q06.author'],
-  ['export:services.pdfExport.quotes.gallery.q07.text', 'export:services.pdfExport.quotes.gallery.q07.author'],
-  ['export:services.pdfExport.quotes.gallery.q08.text', 'export:services.pdfExport.quotes.gallery.q08.author'],
-  ['export:services.pdfExport.quotes.gallery.q09.text', 'export:services.pdfExport.quotes.gallery.q09.author'],
-  ['export:services.pdfExport.quotes.gallery.q10.text', 'export:services.pdfExport.quotes.gallery.q10.author'],
-  ['export:services.pdfExport.quotes.gallery.q11.text', 'export:services.pdfExport.quotes.gallery.q11.author'],
-  ['export:services.pdfExport.quotes.gallery.q12.text', 'export:services.pdfExport.quotes.gallery.q12.author'],
-  ['export:services.pdfExport.quotes.gallery.q13.text', 'export:services.pdfExport.quotes.gallery.q13.author'],
-  ['export:services.pdfExport.quotes.gallery.q14.text', 'export:services.pdfExport.quotes.gallery.q14.author'],
-  ['export:services.pdfExport.quotes.gallery.q15.text', 'export:services.pdfExport.quotes.gallery.q15.author'],
-  ['export:services.pdfExport.quotes.gallery.q16.text', 'export:services.pdfExport.quotes.gallery.q16.author'],
-] as const satisfies readonly QuoteKeys[];
-
 function createQuote([textKey, authorKey]: QuoteKeys): TravelQuote {
   return {
     get text() {
@@ -94,7 +75,6 @@ function createQuote([textKey, authorKey]: QuoteKeys): TravelQuote {
 }
 
 export const TRAVEL_QUOTES: TravelQuote[] = TRAVEL_QUOTE_KEYS.map(createQuote);
-export const GALLERY_QUOTES: TravelQuote[] = GALLERY_QUOTE_KEYS.map(createQuote);
 
 export function pickRandomQuote(exclude?: TravelQuote): TravelQuote {
   const pool = exclude
@@ -105,12 +85,6 @@ export function pickRandomQuote(exclude?: TravelQuote): TravelQuote {
     return TRAVEL_QUOTES[0];
   }
 
-  const index = Math.floor(Math.random() * pool.length);
-  return pool[index];
-}
-
-export function pickRandomGalleryQuote(): TravelQuote {
-  const pool = GALLERY_QUOTES.length ? GALLERY_QUOTES : TRAVEL_QUOTES;
   const index = Math.floor(Math.random() * pool.length);
   return pool[index];
 }

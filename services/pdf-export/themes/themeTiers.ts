@@ -5,14 +5,6 @@ import type { PdfThemeName } from './types'
 
 export type PdfThemeTier = 'free' | 'premium'
 
-export const FREE_PDF_THEMES = [
-  'minimal',
-  'light',
-  'classic',
-  'dark',
-  'black-white',
-] as const satisfies readonly PdfThemeName[]
-
 // Record<PdfThemeName, ...> делает карту исчерпывающей: при добавлении новой
 // темы в PdfThemeName компилятор потребует указать её тир здесь.
 export const PDF_THEME_TIERS: Record<PdfThemeName, PdfThemeTier> = {

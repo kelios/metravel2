@@ -127,7 +127,6 @@ export const books = {
   "color": "Colour",
   "noBackground": "No background",
   "guideTitle": "How to print",
-  "guideLanguage": "Editorial guide in Russian, with a Polish note for the print shop.",
   "guideOpen": "Full printing guide",
 
   "providerTitle": "Where to print",

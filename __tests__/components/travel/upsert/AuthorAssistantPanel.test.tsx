@@ -6,7 +6,7 @@ import React from 'react'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 
 import { AuthorDraftError } from '@/api/aiAssist/authorDraft'
-import { AI_AUTHOR_DRAFT_PANEL_MIN_TEXT_CHARS } from '@/api/aiAssist/policy'
+import { AI_AUTHOR_DRAFT_PANEL_MIN_TEXT_CHARS } from '@/constants/aiFormPolicy'
 
 const mockRequest = jest.fn()
 jest.mock('@/api/aiAssist/authorDraft', () => {

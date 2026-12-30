@@ -47,6 +47,3 @@ export const parseSourceRef = (value: unknown): AiSourceRef | null => {
   }
   return null
 }
-
-/** `travel:816` — ключ источника в индексе и значение параметра роута. */
-export const formatSourceRef = (ref: AiSourceRef): string => `${ref.type}:${ref.id}`

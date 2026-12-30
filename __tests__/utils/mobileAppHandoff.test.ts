@@ -1,4 +1,4 @@
-import { APP_STORE_APP_ID, GOOGLE_PLAY_APP_URL } from '@/constants/appStore';
+import { APP_STORE_APP_ID, GOOGLE_PLAY_APP_URL } from '@/constants/appIdentity';
 import { mapIncomingAppLinkToHref } from '@/utils/incomingAppLinks';
 import { getMobileAppUrl, getMobileAppOpenUrl, getSmartAppBannerContent } from '@/utils/mobileAppHandoff';
 

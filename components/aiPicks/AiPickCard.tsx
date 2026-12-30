@@ -18,7 +18,7 @@ export const AI_PICK_CARD_IMAGE_HEIGHT = 170
 export const AI_PICK_CARD_COMPACT_IMAGE_HEIGHT = 120
 /** Пропорция обложки компактной карточки: шире кадра ленты, чтобы карточка с действиями помещалась в экран телефона. */
 export const AI_PICK_CARD_COMPACT_MEDIA_RATIO = 16 / 10
-export { AI_PICK_CARD_SNIPPET_HEIGHT, AiPickCardSkeleton } from './AiSimilarSkeleton'
+export { AiPickCardSkeleton } from './AiSimilarSkeleton'
 
 export function aiPickMetaText(item: Pick<AiPickItem, 'type' | 'city' | 'country'>): string | null {
   const place = [item.city, item.country].filter(Boolean).join(', ')

@@ -4,7 +4,7 @@
  */
 import { leavesPage, leftPageSources, pageSources } from '@/api/aiAssist/pageSources'
 import { namedDestinations, namedPlaces } from '@/api/aiAssist/placePrepositions'
-import { formatSourceRef, parseSourceRef } from '@/api/aiAssist/sourceRef'
+import { parseSourceRef } from '@/api/aiAssist/sourceRef'
 import type { AiSource } from '@/api/aiAssist/types'
 import { buildAssistantSourceHref } from '@/utils/aiAssistantConfig'
 
@@ -35,7 +35,6 @@ describe('aiAssist sourceRef (#2897)', () => {
     expect(href).toBe('/assistant?source=travel:816')
     const param = new URL(href, 'https://metravel.by').searchParams.get('source')
     expect(parseSourceRef(param)).toEqual({ type: 'travel', id: 816 })
-    expect(formatSourceRef({ type: 'quest', id: 5 })).toBe('quest:5')
   })
 })
 

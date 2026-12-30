@@ -2,12 +2,13 @@ import type { RoutePoint } from '@/api/plannedTripsTypes';
 import type { ParsedRoutePreview } from '@/types/travelRoutes';
 import {
   buildImportedRouteDraft,
-  createTripRouteImportFailure,
   prepareTripRouteImport,
   simplifyRouteImportPreview,
   TRIP_ROUTE_IMPORT_DRAFT_MAX_POINTS,
   TRIP_ROUTE_IMPORT_MAX_BYTES,
   TRIP_ROUTE_IMPORT_PREVIEW_MAX_POINTS,
+  type TripRouteImportErrorCode,
+  type TripRouteImportResult,
 } from '@/components/trips/planning/tripRouteImport';
 import {
   EMPTY_GPX,
@@ -17,6 +18,8 @@ import {
   MALFORMED_GPX,
   UNSAFE_GPX,
 } from '@/__tests__/fixtures/tripRouteImportFixtures';
+
+const importFailure = (code: TripRouteImportErrorCode): TripRouteImportResult => ({ ok: false, error: { code } });
 
 const preview = (coords: string[]): ParsedRoutePreview => ({
   linePoints: coords.map((coord) => ({ coord })),
@@ -39,7 +42,7 @@ const routePoint = (
 describe('prepareTripRouteImport', () => {
   it('shows an empty import failure when all KML line coordinates are incomplete', () => {
     const result = prepareTripRouteImport({ fileName: 'broken.kml', text: '<kml><LineString><coordinates>,50 20,</coordinates></LineString></kml>' });
-    expect(result).toEqual(createTripRouteImportFailure('empty'));
+    expect(result).toEqual(importFailure('empty'));
   });
 
   it('returns route statistics, bounded display geometry, and named waypoints', () => {
@@ -85,7 +88,7 @@ describe('prepareTripRouteImport', () => {
       { coord: '50,19', elevation: 200, recordedAt: '2026-01-01T10:00:00Z' },
       { coord: '50.01,19.01', elevation: 210, recordedAt: '2026-01-01T10:01:00Z' },
     ]);
-    expect(prepareTripRouteImport({ fileName: 'empty.kml', text: '<kml xmlns:gx="http://www.google.com/kml/ext/2.2"><gx:Track><gx:coord/></gx:Track></kml>' })).toEqual(createTripRouteImportFailure('empty'));
+    expect(prepareTripRouteImport({ fileName: 'empty.kml', text: '<kml xmlns:gx="http://www.google.com/kml/ext/2.2"><gx:Track><gx:coord/></gx:Track></kml>' })).toEqual(importFailure('empty'));
   });
 
   it('supports KML line geometry and Point metadata without treating Points as routes', () => {
@@ -114,7 +117,7 @@ describe('prepareTripRouteImport', () => {
     ['damaged', prepareTripRouteImport({ fileName: 'route.gpx', text: MALFORMED_GPX })],
     ['damaged', prepareTripRouteImport({ fileName: 'route.gpx', text: UNSAFE_GPX })],
     ['empty', prepareTripRouteImport({ fileName: 'route.gpx', text: EMPTY_GPX })],
-    ['read', createTripRouteImportFailure('read')],
+    ['read', importFailure('read')],
   ])('maps failures to the %s code without parser details', (code, result) => {
     expect(result).toEqual({ ok: false, error: { code } });
   });

@@ -127,7 +127,6 @@ export const books = {
   "color": "Цветные",
   "noBackground": "Без фона",
   "guideTitle": "Как напечатать",
-  "guideLanguage": "Редакционная инструкция на русском, польская записка для типографии.",
   "guideOpen": "Полная инструкция по печати",
 
   "providerTitle": "Где напечатать",

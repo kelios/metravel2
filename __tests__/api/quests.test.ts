@@ -12,12 +12,9 @@ import {
   fetchQuestsPreview,
   fetchQuestsByCity,
   fetchQuestByQuestId,
-  fetchQuestById,
   withQuestMetaDefaults,
-  fetchOrCreateProgress,
   withQuestProgress,
   fetchQuestProgress,
-  createProgress,
   updateProgress,
   deleteProgress,
   fetchAllProgress,
@@ -25,6 +22,8 @@ import {
   sendQuestGuestHandoff,
 } from '@/api/quests';
 import type { ApiQuestMeta, ApiQuestBundle } from '@/api/quests';
+
+const fetchOrCreateProgress = (questId: string) => withQuestProgress(questId, async (progress) => progress);
 
 // Локаль контента закреплена: ожидаемые URL ниже несут `lang=ru` (#2197).
 jest.mock('@/api/questContentLocale', () => ({
@@ -609,12 +608,6 @@ describe('api/quests', () => {
 
   const OFFLINE_BUNDLE = { id: 1, quest_id: 'krakow-dragon', steps: [] } as any;
 
-  it('bypasses stale HTTP keys when reading a bundle by numeric ID', async () => {
-    mockedGet.mockResolvedValueOnce(OFFLINE_BUNDLE);
-    await fetchQuestById(1, 'pl');
-    expect(mockedGet).toHaveBeenCalledWith('/quests/1/?lang=pl', undefined, { cache: 'no-store' });
-  });
-
   describe('fetchQuestByQuestId — отмена', () => {
     /**
      * #1992. `cancelQueries` по ключу бандла отменял только query-объект:
@@ -967,15 +960,6 @@ describe('api/quests', () => {
           resetApiMocks();
         }
       });
-    });
-  });
-
-  describe('createProgress', () => {
-    it('calls POST /quest-progress/', async () => {
-      mockedPost.mockResolvedValueOnce(MOCK_PROGRESS);
-      const result = await createProgress({ quest: 1 });
-      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 1 });
-      expect(result).toEqual(MOCK_PROGRESS);
     });
   });
 

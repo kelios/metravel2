@@ -4,7 +4,6 @@
 import { EARTH_RADIUS_KM, EARTH_RADIUS_M, haversineKm, haversineMeters } from '@/utils/geoDistance';
 import { haversineKm as legacyGeoHaversineKm } from '@/utils/geo';
 import { calculateDistance as calculateDistanceKm } from '@/utils/distanceCalculator';
-import { calculateDistance as calculateDistanceMeters } from '@/utils/coordinates';
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import { haversineMeters as routingHaversineMeters } from '@/utils/routingHelpers';
 import { distanceKm as searchAreaDistanceKm } from '@/hooks/map/useSearchThisArea';
@@ -54,7 +53,6 @@ describe('utils/geoDistance', () => {
     expect(pointsListHaversineKm(A.lat, A.lng, B.lat, B.lng)).toBeCloseTo(km, 9);
     expect(calculateDistanceKm(A, B)).toBe(Math.round(km * 10) / 10);
 
-    expect(calculateDistanceMeters(A, B)).toBeCloseTo(m, 6);
     expect(CoordinateConverter.distance(A, B)).toBeCloseTo(m, 6);
     expect(routingHaversineMeters([A.lng, A.lat], [B.lng, B.lat])).toBeCloseTo(m, 6);
     expect(elevationHaversineMeters(A, B)).toBeCloseTo(m, 6);

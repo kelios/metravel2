@@ -11,7 +11,7 @@ import { fireEvent, render } from '@testing-library/react-native'
 
 import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
-import { BUTTON_GROUP_MAX_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
+import { BUTTON_GROUP_MAX_ITEM_WIDTH } from '@/components/ui/buttonGroupLayout'
 import { getThemedColors } from '@/constants/designSystem'
 import { buildAnswerChecker } from '@/utils/questAdapters'
 

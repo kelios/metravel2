@@ -115,8 +115,6 @@ export const NoPointsMessage: React.FC = () => {
   )
 }
 
-export { getClusterZoomFitBoundsOptions } from './clusterFitBounds'
-
 type MapEventHandlers = Record<string, ((event: any) => void) | undefined>
 
 /**

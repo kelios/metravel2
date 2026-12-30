@@ -1,14 +1,12 @@
 import {
-  ICON_FONT_ATTR,
-  ICON_FONT_DATASET,
   ICON_FONT_FAMILY,
   ICON_FONT_LCP_IMAGE_SELECTOR,
-  ICON_FONT_READY_CLASS,
   ICON_FONT_STYLE_ID,
   buildFontDisplayPolicyScript,
   buildIconFontLoaderScript,
   getIconFontGuardCss,
 } from '@/utils/iconFontShell'
+import { ICON_FONT_ATTR, ICON_FONT_DATASET, ICON_FONT_READY_CLASS } from '@/utils/iconFontContract'
 
 /**
  * #2170: шрифт иконок подключает оболочка документа. Контракт — порядок: шрифт

@@ -193,7 +193,6 @@ export const homeStaticResources = {
   "components.home.HomeInspirationSections.bez_nochlega_1832bda6": "No overnight stay",
   "components.home.HomeInspirationSections.do_100_km_f0bf8037": "Up to 100 km",
   "components.home.HomeInspirationSections.do_30_km_4dac04f8": "Up to 30 km",
-  "components.home.HomeInspirationSections.do_60_km_a479d6ea": "Up to 60 km",
   "components.home.HomeInspirationSections.gora_12fcc647": "Mountain",
   "components.home.HomeInspirationSections.gorod_c7c1f594": "City",
   "components.home.HomeInspirationSections.gorod_i_kvesty_1d72cff3": "City and quests",

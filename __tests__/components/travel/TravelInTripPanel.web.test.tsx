@@ -8,7 +8,7 @@ import { scrollToInTripPanel } from '@/components/travel/details/sections/Travel
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import TravelInTripPanel, {
-  IN_TRIP_MAX_ROWS, IN_TRIP_RESERVE, IN_TRIP_RESERVE_WIDE_MIN, inTripReservedHeight, inTripReserveLayout, inTripReserveTokens,
+  IN_TRIP_MAX_ROWS, inTripReserveLayout, inTripReserveTokens,
 } from '@/components/travel/details/sections/TravelInTripPanel.web'
 import { TravelLoaderDataContext, type TravelLoaderPayload } from '@/components/travel/details/travelLoaderData'
 import { trackQuestCardClicked } from '@/utils/growthFunnelAnalytics'
@@ -132,25 +132,29 @@ describe('the height the frame keeps for the block before it loads (#4275)', () 
     expect(inTripReserveTokens(inTripReserveLayout(sheet, false))).toBe('links-1 tasks-0 print')
   })
 
+  // Высоты живут в `app/global.css` (`[data-in-trip-reserve]`): ширину знает CSS, поэтому
+  // серверная разметка и гидратация совпадают.
+  const css = readFileSync(join(__dirname, '../../../app/global.css'), 'utf8')
+  const px = (block: string, name: string) => Number(new RegExp(`--in-trip-${name}:(\\d+)px`).exec(block)?.[1])
+  const base = /\[data-in-trip-reserve\]\{([^}]*)\}/.exec(css)![1]
+  const wide = /@media \(min-width: 768px\) \{\s*\[data-in-trip-reserve\]\{([^}]*)\}/.exec(css)![1]
+  const reservedHeight = (block: string, id: number, withQuest: boolean) => {
+    const layout = inTripReserveLayout(articleSlotSource({ id })!, withQuest)
+    return px(block, 'chrome') + (layout.summary ? px(block, 'summary') : 0) + layout.links * px(block, 'link')
+      + layout.tasks * px(block, 'tasks') + (layout.print ? px(block, 'print') : 0)
+  }
+
   // #4410: замер прода 20.12.2026 — готовая панель (с полями) по статьям и ширинам.
   it.each([
     ['coloring + quest (133, 200)', 133, true, { phone: 375, wide: [345, 346] }],
     ['coloring + route tasks + quest (201)', 201, true, { phone: 507, wide: [405, 406] }],
   ])('keeps the reserve within 8 px of the measured panel: %s', (_name, id, withQuest, measured) => {
-    const source = articleSlotSource({ id })!
-    expect(Math.abs(inTripReservedHeight(source, withQuest, 'phone') - measured.phone)).toBeLessThanOrEqual(8)
-    for (const height of measured.wide) expect(Math.abs(inTripReservedHeight(source, withQuest, 'wide') - height)).toBeLessThanOrEqual(8)
+    expect(Math.abs(reservedHeight(base, id, withQuest) - measured.phone)).toBeLessThanOrEqual(8)
+    for (const height of measured.wide) expect(Math.abs(reservedHeight(wide, id, withQuest) - height)).toBeLessThanOrEqual(8)
   })
 
   it('takes the heights from app/global.css by width, so the server markup and the hydration agree', () => {
-    const css = readFileSync(join(__dirname, '../../../app/global.css'), 'utf8')
-    const px = (block: string, name: string) => Number(new RegExp(`--in-trip-${name}:(\\d+)px`).exec(block)?.[1])
-    const heights = (block: string) => ({ chrome: px(block, 'chrome'), summary: px(block, 'summary'), link: px(block, 'link'), tasks: px(block, 'tasks'), print: px(block, 'print') })
-    const base = /\[data-in-trip-reserve\]\{([^}]*)\}/.exec(css)![1]
     expect(base).toContain('min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks) + var(--in-trip-has-print) * var(--in-trip-print))')
-    expect(heights(base)).toEqual(IN_TRIP_RESERVE.phone)
-    const wide = new RegExp(`@media \\(min-width: ${IN_TRIP_RESERVE_WIDE_MIN}px\\) \\{\\s*\\[data-in-trip-reserve\\]\\{([^}]*)\\}`).exec(css)![1]
-    expect(heights(wide)).toEqual(IN_TRIP_RESERVE.wide)
     expect(css).toContain('[data-in-trip-reserve~="summary"]{--in-trip-has-summary:1}')
     for (let rows = 1; rows <= IN_TRIP_MAX_ROWS; rows += 1) {
       expect(css).toContain(`[data-in-trip-reserve~="links-${rows}"]{--in-trip-links:${rows}}`)

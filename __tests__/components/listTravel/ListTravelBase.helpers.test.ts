@@ -1,5 +1,5 @@
+import { buildActiveConditionChips } from '@/__tests__/helpers/activeConditionChips'
 import {
-  buildActiveConditionChips,
   createActiveConditionSelector,
   getVisibleActiveConditionChips,
   attachActiveConditionActions,

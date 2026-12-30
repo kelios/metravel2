@@ -144,16 +144,6 @@ export function createBookSelection(payload: BookSelectionCreatePayload): Promis
   return apiClient.post<BookSelectionDraft>(`${BOOK_EXPORTS_ENDPOINT}selections/`, payload)
 }
 
-export function appendBookSelection(
-  selectionId: string,
-  payload: BookSelectionAppendPayload,
-): Promise<BookSelectionDraft> {
-  return apiClient.patch<BookSelectionDraft>(
-    `${BOOK_EXPORTS_ENDPOINT}selections/${encodeURIComponent(selectionId)}/`,
-    payload,
-  )
-}
-
 export function finalizeBookSelection(selectionId: string): Promise<BookSelectionFinalized> {
   return apiClient.post<BookSelectionFinalized>(
     `${BOOK_EXPORTS_ENDPOINT}selections/${encodeURIComponent(selectionId)}/finalize/`,

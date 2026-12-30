@@ -1,7 +1,5 @@
 export const questRouteStaticResources = {
   section: 'Verified route',
-  lengthLabel: 'Length',
-  lengthTo5: 'Up to 5 km',
   lengthFrom20: 'From 20 km',
   modeLabel: 'How you travel',
   modeWalk: 'On foot',

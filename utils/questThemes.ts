@@ -23,11 +23,9 @@ const QUEST_THEMES: readonly QuestTheme[] = getQuestThemeDefinitions().map(({ la
     ...definition,
     get label() { return i18nT(labelKey); },
 }));
-export function getQuestThemes(): readonly QuestTheme[] { return QUEST_THEMES; }
 export function getQuestThemeById(id: string | null | undefined): QuestTheme | null {
     return QUEST_THEMES.find((theme) => theme.id === id) ?? null;
 }
-export { isQuestThemeActive } from './questThemeRegistry';
 
 /** `siteSeason` — сезон оформления сайта (`useTheme().activeSeasonalTheme`), см. `isQuestThemeActive`. */
 export function getActiveQuestThemes(now: Date = new Date(), siteSeason: SeasonalThemeId | null = null): QuestTheme[] {

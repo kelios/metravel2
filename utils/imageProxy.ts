@@ -463,28 +463,6 @@ export function buildVersionedImageUrl(
   }
 }
 
-export function getPreferredImageFormat(): 'avif' | 'webp' | 'jpg' {
-  if (Platform.OS !== 'web') return 'webp';
-
-  if (typeof document === 'undefined') return 'webp';
-
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-
-    if (canvas.toDataURL('image/avif').startsWith('data:image/avif')) {
-      return 'avif';
-    }
-    if (canvas.toDataURL('image/webp').startsWith('data:image/webp')) {
-      return 'webp';
-    }
-  } catch {
-    // noop
-  }
-  return 'jpg';
-}
-
 // #1171: раньше это был `getOptimalImageSize`, возвращавший `{ width, height }` и
 // умевший считать высоту тремя способами (по контейнеру, по aspect ratio, 16/9).
 // Ни одна из трёх веток ни на что не влияла: высота уходила в `optimizeImageUrl`,

@@ -11,9 +11,7 @@ import { buildTravelArticlePlaces } from '@/utils/travelArticlePlaces';
 
 
 const getSeoHtmlFallback = () => i18nT('travel:utils.travelSeo.htmlFallback');
-const getTravelFallbackDescription = () => i18nT('travel:utils.travelSeo.descriptionFallback');
 const SITE_URL = 'https://metravel.by';
-const TRAVEL_SLUG_STOP_WORDS = new Set(['i', 'k', 'ko', 'na', 'o', 'ot', 'po', 's', 'so', 'v', 'vo', 'za']);
 
 /**
  * Возвращает относительный путь к странице путешествия: `/travels/{slug|id}`.
@@ -95,67 +93,6 @@ function getFirstValidGalleryUrl(gallery: any[] | undefined): string | null {
 
 export function buildTravelSeoTitle(base?: string | null): string {
   return buildSeoTitle(base, SEO_TITLE_MAX_LENGTH);
-}
-
-export function humanizeTravelRouteKey(value?: string | number | null): string | null {
-  const raw = String(value ?? '').trim();
-  if (!raw) return null;
-
-  const decoded = (() => {
-    try {
-      return decodeURIComponent(raw);
-    } catch {
-      return raw;
-    }
-  })();
-
-  const normalized = decoded
-    .replace(/^\/+|\/+$/g, '')
-    .split('/')
-    .filter(Boolean)
-    .pop()
-    ?.replace(/\.(html?|php)$/i, '')
-    .replace(/[-_+]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!normalized) return null;
-  if (/^\d+$/.test(normalized)) return i18nT('seo:utils.travelSeo.puteshestvie_value1_49e1afe0', { value1: normalized });
-
-  const words = normalized
-    .split(' ')
-    .filter((word) => word && !TRAVEL_SLUG_STOP_WORDS.has(word.toLowerCase()));
-  const text = (words.length ? words : normalized.split(' ')).join(' ').trim();
-  if (!text) return null;
-
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-export function buildTravelSeoFallbackTitle(routeKey?: string | number | null): string {
-  return buildTravelSeoTitle(
-    humanizeTravelRouteKey(routeKey) ?? i18nT('travel:utils.travelSeo.titleFallback'),
-  );
-}
-
-export function buildTravelSeoFallbackDescription(routeKey?: string | number | null): string {
-  const title = humanizeTravelRouteKey(routeKey);
-  if (!title) return getTravelFallbackDescription();
-
-  return i18nT('seo:utils.travelSeo.marshrut_value1_na_metravel_opisanie_poezdki_148133d5', { value1: title });
-}
-
-export function getTravelSeoDescription(html?: string | null, maxLen = 160): string {
-  // Декор чистим только на пути описания: названия и FAQ проходят через
-  // stripHtmlForSeo как есть, иначе правило служебной строки могло бы срезать
-  // осмысленный заголовок вида «Маршрут Краков - Закопане (107 км) за день».
-  const stripped = normalizeSeoLead(stripHtmlForSeo(html));
-  if (!stripped) return getTravelFallbackDescription();
-  if (stripped.length <= maxLen) return stripped;
-
-  const cut = stripped.slice(0, maxLen - 1);
-  const lastSpace = cut.lastIndexOf(' ');
-  const wordSafe = lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut;
-  return `${wordSafe.replace(/[\s,.;:!?-]+$/, '').trimEnd()}…`;
 }
 
 export function getTravelSeoImage(travel: Travel | null | undefined): string | null {

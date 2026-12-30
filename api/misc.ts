@@ -5,7 +5,7 @@ import { safeJsonParse } from '@/utils/safeJsonParse';
 import { sanitizeInput } from '@/utils/security';
 import { stripBase64Images } from '@/utils/htmlUtils';
 import { losesFaqMarkup } from '@/utils/faqDisclosureMarkup';
-import { validateAIMessage, validateImageFile } from '@/utils/aiValidation';
+import { validateImageFile } from '@/utils/aiValidation';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getSecureItem } from '@/utils/secureStorage';
 import { apiClient } from '@/api/client';
@@ -29,7 +29,6 @@ import type { TravelContentSaveField } from '@/utils/travelContentSaveDelta';
 const { baseUrl: URLAPI } = getApiOriginConfig();
 
 const DEFAULT_TIMEOUT = 10000;
-const LONG_TIMEOUT = 30000;
 
 // Сохранение статьи ждёт дольше остальных запросов, и это осознанно. Полное
 // сохранение тяжёлой статьи на проде идёт 11–12 с, а верхнюю границу задаёт не
@@ -56,7 +55,6 @@ const GET_FILTERS_COUNTRY = `${URLAPI}/countriesforsearch/`;
 const GET_ALL_COUNTRY = `${URLAPI}/countries/`;
 const SEND_FEEDBACK = `${URLAPI}/feedback/`;
 const SUBSCRIBE_EMAIL = `${URLAPI}/subscribe/`;
-const SEND_AI_QUESTION = `${URLAPI}/chat`;
 
 const EMPTY_FILTER_DICTIONARIES: FilterDictionaries = {
   categories: [],
@@ -894,31 +892,5 @@ export const subscribeEmail = async (
       console.error('Ошибка при оформлении подписки:', e);
     }
     throw new Error(getErrorMessage(e, i18nT('errorsStatic:api.misc.subscriptionFailedShort')));
-  }
-};
-
-export const sendAIMessage = async (inputText: string) => {
-  const validation = validateAIMessage(inputText);
-  if (!validation.valid) {
-    throw new Error(validation.error || i18nT('errorsStatic:api.misc.invalidMessage'));
-  }
-
-  try {
-    const response = await fetchWithTimeout(SEND_AI_QUESTION, {
-      ...publicPostInit(),
-      body: JSON.stringify({ message: inputText.trim() }),
-    }, LONG_TIMEOUT);
-    
-    if (!response.ok) {
-      throw new Error(`AI request failed: ${response.statusText}`);
-    }
-    
-    const responseData = await safeJsonParse<unknown>(response);
-    return responseData;
-  } catch (error) {
-    if (__DEV__) {
-      console.error('Ошибка:', error);
-    }
-    throw error;
   }
 };

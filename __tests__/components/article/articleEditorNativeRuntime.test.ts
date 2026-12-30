@@ -1,4 +1,4 @@
-import { appendPlainTextToHtml, normalizeAnchorId, isCanonicalAnchorId } from '@/utils/htmlUtils'
+import { appendPlainTextToHtml, normalizeAnchorId } from '@/utils/htmlUtils'
 import { buildArticleEditorNativeHtml } from '@/components/article/articleEditorNativeHtml'
 import { isStructuralBreak } from '@/components/article/articleEditorQuillStructure'
 
@@ -263,7 +263,6 @@ describe('Unicode anchor host/bridge contract (#5069)',()=>{
     const {dom,root,messages,send}=fixture()
     try{
       const normalized=normalizeAnchorId(raw)
-      expect(isCanonicalAnchorId(normalized)).toBe(Boolean(expected))
       send('document',{type:'insert-anchor',id:normalized})
       if(expected){
         expect(Array.from(root.querySelectorAll('[id]')).some((node:any)=>node.id===expected)).toBe(true)

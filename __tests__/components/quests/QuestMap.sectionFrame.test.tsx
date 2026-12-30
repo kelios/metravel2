@@ -152,7 +152,7 @@ it('shows truthful native loading without a web-only message or duplicate Back a
   mockLoading = true
   const { getByText, queryByText, queryByTestId, queryAllByRole } = await render(<QuestsMapScreen />)
   expect(getByText(i18nT('quests:app.tabs.quests.map.zagruzhaem_kartu_kvestov_6b50ed3f'))).toBeTruthy()
-  expect(queryByText(i18nT('quests:app.tabs.quests.map.karta_dostupna_v_veb_versii_85f3b9c2'))).toBeNull()
+  expect(queryByText(/веб-версии/i)).toBeNull()
   expect(queryByTestId('native-map')).toBeNull()
   expect(queryAllByRole('button')).toHaveLength(0)
 })

@@ -1,4 +1,4 @@
-import { createPushTokenRegistration, PUSH_TOKEN } from '@/api/pushTokenRegistration';
+import { PUSH_TOKEN } from '@/api/pushTokenRegistration';
 
 import { FormValues } from '@/types/types';
 import { devError, devWarn } from '@/utils/logger';
@@ -364,10 +364,6 @@ export type RegistrationHandoffKeys = {
     /** Игры (#4404, бэкенд #4279) → `games_handoff_session_key`. */
     gamesHandoffSessionKey?: string | null;
 };
-
-/** Compatibility display API; actual registration parses once for both machine reason and copy. */
-export const describeRegistrationRejection = (status: number, body: unknown, retryAfterSec: number | null): string =>
-    formatRegistrationFailure(parseRegistrationFailure(status, body, retryAfterSec));
 
 type RegistrationResult =
     | { ok: true; message: string }
@@ -765,19 +761,6 @@ export const confirmFacebookEmailCompletionApi = async (
         devError('Facebook email completion confirm error:', error);
         return { status: 'error', message: getUserFriendlyError(error) };
     }
-};
-
-/**
- * AND-05: Register Expo push token on the backend.
- * Sends the push token so the server can send notifications to this device.
- * Silently fails — push token registration is non-critical.
- */
-export const registerPushTokenApi = async (pushToken: string): Promise<boolean> => {
-    const revision = getAuthTransitionRevision();
-    const mark = getSessionWriteMark();
-    const register = createPushTokenRegistration(() =>
-        revision === getAuthTransitionRevision() && mark === getSessionWriteMark());
-    return (await register(pushToken)) === 'registered';
 };
 
 /**

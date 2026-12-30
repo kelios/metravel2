@@ -36,7 +36,6 @@ import { translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { webTitleRef } from '@/utils/webProps'
 import { getFilterGroupResetState, getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults';
-export { getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults';
 
 
 function getModernFiltersReserveState(params: {

@@ -1,6 +1,4 @@
 import {
-  validateStep,
-  getModerationErrors,
   validateName,
   validateDescription,
   validateCountries,
@@ -15,48 +13,10 @@ import {
   getModerationIssues,
 } from '@/utils/formValidation';
 
+const moderationLabels = (...args: Parameters<typeof getModerationIssues>): string[] =>
+  getModerationIssues(...args).map((issue) => issue.label);
+
 describe('travel wizard validation', () => {
-  describe('validateStep', () => {
-    it('step 1: requires name only (navigation gate)', () => {
-      const base = {
-        name: 'Test trip',
-        description: 'X'.repeat(60),
-        countries: ['BY'],
-        categories: ['city'],
-      };
-
-      const ok = validateStep(1, base as any);
-      expect(ok.isValid).toBe(true);
-
-      const noName = validateStep(1, { ...base, name: '' } as any);
-      expect(noName.isValid).toBe(false);
-      expect(noName.errors.some(e => e.field === 'name')).toBe(true);
-    });
-
-    it('steps 2, 3 and 4 are always non-blocking', () => {
-      const step2 = validateStep(2, {} as any);
-      const step3 = validateStep(3, {} as any);
-      const step4 = validateStep(4, {} as any);
-      expect(step2.isValid).toBe(true);
-      expect(step3.isValid).toBe(true);
-      expect(step4.isValid).toBe(true);
-    });
-
-    it('step 2: required messages use plural agreement for route points and countries (D-008)', () => {
-      // NOTE: the blocking step-2 required messages come from the wizard validator,
-      // not from formValidation.validateStep (which is non-blocking for steps 2-4).
-      const {
-        validateStep: validateWizardStep,
-      } = require('@/utils/travelWizardValidation');
-      const step2 = validateWizardStep(2, {} as any);
-      const messages = step2.errors.map((e: { message: string }) => e.message);
-      expect(messages).toContain('Точки маршрута обязательны для заполнения');
-      expect(messages).toContain('Страны маршрута обязательны для заполнения');
-      // regression guard: must not revert to the neuter "обязательно" form
-      expect(messages).not.toContain('Точки маршрута обязательно для заполнения');
-    });
-  });
-
   describe('getModerationIssues', () => {
     it('provides target step and anchor for each critical field', () => {
       const issues = getModerationIssues({
@@ -82,9 +42,9 @@ describe('travel wizard validation', () => {
     });
   });
 
-  describe('getModerationErrors', () => {
+  describe('getModerationIssues labels', () => {
     it('returns human-readable list for missing critical fields', () => {
-      const errors = getModerationErrors({
+      const errors = moderationLabels({
         name: '',
         description: '',
         countries: [],
@@ -103,7 +63,7 @@ describe('travel wizard validation', () => {
     });
 
     it('returns empty list when all critical fields are present', () => {
-      const errors = getModerationErrors({
+      const errors = moderationLabels({
         name: 'Test',
         description: 'X'.repeat(60),
         countries: ['1'],
@@ -121,7 +81,7 @@ describe('travel wizard validation', () => {
     // этого не знал: запрос улетал, ответ приходил массивом объектов, и пользователь
     // видел «Ошибка запроса» без единой подсказки (прод, travel/619).
     it('reports route points without categories and names them', () => {
-      const errors = getModerationErrors({
+      const errors = moderationLabels({
         name: 'Test',
         description: 'X'.repeat(60),
         countries: ['1'],
@@ -140,7 +100,7 @@ describe('travel wizard validation', () => {
     });
 
     it('does not duplicate the point-categories issue when the route is empty', () => {
-      const errors = getModerationErrors({
+      const errors = moderationLabels({
         name: 'Test',
         description: 'X'.repeat(60),
         countries: ['1'],
@@ -154,7 +114,7 @@ describe('travel wizard validation', () => {
     });
 
     it('treats either gallery or cover image as satisfying photos requirement', () => {
-      const withCoverOnly = getModerationErrors({
+      const withCoverOnly = moderationLabels({
         name: 'Test',
         description: 'X'.repeat(60),
         countries: ['1'],
@@ -176,12 +136,10 @@ describe('travel wizard validation', () => {
       expect(issues.map(issue => issue.key)).toContain('route');
       expect(issues.find(issue => issue.key === 'route')?.anchorId).toBe('markers-list-root');
     });
-    it('does not count invalid media or category placeholders and does not block draft navigation', () => {
+    it('does not count invalid media or category placeholders', () => {
       const invalid = { ...base, countries: [null, ''], categories: ['', 0], coordsMeTravel: [{ lat: 1, lng: 2, categories: [null, '', 0, 'bad'] }],
         gallery: [null, {}, { id: '', url: '' }, 'blob:https://fixture.invalid/dead'], travel_image_thumb_small_url: '   ' } as any;
       expect(getModerationIssues(invalid).map(issue => issue.key)).toEqual(expect.arrayContaining(['countries', 'categories', 'pointCategories', 'photos']));
-      expect(validateStep(2, invalid).isValid).toBe(true);
-      expect(validateStep(3, invalid).isValid).toBe(true);
     });
     it('accepts zero coordinates with actual numeric IDs and durable media', () => {
       expect(getModerationIssues({ ...base, coordsMeTravel: [{ lat: 0, lng: '0', categories: ['7'] }], gallery: [{ id: 12, url: '/gallery/12/img.jpg' }] })).toEqual([]);

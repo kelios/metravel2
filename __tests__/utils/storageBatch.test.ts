@@ -4,8 +4,6 @@ import {
   getStorageBatch,
   setStorageBatch,
   removeStorageBatch,
-  getAllStorageKeys,
-  clearAllStorage,
 } from '@/utils/storageBatch'
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -160,42 +158,6 @@ describe('storageBatch utils', () => {
 
       // Ошибка не должна пробрасываться наружу
       expect(mockedStorage.multiRemove).toHaveBeenCalled()
-
-      consoleError.mockRestore()
-    })
-  })
-
-  describe('getAllStorageKeys', () => {
-    it('returns keys array when getAllKeys succeeds', async () => {
-      mockedStorage.getAllKeys.mockResolvedValueOnce(['x', 'y'])
-
-      const keys = await getAllStorageKeys()
-      expect(keys).toEqual(['x', 'y'])
-    })
-
-    it('returns empty array when getAllKeys throws', async () => {
-      mockedStorage.getAllKeys.mockRejectedValueOnce(new Error('failed'))
-      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-
-      const keys = await getAllStorageKeys()
-      expect(keys).toEqual([])
-
-      consoleError.mockRestore()
-    })
-  })
-
-  describe('clearAllStorage', () => {
-    it('calls AsyncStorage.clear on success', async () => {
-      await clearAllStorage()
-      expect(mockedStorage.clear).toHaveBeenCalled()
-    })
-
-    it('rethrows error when clear fails', async () => {
-      const error = new Error('clear failed')
-      mockedStorage.clear.mockRejectedValueOnce(error)
-      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
-
-      await expect(clearAllStorage()).rejects.toBe(error)
 
       consoleError.mockRestore()
     })

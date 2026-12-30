@@ -24,9 +24,14 @@ import { BOOK_IMAGES } from '@/components/home/homeHeroContent'
 import { resolveHomeBookGeometry } from '@/components/home/homeBookGeometry'
 import { createHomeHeroStyles } from '@/components/home/homeHeroStyles'
 import {
-  HOME_HERO_MAX_FLAT_SHARE,
   HOME_HERO_MEDIA_SLOT_RATIO,
 } from '@/components/home/homeHeroShared'
+
+/**
+ * Потолок доли плоского поля с одной стороны под `contain`
+ * (`docs/RULES.md` → «Images and placeholders»).
+ */
+const HOME_HERO_MAX_FLAT_SHARE = 0.1
 
 const { buildSkeletonCSS } = require('../../../scripts/ssg-skeletons')
 

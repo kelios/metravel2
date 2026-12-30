@@ -82,38 +82,6 @@ export function validateName(name: string | undefined | null): ValidationError |
 }
 
 /**
- * Централизованная валидация шагов мастера
- *
- * Требования по ТЗ:
- *  - Шаг 1: блокируем переход только без name
- *  - Шаги 2–4: переходы не блокируются (поля проверяются при отправке на модерацию)
- *  - Шаг 5: валидация на уровне модерации (см. getModerationErrors)
- */
-export function validateStep(
-  step: number,
-  formData: TravelFormLike,
-  _markers?: unknown[] | null,
-): ValidationResult {
-  const errors: ValidationError[] = [];
-
-  if (step === 1) {
-    const nameError = validateName(formData.name ?? undefined);
-    if (nameError) errors.push(nameError);
-
-    return {
-      isValid: errors.length === 0,
-      errors,
-    };
-  }
-
-  // Для шагов 2–4 по ТЗ валидация не должна блокировать переход
-  return {
-    isValid: true,
-    errors: [],
-  };
-}
-
-/**
  * Получить ошибки для модерации (шаг публикации)
  *
  * Критичные поля по ТЗ:
@@ -167,13 +135,6 @@ function formatPointList(points: UncategorizedRoutePoint[]): string {
   ));
   const rest = points.length - head.length;
   return rest > 0 ? `${head.join(', ')} +${rest}` : head.join(', ');
-}
-
-export function getModerationErrors(
-  formData: TravelFormLike,
-  markers?: unknown[] | null,
-): string[] {
-  return getModerationIssues(formData, markers).map((i) => i.label);
 }
 
 export function getModerationIssues(

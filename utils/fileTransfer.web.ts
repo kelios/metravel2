@@ -42,10 +42,6 @@ export async function writeAsStringAsync(
   unsupportedOnWeb();
 }
 
-export async function readAsStringAsync(_uri: string): Promise<string> {
-  return unsupportedOnWeb();
-}
-
 export async function isShareAvailable(): Promise<boolean> {
   return false;
 }

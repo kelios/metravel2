@@ -4,7 +4,8 @@ jest.unmock('leaflet.markercluster');
 import * as leafletNamespace from 'leaflet';
 import 'leaflet.markercluster';
 import { buildNativeMapLayersScript } from '@/components/MapPage/Map/nativeMapLayersScript';
-import { buildNativeTileBridgeScript, NATIVE_BASE_MIN_ZOOM_SCRIPT, resolveBaseMinZoom } from '@/components/MapPage/Map/nativeTileBridgeScript';
+import { buildNativeTileBridgeScript, NATIVE_BASE_MIN_ZOOM_SCRIPT } from '@/components/MapPage/Map/nativeTileBridgeScript';
+import { resolveBaseMinZoom } from '@/__tests__/helpers/nativeBaseMinZoom';
 
 const L = ((leafletNamespace as any).default ?? leafletNamespace) as typeof import('leaflet');
 const points = [

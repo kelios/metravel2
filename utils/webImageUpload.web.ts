@@ -1,6 +1,5 @@
 import { translate as i18nT } from '@/i18n'
 import { isHeicLikeFile } from './heicLikeFile';
-export { isHeicLikeFile } from './heicLikeFile';
 
 // #1164: 2500 = `PRINT_IMAGE_MAX_SIZE` бэкенда, самая большая сторона, которую он
 // реально хранит. Прежние 2560 не были согласованы ни с одним серверным значением:

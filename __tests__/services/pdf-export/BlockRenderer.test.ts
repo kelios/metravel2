@@ -1,13 +1,14 @@
 import { BlockRenderer } from '@/services/pdf-export/renderers/BlockRenderer'
 import {
   PDF_PRINT_HEADING_LEVELS,
-  PDF_RICH_TEXT_SECTIONS,
   PDF_RICH_TEXT_SECTION_TITLE_LEVELS,
   resolveHeadingStyle,
   resolveSectionHeadingLevel,
   type PdfRichTextSection,
 } from '@/services/pdf-export/themes/headingLevels'
 import { PDF_THEMES, minimalTheme } from '@/services/pdf-export/themes/PdfThemeConfig'
+
+const PDF_RICH_TEXT_SECTIONS = Object.keys(PDF_RICH_TEXT_SECTION_TITLE_LEVELS) as PdfRichTextSection[]
 
 describe('BlockRenderer', () => {
   it('keeps blob URLs for image blocks', () => {

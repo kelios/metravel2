@@ -10,7 +10,7 @@ import type { Point } from './types'
 import { getMapPointContentKey, strToLatLng } from './utils'
 import { groupMapPlaces, materializeMapPlaceRecord } from '@/api/mapPlaces'
 import { CoordinateConverter } from '@/utils/coordinateConverter'
-import { createMapClusterGroup, runClusterClick } from './mapClusterGroup'
+import { createMapClusterGroup } from './mapClusterGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTheme } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -95,9 +95,6 @@ const splitPopupProps = (popupProps?: Record<string, unknown>) => {
 }
 
 const TOOLTIP_MAX_LEN = 30
-
-// Клик по кластеру и настройки группы — общий механизм кластеров web-карт (#2059).
-export { runClusterClick }
 
 interface OpenPopupEntry {
   point: Point

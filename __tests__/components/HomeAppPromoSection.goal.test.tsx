@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 import { render, fireEvent } from '@testing-library/react-native'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openExternalUrl } from '@/utils/externalLinks'
-import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appStore'
+import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appIdentity'
 
 const mockPush = jest.fn()
 let mockStorePlatform: 'ios' | 'android' | null = 'android'

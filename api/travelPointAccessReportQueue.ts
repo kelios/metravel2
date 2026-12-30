@@ -15,7 +15,7 @@
 import { apiClient, ApiError } from '@/api/client'
 
 // Корень общий с capability статьи; его классификация для реестра блокировок —
-// `travelPointAccessBlockExemption` в `api/travelPointAccessReports.ts`.
+// `__tests__/helpers/blockExemptRoots.ts`.
 const ROOT = 'travel-point-access'
 
 export const travelPointAccessQueueKeys = {

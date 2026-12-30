@@ -7,7 +7,8 @@ import AdventYearCardTask from '@/components/advent/tasks/AdventYearCardTask'
 import AdventYearShareTask from '@/components/advent/tasks/AdventYearShareTask'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
 import type { AdventCampaignConfig, AdventScratchGame, AdventYearCardGame } from '@/types/advent'
-import { ADVENT_SCRATCH_COLUMNS, ADVENT_SCRATCH_ROWS, adventScratchCells, adventTaskCreditsOnOpen, adventTaskGame } from '@/utils/advent/adventGames'
+import { adventTaskCreditsOnOpen, adventTaskGame } from '@/utils/advent/adventGames'
+import { SCRATCH_COLUMNS as ADVENT_SCRATCH_COLUMNS, SCRATCH_ROWS as ADVENT_SCRATCH_ROWS, gameScratchCells as adventScratchCells } from '@/components/gameKit/rules'
 
 // Игры дверец 22, 24, 27 (#3554): «Открытка года», «Итоги года», «Сотри иней».
 

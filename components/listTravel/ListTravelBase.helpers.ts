@@ -445,16 +445,6 @@ export const getVisibleActiveConditionChips = (chips: ActiveConditionChip[], {
   return chips.filter(({ key }) => key !== 'search')
 }
 
-/** Compatibility wrapper for non-hook callers. UI attaches current actions
- * separately to the memoized immutable descriptors. */
-export const buildActiveConditionChips = ({ onSelect, setSearch, ...input }: {
-  debSearch: string
-  filter: FilterState
-  options?: FilterOptions
-  onSelect: (key: string, value: unknown) => void
-  setSearch: (value: string) => void
-}): ActiveConditionChip[] => attachActiveConditionActions(selectDescriptors(input), onSelect, setSearch)
-
 export const buildEmptyStateMessage = ({
   showEmptyState,
   filter,

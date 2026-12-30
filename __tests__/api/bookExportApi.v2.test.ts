@@ -1,7 +1,6 @@
 import { apiClient } from '@/api/client'
 import { ApiError } from '@/api/clientErrors'
 import {
-  appendBookSelection,
   cancelBookExportV2Job,
   createBookExportV2Job,
   createBookSelection,
@@ -20,7 +19,6 @@ jest.mock('@/api/client', () => ({
 
 const get = jest.mocked(apiClient.get)
 const post = jest.mocked(apiClient.post)
-const patch = jest.mocked(apiClient.patch)
 
 const job: BookExportV2Job = {
   job_id: 'owner-job',
@@ -66,21 +64,10 @@ describe('published B1/B2 v2 book wire', () => {
     expect(post).toHaveBeenCalledWith('/exports/books/selections/', payload)
   })
 
-  it('retains manual order, append sequence and stable keys beyond a total of 100 IDs', async () => {
+  it('creates an ordered selection', async () => {
     post.mockResolvedValueOnce({ selection_id: 'selection', state: 'draft', travel_count: 0, next_sequence: 1 })
     await createBookSelection({ mode: 'ordered' })
     expect(post).toHaveBeenCalledWith('/exports/books/selections/', { mode: 'ordered' })
-    const first = { sequence: 1, travel_ids: Array.from({ length: 100 }, (_, index) => 100 - index), idempotency_key: 'append-1' }
-    const second = { sequence: 2, travel_ids: [102, 101], idempotency_key: 'append-2' }
-    patch.mockResolvedValue({ selection_id: 'selection', state: 'draft', travel_count: 102, next_sequence: 3 })
-    await appendBookSelection('selection', first)
-    await appendBookSelection('selection', first)
-    expect(await appendBookSelection('selection', second)).toHaveProperty('travel_count', 102)
-    expect(patch.mock.calls).toEqual([
-      ['/exports/books/selections/selection/', first],
-      ['/exports/books/selections/selection/', first],
-      ['/exports/books/selections/selection/', second],
-    ])
   })
 
   it('finalizes with an empty body and preserves confirmed count/hash without claiming frozen bytes', async () => {
@@ -155,9 +142,7 @@ describe('published B1/B2 v2 book wire', () => {
   })
 
   it('encodes resource IDs without allowing extra path components', async () => {
-    await appendBookSelection('selection/other', { sequence: 1, travel_ids: [1], idempotency_key: 'append-key' })
     await cancelBookExportV2Job('job/other')
-    expect(patch).toHaveBeenCalledWith('/exports/books/selections/selection%2Fother/', expect.any(Object))
     expect(post).toHaveBeenCalledWith('/exports/books/job%2Fother/cancel/', {})
   })
 })

@@ -67,13 +67,6 @@ const FALLBACK_COORDINATES = DEFAULT_MAP_CENTER
 
 type Props = MapProps
 
-/**
- * Базовая подложка карты всегда светлая (обычный цвет), независимо от темы
- * приложения — по требованию пользователя. Хелпер сохранён для совместимости и
- * всегда возвращает false; тёмными остаются только панели/контролы/маркеры.
- */
-export const shouldUseDarkMapTiles = (_theme?: string | null) => false
-
 function safeInvoke(fn: (() => void) | undefined) {
   if (!fn) return
   try {

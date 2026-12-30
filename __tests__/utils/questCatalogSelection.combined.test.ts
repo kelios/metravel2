@@ -1,7 +1,7 @@
 // #3605: место и подборка в одном слоте выбора — `<место>&<подборка>`.
 import {
     ALL_QUESTS_ID, KIDS_FILTER_ID, NEARBY_ID, applyQuestCatalogSelection, composeQuestCatalogSelection,
-    isNarrowingStoredQuestCatalogSelection, parseQuestCatalogSelection, resolveStoredQuestCatalogSelection, toCountrySelectionId,
+    parseQuestCatalogSelection, resolveStoredQuestCatalogSelection, toCountrySelectionId,
     toThemeSelectionId,
 } from '@/utils/questCatalogSelection';
 import { intersectQuestCatalogResults } from '@/screens/tabs/questCatalogResults';
@@ -43,7 +43,6 @@ describe('слот выбора каталога из двух условий', 
     it('сохранённая пара с «Рядом» восстанавливается без геофильтра, подборка остаётся', () => {
         expect(resolveStoredQuestCatalogSelection(`${NEARBY_ID}&${KIDS_FILTER_ID}`)).toBe(KIDS_FILTER_ID);
         expect(resolveStoredQuestCatalogSelection(NEARBY_ID)).toBe(ALL_QUESTS_ID);
-        expect(isNarrowingStoredQuestCatalogSelection(`7&${KIDS_FILTER_ID}`)).toBe(true);
     });
 });
 

@@ -11,9 +11,8 @@ import { apiClient, ApiError } from '@/api/client';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
 // POST-обёртка уже существует — переиспользуем, не дублируем.
-import { requestContactAccess, type ContactAccessStatus } from '@/api/privacy';
+import { type ContactAccessStatus } from '@/api/privacy';
 
-export { requestContactAccess };
 export type { ContactAccessStatus };
 
 // ── Доменные типы (camelCase) ──────────────────────────────────────────────

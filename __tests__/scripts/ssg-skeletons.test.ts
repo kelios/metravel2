@@ -15,7 +15,6 @@ const {
   HOME_COPY,
 } = require('../../scripts/ssg-skeletons');
 const {
-  MAP_WEB_MOBILE_BREAKPOINT_PX,
   WEB_HEADER_RESERVED_HEIGHT,
 } = require('../../screens/tabs/map.styles');
 const { BOTTOM_DOCK_HEIGHT: WEB_MOBILE_FOOTER_RESERVE_HEIGHT } = require('../../components/layout/bottomDockModel');
@@ -970,7 +969,7 @@ describe('ssg-skeletons', () => {
         `.ssg-map-canvas{position:relative;flex:1;min-height:calc(var(--metravel-map-vh, 100svh) - ${WEB_MOBILE_FOOTER_RESERVE_HEIGHT}px)`,
       );
       expect(css).toContain(
-        `@media(min-width:${MAP_WEB_MOBILE_BREAKPOINT_PX}px){.ssg-map-layout,.ssg-map-canvas{min-height:calc(var(--metravel-map-vh, 100svh) - ${WEB_HEADER_RESERVED_HEIGHT}px)}`,
+        `@media(min-width:${require('../../constants/layout').METRICS.breakpoints.tablet}px){.ssg-map-layout,.ssg-map-canvas{min-height:calc(var(--metravel-map-vh, 100svh) - ${WEB_HEADER_RESERVED_HEIGHT}px)}`,
       );
       expect(css).toContain(
         '.ssg-map-canvas{min-width:0;min-height:0;border-radius:20px}.ssg-map-sidebar-shell{display:flex',

@@ -63,6 +63,3 @@ export const getSafeExternalUrl = (
   const withHttps = `https://${trimmed}`;
   return isAllowedProtocol(withHttps, allowedProtocols) ? new URL(withHttps).toString() : '';
 };
-
-export const isSafeExternalUrl = (rawUrl?: string | null, options?: SafeExternalUrlOptions): boolean =>
-  Boolean(getSafeExternalUrl(rawUrl, options));

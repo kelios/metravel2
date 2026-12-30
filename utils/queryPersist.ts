@@ -16,14 +16,10 @@
 //  - gamification — session-scoped, дешевле перезапросить.
 // Персистим ровно офлайн-домены серверного стейта из #994.
 
-import {
-  persistQueryClient,
-  type PersistQueryClientOptions,
-  type PersistedClient,
-} from '@tanstack/react-query-persist-client';
+import type { PersistQueryClientOptions, PersistedClient } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { QueryClient, Query } from '@tanstack/react-query';
+import type { Query } from '@tanstack/react-query';
 
 // Ключ и buster: bump buster при смене формы данных/whitelist — старый
 // персист-снимок будет отброшен на restore, а не гидрирован в новую схему.
@@ -70,7 +66,7 @@ const persister = createAsyncStoragePersister({
 });
 
 /**
- * Общие options для PersistQueryClientProvider и legacy imperative wiring.
+ * Общие options для PersistQueryClientProvider.
  * Provider выставляет restoring-контекст до монтирования запросов, поэтому
  * cold start не успевает затереть восстановленные данные сетевой ошибкой.
  */
@@ -82,25 +78,3 @@ export const queryPersistenceOptions: Omit<PersistQueryClientOptions, 'queryClie
     shouldDehydrateQuery: shouldPersistQuery,
   },
 };
-
-// Идемпотентность: один смонтированный QueryClient на жизнь приложения, но
-// AppProviders может ре-рендериться и React StrictMode дважды вызывает эффекты.
-// WeakSet не даёт повторно подписать один и тот же клиент (двойная подписка =
-// двойная запись в storage), но разрешает подключить действительно новый клиент.
-const wiredClients = new WeakSet<QueryClient>();
-
-/**
- * Подключает persistQueryClient к переданному QueryClient. Безопасно вызывать
- * многократно — повторные вызовы для того же клиента игнорируются.
- * Legacy imperative API оставлен для узких интеграционных тестов; приложение
- * использует PersistQueryClientProvider, который координирует restore с boot.
- */
-export function setupQueryPersistence(queryClient: QueryClient): void {
-  if (wiredClients.has(queryClient)) return;
-  wiredClients.add(queryClient);
-
-  persistQueryClient({
-    queryClient,
-    ...queryPersistenceOptions,
-  });
-}

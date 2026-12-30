@@ -11,7 +11,7 @@ jest.mock('@/services/offline/offlineAssets', () => ({
 
 import {
   collectOfflineAssetSources,
-  downloadAndRewriteOfflineAssets,
+  downloadAndRewriteOfflineAssetSources,
   rewriteOfflineAssetUrls,
 } from '@/services/offline/offlineAssetHelpers';
 
@@ -32,7 +32,7 @@ describe('offline asset packaging', () => {
       values.map((value, index) => ({ id: value.id, uri: `file:///offline/${index}.webp`, bytes: 10 })),
     );
 
-    const packaged = await downloadAndRewriteOfflineAssets('travel:1', snapshot);
+    const packaged = await downloadAndRewriteOfflineAssetSources('travel:1', snapshot, sources);
 
     expect(packaged.snapshot.coverImage).toMatch(/^file:\/\/\/offline\//);
     expect(packaged.snapshot.description).toContain('file:///offline/');
@@ -101,7 +101,7 @@ describe('offline asset packaging', () => {
       expect(values.map(({ id }) => id).sort()).toEqual([poster, photo, picture].sort());
       return values.map(({ id }) => ({ id, uri: `file:///offline/${id.split('/').pop()}`, bytes: 10 }));
     });
-    const packaged = await downloadAndRewriteOfflineAssets('article:1', input);
+    const packaged = await downloadAndRewriteOfflineAssetSources('article:1', input, collectOfflineAssetSources(input));
     expect(packaged.assets).toHaveLength(3);
     expect(packaged.snapshot.description).toContain(`src="${video}" poster="file:///offline/poster.jpg"`);
     expect(packaged.snapshot.description).toContain(`src="${webm}"`);
@@ -117,10 +117,10 @@ describe('offline asset packaging', () => {
   });
 
   it('rejects an incomplete asset set instead of publishing a partial package', async () => {
+    const snapshot = { coverImage: 'https://metravel.by/gallery/cover.webp' };
     mockDownload.mockResolvedValue([]);
-    await expect(downloadAndRewriteOfflineAssets('travel:1', {
-      coverImage: 'https://metravel.by/gallery/cover.webp',
-    })).rejects.toThrow('OFFLINE_ASSET_SET_INCOMPLETE');
+    await expect(downloadAndRewriteOfflineAssetSources('travel:1', snapshot, collectOfflineAssetSources(snapshot)))
+      .rejects.toThrow('OFFLINE_ASSET_SET_INCOMPLETE');
     expect(mockRemove).toHaveBeenCalledWith([]);
   });
 });

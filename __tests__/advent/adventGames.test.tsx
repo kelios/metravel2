@@ -8,12 +8,14 @@ import type { AdventDoorView } from '@/hooks/useAdventCampaign'
 import { useAdventRegionStore } from '@/stores/adventRegionStore'
 
 import AdventFortuneTask from '@/components/advent/tasks/AdventFortuneTask'
-import AdventMatchTask, { matchLeftShare } from '@/components/advent/tasks/AdventMatchTask'
+import AdventMatchTask from '@/components/advent/tasks/AdventMatchTask'
+import { matchLeftShare } from '@/components/gameKit/engines/Match'
+import { gameMatchOrder as adventMatchOrder, gamePickVerdict as adventPickVerdict } from '@/components/gameKit/rules'
 import AdventPickTask from '@/components/advent/tasks/AdventPickTask'
 import AdventSelfcheckTask from '@/components/advent/tasks/AdventSelfcheckTask'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
 import type { AdventCampaignConfig, AdventDoor, AdventFortuneGame, AdventMatchGame, AdventPickGame, AdventSelfcheckGame } from '@/types/advent'
-import { adventFortuneIndex, adventMatchOrder, adventPickVerdict, adventSelfcheckTier, adventTaskCreditsOnOpen, adventTaskGame } from '@/utils/advent/adventGames'
+import { adventFortuneIndex, adventSelfcheckTier, adventTaskCreditsOnOpen, adventTaskGame } from '@/utils/advent/adventGames'
 import { adventDoorRegions, defaultAdventRegion, resolveAdventDoor } from '@/utils/advent/adventVariants'
 
 // Интересные дверцы (#3487) и варианты «Беларусь / Польша» (#3486).

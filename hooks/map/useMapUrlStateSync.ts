@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { DEFAULT_RADIUS_KM } from '@/constants/mapDefaults';
 import { parseMapRadiusInput } from '@/utils/mapRadiusInput';
-export { MAX_MAP_URL_RADIUS_KM } from '@/utils/mapRadiusInput';
 
 /**
  * #3567: условия карты в адресе /map — ссылка воспроизводит ту же выдачу.

@@ -99,16 +99,6 @@ export const isSeasonalThemeId = (value: unknown): value is SeasonalThemeId =>
 export const isSeasonalThemePreference = (value: unknown): value is SeasonalThemePreference =>
   value === 'auto' || value === 'off' || isSeasonalThemeId(value)
 
-const toDayOfYearKey = ({ month, day }: SeasonalMonthDay): number => month * 100 + day
-
-/** Включает обе границы; окно с `to < from` оборачивается через конец года. */
-export const isMonthDayInWindow = (point: SeasonalMonthDay, window: SeasonalWindow): boolean => {
-  const p = toDayOfYearKey(point)
-  const from = toDayOfYearKey(window.from)
-  const to = toDayOfYearKey(window.to)
-  return from <= to ? p >= from && p <= to : p >= from || p <= to
-}
-
 export const getSeasonalThemeByCalendar = (date: Date = new Date()): SeasonalThemeId | null => {
   return getSeasonalCalendar(date).activeId
 }
@@ -118,13 +108,6 @@ export const getSeasonalCalendar = (date: Date = new Date()): SeasonalThemeCalen
   seasonalCalendarCore(SEASONAL_THEMES, {
     year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(),
   }) as SeasonalThemeCalendar
-
-/** Verify annual conflicts across the supported regression horizon. */
-export const validateSeasonalRegistry = (registry: readonly SeasonalCalendarDefinition[] = SEASONAL_THEMES): void => {
-  for (let year = 2000; year <= 2100; year++) {
-    seasonalCalendarCore(registry, { year, month: 1, day: 1 })
-  }
-}
 
 export const resolveSeasonalTheme = (
   preference: SeasonalThemePreference,

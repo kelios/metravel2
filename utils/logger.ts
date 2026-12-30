@@ -104,25 +104,6 @@ export const devError = (...args: any[]): void => {
 };
 
 /**
- * Логирует с префиксом для PDF экспорта
- */
-export const pdfLog = (...args: any[]): void => {
-  if (DEV) {
-    console.info('[PDF]', ...args);
-  }
-};
-
-export const pdfWarn = (...args: any[]): void => {
-  if (DEV) {
-    console.warn('[PDF]', ...args);
-  }
-};
-
-export const pdfError = (...args: any[]): void => {
-  console.error('[PDF]', ...args);
-};
-
-/**
  * Интерфейс для интеграции с системами мониторинга
  */
 export interface MonitoringService {
@@ -142,13 +123,6 @@ let monitoringService: MonitoringService | null = null;
  */
 export const setMonitoringService = (service: MonitoringService | null): void => {
   monitoringService = service;
-};
-
-/**
- * Получает текущий сервис мониторинга
- */
-export const getMonitoringService = (): MonitoringService | null => {
-  return monitoringService;
 };
 
 /**

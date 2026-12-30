@@ -37,8 +37,6 @@ export const appStatsStaticResources = {
   'retention.d7': '7-ы дзень',
   'retention.d30': '30-ы дзень',
   'retention.of': '{{retained}} з {{cohort}}',
-  'crashFree.version': 'Версія',
-  'crashFree.platform': 'Платформа',
   'crashFree.sessions': 'Сесій',
   'crashFree.empty': 'Сесій за перыяд няма',
   'crashes.count': 'Выпадкаў',

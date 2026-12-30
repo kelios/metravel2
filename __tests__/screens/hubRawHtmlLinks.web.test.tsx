@@ -81,7 +81,7 @@ describe('/quests: указатель каталога', () => {
 
   it('puts links to every country and city and to the first catalogue page into server HTML', () => {
     const Directory = require('@/screens/tabs/QuestsCatalogDirectory.web').default
-    const { QUEST_DIRECTORY_QUEST_LIMIT } = require('@/screens/tabs/QuestsCatalogDirectory.web')
+    const { QUEST_DIRECTORY_QUEST_LIMIT } = require('@/screens/tabs/questsCatalogDirectoryContract')
 
     const html = renderToString(createElement(Directory, { countries, cities, quests }))
     const hrefs = hrefsOf(html)

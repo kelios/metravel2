@@ -12,7 +12,8 @@ jest.mock('@/services/offline/articleOfflineAdapter', () => ({
 
 const { fetchWithTimeout } = require('@/utils/fetchWithTimeout') as { fetchWithTimeout: jest.Mock }
 const { getSecureItem } = require('@/utils/secureStorage') as { getSecureItem: jest.Mock }
-const { fetchArticle, fetchArticles } = require('@/api/articles')
+const { fetchArticle } = require('@/api/articles')
+const { fetchArticles } = require('@/api/articleCatalog')
 
 const okJson = (body: unknown) => ({
   ok: true,

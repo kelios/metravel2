@@ -91,14 +91,3 @@ export function calculateOptimalColumns(photoCount: number, layout: GalleryLayou
   if (photoCount <= 9) return 3;
   return 4;
 }
-
-/**
- * Выбрать оптимальную раскладку на основе количества фото
- */
-export function suggestGalleryLayout(photoCount: number): GalleryLayout {
-  if (photoCount === 1) return 'slideshow';
-  if (photoCount <= 3) return 'grid';
-  if (photoCount <= 6) return 'collage';
-  if (photoCount <= 12) return 'masonry';
-  return 'grid';
-}

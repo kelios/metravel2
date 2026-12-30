@@ -45,7 +45,10 @@ import {
   captureAppCrash,
   installCrashReporting,
 } from '@/utils/crashReporting'
-import { getMonitoringService } from '@/utils/logger'
+import * as logger from '@/utils/logger'
+
+let installMonitoring: jest.SpyInstance<void, Parameters<typeof logger.setMonitoringService>>
+const getMonitoringService = () => installMonitoring.mock.lastCall?.[0]
 
 const setIsDevice = (value: boolean) => {
   ;(Device as { isDevice: boolean }).isDevice = value
@@ -70,6 +73,7 @@ const pending = <T,>(value: T): Promise<T> => new Promise((resolve) => {
 let appStateListener: ((status: string) => void) | null = null
 
 beforeEach(async () => {
+  installMonitoring = jest.spyOn(logger, 'setMonitoringService')
   jest.mocked(AsyncStorage.setItem).mockImplementation(originalSetItem)
   __resetCrashReporting()
   __resetAppTelemetry()

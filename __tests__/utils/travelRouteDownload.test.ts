@@ -6,7 +6,8 @@ let mockWriteMark = 0
 jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => mockGeneration, useAuthStore: { getState: () => ({ authReady: true, userId: mockOwner, isAuthenticated: mockOwner !== null }) } }))
 jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => mockWriteMark }))
 
-import { ANDROID_ROUTE_SHARE_RETENTION_MS, downloadTravelRouteFile } from '@/utils/travelRouteDownload'
+import { downloadTravelRouteFile } from '@/utils/travelRouteDownload'
+import { ANDROID_ROUTE_SHARE_RETENTION_MS } from '@/utils/routeExport/routeFilePolicy'
 
 jest.mock('@/api/travelRoutes', () => ({
   downloadTravelRouteFileBlob: jest.fn(),

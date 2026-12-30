@@ -1,7 +1,5 @@
 import {
   getUserFriendlyError,
-  getErrorTitle,
-  isCriticalError,
 } from '@/utils/userFriendlyErrors'
 
 describe('userFriendlyErrors', () => {
@@ -76,32 +74,6 @@ describe('userFriendlyErrors', () => {
 
     it('returns generic message for unknown technical errors', () => {
       expect(getUserFriendlyError(new Error('SomeInternalError at stack trace'))).toMatch(/Произошла ошибка/i)
-    })
-  })
-
-  describe('getErrorTitle', () => {
-    it('returns appropriate titles for known categories', () => {
-      expect(getErrorTitle('network timeout')).toBe('Проблема с подключением')
-      expect(getErrorTitle('401 unauthorized')).toBe('Требуется авторизация')
-      expect(getErrorTitle('403 forbidden')).toBe('Доступ запрещен')
-      expect(getErrorTitle('500 server error')).toBe('Ошибка сервера')
-      expect(getErrorTitle('validation invalid')).toBe('Ошибка валидации')
-    })
-
-    it('returns generic title for unknown errors', () => {
-      expect(getErrorTitle('something else')).toBe('Ошибка')
-    })
-  })
-
-  describe('isCriticalError', () => {
-    it('returns true for server errors', () => {
-      expect(isCriticalError('500 server error')).toBe(true)
-      expect(isCriticalError('ошибка сервера')).toBe(true)
-    })
-
-    it('returns false for non-server errors', () => {
-      expect(isCriticalError('validation error')).toBe(false)
-      expect(isCriticalError('network error')).toBe(false)
     })
   })
 })

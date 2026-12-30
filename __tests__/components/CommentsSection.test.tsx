@@ -3,7 +3,6 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react-nativ
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommentsSection } from '@/components/travel/CommentsSection';
 import {
-  useMainThread,
   useTravelComments,
   useTravelCommentTree,
   useCreateComment,
@@ -14,13 +13,11 @@ import {
   useDeleteComment,
 } from '@/hooks/useComments';
 import { useAuth } from '@/context/AuthContext';
-import { ApiError } from '@/api/client';
 import type { AuthStore } from '@/stores/authStore';
 
 jest.mock('@/hooks/useComments');
 jest.mock('@/context/AuthContext');
 
-const mockUseMainThread = useMainThread as jest.MockedFunction<typeof useMainThread>;
 const mockUseTravelComments = useTravelComments as jest.MockedFunction<typeof useTravelComments>;
 const mockUseTravelCommentTree = useTravelCommentTree as jest.MockedFunction<
   typeof useTravelCommentTree
@@ -91,13 +88,6 @@ describe('CommentsSection', () => {
     beforeEach(() => {
       mockUseAuth.mockReturnValue(createAuthState());
 
-      mockUseMainThread.mockReturnValue({
-        data: { id: 1, travel: 123, is_main: true, created_at: null, updated_at: null },
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
-
       mockUseTravelComments.mockReturnValue({
         data: [
           {
@@ -141,13 +131,6 @@ describe('CommentsSection', () => {
   describe('Authenticated users', () => {
     beforeEach(() => {
       mockUseAuth.mockReturnValue(createAuthState({ isAuthenticated: true, userId: '1', username: 'Current User' }));
-
-      mockUseMainThread.mockReturnValue({
-        data: { id: 1, travel: 123, is_main: true, created_at: null, updated_at: null },
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
 
       mockUseTravelComments.mockReturnValue({
         data: [],
@@ -232,13 +215,6 @@ describe('CommentsSection', () => {
     });
 
     it('should show loading indicator when fetching travel comments', async () => {
-      mockUseMainThread.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
-
       mockUseTravelComments.mockReturnValue({
         data: [],
         isLoading: true,
@@ -254,13 +230,6 @@ describe('CommentsSection', () => {
     });
 
     it('should show empty state when thread errors but comments load fine', async () => {
-      mockUseMainThread.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        error: new Error('Network error'),
-        refetch: jest.fn(),
-      } as any);
-
       mockUseTravelComments.mockReturnValue({
         data: [],
         isLoading: false,
@@ -275,13 +244,6 @@ describe('CommentsSection', () => {
     });
 
     it('should show error message when comments fail to load', async () => {
-      mockUseMainThread.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
-
       mockUseTravelComments.mockReturnValue({
         data: [],
         isLoading: false,
@@ -296,13 +258,6 @@ describe('CommentsSection', () => {
 
     it('should show login prompt and empty state on 401 thread error (comments are public)', async () => {
       mockUseAuth.mockReturnValue(createAuthState());
-
-      mockUseMainThread.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        error: new ApiError(401, 'Требуется авторизация'),
-        refetch: jest.fn(),
-      } as any);
 
       mockUseTravelComments.mockReturnValue({
         data: [],
@@ -322,13 +277,6 @@ describe('CommentsSection', () => {
   describe('Empty state', () => {
     beforeEach(() => {
       mockUseAuth.mockReturnValue(createAuthState({ isAuthenticated: true, userId: '1', username: 'User' }));
-
-      mockUseMainThread.mockReturnValue({
-        data: { id: 1, travel: 123, is_main: true, created_at: null, updated_at: null },
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
 
       mockUseTravelComments.mockReturnValue({
         data: [],
@@ -350,13 +298,6 @@ describe('CommentsSection', () => {
   describe('Lazy loading guard', () => {
     beforeEach(() => {
       mockUseAuth.mockReturnValue(createAuthState());
-
-      mockUseMainThread.mockReturnValue({
-        data: undefined,
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
 
       mockUseTravelComments.mockReturnValue({
         data: [],
@@ -381,12 +322,6 @@ describe('CommentsSection', () => {
     beforeEach(() => {
       mockUseAuth.mockReturnValue(createAuthState({ isAuthenticated: true, userId: '1', username: 'User' }));
 
-      mockUseMainThread.mockReturnValue({
-        data: { id: 1, travel: 123, is_main: true, created_at: null, updated_at: null },
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      } as any);
     });
 
     it('should organize comments into top-level and replies', async () => {

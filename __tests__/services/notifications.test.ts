@@ -139,21 +139,6 @@ describe('notifications service', () => {
     } as never)).toBe(expected);
   });
 
-  it('keeps local reminders passive when permission is not already allowed', async () => {
-    const { ensureLocalNotificationPermission } =
-      require('@/services/notifications') as typeof import('@/services/notifications');
-    mockGetPermissionsAsync.mockResolvedValue({
-      granted: false,
-      status: 'denied',
-      ios: { status: 1 },
-    });
-
-    await expect(ensureLocalNotificationPermission({
-      getPermissionsAsync: mockGetPermissionsAsync,
-    } as never)).resolves.toBe(false);
-    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
-  });
-
   it('preserves local quest scheduling when permission is already allowed', async () => {
     const { scheduleQuestReminder } =
       require('@/services/notifications') as typeof import('@/services/notifications');
@@ -295,45 +280,11 @@ describe('notifications service', () => {
     expect(handler).toHaveBeenCalledWith('ExponentPushToken[test-token]');
   });
 
-  describe('extractDeepLinkFromNotification', () => {
-    it('should extract url from data', () => {
-      const { extractDeepLinkFromNotification } = require('@/services/notifications');
-      expect(extractDeepLinkFromNotification({ url: '/travels/test-slug' })).toBe('/travels/test-slug');
-    });
-
-    it('should extract screen from data', () => {
-      const { extractDeepLinkFromNotification } = require('@/services/notifications');
-      expect(extractDeepLinkFromNotification({ screen: '/map' })).toBe('/map');
-    });
-
-    it('should return null if no deep link data', () => {
-      const { extractDeepLinkFromNotification } = require('@/services/notifications');
-      expect(extractDeepLinkFromNotification({ other: 'value' })).toBeNull();
-    });
-
-    it('should prefer url over screen', () => {
-      const { extractDeepLinkFromNotification } = require('@/services/notifications');
-      expect(extractDeepLinkFromNotification({ url: '/travels/a', screen: '/map' })).toBe('/travels/a');
-    });
-  });
-
   describe('NOTIFICATION_CHANNELS', () => {
     it('should have 4 channels defined', () => {
       const { NOTIFICATION_CHANNELS } = require('@/services/notifications');
       expect(NOTIFICATION_CHANNELS).toHaveLength(4);
       expect(NOTIFICATION_CHANNELS.map((c: any) => c.id)).toEqual(['messages', 'updates', 'recommendations', 'quests']);
-    });
-  });
-
-  describe('extractDeepLinkFromNotification edge cases', () => {
-    it('should return null for empty string url', () => {
-      const { extractDeepLinkFromNotification } = require('@/services/notifications');
-      expect(extractDeepLinkFromNotification({ url: '' })).toBeNull();
-    });
-
-    it('should return null for empty string screen', () => {
-      const { extractDeepLinkFromNotification } = require('@/services/notifications');
-      expect(extractDeepLinkFromNotification({ screen: '' })).toBeNull();
     });
   });
 });

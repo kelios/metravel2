@@ -5,8 +5,6 @@ import { fireEvent, render } from '@testing-library/react-native'
 import MapPanelHeader from '@/components/MapPage/MapPanelHeader'
 import { getOnboardingSteps } from '@/components/MapPage/MapOnboarding'
 import {
-  MAP_PANEL_TAB_COUNT,
-  MAP_PANEL_TAB_LABEL_MAX_CHARS,
   MAP_PANEL_TAB_MAX_FONT_SCALE,
   getStyles,
 } from '@/screens/tabs/map.styles'
@@ -14,6 +12,11 @@ import { formatMapPoints, type MapPointCountScope } from '@/utils/mapPointCount'
 import { resources } from '@/i18n/resources'
 import { translate as i18nT } from '@/i18n'
 import { getTabRoles } from '@/utils/a11yTabRoles'
+
+const MAP_PANEL_TAB_COUNT = 3
+// Подпись вкладки в любом языке: строке подписи при панели 320 остаётся 80 px,
+// самая длинная сейчас — «Маршрут», 7 знаков, 58,9 px.
+const MAP_PANEL_TAB_LABEL_MAX_CHARS = 9
 
 // Capture the app's explicit aria props before the shared Pressable mock mirrors
 // accessibilityState into host aria strings. Keep the normal host rendering.

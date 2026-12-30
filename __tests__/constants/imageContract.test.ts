@@ -2,12 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import {
-  ALL_CONTRACT_WIDTHS,
-  ALL_STORED_IMAGE_WIDTHS,
   IMAGE_QUALITY,
-  IMAGE_STORAGE_FORMAT,
   IMAGE_STORAGE_POLICY_V1,
-  IMAGE_STORAGE_POLICY_VERSION,
   IMAGE_WIDTHS,
 } from '@/constants/imageContract'
 import {
@@ -32,6 +28,13 @@ import {
 const BACKEND_CONTRACT_WIDTHS = [
   32, 96, 160, 320, 480, 640, 720, 800, 960, 1024, 1200, 1280, 1600, 1920, 2500,
 ]
+
+// Ширины ключевых frontend-consumers и все ширины, которые policy v1 хранит в S3, включая мастера.
+const ALL_CONTRACT_WIDTHS = [...new Set(Object.values(IMAGE_WIDTHS).flat())] as number[]
+const ALL_STORED_IMAGE_WIDTHS: number[] = Object.values(IMAGE_STORAGE_POLICY_V1).flatMap((profile) => [
+  profile.master.width,
+  ...profile.derivatives.map((variant) => variant.width),
+])
 
 describe('constants/imageContract — набор размеров исполняем (#1167)', () => {
   it('каждая frontend- и storage-ширина — ступень лестницы прокси', () => {
@@ -58,11 +61,6 @@ describe('constants/imageContract — набор размеров исполня
   })
 
   it('разделяет target S3 policy и переходный proxy-contract', () => {
-    expect({ version: IMAGE_STORAGE_POLICY_VERSION, format: IMAGE_STORAGE_FORMAT }).toEqual({
-      version: 1,
-      format: 'webp',
-    })
-
     expect(IMAGE_STORAGE_POLICY_V1.travelMedia.master).toEqual({ width: 2500, quality: 85 })
     expect(IMAGE_STORAGE_POLICY_V1.articleBody.master).toEqual({ width: 1920, quality: 85 })
     expect(IMAGE_STORAGE_POLICY_V1.questCover).toMatchObject({

@@ -16,23 +16,6 @@ const TravelInTripBody = lazy(() => Promise.resolve(import('@/components/games/s
 /** Столько элементов показывает блок — то же число, что `ACTIVITY_SLOT_MAX` правил (сверяет тест). */
 export const IN_TRIP_MAX_ROWS = 3
 
-/**
- * Резерв по видам строк и ширине (#4410). Служебная часть — поля, рамка, заголовок и ссылка
- * «Все игры в дорогу»; подпись состава («Раскраска и квест») — ещё одна строка, когда видов
- * больше одного. Строки с зазором 12 px: строка-ссылка (раскраска, игра каталога, квест) и
- * строка заданий маршрута — на телефоне её кнопка уходит под текст. Замер прода 20.12.2026
- * (статьи 133, 200, 201; 390, 768 и 1440 px): строка-ссылка 80–82 px на телефоне и 64 px с
- * 768, строка заданий 120 и 48 px, заголовок 21 и 25–26 px. Значения живут в
- * `app/global.css` (`[data-in-trip-reserve]`, сверяет тест): ширину знает CSS, поэтому
- * серверная разметка и гидратация совпадают.
- */
-export const IN_TRIP_RESERVE = {
-  phone: { chrome: 143, summary: 22, link: 93, tasks: 132, print: 24 },
-  wide: { chrome: 148, summary: 22, link: 76, tasks: 60, print: 24 },
-} as const
-/** С этой ширины действует `IN_TRIP_RESERVE.wide`. */
-export const IN_TRIP_RESERVE_WIDE_MIN = 768
-
 /** Состав резерва: строки-ссылки, строки заданий маршрута и подпись состава. */
 export type InTripReserveLayout = { links: number; tasks: number; summary: boolean; print?: true }
 
@@ -59,17 +42,6 @@ export function inTripReserveLayout(source: ArticleSlotSource, withQuest: boolea
 /** Значение `data-in-trip-reserve`: слова, по которым CSS складывает высоту («links-2 tasks-1 summary»). */
 export function inTripReserveTokens({ links, tasks, summary, print }: InTripReserveLayout): string {
   return [`links-${links}`, `tasks-${tasks}`, ...(summary ? ['summary'] : []), ...(print ? ['print'] : [])].join(' ')
-}
-
-/**
- * Высота, которую рамка держит под блок до ответа: блоки ниже не прыгают, когда занятия
- * загрузились. Правила блока сюда не подключаются: они живут в игровом чанке, а рамка —
- * в общем чанке отложенных виджетов статьи. На странице её задаёт CSS по `data-in-trip-reserve`.
- */
-export function inTripReservedHeight(source: ArticleSlotSource, withQuest: boolean, tier: keyof typeof IN_TRIP_RESERVE = 'phone'): number {
-  const { chrome, summary, link, tasks, print } = IN_TRIP_RESERVE[tier]
-  const layout = inTripReserveLayout(source, withQuest)
-  return chrome + (layout.summary ? summary : 0) + layout.links * link + layout.tasks * tasks + (layout.print ? print : 0)
 }
 
 /**

@@ -24,8 +24,7 @@ import {
 } from './travelDetailMemoryCache';
 
 export {
-    clearTravelDetailMemoryCache,
-    invalidateTravelDetailMemoryCache,
+  invalidateTravelDetailMemoryCache,
 } from './travelDetailMemoryCache';
 
 type GuestTravelRequest = {

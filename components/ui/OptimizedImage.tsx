@@ -4,7 +4,6 @@ import { View, StyleSheet, Platform } from 'react-native';
 import { ShimmerOverlay } from '@/components/ui/ShimmerOverlay';
 import { Image as ExpoImage, ImageContentFit } from 'expo-image';
 import type { ImageProps as ExpoImageProps, ImageSource } from 'expo-image';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 
 // Shared cap on network round-trips for a single broken image. The API-prefix
@@ -592,41 +591,4 @@ export async function prefetchImage(uri: string): Promise<void> {
       throw error;
     }
   }
-}
-
-/**
- * Утилита для генерации srcset для responsive images
- * @param baseUrl - Базовый URL изображения
- * @param sizes - Массив размеров [320, 640, 1024, 1920]
- * @returns srcset строка
- */
-export function generateSrcSet(baseUrl: string, sizes: number[] = [320, 640, 1024, 1920]): string {
-  return sizes
-    .map(size => {
-      // Предполагаем, что на сервере есть endpoint для ресайза
-      const resizedUrl = `${baseUrl}?w=${size}&q=80&fm=webp`;
-      return `${resizedUrl} ${size}w`;
-    })
-    .join(', ');
-}
-
-/**
- * Утилита для генерации sizes attribute
- * @param breakpoints - Объект с breakpoints и размерами
- * @returns sizes строка
- */
-export function generateSizes(breakpoints: Record<string, string> = {}): string {
-  const defaultSizes = {
-    mobile: '100vw',
-    tablet: '50vw',
-    desktop: '33vw',
-  };
-
-  const sizes = { ...defaultSizes, ...breakpoints };
-
-  return [
-    `(max-width: ${DESIGN_TOKENS.breakpoints.mobile}px) ${sizes.mobile}`,
-    `(max-width: ${DESIGN_TOKENS.breakpoints.tablet}px) ${sizes.tablet}`,
-    sizes.desktop,
-  ].join(', ');
 }

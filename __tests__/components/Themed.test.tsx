@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react-native'
-import { Text, View, Button } from '@/components/ui/Themed'
+import { Text, View } from '@/components/ui/Themed'
 
 describe('Themed Components', () => {
   it('Text renders correctly', async () => {
@@ -10,11 +10,6 @@ describe('Themed Components', () => {
   it('View renders correctly', async () => {
     const { container } = await render(<View />)
     expect(container.children).toHaveLength(1)
-  })
-
-  it('Button renders correctly', async () => {
-    const { getByText } = await render(<Button title="Test Button" />)
-    expect(getByText('Test Button')).toBeTruthy()
   })
 
   it('Text applies custom light color', async () => {

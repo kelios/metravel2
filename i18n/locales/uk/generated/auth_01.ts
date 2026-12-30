@@ -85,9 +85,5 @@ export const authGenerated1 = {
   "utils.passwordStrength.dobavte_strochnye_bukvy_e00bac42": "Додайте малі літери",
   "utils.passwordStrength.dobavte_tsifry_e055c31d": "Додайте цифри",
   "utils.passwordStrength.dobavte_zaglavnye_bukvy_03b32fce": "Додайте великі літери",
-  "utils.passwordStrength.ochen_slabyy_7fa58b46": "Дуже слабкий",
   "utils.passwordStrength.parol_dolzhen_soderzhat_minimum_8_simvolov_be72e44d": "Пароль повинен містити щонайменше 8 символів",
-  "utils.passwordStrength.silnyy_2a67b36c": "Сильний",
-  "utils.passwordStrength.slabyy_a24c1b95": "Слабкий",
-  "utils.passwordStrength.sredniy_35ee0e24": "Середній",
 } as const

@@ -361,57 +361,6 @@ export function useResponsive(options?: HydrationReadyOptions): ResponsiveState 
 }
 
 /**
- * Hook to get responsive column count based on screen width
- * 
- * @param {Object} config - Column configuration for different breakpoints
- * @returns {number} Number of columns for the current screen size
- * 
- * @example
- * const columns = useResponsiveColumns({
- *   smallPhone: 1,   // 0-359px
- *   phone: 1,        // 360-413px
- *   largePhone: 1,   // 414-767px
- *   tablet: 2,       // 768-1023px
- *   largeTablet: 3,  // 1024-1279px
- *   desktop: 4,      // 1280px+
- *   default: 1,      // Fallback value
- * });
- */
-export function useResponsiveColumns(config: {
-  smallPhone?: number;
-  phone?: number;
-  largePhone?: number;
-  tablet?: number;
-  largeTablet?: number;
-  desktop?: number;
-  largeDesktop?: number;
-  default: number; // Make default required
-}): number {
-  const { isSmallPhone, isPhone, isLargePhone, isTablet, isLargeTablet, isDesktop, isLargeDesktop } = useResponsive();
-
-  const defaults = {
-    smallPhone: 1,
-    phone: 1,
-    largePhone: 1,
-    tablet: 2,
-    largeTablet: 3,
-    desktop: 4,
-    largeDesktop: 4,
-  };
-
-  const columns = { ...defaults, ...config };
-
-  if (isLargeDesktop) return columns.largeDesktop ?? columns.desktop ?? columns.default;
-  if (isDesktop) return columns.desktop ?? columns.default;
-  if (isLargeTablet) return columns.largeTablet ?? columns.default;
-  if (isTablet) return columns.tablet ?? columns.default;
-  if (isLargePhone) return columns.largePhone ?? columns.default;
-  if (isPhone) return columns.phone ?? columns.default;
-  if (isSmallPhone) return columns.smallPhone ?? columns.default;
-  return columns.default;
-}
-
-/**
  * Hook to get responsive values based on screen size
  * 
  * @template T - Type of the value to return

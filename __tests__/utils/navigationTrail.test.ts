@@ -1,4 +1,4 @@
-import { getPreviousVisitedPath, recordVisitedPath, resetNavigationTrailForTests, resolveSourcePath } from '@/utils/navigationTrail'
+import { recordVisitedPath, resetNavigationTrailForTests, resolveSourcePath } from '@/utils/navigationTrail'
 
 describe('navigation trail (#3284)', () => {
   beforeEach(() => {
@@ -7,10 +7,9 @@ describe('navigation trail (#3284)', () => {
 
   it('remembers the screen opened before the current one', () => {
     recordVisitedPath('/quests/nesvizh')
-    expect(getPreviousVisitedPath()).toBeNull()
+    expect(resolveSourcePath()).toBeNull()
     recordVisitedPath('/quests/17/nesvizh-radziwill')
     recordVisitedPath('/contact')
-    expect(getPreviousVisitedPath()).toBe('/quests/17/nesvizh-radziwill')
     expect(resolveSourcePath()).toBe('/quests/17/nesvizh-radziwill')
   })
 
@@ -22,13 +21,13 @@ describe('navigation trail (#3284)', () => {
     recordVisitedPath(undefined)
     recordVisitedPath('//evil.example/x')
     recordVisitedPath('https://evil.example/x')
-    expect(getPreviousVisitedPath()).toBe('/quests')
+    expect(resolveSourcePath()).toBe('/quests')
   })
 
   it('keeps only the pathname so queries and hashes never reach the message', () => {
     recordVisitedPath('/search?q=secret#frag')
     recordVisitedPath('/contact')
-    expect(getPreviousVisitedPath()).toBe('/search')
+    expect(resolveSourcePath()).toBe('/search')
   })
 
   it('returns no source for the first screen of a session', () => {

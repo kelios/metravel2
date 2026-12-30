@@ -1,10 +1,6 @@
 import { Platform, StyleSheet } from 'react-native';
 
 import {
-  DESKTOP_MAP_FAB_TOP_ROW_SLOTS,
-  MAP_PANEL_TAB_CONTENT_WIDTH,
-  MAP_PANEL_TAB_COUNT,
-  MAP_PANEL_TAB_WIDTH_RESERVE,
   DESKTOP_LAYERS_FAB_RIGHT,
   DESKTOP_RADIUS_FAB_RIGHT,
   getStyles,
@@ -12,6 +8,16 @@ import {
 import { getDesktopBranchInsets, getDesktopPopoverMaxHeight } from '@/screens/tabs/mapDesktopInsets';
 import { MAP_PANEL_GAP } from '@/screens/tabs/mapDesktopCorner';
 import { LAYOUT, METRICS } from '@/constants/layout';
+
+// #2217 — шапка панели desktop-ветки (web, iPad, Android-планшет): ряд принадлежит только
+// вкладкам «Места», «Маршрут», «Фильтры». Нормативы — docs/design/map-panel-header-tablet.md,
+// «Бюджет ширины после решения».
+const MAP_PANEL_TAB_COUNT = 3;
+// Содержимое самой широкой вкладки без полей при «999+» во всех пяти языках: «Маршрут» RU/BE/UK
+// по границе широких резервных шрифтов (77,5 − 7 − 7; по SF — 58,9).
+const MAP_PANEL_TAB_CONTENT_WIDTH = 63.5;
+// Запас между нужной и доступной шириной вкладки на любой ширине панели.
+const MAP_PANEL_TAB_WIDTH_RESERVE = 8;
 
 describe('map layout header offset', () => {
   const originalOS = Platform.OS;
@@ -478,7 +484,6 @@ describe('desktop-branch cards on native tablets (#2172)', () => {
       .sort();
 
     expect(topRow).toEqual(['desktopLayersFab', 'desktopRadiusFab']);
-    expect(topRow.length).toBeLessThanOrEqual(DESKTOP_MAP_FAB_TOP_ROW_SLOTS);
     expect(styles.desktopHelpFab.right).toBe(styles.desktopLayersFab.right);
     expect(styles.desktopHelpFab.top).toBe(topRowTop + 44 + 8);
   });

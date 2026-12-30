@@ -147,9 +147,3 @@ export const downloadTravelRouteFileBlob = async (
   // Previews need text, but saving an original must preserve its encoding and BOM.
   return { ...response, text: await response.blob.text() };
 };
-
-export const buildTravelRouteDownloadPath = (
-  travelId: string | number,
-  routeId: string | number,
-): string =>
-  `/api/travels/${encodeURIComponent(String(travelId))}/routes/${encodeURIComponent(String(routeId))}/download/`;

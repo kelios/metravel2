@@ -43,7 +43,6 @@ import {
   useDeleteMessage,
   useDeleteThread,
   useAvailableUsers,
-  useThreadByUser,
   useMarkThreadRead,
   usePrivateDialogReadGate,
   useUnreadCount,
@@ -713,50 +712,6 @@ describe('useAvailableUsers', () => {
     expect(result.current.error).toBe(false);
   });
 
-});
-
-describe('useThreadByUser', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('finds existing thread', async () => {
-    mockFetchThreadByUser.mockResolvedValueOnce({ thread_id: 42 });
-
-    const { result } = await renderHook(() => useThreadByUser(10));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.threadId).toBe(42);
-    expect(mockFetchThreadByUser).toHaveBeenCalledWith(10);
-  });
-
-  it('returns null when no thread exists', async () => {
-    mockFetchThreadByUser.mockResolvedValueOnce({ thread_id: null });
-
-    const { result } = await renderHook(() => useThreadByUser(10));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.threadId).toBeNull();
-  });
-
-  it('does not fetch when userId is null', async () => {
-    const { result } = await renderHook(() => useThreadByUser(null));
-
-    await act(async () => {});
-
-    expect(mockFetchThreadByUser).not.toHaveBeenCalled();
-    expect(result.current.threadId).toBeNull();
-  });
-
-  it('handles error gracefully', async () => {
-    mockFetchThreadByUser.mockRejectedValueOnce(new Error('Not found'));
-
-    const { result } = await renderHook(() => useThreadByUser(10));
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.threadId).toBeNull();
-  });
 });
 
 describe('useMarkThreadRead', () => {

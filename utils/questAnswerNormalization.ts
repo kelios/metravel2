@@ -152,16 +152,3 @@ export const QUEST_ANSWER_NORMALIZERS: Readonly<Partial<Record<SupportedLocale, 
     pl: UNIVERSAL_QUEST_ANSWER_NORMALIZER,
     en: { normalize: (value) => universalNormalize(value).replace(ENGLISH_ARTICLE, '') },
 };
-
-/** Правило локали контента; `pl-PL` → `pl`, неизвестная локаль → универсальное. */
-export function resolveQuestAnswerNormalizer(locale?: string | null): QuestAnswerNormalizer {
-    const language = String(locale ?? QUEST_ANSWER_SOURCE_LOCALE).trim().toLowerCase().split(/[-_]/)[0];
-    return Object.prototype.hasOwnProperty.call(QUEST_ANSWER_NORMALIZERS, language)
-        ? QUEST_ANSWER_NORMALIZERS[language as SupportedLocale]!
-        : UNIVERSAL_QUEST_ANSWER_NORMALIZER;
-}
-
-/** Нормализация ответа под правилом локали. */
-export function normalizeQuestAnswer(input: string, locale?: string | null): string {
-    return resolveQuestAnswerNormalizer(locale).normalize(input);
-}
