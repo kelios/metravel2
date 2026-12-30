@@ -28,6 +28,7 @@ jest.mock('@/utils/analytics', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: require('@/__tests__/helpers/androidBack').useMockFocusEffect,
   usePreventRemove: () => jest.fn(),
   useRouter: () => ({
     push: mockPush,

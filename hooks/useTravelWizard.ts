@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Platform, BackHandler } from 'react-native';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
 import { trackWizardEvent } from '@/utils/analytics';
 import { goBackOrReplace } from '@/utils/backNavigation';
 import type { ValidationError, ModerationIssue } from '@/utils/formValidation';
@@ -444,6 +445,8 @@ export function useTravelWizard(options: UseTravelWizardOptions) {
   // срабатывает, пока проп hasUnsavedChanges не обновился, поэтому его надо повторить,
   // а не проглотить: иначе экран остаётся на месте.
   usePreventRemove(Platform.OS !== 'web' && hasUnsavedChanges, ({ repeat }) => {
+    // Drop the native retry path from web as well as disabling the listener.
+    if (Platform.OS === 'web') return;
     if (isLeavingRef.current) {
       repeat();
       return;
@@ -456,24 +459,14 @@ export function useTravelWizard(options: UseTravelWizardOptions) {
     });
   });
 
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-
-    const onHardwareBack = () => {
-      // Step > 1: go to previous wizard step. Step 1: leave the screen.
-      // Always consume the press so we never fall through to a no-op default
-      // back (wizard can be opened via deep link from search with no history).
-      if (currentStep > 1) {
-        handleBack();
-        return true;
-      }
-      handleExit();
+  // The wizard owns Back after visible panels have had a chance to close.
+  useAndroidBackHandler(undefined, Platform.OS === 'android' ? {
+    resolveBack: () => {
+      if (currentStep > 1) handleBack();
+      else handleExit();
       return true;
-    };
-
-    const sub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
-    return () => sub.remove();
-  }, [currentStep, handleBack, handleExit]);
+    },
+  } : undefined);
 
   const handleFinishWizard = useCallback(async () => {
     const saved = await onSave();

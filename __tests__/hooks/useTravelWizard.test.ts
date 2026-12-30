@@ -2,6 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { mockAndroidBack } from '@/__tests__/helpers/androidBack';
 import { useTravelWizard } from '@/hooks/useTravelWizard';
 
 const mockRouter = {
@@ -18,6 +19,8 @@ jest.mock('expo-router', () => {
   return {
     __esModule: true,
     useRouter: () => mockRouter,
+    usePathname: () => '/travel/new',
+    useFocusEffect: require('@/__tests__/helpers/androidBack').useMockFocusEffect,
     usePreventRemove: (enabled: boolean, callback?: MockPreventRemoveCallback) => {
       mockPreventRemove.enabled = enabled;
       mockPreventRemove.callback = callback;
@@ -74,6 +77,55 @@ describe('useTravelWizard step persistence', () => {
       delete process.env.JEST_ENABLE_WIZARD_PERSISTENCE;
     } else {
       process.env.JEST_ENABLE_WIZARD_PERSISTENCE = originalEnvFlag;
+    }
+  });
+
+  it('handles Android Back only on the visible wizard, preserving step and exit behavior', async () => {
+    setPlatformOs('android');
+    const back = mockAndroidBack();
+    try {
+      const { result } = await renderHook(() => useTravelWizard({
+        totalSteps: 6, hasUnsavedChanges: false, canSave: true, onSave: jest.fn(),
+      }));
+      await act(() => { result.current.handleNext(); });
+      expect(result.current.currentStep).toBe(2);
+
+      await back.focus(false);
+      expect(await back.press()).toBe(false);
+      expect(result.current.currentStep).toBe(2);
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+
+      await back.focus(true);
+      expect(await back.press()).toBe(true);
+      expect(result.current.currentStep).toBe(1);
+      expect(await back.press()).toBe(true);
+      expect(mockRouter.replace).toHaveBeenCalledWith('/metravel');
+    } finally {
+      back.restore();
+    }
+  });
+
+  it('asks before leaving a dirty wizard by Android Back and notifies the owner only once', async () => {
+    setPlatformOs('android');
+    const onLeave = jest.fn();
+    const back = mockAndroidBack();
+    try {
+      const { result } = await renderHook(() => useTravelWizard({
+        hasUnsavedChanges: true, canSave: true, onSave: jest.fn(), onLeave,
+      }));
+      expect(await back.press()).toBe(true);
+      expect(result.current.exitPrompt).not.toBeNull();
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(onLeave).not.toHaveBeenCalled();
+      await act(() => result.current.handleExitDiscard());
+      const repeat = jest.fn();
+      await act(() => mockPreventRemove.callback?.({ data: { action: {} }, repeat }));
+      expect(repeat).toHaveBeenCalledTimes(1);
+      expect(onLeave).toHaveBeenCalledTimes(1);
+      expect(onLeave).toHaveBeenCalledWith('discard');
+      expect(mockRouter.replace).toHaveBeenCalledWith('/metravel');
+    } finally {
+      back.restore();
     }
   });
 
@@ -265,6 +317,23 @@ describe('useTravelWizard beforeunload guard (web)', () => {
 
   afterEach(() => {
     setPlatformOs(originalPlatformOs);
+  });
+
+  it('does not pass a hardware action or activate native remove protection on web', async () => {
+    const handler = jest.spyOn(require('@/hooks/useAndroidBackHandler'), 'useAndroidBackHandler');
+    try {
+      const { result } = await renderHook(() => useTravelWizard({
+        hasUnsavedChanges: true, canSave: true, onSave: jest.fn(),
+      }));
+      expect(handler).toHaveBeenCalledWith(undefined, undefined);
+      expect(mockPreventRemove.enabled).toBe(false);
+      const repeat = jest.fn();
+      await act(() => mockPreventRemove.callback?.({ data: { action: {} }, repeat }));
+      expect(repeat).not.toHaveBeenCalled();
+      expect(result.current.exitPrompt).toBeNull();
+    } finally {
+      handler.mockRestore();
+    }
   });
 
   it('enables beforeunload on web when hasUnsavedChanges=true', async () => {

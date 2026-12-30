@@ -1,5 +1,6 @@
 const fs = require('fs')
 const path = require('path')
+const ts = require('typescript')
 
 /**
  * Единая точка навигации «назад» — `utils/backNavigation.ts` (#1725): истории
@@ -14,6 +15,13 @@ const ALLOWED_FILES = new Set([
   'utils/backNavigation.ts',
   // Аппаратная кнопка Android: свой механизм без replace-fallback (#1727, «явно не входит»).
   'hooks/useAndroidBackHandler.ts',
+])
+// Экранные подписки живут только в useFocusEffect общего хука (#5508).
+// Исключения — не экраны. Обе подписки снимаются при закрытии оверлея.
+const HARDWARE_BACK_OWNERS = new Set([
+  'hooks/useAndroidBackHandler.ts',
+  'components/onboarding/OnboardingScreen.native.tsx', // OnboardingSession над навигатором
+  'components/ui/MenuOverlay.native.tsx', // NativeMenuContent в Portal вне фокуса вкладки
 ])
 const IGNORED_DIRS = new Set([
   '.git',
@@ -86,12 +94,52 @@ const collectSourceFiles = (rootDir) => {
   return files
 }
 
+const propertyName = (node) => {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+    return node.argumentExpression.text
+  }
+}
+
+// Разбираем только кандидатов. AST отличает вызовы от комментариев и строк,
+// в том числе при переносе строки и переименовании импорта.
+const hardwareBackViolations = (file, content) => {
+  const violations = []
+  if (HARDWARE_BACK_OWNERS.has(file) || !content.includes('BackHandler') || !content.includes('addEventListener')) {
+    return violations
+  }
+  const tree = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true)
+  const owners = new Set(['BackHandler'])
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || statement.moduleSpecifier.text !== 'react-native') continue
+    const bindings = statement.importClause?.namedBindings
+    if (!bindings || !ts.isNamedImports(bindings)) continue
+    for (const binding of bindings.elements) {
+      if (binding.propertyName?.text === 'BackHandler') owners.add(binding.name.text)
+    }
+  }
+
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && propertyName(node.expression) === 'addEventListener') {
+      const owner = node.expression.expression
+      if ((ts.isIdentifier(owner) && owners.has(owner.text)) || propertyName(owner) === 'BackHandler') {
+        const { line } = tree.getLineAndCharacterOfPosition(node.getStart(tree))
+        violations.push({ file, line: line + 1, snippet: node.expression.getText(tree) })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(tree)
+  return violations
+}
+
 const findViolationsInSource = ({ filePath, content }) => {
   const normalizedPath = normalizePath(filePath)
-  if (ALLOWED_FILES.has(normalizedPath)) return []
+  const source = String(content || '')
+  const violations = hardwareBackViolations(normalizedPath, source)
+  if (ALLOWED_FILES.has(normalizedPath)) return violations
 
-  const lines = String(content || '').split('\n')
-  const violations = []
+  const lines = source.split('\n')
   lines.forEach((line, idx) => {
     if (COMMENT_LINE_REGEX.test(line)) return
     if (CAN_GO_BACK_REGEX.test(line)) {
@@ -115,14 +163,14 @@ const evaluateGuard = ({ sources = [] } = {}) => {
   if (violations.length === 0) {
     return {
       ok: true,
-      reason: 'No inline back-navigation idiom outside utils/backNavigation.ts',
+      reason: 'No inline back-navigation or screen-level BackHandler subscriptions',
       violations: [],
     }
   }
 
   return {
     ok: false,
-    reason: 'Inline canGoBack idiom found outside utils/backNavigation.ts — use goBackOrReplace(router, fallback)',
+    reason: 'Use goBackOrReplace(router, fallback) for navigation and useAndroidBackHandler for hardware Back',
     violations,
   }
 }

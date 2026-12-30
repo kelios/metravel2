@@ -2246,6 +2246,12 @@ guard, падающий в CI на попытке обойти этот конт
   `useAndroidBackHandler` ловит `npm run guard:no-inline-back-navigation`
   (безусловно в `check:fast`); тесты `__tests__/utils/backNavigation.test.ts`
   и `__tests__/scripts/guard-no-inline-back-navigation.test.ts`.
+- **Android (#3535 → #5433 → #5508).** Скрытые вкладки остаются смонтированными.
+  Экран подписывается через `useAndroidBackHandler` только в фокусе. Сначала
+  закрываются панели, затем выполняется явный переход. Прямые подписки мастера
+  и обеих раскладок карты обходили этот порядок. Их возврат блокирует
+  `guard:no-inline-back-navigation`. Исключения для оверлеев вне вкладок —
+  `OnboardingSession` и `NativeMenuContent`, пока они показаны.
 - **Пробел:** гейт построчный — копия через `router['canGoBack']()` или идиома
   без `canGoBack` (`try { back() } catch {}`) не ловится; runtime-поведение
   native-экранов (аппаратная кнопка в статье, деталь травела по deep link)

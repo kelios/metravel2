@@ -1,6 +1,6 @@
 import type { MapOnboardingTargetRegistry } from '@/components/MapPage/MapOnboarding';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type ViewInstance, AccessibilityInfo, ActivityIndicator, BackHandler, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { type ViewInstance, AccessibilityInfo, ActivityIndicator, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
 import Animated from 'react-native-reanimated'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -10,6 +10,7 @@ import MapPanelHeader from '@/components/MapPage/MapPanelHeader'
 import { MapMobileLayersPopover } from '@/components/MapPage/MapMobile/MapMobileLayersPopover'
 import { MapRadiusSummary } from '@/components/MapPage/MapRadiusSummary'
 import { MapMobileRadiusPopover } from '@/components/MapPage/MapMobile/MapMobileRadiusPopover'
+import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler'
 import { useDockReservePx } from '@/components/layout/bottomChromeInset'
 import type { ThemedColors } from '@/hooks/useTheme'
 import type { MapUiApi } from '@/types/mapUi'
@@ -484,19 +485,13 @@ export function MapScreenDesktopOverlays({
     return Number.isFinite(n) && n > 0 ? String(n) : ''
   }, [resolvedRadiusValue])
 
-  // #2172 — Android Back closes an open popover before navigating away
-  // (BUG-CLASS-5), like the phone layout does in MapMobileLayout. Registered
-  // only while a popover is open, so Back keeps its default otherwise.
+  // #2172 — Android Back closes a visible popover before navigating away.
   const popoverOpen = layersOpen || radiusOpen
-  useEffect(() => {
-    if (Platform.OS !== 'android' || !popoverOpen) return
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setLayersOpen(false)
-      setRadiusOpen(false)
-      return true
-    })
-    return () => subscription.remove()
-  }, [popoverOpen])
+  useAndroidBackHandler(Platform.OS === 'android' && showDesktopLayersControl && popoverOpen ? () => {
+    closeLayers()
+    closeRadius()
+    return true
+  } : undefined)
 
   return (
     <>

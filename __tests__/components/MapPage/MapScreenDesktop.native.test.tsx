@@ -1,15 +1,23 @@
 import React from 'react'
-import { AccessibilityInfo, BackHandler, Platform, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 import {
   MapScreenDesktopChrome,
   MapScreenDesktopOverlays,
 } from '@/components/MapPage/MapScreenParts/MapScreenDesktop'
+import { mockAndroidBack } from '@/__tests__/helpers/androidBack'
+import { mockBack } from '@/__tests__/helpers/expoRouterMock'
 import { restartMapOnboarding } from '@/components/MapPage/MapOnboarding'
 import { getStyles } from '@/screens/tabs/map.styles'
 import { getDesktopBranchInsets } from '@/screens/tabs/mapDesktopInsets'
 import { translate as i18nT } from '@/i18n'
+
+jest.mock('expo-router', () => ({
+  usePathname: () => '/map',
+  useRouter: require('@/__tests__/helpers/expoRouterMock').mockUseRouter,
+  useFocusEffect: require('@/__tests__/helpers/androidBack').useMockFocusEffect,
+}))
 
 jest.mock('@/screens/tabs/mapDeferred', () => {
   const React = require('react')
@@ -422,37 +430,28 @@ describe.each(['ios', 'android'])('map desktop branch on a %s tablet (#2172)', (
   // BUG-CLASS-5: an open overlay closes on Android Back before Back navigates
   // away, as the phone layout already does for the same popovers.
   it('Android Back closes an open on-map popover first; with none open Back stays default', async () => {
-    let hardwareBack: (() => boolean) | undefined
-    const remove = jest.fn()
-    const addListener = jest
-      .spyOn(BackHandler, 'addEventListener')
-      .mockImplementation((_eventName: any, handler: any) => {
-        hardwareBack = handler
-        return { remove } as any
-      })
-
+    const back = mockAndroidBack()
+    mockBack.mockClear()
     try {
       const utils = await renderOverlays()
-      expect(addListener).not.toHaveBeenCalled()
-
       await fireEvent.press(utils.getByTestId('map-desktop-radius-button'))
       expect(utils.getByTestId('radius-popover')).toBeTruthy()
 
       if (os === 'android') {
-        expect(addListener).toHaveBeenCalledWith('hardwareBackPress', expect.any(Function))
-        let consumed: boolean | undefined
-        await act(() => {
-          consumed = hardwareBack?.()
-        })
-        expect(consumed).toBe(true)
+        await back.focus(false)
+        expect(await back.press()).toBe(false)
+        expect(utils.getByTestId('radius-popover')).toBeTruthy()
+        await back.focus(true)
+        expect(await back.press()).toBe(true)
         expect(utils.queryByTestId('radius-popover')).toBeNull()
-        expect(remove).toHaveBeenCalled()
+        expect(mockBack).not.toHaveBeenCalled()
+        expect(await back.press()).toBe(true)
+        expect(mockBack).toHaveBeenCalledTimes(1)
       } else {
-        // No hardware Back on iOS: nothing is registered.
-        expect(addListener).not.toHaveBeenCalled()
+        expect(back.handlers.size).toBe(0)
       }
     } finally {
-      addListener.mockRestore()
+      back.restore()
     }
   })
 

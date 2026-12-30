@@ -28,6 +28,7 @@ type Os = 'ios' | 'android'
 
 jest.mock('expo-router', () => ({
   usePathname: () => '/map',
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
 }))
 

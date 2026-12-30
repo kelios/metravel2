@@ -51,6 +51,8 @@ jest.mock('@/hooks/useDebouncedValue', () => ({
 // Мокаем expo-router/usePathname, чтобы не тянуть реальный роутер
 jest.mock('expo-router', () => ({
   usePathname: () => '/map',
+  useRouter: require('../helpers/expoRouterMock').mockUseRouter,
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
   useLocalSearchParams: () => mockSearchParams,
   useIsFocused: () => true,
 }))

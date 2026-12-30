@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native'
-import { BackHandler, Platform, StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
+import { mockAndroidBack } from '@/__tests__/helpers/androidBack'
 import { MapMobileLayout } from '@/components/MapPage/MapMobileLayout'
 import {
   getSearchAreaButtonBottom,
@@ -35,6 +36,8 @@ const mockClose = jest.fn()
 
 jest.mock('expo-router', () => ({
   usePathname: () => '/map',
+  useRouter: require('@/__tests__/helpers/expoRouterMock').mockUseRouter,
+  useFocusEffect: require('@/__tests__/helpers/androidBack').useMockFocusEffect,
 }))
 
 jest.mock('react-native-gesture-handler', () => {
@@ -427,63 +430,57 @@ describe('MapMobileLayout', () => {
     expect(screen.queryByTestId('map-search-this-area')).toBeNull()
   })
 
-  it('consumes Android Back by closing the selected place card in place', async () => {
+  const placeProps = {
+    mapComponent: <View testID="mock-map" />, travelsData: [], transportMode: 'car' as const,
+    coordinates: { latitude: 53.9, longitude: 27.56 },
+    buildRouteTo: jest.fn(), onCenterOnUser: jest.fn(), onOpenFilters: jest.fn(), filtersPanelProps: null,
+    selectedPlace: { id: 'place-1', coord: '53.9,27.56', address: 'Test place' },
+  }
+
+  it('closes the place and sheet on Android Back only when the map is focused', async () => {
     const originalPlatform = Platform.OS
-    ;(Platform as any).OS = 'android'
+    ;(Platform as { OS: string }).OS = 'android'
     const clearSelectedPlace = jest.fn()
-    let hardwareBackHandler: (() => boolean) | undefined
-    const remove = jest.fn()
-    const addEventListenerSpy = jest
-      .spyOn(BackHandler, 'addEventListener')
-      .mockImplementation((_eventName: any, handler: any) => {
-        hardwareBackHandler = handler
-        return { remove } as any
-      })
-
+    const back = mockAndroidBack()
     try {
-      const screen = await render(
-        <MapMobileLayout
-          mapComponent={<View testID="mock-map" />}
-          travelsData={[]}
-          coordinates={{ latitude: 53.9, longitude: 27.56 }}
-          transportMode="car"
-          buildRouteTo={jest.fn()}
-          onCenterOnUser={jest.fn()}
-          onOpenFilters={jest.fn()}
-          filtersPanelProps={null}
-          selectedPlace={{ id: 'place-1', coord: '53.9,27.56', address: 'Test place' }}
-          clearSelectedPlace={clearSelectedPlace}
-        />,
-      )
-
+      const screen = await render(<MapMobileLayout {...placeProps} clearSelectedPlace={clearSelectedPlace} />)
       expect(screen.getByTestId('map-place-bottom-card')).toBeTruthy()
       expect(
         StyleSheet.flatten(screen.getByTestId('map-mobile-layout').props.style).elevation,
       ).toBe(32)
       expect(mockMapPlaceBottomCard.mock.calls.at(-1)?.[0]?.userLocation).toBeNull()
-      expect(hardwareBackHandler?.()).toBe(true)
+      await back.focus(false)
+      expect(await back.press()).toBe(false)
+      expect(clearSelectedPlace).not.toHaveBeenCalled()
+      await back.focus(true)
+      expect(await back.press()).toBe(true)
       expect(clearSelectedPlace).toHaveBeenCalledTimes(1)
+
+      await screen.rerender(<MapMobileLayout {...placeProps} selectedPlace={null} />)
+      await fireEvent.press(screen.getByTestId('map-mobile-layers-button'))
+      await back.focus(false)
+      expect(await back.press()).toBe(false)
+      expect(screen.getByTestId('map-mobile-layers-popover-card')).toBeTruthy()
+      await back.focus(true)
+      expect(await back.press()).toBe(true)
+      expect(screen.queryByTestId('map-mobile-layers-popover-card')).toBeNull()
+
+      await fireEvent.press(screen.getByTestId('map-mobile-open-list'))
+      mockSnapToCollapsed.mockClear()
+      await back.focus(false)
+      expect(await back.press()).toBe(false)
+      expect(mockSnapToCollapsed).not.toHaveBeenCalled()
+      await back.focus(true)
+      expect(await back.press()).toBe(true)
+      expect(mockSnapToCollapsed).toHaveBeenCalledTimes(1)
     } finally {
-      addEventListenerSpy.mockRestore()
-      ;(Platform as any).OS = originalPlatform
+      back.restore()
+      ;(Platform as { OS: string }).OS = originalPlatform
     }
   })
 
   it('passes only trusted user location to the selected place bottom card', async () => {
-    await render(
-      <MapMobileLayout
-        mapComponent={<View testID="mock-map" />}
-        travelsData={[]}
-        coordinates={{ latitude: 53.9, longitude: 27.56 }}
-        transportMode="car"
-        buildRouteTo={jest.fn()}
-        onCenterOnUser={jest.fn()}
-        onOpenFilters={jest.fn()}
-        filtersPanelProps={null}
-        selectedPlace={{ id: 'place-1', coord: '53.9,27.56', address: 'Test place' }}
-        selectedPlaceUserLocation={{ latitude: 52.2, longitude: 20.98 }}
-      />,
-    )
+    await render(<MapMobileLayout {...placeProps} selectedPlaceUserLocation={{ latitude: 52.2, longitude: 20.98 }} />)
 
     expect(mockMapPlaceBottomCard.mock.calls.at(-1)?.[0]?.userLocation).toEqual({
       latitude: 52.2,
