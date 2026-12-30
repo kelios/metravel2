@@ -2,12 +2,15 @@
  * #5407 — «Моё местоположение» нажимают и пока страница native-карты грузится: команда в
  * неё пропала бы. Последнее нажатие живёт до `onLoadEnd`: на Android `onLoadStart` приходит
  * и после READY, точки уходят заново, и страница подгоняет вид по ним поверх уже
- * выполненного центрирования. Поздняя перезагрузка старое нажатие не повторяет.
+ * выполненного центрирования. #5509 — новый выбор, зум или подгонка заменяют нажатие.
+ * Поздняя перезагрузка старое нажатие не повторяет.
  */
 import { useMemo, useRef, type MutableRefObject } from 'react';
 
 export interface NativeCenterCommand {
   send: (script: string) => void;
+  /** Жест или выбор внутри WebView отменяет досылку при позднем onLoadStart. */
+  cancel: () => void;
   /** Страница готова и точки отправлены: досылаем нажатие, если эта загрузка его потеряла. */
   flush: () => void;
   /** `onLoadEnd`: загрузка завершена, хранить нажатие больше незачем. */
@@ -29,6 +32,7 @@ export const useNativeCenterCommand = (
       if (sent) injectMapCommand(script);
       pressRef.current = isLoadedRef.current ? null : { script, sent };
     },
+    cancel: () => { pressRef.current = null; },
     flush: () => {
       const press = pressRef.current;
       if (!press || press.sent) return;

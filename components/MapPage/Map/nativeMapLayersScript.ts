@@ -171,6 +171,7 @@ ${buildNativeCatalogPointClusterScript()}
           // ключу (#2453) позиция маркера в исходном списке не отслеживается.
           marker.on('click', function(event) {
             try {
+              if (typeof __metravelCancelPendingView === 'function') __metravelCancelPendingView();
               // Leaflet bubbles marker clicks to the map. Without stopping
               // that event RN receives SELECT_PLACE followed by MAP_CLICK
               // and immediately dismisses the card it has just opened.
@@ -248,10 +249,17 @@ ${buildNativeCatalogPointClusterScript()}
         function __metravelQueueMarker(point) {
           if (!point || !point.coord) return false;
           const key = __metravelMarkerKey(point);
-          if (!__metravelMarkerDesired[key]) __metravelMarkerDesiredCount += 1;
+          const previous = __metravelMarkerDesired[key];
+          if (!previous) __metravelMarkerDesiredCount += 1;
           __metravelMarkerDesired[key] = { sig: __metravelMarkerSig(point), latLng: __metravelPointLatLng(point), displayWorld: typeof point.displayLongitude === 'number' };
           if (!__metravelMarkerQueued[key]) __metravelMarkerQueue.push(key);
           __metravelMarkerQueued[key] = point;
+          // Обновление подписи перерисовывает пин, но не меняет кадр личных точек.
+          const next = __metravelMarkerDesired[key];
+          if (previous && previous.latLng && next.latLng &&
+              __metravelMarkerMeta.pointsOnly && !__metravelMarkerMeta.questCatalog) {
+            return previous.latLng[0] !== next.latLng[0] || previous.latLng[1] !== next.latLng[1];
+          }
           return true;
         }
         // Снимок → патч: используется совместимой формой __metravelRenderPoints.
@@ -329,9 +337,11 @@ ${buildNativeCatalogPointClusterScript()}
           const bounds = L.latLngBounds();
           // #1773 — границы считаем числовым проходом (без DOM), чтобы fitBounds
           // работал сразу, ещё до отрисовки самих маркеров.
-          window.__metravelPersonalWrap = false;
+          window.__metravelPersonalBounds = null;
           for (var key in __metravelMarkerDesired) {
-            if (__metravelMarkerDesired[key].displayWorld) window.__metravelPersonalWrap = true;
+            if (__metravelMarkerDesired[key].displayWorld && __metravelMarkerMeta.pointsOnly && !__metravelMarkerMeta.questCatalog) {
+              window.__metravelPersonalBounds = bounds;
+            }
             const latLng = __metravelMarkerDesired[key].latLng;
             if (latLng) bounds.extend(latLng);
           }
@@ -491,6 +501,7 @@ ${buildNativeCatalogPointClusterScript()}
             window.__metravelRouteActive = routeMode === 'route' &&
               (routePoints.length >= 1 || originalTrackSegments.length > 0);
             if (window.__metravelRouteActive) {
+              window.__metravelPersonalBounds = null;
               const routeBounds = L.latLngBounds();
               // #1820 — защёлку кадра снимает только явный сигнал оптовой замены
               // маршрута: счётчик применений шаблона и импортов трека из

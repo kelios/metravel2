@@ -1,5 +1,6 @@
 import { Platform, StyleSheet } from 'react-native';
 
+import { addBottomChrome, asBottomDimension } from '@/components/layout/bottomChromeInset';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { webTextStyle, webViewStyle } from '@/utils/webProps';
@@ -40,7 +41,7 @@ const CONTROLS_GAP_TIGHT = 6
 const RECOMMENDATIONS_PADDING_Y = 14
 const HINT_MIN_WIDTH = 180
 
-export const createLocalStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.create({
+export const createLocalStyles = (colors: ReturnType<typeof useThemedColors>, panelInset: number | string) => StyleSheet.create({
   mapLayoutContainer: {
     flex: 1,
     flexDirection: 'row',
@@ -83,11 +84,11 @@ export const createLocalStyles = (colors: ReturnType<typeof useThemedColors>) =>
   rightPanelContent: {
     paddingHorizontal: PANEL_GUTTER,
     paddingTop: PANEL_GUTTER,
-    paddingBottom: PANEL_GUTTER * 2,
+    paddingBottom: asBottomDimension(addBottomChrome(panelInset, PANEL_GUTTER * 2)),
   },
   pointsList: {
     paddingTop: DESIGN_TOKENS.spacing.sm,
-    paddingBottom: DESIGN_TOKENS.spacing.lg,
+    paddingBottom: asBottomDimension(addBottomChrome(panelInset, DESIGN_TOKENS.spacing.lg)),
     paddingHorizontal: DESIGN_TOKENS.spacing.md,
   },
   listControlsRow: {

@@ -351,9 +351,9 @@ describe('Map.ios Component', () => {
     const rendered = await render(
       <Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={onMapUiApiReady} />
     );
-
     expect(getWebViewHtml(rendered)).toContain('window.__metravelMapFitCoords = function');
     const api = onMapUiApiReady.mock.calls.find(([value]) => value)?.[0];
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
     mockInjectJavaScript.mockClear();
     await act(() => {
       api.fitToCoords([{ lat: 48.14, lng: 11.58 }, { lat: 48.1, lng: 11.6 }], { maxZoom: 14 });
@@ -367,9 +367,8 @@ describe('Map.ios Component', () => {
 
   it('#2218: hands consumers the full MapUiApi contract, fitToResults included', async () => {
     const onMapUiApiReady = jest.fn();
-    await render(<Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={onMapUiApiReady} />);
+    const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={onMapUiApiReady} />);
     const api = onMapUiApiReady.mock.calls.find(([value]) => value)?.[0];
-
     // Всё, что читают поповер «Слои» (FiltersPanelMapSettings) и ядро
     // (useMapController.fitToResults / showAllPlaces): ключ пропал — тест падает.
     for (const key of [
@@ -379,7 +378,7 @@ describe('Map.ios Component', () => {
       expect(typeof api[key]).toBe('function');
     }
     expect(api.capabilities).toEqual({ canCenterOnUser: true, canFitToResults: true, canExportRoute: false });
-
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
     mockInjectJavaScript.mockClear();
     await act(() => {
       api.fitToResults();
@@ -412,15 +411,14 @@ describe('Map.ios Component', () => {
 
   it('#2066: focuses on a coordinate through the WebView bridge', async () => {
     const onMapUiApiReady = jest.fn();
-    await render(
+    const rendered = await render(
       <Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={onMapUiApiReady} />
     );
-
     expect(onMapUiApiReady).toHaveBeenCalledWith(
       expect.objectContaining({ focusOnCoord: expect.any(Function) }),
     );
     const api = onMapUiApiReady.mock.calls.find(([value]) => value)?.[0];
-
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
     mockInjectJavaScript.mockClear();
     await act(() => {
       api.focusOnCoord('48.14,11.58', { zoom: 14 });
@@ -670,63 +668,60 @@ describe('Map.ios Component', () => {
     expect(reconnectScripts[0]).toContain('window.__metravelSetTileNetwork(true, true)');
   });
 
-  // #5407 — «Моё местоположение» нажали, пока страница карты ещё грузится.
-  it('delivers the latest centre once when the page becomes ready', async () => {
-    let api: any = null;
-    const rendered = await render(
-      <Map travel={mockTravel} coordinates={mockCoordinates} onMapUiApiReady={(next: any) => { api = next; }} />
-    );
-    const centers = () => mockInjectJavaScript.mock.calls
-      .map(([script]) => String(script)).filter((script) => /CenterOnUser\(-?\d/.test(script));
+  // #5407, #5509 — Android может доставить READY раньше onLoadStart.
+  const renderLoadingMap = async () => {
+    const onMapUiApiReady = jest.fn();
+    const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly onMapUiApiReady={onMapUiApiReady} />);
+    const page = () => getWebView(rendered).props;
+    const message = (type: string) => act(() => page().onMessage({ nativeEvent: { data: JSON.stringify({ type, index: 0 }) } }));
+    const loadStart = () => act(() => { page().onLoadStart(); });
+    const loadEnd = () => act(() => { page().onLoadEnd(); });
+    const scripts = () => mockInjectJavaScript.mock.calls.map(([script]) => String(script));
+    const commands = () => scripts().filter(script => /Map(CenterOnUser|FitCoords|ZoomIn)\(/.test(script));
+    return { api: onMapUiApiReady.mock.calls.find(([value]) => value)?.[0], message, loadStart, loadEnd, scripts, commands };
+  };
+
+  it('delivers the latest centre only once and keeps its marker on repeated readiness', async () => {
+    const { api, commands, scripts, message, loadStart, loadEnd } = await renderLoadingMap();
     api.centerOnUser({ lat: 50.06, lng: 19.94 });
     api.centerOnUser({ lat: 52.23, lng: 21.01 });
-    expect(centers()).toHaveLength(0);
-
-    const ready = () => act(() => {
-      getWebView(rendered).props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'READY' }) } });
-    });
-    await ready();
-    expect(centers()).toHaveLength(1);
-    expect(centers()[0]).toContain('(52.23, 21.01)');
-
-    // The second readiness of the same load sends nothing twice.
-    await act(() => { getWebView(rendered).props.onLoadEnd(); });
-    expect(centers()).toHaveLength(1);
-
+    expect(commands()).toHaveLength(0);
+    await message('READY');
+    expect(commands()).toEqual([expect.stringContaining('(52.23, 21.01)')]);
+    const sent = scripts().length;
+    await loadEnd();
+    expect(commands()).toHaveLength(1);
+    expect(scripts().slice(sent).join('')).not.toContain('__metravelClearUserLocation');
     api.centerOnUser({ lat: 53.9, lng: 27.56 });
-    expect(centers()).toHaveLength(2);
-
-    // A later reload keeps its own view: the old press is not replayed.
-    await act(() => { getWebView(rendered).props.onLoadStart(); });
-    await ready();
-    await act(() => { getWebView(rendered).props.onLoadEnd(); });
-    expect(centers()).toHaveLength(2);
+    expect(commands()).toHaveLength(2);
+    await loadStart();
+    await message('READY');
+    await loadEnd();
+    expect(commands()).toHaveLength(2);
   });
 
-  // Android delivers READY past the event queue, so load-start of the same page may come second.
-  // The full marker set is then sent again and the page fits the view to it, so the centre has
-  // to follow that set, whether it was pressed before READY or right after it.
-  it.each(['before', 'after'] as const)('keeps a centre pressed %s READY when load-start comes late', async (moment) => {
-    let api: any = null;
-    const rendered = await render(
-      <Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly onMapUiApiReady={(next: any) => { api = next; }} />
-    );
+  it.each(['before', 'after', 'fit', 'focus', 'invalid', 'zoom', 'select'])('replays only the latest intent after a late load-start (%s)', async action => {
+    const { api, commands, scripts, message, loadStart, loadEnd } = await renderLoadingMap();
     const press = () => api.centerOnUser({ lat: 52.23, lng: 21.01 });
-    if (moment === 'before') press();
-    await act(() => {
-      getWebView(rendered).props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'READY' }) } });
-    });
-    if (moment === 'after') press();
+    if (action !== 'after') press();
+    if (action === 'focus') api.focusOnCoord('48,18');
+    if (action === 'fit') api.fitToResults();
+    if (action === 'invalid') api.fitToCoords([{ lat: 91, lng: 20 }], { maxZoom: 14 });
+    if (action === 'zoom') api.zoomIn();
+    expect(commands()).toHaveLength(0);
+    await message('READY');
+    if (action === 'after') press();
+    if (action === 'select') await message('SELECT_PLACE');
+    const expected = action === 'focus' ? 'FitCoords([[48,18]]' : action === 'fit' ? 'FitCoords([[53.9,27.5]'
+      : action === 'zoom' ? 'ZoomIn()' : 'CenterOnUser(52.23, 21.01)';
+    expect(commands()).toEqual([expect.stringContaining(expected)]);
     mockInjectJavaScript.mockClear();
-    await act(() => { getWebView(rendered).props.onLoadStart(); });
-    await act(() => { getWebView(rendered).props.onLoadEnd(); });
-
-    const scripts = mockInjectJavaScript.mock.calls.map(([script]) => String(script));
-    const refit = scripts.findIndex((script) => script.includes('__metravelSetMarkers(') && script.includes('"reset":true'));
-    const centers = scripts.flatMap((script, index) => (script.includes('CenterOnUser(52.23, 21.01)') ? [index] : []));
+    await loadStart();
+    await loadEnd();
+    const refit = scripts().findIndex(script => script.includes('__metravelSetMarkers(') && script.includes('"reset":true'));
     expect(refit).toBeGreaterThan(-1);
-    expect(centers).toHaveLength(1);
-    expect(centers[0]).toBeGreaterThan(refit);
+    expect(commands()).toEqual(action === 'select' ? [] : [expect.stringContaining(expected)]);
+    if (action !== 'select') expect(scripts().indexOf(commands()[0])).toBeGreaterThan(refit);
   });
 
   // #2172 — collapsing the tablet panel, Split View, Stage Manager and rotation

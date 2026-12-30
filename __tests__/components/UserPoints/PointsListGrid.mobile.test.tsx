@@ -1,4 +1,8 @@
-import { render } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { BottomChromeInsetProvider, webBottomChromeInset } from '@/components/layout/bottomChromeInset';
+import { getAllHosts } from '@/__tests__/helpers/hostQueries';
+import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { act, fireEvent, render } from '@testing-library/react-native';
 
 jest.mock('react-native', () => {
   const RN = jest.requireActual('react-native');
@@ -15,13 +19,18 @@ jest.mock('@/hooks/useResponsive', () => {
 jest.mock('@/components/UserPoints/UserPointsMap', () => {
   const React = require('react');
   const { View } = require('react-native');
-  return { UserPointsMap: () => <View testID="mock-userpoints-map" /> };
+  return { UserPointsMap: (props: object) => <View testID="mock-userpoints-map" {...props} /> };
 });
 
 // #4449: геокод поиска идёт в свой шлюз; сеть в этих тестах не нужна.
 jest.mock('@/api/addressSearch', () => ({
   ...jest.requireActual('@/api/addressSearch'),
   searchAddresses: jest.fn(),
+}));
+
+// The suite-wide FlashList mock omits contentContainerStyle.
+jest.mock('@shopify/flash-list', () => ({
+  FlashList: (props: object) => require('react').createElement('FlashList', props),
 }));
 
 const { PointsListGrid } = require('@/components/UserPoints/PointsListGrid');
@@ -88,4 +97,90 @@ describe('PointsListGrid mobile tab bar', () => {
     expect(utils.getByTestId('segmented-list').props.accessibilityLabel).toBe('Список');
     expect(utils.queryByText('…')).toBeNull();
   });
+});
+
+it.each([
+  ['web', 320], ['web', 390], ['android', 390], ['android', 844], ['ios', 844],
+] as const)('reserves the dock on %s at %i px', async (os, width) => {
+  const original = Platform.OS;
+  Platform.OS = os;
+  mockViewportWidth = width;
+  try {
+    const view = await render(
+      <BottomChromeInsetProvider measuredHeight={90}>
+        <PointsListGrid {...baseProps({})} />
+      </BottomChromeInsetProvider>
+    );
+    for (const [tab, gap] of [['list', DESIGN_TOKENS.spacing.lg], ['filters', 40]] as const) {
+      await fireEvent.press(view.getByTestId('segmented-' + tab));
+      const host = getAllHosts(view.container, node => Boolean(node.props.contentContainerStyle))[0];
+      expect(StyleSheet.flatten(host.props.contentContainerStyle).paddingBottom)
+        .toBe(os === 'web' ? webBottomChromeInset(gap) : 90 + gap);
+    }
+  } finally {
+    mockViewportWidth = 390;
+    Platform.OS = original;
+  }
+});
+
+it('sends an explicit location only from the map button, for this visit to the map', async () => {
+  const here = { lat: 50, lng: 19 };
+  const onLocateMe = jest.fn(async (onLocated?: (location: typeof here) => void) => onLocated?.(here));
+  const view = await render(<PointsListGrid {...baseProps({ onLocateMe })} />);
+  const map = () => view.getByTestId('mock-userpoints-map').props;
+  await view.rerender(<PointsListGrid {...baseProps({ onLocateMe, currentLocation: here })} />);
+  expect(map().center).toEqual(here);
+  expect(map().locateTarget).toBeUndefined();
+  await fireEvent.press(view.getByLabelText('Моё местоположение'));
+  expect(map().locateTarget).toMatchObject(here);
+  await fireEvent.press(view.getByTestId('segmented-list'));
+  await fireEvent.press(view.getByTestId('segmented-map'));
+  expect(map().locateTarget).toBeUndefined();
+  expect(onLocateMe).toHaveBeenCalledTimes(1);
+});
+
+it('releases only the last successful request when the first load ends without points', async () => {
+  const here = { lat: 50, lng: 19 };
+  const last = { lat: 51, lng: 20 };
+  const replies = [here, last];
+  const onLocateMe = jest.fn(async (onLocated?: (location: typeof here) => void) => onLocated?.(replies.shift()!));
+  const view = await render(<PointsListGrid {...baseProps({ isLoading: true, onLocateMe })} />);
+  const map = () => view.getByTestId('mock-userpoints-map').props;
+  await fireEvent.press(view.getByLabelText('Моё местоположение'));
+  await fireEvent.press(view.getByLabelText('Моё местоположение'));
+  expect(map().locateTarget).toBeUndefined();
+  await view.rerender(<PointsListGrid {...baseProps({ onLocateMe })} />);
+  const delivered = map().locateTarget;
+  expect(delivered).toMatchObject(last);
+  await view.rerender(<PointsListGrid {...baseProps({ isLoading: true, onLocateMe })} />);
+  expect(map().locateTarget).toBe(delivered);
+});
+
+it.each(['selection', 'hide'] as const)('drops a late reply after %s', async (action) => {
+  const here = { lat: 50, lng: 19 };
+  let reply: ((location: typeof here) => void) | undefined;
+  const onLocateMe = jest.fn(async (onLocated?: typeof reply) => { reply = onLocated; });
+  const view = await render(<PointsListGrid {...baseProps({ onLocateMe })} />);
+  await fireEvent.press(view.getByLabelText('Моё местоположение'));
+  if (action === 'hide') {
+    await fireEvent.press(view.getByTestId('segmented-list'));
+    await fireEvent.press(view.getByTestId('segmented-map'));
+  } else {
+    await view.rerender(<PointsListGrid {...baseProps({ onLocateMe, activePointId: 7 })} />);
+  }
+  expect(reply).toEqual(expect.any(Function));
+  await act(() => { reply?.(here); });
+  expect(view.getByTestId('mock-userpoints-map').props.locateTarget).toBeUndefined();
+});
+
+it('discards a successful queued locate when the next selection precedes the pins', async () => {
+  const here = { lat: 50, lng: 19 };
+  const onLocateMe = jest.fn(async (onLocated?: (location: typeof here) => void) => onLocated?.(here));
+  const view = await render(<PointsListGrid {...baseProps({ isLoading: true, onLocateMe })} />);
+  await fireEvent.press(view.getByLabelText('Моё местоположение'));
+  await view.rerender(<PointsListGrid {...baseProps({ isLoading: true, activePointId: 7, onLocateMe })} />);
+  await view.rerender(<PointsListGrid {...baseProps({ activePointId: 7, onLocateMe })} />);
+  const map = view.getByTestId('mock-userpoints-map').props;
+  expect(map.activePointId).toBe(7);
+  expect(map.locateTarget).toBeUndefined();
 });
