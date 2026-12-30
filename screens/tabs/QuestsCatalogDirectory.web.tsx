@@ -6,7 +6,7 @@ import { buildQuestPath } from '@/utils/routePaths'
 import { buildQuestLocalePath } from '@/utils/questLocaleRouting'
 import { buildQuestDirectoryLinks, type QuestDirectoryLink, type QuestDirectoryProps } from './questsCatalogDirectoryContract'
 
-export { QUEST_DIRECTORY_QUEST_LIMIT, type QuestDirectoryLink } from './questsCatalogDirectoryContract'
+export { type QuestDirectoryLink } from './questsCatalogDirectoryContract'
 
 function DirectoryGroup({ title, links }: { title: string; links: readonly QuestDirectoryLink[] }) {
   if (!links.length) return null

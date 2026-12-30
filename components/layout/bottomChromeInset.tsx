@@ -61,9 +61,6 @@ export function useNativeScrollNoticeReserve(): NativeScrollNotice {
   return useContext(NativeScrollNoticeContext)
 }
 
-/** The dock itself must not include the banners' own --mt-consent-h reserve. */
-export { webDockReserve } from './webBottomChromeCss'
-
 /**
  * #2788: постоянная нижняя полоса под плавающими плашками (consent, сеть,
  * тосты). На телефоне это док (`--mt-dock-h`), на desktop — подвал в потоке

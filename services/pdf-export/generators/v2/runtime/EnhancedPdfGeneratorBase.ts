@@ -136,7 +136,7 @@ export class EnhancedPdfGeneratorBase {
     this.applyPremiumThemeGate(isPremium);
 
     // Авторитетный даунгрейд премиум-настроек на этапе генерации: UI-гейт может
-    // быть обойдён (напр. suggestGalleryLayout авто-вернёт slideshow/collage).
+    // быть обойдён (сохранённые настройки с slideshow/collage).
     // downgradeNonPremiumSettings не мутирует входной settings (#298 / FE-8).
     const gatedSettings = downgradeNonPremiumSettings(settings, isPremium);
 

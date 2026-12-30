@@ -21,7 +21,6 @@ const PANEL_WIDTH_TABLET = METRICS.baseUnit * 40; // 320px
 const PANEL_GAP = corner.MAP_PANEL_GAP; // 16px
 const DESKTOP_SHELL_PADDING = METRICS.spacing.m;
 const TRANSITION_MS = 200;
-export const MAP_WEB_MOBILE_BREAKPOINT_PX = METRICS.breakpoints.tablet;
 /** CSS-резерв дока. Пиксельный SSG-скелет сверяется с BOTTOM_DOCK_HEIGHT отдельно. */
 export const WEB_MOBILE_DOCK_INSET = 'var(--mt-dock-h, 0px)';
 export const WEB_HEADER_RESERVED_HEIGHT = 88;
@@ -39,28 +38,13 @@ const DESKTOP_GEO_BANNER_BOTTOM = 20;
 // «Слои» у края, слева «Радиус»; «Подсказки» (#2217) — под «Слоями». Ряд не
 // растёт влево: третий слот на окне 768–925 px заходит под пилюлю «Искать в
 // этой области» по центру карты и перехватывает её клики. Слот — место от края,
-// ряд — от верха; верхний ряд держит не больше DESKTOP_MAP_FAB_TOP_ROW_SLOTS.
+// ряд — от верха; верхний ряд держит не больше двух.
 const DESKTOP_MAP_FAB_INSET = 16;
 const DESKTOP_MAP_FAB_GAP = 8;
-export const DESKTOP_MAP_FAB_TOP_ROW_SLOTS = 2;
 const desktopMapFabRight = (slot: number): number =>
   DESKTOP_MAP_FAB_INSET + slot * (CONTROL_SIZE + DESKTOP_MAP_FAB_GAP);
 const desktopMapFabRowOffset = (row: number): number =>
   row * (CONTROL_SIZE + DESKTOP_MAP_FAB_GAP);
-// #2217 — шапка панели desktop-ветки (web, iPad, Android-планшет): ряд
-// принадлежит только вкладкам «Места», «Маршрут», «Фильтры», иконка над
-// подписью. Нормативы — docs/design/map-panel-header-tablet.md, «Бюджет ширины
-// после решения»; бюджет из этих стилей считает `__tests__/app/mapLayout.test.ts`.
-export const MAP_PANEL_TAB_COUNT = 3;
-// Содержимое самой широкой вкладки без полей при «999+» во всех пяти языках:
-// «Маршрут» RU/BE/UK по границе широких резервных шрифтов (77,5 − 7 − 7;
-// по SF — 58,9).
-export const MAP_PANEL_TAB_CONTENT_WIDTH = 63.5;
-// Запас между нужной и доступной шириной вкладки на любой ширине панели.
-export const MAP_PANEL_TAB_WIDTH_RESERVE = 8;
-// Подпись вкладки в любом языке: строке подписи при панели 320 остаётся 80 px,
-// самая длинная сейчас — «Маршрут», 7 знаков, 58,9 px.
-export const MAP_PANEL_TAB_LABEL_MAX_CHARS = 9;
 // Потолок Dynamic Type подписи и бейджа вкладки: последняя ступень до
 // «Увеличенных размеров» (1,353), запас самой широкой вкладки на native при нём
 // не меньше 16,7 pt. Крупнее подпись показывает Large Content Viewer (iOS).

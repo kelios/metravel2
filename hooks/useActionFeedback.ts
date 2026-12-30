@@ -3,7 +3,7 @@ import { AccessibilityInfo, Platform } from 'react-native'
 
 import { translate as i18nT } from '@/i18n'
 import { hapticImpact, hapticNotification } from '@/utils/haptics'
-import { showToast } from '@/utils/toast'
+import { showToast, type ToastVisit } from '@/utils/toast'
 
 /**
  * Единый отклик на действие в одно касание (#2103): избранное, подписка,
@@ -31,6 +31,7 @@ export type ActionFeedbackOptions<T = unknown> = {
   commit: () => Promise<T> | T
   rollback?: (error: unknown) => void
   success?: {
+    visit?: ToastVisit
     message: string
     description?: string
     /** Если задано, в тосте появляется «Отменить», вызывающая обратную операцию. */
@@ -128,6 +129,7 @@ export function useActionFeedback() {
         if (success && (!options.isCurrent || options.isCurrent())) {
           const undo = success.undo
           void showToast({
+            ...(success.visit ? { visit: success.visit } : {}),
             type: success.type ?? 'success',
             text1: success.message,
             text2: success.description,

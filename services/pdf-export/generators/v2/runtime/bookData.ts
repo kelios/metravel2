@@ -1,5 +1,4 @@
 import { planMapPages, mapHasElevation } from './mapPagePlan';
-export { getMapPageCount } from './mapPagePlan';
 import type { PdfMapRouteData } from './pdfRuntimeMapData';
 import type { BookSettings } from '@/types/bookSettings';
 import type { TravelForBook } from '@/types/pdf-export';

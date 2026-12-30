@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { buildArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia'
-import { buildExternalImageUrl, prepareStableContentHtml } from '@/components/travel/stableContent/htmlTransform'
-import { buildPrintImageUrl, isFirstPartyMetravelHost } from '@/utils/printImageUrl'
+import { prepareStableContentHtml } from '@/components/travel/stableContent/htmlTransform'
+import { buildExternalImageUrl } from '@/components/travel/stableContent/articleBodyImageUrls'
+import { buildPrintImageUrl } from '@/utils/printImageUrl'
 import { sanitizeRichText, sanitizeRichTextForPdf } from '@/utils/sanitizeRichText'
 import { isMetravelMediaHostname, METRAVEL_MEDIA_HOSTS, WEB_RESOURCE_HINTS } from '@/utils/webResourceHints'
 
@@ -170,14 +171,6 @@ describe('shared exact media-host classification (#2332)', () => {
     for (const value of ['https://metravel.by', 'metravel.by:8000', 'metravel.by/photo', 'metravel.by ', '']) {
       expect(isMetravelMediaHostname(value)).toBe(false)
     }
-  })
-
-  it('retains exact current browser host:port only in the print caller adapter', () => {
-    const current = new URL(window.location.href)
-    expect(isMetravelMediaHostname(current.hostname)).toBe(false)
-    expect(isFirstPartyMetravelHost(current.hostname, current.host.toUpperCase())).toBe(true)
-    expect(isFirstPartyMetravelHost(current.hostname, `${current.hostname}:8001`)).toBe(false)
-    expect(isFirstPartyMetravelHost(current.hostname)).toBe(false)
   })
 
   it('keeps configured private dynamic-media rewriting, exact port and PDF public rewrite separate', () => {

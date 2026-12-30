@@ -1,12 +1,11 @@
 import {
-    deleteUserTravelStatus,
-    fetchUserCountryProgress,
-    fetchUserTravelStatuses,
-    subscribeToUser,
-    unsubscribeFromUser,
-    fetchMySubscriptions,
-    fetchMySubscribers,
-    upsertUserTravelStatus,
+  deleteUserTravelStatus,
+  fetchUserCountryProgress,
+  fetchUserTravelStatuses,
+  subscribeToUser,
+  unsubscribeFromUser,
+  fetchMySubscribers,
+  upsertUserTravelStatus,
 } from '@/api/user';
 
 jest.mock('@/api/client', () => ({
@@ -61,32 +60,6 @@ describe('api/user subscriptions', () => {
 
         expect(mockedPost).toHaveBeenCalledWith('/user/42/subscribe/', undefined, undefined, { beforeFetch });
         expect(mockedDelete).toHaveBeenCalledWith('/user/42/unsubscribe/', undefined, { beforeFetch });
-    });
-
-    describe('fetchMySubscriptions', () => {
-        it('returns unwrapped array from API', async () => {
-            const profiles = [
-                { id: 1, first_name: 'A', last_name: 'B', user: 10 },
-                { id: 2, first_name: 'C', last_name: 'D', user: 20 },
-            ];
-            mockedGet.mockResolvedValueOnce(profiles);
-            const result = await fetchMySubscriptions();
-            expect(mockedGet).toHaveBeenCalledWith('/user/subscriptions/');
-            expect(result).toEqual(profiles);
-        });
-
-        it('handles paginated response', async () => {
-            const profiles = [{ id: 1, first_name: 'A', last_name: 'B', user: 10 }];
-            mockedGet.mockResolvedValueOnce({ results: profiles });
-            const result = await fetchMySubscriptions();
-            expect(result).toEqual(profiles);
-        });
-
-        it('returns empty array for null response', async () => {
-            mockedGet.mockResolvedValueOnce(null);
-            const result = await fetchMySubscriptions();
-            expect(result).toEqual([]);
-        });
     });
 
     describe('fetchMySubscribers', () => {

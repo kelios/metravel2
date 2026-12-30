@@ -79,7 +79,6 @@ jest.mock('@/api/user', () => ({
   uploadUserProfileAvatarFile: jest.fn(),
   fetchUserTravelStatuses: jest.fn().mockResolvedValue([]),
   fetchUserCountryProgress: mockFetchUserCountryProgress,
-  fetchMySubscriptions: jest.fn().mockResolvedValue([]),
   fetchMySubscribers: jest.fn().mockResolvedValue([]),
   fetchSubscriptionStatus: jest.fn().mockResolvedValue(false),
   subscribeToUser: jest.fn().mockResolvedValue(null),

@@ -76,37 +76,3 @@ export function checkPasswordStrength(password: string): PasswordStrength {
     isValid,
   };
 }
-
-/**
- * Получает текстовое описание силы пароля
- */
-export function getPasswordStrengthLabel(score: number): string {
-  switch (score) {
-    case 0:
-    case 1:
-      return i18nT('auth:utils.passwordStrength.ochen_slabyy_7fa58b46');
-    case 2:
-      return i18nT('auth:utils.passwordStrength.slabyy_a24c1b95');
-    case 3:
-      return i18nT('auth:utils.passwordStrength.sredniy_35ee0e24');
-    case 4:
-      return i18nT('auth:utils.passwordStrength.silnyy_2a67b36c');
-    default:
-      return i18nT('auth:utils.passwordStrength.ochen_slabyy_7fa58b46');
-  }
-}
-
-/**
- * Проверяет, соответствует ли пароль минимальным требованиям
- */
-export function meetsMinimumRequirements(password: string): boolean {
-  if (!password || password.length < 8) {
-    return false;
-  }
-
-  const hasLowercase = /[a-zа-яё]/.test(password);
-  const hasUppercase = /[A-ZА-ЯЁ]/.test(password);
-  const hasNumber = /\d/.test(password);
-
-  return hasLowercase && hasUppercase && hasNumber;
-}

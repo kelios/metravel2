@@ -1,10 +1,10 @@
 /**
- * #1015 — интеграционный тест реального wired-пути setupQueryPersistence:
- * поверх настоящего QueryClient персистится ТОЛЬКО whitelist-домен (favorites),
- * а не-списочный (travels) исключается из снапшота. Проверяет не предикат, а
- * фактическую дегидрацию через persistQueryClient (mock AsyncStorage).
+ * #1015 — настройки PersistQueryClientProvider на настоящем persister (mock
+ * AsyncStorage): и в записанном, и в восстановленном снапшоте остаётся ТОЛЬКО
+ * whitelist-домен (favorites). Проверяет не предикат, а фактическую дегидрацию.
  */
 import { dehydrate, QueryClient } from '@tanstack/react-query';
+import { persistQueryClient } from '@tanstack/react-query-persist-client';
 
 // Штатный in-memory jest-мок AsyncStorage — фиксируем что реально пишет persister.
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -12,11 +12,11 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { queryPersistenceOptions, setupQueryPersistence } from '@/utils/queryPersist';
+import { queryPersistenceOptions } from '@/utils/queryPersist';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-describe('setupQueryPersistence wired dehydrate (#1015)', () => {
+describe('queryPersistenceOptions snapshot (#1015)', () => {
   beforeEach(() => AsyncStorage.clear());
 
   it('rejects a stale quest-bundle at restore without dropping favorites', async () => {
@@ -34,10 +34,9 @@ describe('setupQueryPersistence wired dehydrate (#1015)', () => {
 
   it('персистит favorites, но НЕ travels в реальном снапшоте', async () => {
     const client = new QueryClient();
-    setupQueryPersistence(client);
-    // persistQueryClient подписывается на save ТОЛЬКО после async restore —
-    // ждём, чтобы последующие мутации реально попали в persist-подписку.
-    await wait(50);
+    const [unsubscribe, restored] = persistQueryClient({ queryClient: client, ...queryPersistenceOptions });
+    // Подписка на запись появляется только после restore.
+    await restored;
 
     client.setQueryData(['favorites', '42'], [{ id: 1 }]);
     client.setQueryData(['travels'], [{ id: 999 }]);
@@ -46,12 +45,11 @@ describe('setupQueryPersistence wired dehydrate (#1015)', () => {
 
     const raw = await AsyncStorage.getItem('metravel-rq-cache');
     expect(raw).toBeTruthy();
-    const snapshot = JSON.parse(raw as string);
-    const keys = (snapshot.clientState?.queries || []).map((q: any) => q.queryKey);
-    expect(keys).toContainEqual(['favorites', '42']);
-    expect(keys).not.toContainEqual(['travels']);
+    const snapshot = JSON.parse(raw as string) as { buster: string; clientState: { queries: { queryKey: unknown }[] } };
+    expect(snapshot.clientState.queries.map(({ queryKey }) => queryKey)).toEqual([['favorites', '42']]);
     expect(snapshot.buster).toBe('v1');
 
+    unsubscribe();
     client.clear();
   });
 });

@@ -1,6 +1,5 @@
 import {
   groupConsecutiveImages,
-  removeImageLayoutClasses,
   applySmartImageLayout,
 } from '@/utils/richTextImageLayout';
 import { ContentParser } from '@/services/pdf-export/parsers/ContentParser';
@@ -195,44 +194,6 @@ describe('richTextImageLayout (журнальная раскладка по ор
     });
   });
 
-  describe('removeImageLayoutClasses', () => {
-    it('снимает обёртку img-row-2', () => {
-      const html = '<div class="img-row-2"><p><img src="1.jpg"></p><p><img src="2.jpg"></p></div>';
-      const result = removeImageLayoutClasses(html);
-      expect(result).not.toContain('img-row-2');
-      expect(result).toContain('<p><img src="1.jpg"></p>');
-    });
-
-    it('снимает обёртку img-grid', () => {
-      const html = '<div class="img-grid"><p><img src="1.jpg"></p></div>';
-      expect(removeImageLayoutClasses(html)).not.toContain('img-grid');
-    });
-
-    // Разметка эпохи aspect-sum: без снятия описание навсегда осталось бы в той раскладке.
-    it('снимает обёртку img-jrow предыдущего поколения алгоритма', () => {
-      const html = '<div class="img-jrow jrow-ar-150"><p><img src="1.jpg"></p><p><img src="2.jpg"></p></div>';
-      const result = removeImageLayoutClasses(html);
-      expect(result).not.toContain('img-jrow');
-      expect(result).not.toContain('jrow-ar-');
-      expect(result).toContain('<p><img src="1.jpg"></p>');
-    });
-
-    it('снимает классы обтекания с абзацев', () => {
-      const html = '<p class="img-float-right figure-portrait"><img src="test.jpg"></p>';
-      const result = removeImageLayoutClasses(html);
-      expect(result).not.toContain('img-float-right');
-      expect(result).not.toContain('figure-portrait');
-      expect(result).toContain('<img src="test.jpg">');
-    });
-
-    it('снимает класс single-wide с абзацев', () => {
-      const html = '<p class="img-single-wide figure-landscape"><img src="test.jpg"></p>';
-      const result = removeImageLayoutClasses(html);
-      expect(result).not.toContain('img-single-wide');
-      expect(result).not.toContain('figure-landscape');
-    });
-  });
-
   describe('applySmartImageLayout', () => {
     it('сохраняет явно назначенную сторону одиночного фото', () => {
       const html = '<p class="img-float-left figure-portrait"><img src="left.jpg" width="600" height="900"></p>';
@@ -284,6 +245,18 @@ describe('richTextImageLayout (журнальная раскладка по ор
       expect(result).not.toContain('img-jrow');
       expect(result).toContain('img-pair-portraits');
       expect(result.match(/img-pair-portraits/g)?.length).toBe(1);
+    });
+
+    // Без снятия обёрток прошлых поколений описание навсегда осталось бы в той раскладке.
+    it.each([
+      ['img-row-2', '<div class="img-row-2"><p><img src="1.jpg"></p></div>', /img-row-2/],
+      ['img-grid', '<div class="img-grid"><p><img src="1.jpg"></p></div>', /img-grid/],
+      ['img-jrow', '<div class="img-jrow jrow-ar-150"><p><img src="1.jpg"></p></div>', /img-jrow|jrow-ar-/],
+    ])('снимает прежнюю обёртку %s и оставляет кадр', (_name, html, wrapper) => {
+      const result = applySmartImageLayout(html);
+      expect(result).not.toMatch(wrapper);
+      expect(result).not.toContain('<div');
+      expect(result).toContain('<img src="1.jpg"');
     });
 
     it('чистит и переприменяет без вложенности', () => {

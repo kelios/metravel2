@@ -7,7 +7,6 @@ import { useMutation, useQuery, useQueryClient, type Query } from '@tanstack/rea
 import { useEffect } from 'react';
 
 import {
-  fetchBadgeCatalog,
   fetchMyAchievements,
   fetchOwnPeerAchievements,
   fetchPeerBadgeCatalog,
@@ -18,7 +17,6 @@ import {
   fetchUserRareAwards,
   grantPeerBadge,
   grantRareAward,
-  type Badge,
   type GrantInput,
   type GrantRareAwardInput,
   type GrantResult,
@@ -43,17 +41,6 @@ const STALE_TIME = 5 * 60 * 1000;
 // Не ретраим отмену И таймаут: эти секции (автор/достижения/peer-badges) deferred,
 // а повтор зависшего бэка лишь утраивает мёртвое ожидание под спиннером (~33с вместо
 // ~10с). Таймаут fetchWithTimeout — это name='TimeoutError', не 'AbortError'.
-
-/** Справочник всех значков (галерея, в т.ч. ещё не полученных). */
-export function useBadgeCatalog() {
-  const locale = useLocaleRevision();
-  return useQuery<Badge[]>({
-    queryKey: queryKeys.achievementsBadges(locale),
-    queryFn: () => fetchBadgeCatalog(locale),
-    staleTime: STALE_TIME,
-    retry: readRetryTwice,
-  });
-}
 
 /** Достижения текущего пользователя: значки + ранг + прогресс к незакрытым. */
 export function useMyAchievements(options: { enabled?: boolean } = {}) {

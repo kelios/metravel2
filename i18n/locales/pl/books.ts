@@ -127,7 +127,6 @@ export const books = {
   "color": "Kolorowe",
   "noBackground": "Bez tła",
   "guideTitle": "Jak wydrukować",
-  "guideLanguage": "Instrukcja redakcyjna po rosyjsku i polska notatka dla drukarni.",
   "guideOpen": "Pełna instrukcja druku",
 
   "providerTitle": "Gdzie wydrukować",

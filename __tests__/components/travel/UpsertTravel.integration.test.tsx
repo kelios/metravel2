@@ -3,7 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View, Text, TouchableOpacity } from 'react-native';
 import type { TravelFormData, Travel } from '@/types/types';
-import { getModerationErrors, getModerationIssues } from '@/utils/formValidation';
+import { getModerationIssues } from '@/utils/formValidation';
 
 const mockTrackWizardEvent = jest.fn();
 const mockPush = jest.fn();
@@ -88,7 +88,7 @@ const TravelWizardStepPublish: React.FC<any> = ({
   };
 
   const handleSendToModeration = async () => {
-    const criticalMissing = getModerationErrors({
+    const criticalMissing = getModerationIssues({
       name: formData.name ?? '',
       description: formData.description ?? '',
       countries: formData.countries ?? [],
@@ -96,7 +96,7 @@ const TravelWizardStepPublish: React.FC<any> = ({
       coordsMeTravel: (formData as any).coordsMeTravel ?? [],
       gallery: (formData as any).gallery ?? [],
       travel_image_thumb_small_url: (formData as any).travel_image_thumb_small_url ?? null,
-    } as any);
+    } as any).map((issue) => issue.label);
 
     await mockTrackWizardEvent('wizard_moderation_attempt', {
       missing_fields: criticalMissing,

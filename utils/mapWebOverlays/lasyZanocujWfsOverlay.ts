@@ -3,10 +3,6 @@ import type { WebMapLayerDefinition } from '@/config/mapWebLayers';
 import type { BBox } from '@/utils/overpass';
 import { fetchBackendOverlay } from './backendOverlaysAdapter';
 
-// Re-export from extracted modules for backward compatibility
-export { filterGeoJsonByBBox, sanitizeGeoJson, computeGeoJsonBounds, bboxesOverlap, swapGeoJsonAxes, geometryHasFiniteCoords } from './geoJsonUtils';
-export { wfsXmlToGeoJson as __wfsXmlToGeoJson } from './wfsXmlParser';
-
 import { wfsXmlToGeoJson } from './wfsXmlParser';
 import { filterGeoJsonByBBox, sanitizeGeoJson, computeGeoJsonBounds, bboxesOverlap, swapGeoJsonAxes } from './geoJsonUtils';
 
@@ -117,8 +113,6 @@ export const attachLasyZanocujWfsOverlay = (
     bboxOrder: 'lonlat' | 'latlon';
     outputFormat: string;
   } | null = null;
-
-
 
   const buildUrl = (
     bbox: BBox,

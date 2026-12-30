@@ -36,10 +36,6 @@ export const PRINT_IMAGE_THUMB_WIDTH = IMAGE_WIDTHS.printThumb
  */
 export const PRINT_IMAGE_QUALITY = IMAGE_QUALITY.print
 
-export function isFirstPartyMetravelHost(host: string, hostWithPort?: string): boolean {
-  return isFirstPartyPrintMediaHost(host, hostWithPort, { developmentOrigin: currentPrintMediaOrigin() })
-}
-
 /**
  * Ступень, которую печать имеет право попросить у конкретного семейства.
  *

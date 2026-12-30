@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import type { ComponentProps } from 'react';
 import type QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
 import type { QuestMeta } from '@/utils/questAdapters';
-import { ALL_QUESTS_ID, REVIEWED_FILTER_ID, STORAGE_SELECTED_CITY } from '@/screens/tabs/QuestsScreen.helpers';
+import { ALL_QUESTS_ID, REVIEWED_FILTER_ID, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
 import QuestsScreen from '@/screens/tabs/QuestsScreen';
 
 type ContentProps = ComponentProps<typeof QuestsContentPanel>;

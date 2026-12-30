@@ -283,7 +283,6 @@ describe('#1829 офлайн-персист уносит на диск толь�
 describe('#2697 achievement locale keeps identity and privacy boundaries', () => {
   const locales = ['ru', 'be', 'uk', 'pl', 'en'] as const
   const localizedFactories = [
-    (locale: typeof locales[number]) => queryKeys.achievementsBadges(locale),
     (locale: typeof locales[number]) => queryKeys.achievementsMe('A', locale),
     (locale: typeof locales[number]) => queryKeys.achievementsUser('A', 'viewer-A', locale),
     (locale: typeof locales[number]) => queryKeys.achievementsRareMe('A', locale),
@@ -308,11 +307,10 @@ describe('#2697 achievement locale keeps identity and privacy boundaries', () =>
   it('invalidates every warmed locale through the existing domain and identity prefix', async () => {
     const client = new QueryClient()
     const domains = [
-      { prefix: queryKeys.achievementsBadgesAll(), build: localizedFactories[0] },
-      { prefix: queryKeys.achievementsMeAll('A'), build: localizedFactories[1] },
-      { prefix: queryKeys.achievementsUserAll('A'), build: localizedFactories[2] },
-      { prefix: queryKeys.achievementsRareMeAll('A'), build: localizedFactories[3] },
-      { prefix: queryKeys.achievementsRareUserAll('A'), build: localizedFactories[4] },
+      { prefix: queryKeys.achievementsMeAll('A'), build: localizedFactories[0] },
+      { prefix: queryKeys.achievementsUserAll('A'), build: localizedFactories[1] },
+      { prefix: queryKeys.achievementsRareMeAll('A'), build: localizedFactories[2] },
+      { prefix: queryKeys.achievementsRareUserAll('A'), build: localizedFactories[3] },
     ]
     try {
       for (const { prefix, build } of domains) {

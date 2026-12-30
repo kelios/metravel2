@@ -1,4 +1,15 @@
+// Compared by identity: returning to the same route starts a new visit.
+export type ToastVisit = Readonly<{ pathname: string }>;
+let visit: ToastVisit = Object.freeze({ pathname: '' });
+export const captureToastVisit = () => visit;
+export function enterToastRoute(pathname: string) {
+  if (visit.pathname !== pathname) visit = Object.freeze({ pathname });
+  return visit;
+}
+
 export type ToastPayload = {
+  visit?: ToastVisit;
+  signal?: AbortSignal;
   text1?: string;
   text2?: string;
   type?: string;
@@ -6,6 +17,9 @@ export type ToastPayload = {
   position?: 'top' | 'bottom';
   /** Кнопка в тосте («Отменить»): рисуется ToastHost.web, нажатие скрывает тост. */
   action?: ToastAction;
+  /** На web удерживает действие до закрытия, нажатия или отмены сигнала. */
+  until?: AbortSignal;
+  onDismiss?: () => void;
 };
 
 export type ToastAction = { label: string; onPress: () => void };

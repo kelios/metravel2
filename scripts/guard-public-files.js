@@ -17,7 +17,7 @@ const PUBLIC_FILES = Object.freeze({
   'assets/data/ai-similar.json': 'Precomputed semantic neighbours for the "similar articles" blocks (#3292, npm run ai:similar:build)',
   'assets/data/lasy-zanocuj.json': 'Polish forest camping map data',
   'assets/data/world-trails-osm-LICENSE.txt': 'ODbL 1.0 terms and attribution for the world hiking trails OSM layer (#3357)',
-  'assets/data/world-trails-osm.jsonl': 'World hiking trails: fields derived from OpenStreetMap, published as an ODbL derivative database (#3357, WORLD_OSM_LAYER_PUBLIC_PATH)',
+  'assets/data/world-trails-osm.jsonl': 'World hiking trails: fields derived from OpenStreetMap, published as an ODbL derivative database (#3357)',
   'assets/icons/apple-touch-icon-180x180.png': 'PWA touch icon',
   'assets/icons/end.ico': 'Route end marker',
   'assets/icons/logo_yellow.ico': 'Legacy logo icon asset',

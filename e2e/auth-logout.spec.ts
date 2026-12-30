@@ -163,7 +163,7 @@ test.describe('HttpOnly-cookie web auth', () => {
     const logoutResponsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
-        new URL(response.url()).pathname.endsWith('/api/user/logout/'),
+        new URL(response.url()).pathname.endsWith('/api/user/logout/session/'),
       { timeout: 60_000 },
     );
 

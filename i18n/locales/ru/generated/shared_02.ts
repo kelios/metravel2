@@ -274,7 +274,6 @@ export const sharedGenerated2 = {
   "utils.safeJsonParse.pustoy_otvet_ot_servera_fc178b46": "Пустой ответ от сервера",
   "utils.secureStorage.oshibka_pri_sohranenii_v_secure_storage_d1fc71d2": "Ошибка при сохранении в secure storage",
   "utils.shareTravel.podelitsya_marshrutom_value1_3d1ef4de": "Поделиться маршрутом «{{value1}}»",
-  "utils.travelDetailsSecure.naydi_mesto_dlya_puteshestviya_i_podelis_svo_0f229be4": "Найди место для путешествия и поделись своим опытом.",
   "utils.travelRouteDownload.sohranit_fayl_marshruta_7edbd35d": "Сохранить файл маршрута",
   "utils.openBookPreviewWindow.title": "Готовим печатную версию…",
   "utils.travelTextLossGuard.sohranit_6bb2a5f7": "Сохранить",

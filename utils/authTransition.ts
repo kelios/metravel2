@@ -35,7 +35,7 @@ export const canReadPublicAsGuest = (): boolean => activeAuth === null && heldWr
 export type AuthPublicationPermit = { readonly kind: 'owner-publication'; readonly token: symbol; readonly owner: string; readonly revision: number };
 /** `verification` only proves the credentials already in use; `issuance` may replace them. */
 export type AuthPublicationKind = 'issuance' | 'verification';
-export type AuthRequestPurpose = 'issuance' | 'identity-proof' | 'logout-cleanup' | AuthPublicationPermit;
+export type AuthRequestPurpose = 'installation' | 'issuance' | 'identity-proof' | 'logout-cleanup' | AuthPublicationPermit;
 
 /** A narrow internal capability, never serialized as a request field. Only
  * issuance, the authoritative identity probe, logout cleanup, and a verified
@@ -46,8 +46,9 @@ export function allowsAuthTransitionRequest(purpose: AuthRequestPurpose | undefi
     try { path = new URL(url, 'https://local.invalid').pathname.replace(/^\/api(?=\/)/, ''); }
     catch { return false; }
     const verb = method.toUpperCase();
+    if (purpose === 'installation') return verb === 'POST' && path === '/user/login-installation/';
     if (purpose === 'identity-proof') return verb === 'GET' && path === '/user/me/';
-    if (purpose === 'logout-cleanup') return (verb === 'POST' && path === '/user/logout/') || (verb === 'DELETE' && path === '/user/push-token/');
+    if (purpose === 'logout-cleanup') return (verb === 'GET' && path === '/user/logout/session/') || (verb === 'POST' && (path === '/user/logout/' || path === '/user/logout/session/')) || (verb === 'DELETE' && path === '/user/push-token/');
     if (purpose === 'issuance') return verb === 'POST' && new Set([
         '/user/login/', '/user/google-login/', '/user/apple-login/', '/user/facebook-login/',
         '/user/facebook-login/complete/confirm/', '/user/confirm-registration/',

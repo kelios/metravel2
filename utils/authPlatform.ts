@@ -18,7 +18,14 @@ const AUTH_TOKEN_KEYS = new Set<string>([ACCESS_TOKEN_STORAGE_KEY, REFRESH_TOKEN
 /** Web authenticates with the backend-managed HttpOnly cookie. */
 export const usesWebCookieAuth = (): boolean => Platform.OS === 'web';
 
-/** Only native platforms may read or persist access/refresh tokens. */
+/**
+ * Only native platforms may read or persist access/refresh tokens.
+ *
+ * Модули стартового чанка сайта (`authStore`, `authRestore`, `authLogout`,
+ * `authIdentity`, `authTokenStore`, `loginBinding`, `client`) пишут то же условие
+ * литералом `Platform.OS`: сборщик выбрасывает нативную ветку, только когда
+ * условие сворачивается на месте, через вызов функции — нет (#5527).
+ */
 export const shouldUseStoredAuthToken = (): boolean => !usesWebCookieAuth();
 
 export const isAuthTokenStorageKey = (key: string): boolean => AUTH_TOKEN_KEYS.has(key);

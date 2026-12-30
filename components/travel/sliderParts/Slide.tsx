@@ -20,9 +20,6 @@ import {
 import { translate as i18nT } from '@/i18n'
 
 
-// Re-export for use by LCP Hero
-export { markBaseUriLoaded, loadedSlideUriCache } from './imageLoadCache';
-
 const MEDIA_PATH_WITH_API_PREFIX = /^\/api\/(gallery|travel-image|travel-description-image|address-image)(\/|$)/i;
 
 

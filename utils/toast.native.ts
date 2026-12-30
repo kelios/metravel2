@@ -1,5 +1,8 @@
 import Toast from 'react-native-toast-message';
 
+// Only the web host retains a route-scoped toast across SPA navigation.
+export const captureToastVisit = (): undefined => undefined;
+
 export type ToastPayload = {
   text1?: string;
   text2?: string;
@@ -9,6 +12,9 @@ export type ToastPayload = {
   bottomOffset?: number;
   /** Кнопка в тосте («Отменить»): рисуется ToastHost, нажатие скрывает тост. */
   action?: ToastAction;
+  /** На web удерживает действие до закрытия, нажатия или отмены сигнала. */
+  until?: AbortSignal;
+  onDismiss?: () => void;
 };
 
 export type ToastAction = { label: string; onPress: () => void };
@@ -35,7 +41,7 @@ export function toastBottomOffset(dockReservePx: number, safeAreaBottom: number)
  * библиотеку статически, поэтому выигрыша ленивость не давала.
  */
 export async function showToast(payload: ToastPayload): Promise<void> {
-  const { action, ...rest } = payload;
+  const { action, until: _until, onDismiss: _dismiss, ...rest } = payload;
   Toast.show({
     ...rest,
     ...(action ? { props: { action } } : {}),

@@ -102,7 +102,7 @@ export default function AccountConfirmation() {
             }
 
             const confirmedUserId = response.userId;
-            if (!response.userToken || confirmedUserId == null || String(confirmedUserId).trim() === '') {
+            if ((!response.userToken && !response.cookieSession) || confirmedUserId == null || String(confirmedUserId).trim() === '') {
                 setResult({
                     hash: approvedHash,
                     error: response.invalidLink === true

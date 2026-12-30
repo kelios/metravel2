@@ -8,18 +8,22 @@ import { scopeAchievementQueryKey } from '@/hooks/useAchievementOwnerScope'
 import { dropQueryCacheForIdentityChange } from '@/api/identityQueryCache'
 import { useAuthStore } from '@/stores/authStore'
 import {
-  fetchBadgeCatalog, fetchMyAchievements, fetchUserAchievements,
+  fetchMyAchievements, fetchUserAchievements,
   fetchMyRareAwards, fetchUserRareAwards, grantPeerBadge, grantRareAward,
   type MyAchievements, type PublicAchievements, type GrantResult,
 } from '@/api/achievements'
 import { MOCK_BADGES, MOCK_MY_ACHIEVEMENTS, MOCK_PUBLIC_ACHIEVEMENTS, MOCK_PEER_CATALOG, MOCK_RARE_AWARDS } from '@/api/achievementsMock'
 import {
-  useBadgeCatalog, useMyAchievements, useUserAchievements,
-  useMyRareAwards, useUserRareAwards, useGrantPeerBadge, useGrantRareAward,
+  useMyAchievements,
+  useUserAchievements,
+  useMyRareAwards,
+  useUserRareAwards,
+  useGrantPeerBadge,
+  useGrantRareAward,
 } from '@/hooks/useAchievementsApi'
 
 jest.mock('@/api/achievements', () => ({
-  fetchBadgeCatalog: jest.fn(), fetchMyAchievements: jest.fn(), fetchUserAchievements: jest.fn(),
+  fetchMyAchievements: jest.fn(), fetchUserAchievements: jest.fn(),
   fetchMyRareAwards: jest.fn(), fetchUserRareAwards: jest.fn(),
   grantPeerBadge: jest.fn(), grantRareAward: jest.fn(),
 }))
@@ -55,14 +59,13 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 const switchLocale = async (locale: SupportedLocale) => {
   await act(async () => { await i18n.changeLanguage(locale) })
 }
-const useAllReads = () => ({ catalog: useBadgeCatalog(), mine: useMyAchievements(), user: useUserAchievements(104) })
+const useAllReads = () => ({ mine: useMyAchievements(), user: useUserAchievements(104) })
 
 beforeEach(async () => {
   jest.resetAllMocks()
   useAuthStore.setState({ isAuthenticated: true, userId: 'owner-A', authReady: true })
   await i18n.changeLanguage('ru')
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  jest.mocked(fetchBadgeCatalog).mockImplementation(async locale => catalog(locale!))
   jest.mocked(fetchMyAchievements).mockImplementation(async locale => mine(locale!))
   jest.mocked(fetchUserAchievements).mockImplementation(async (_id, locale) => publicData(locale!))
 })
@@ -75,21 +78,16 @@ it.each(SUPPORTED_LOCALES)('captures the applied %s locale in every query and re
   await switchLocale(locale)
   const { result } = await renderHook(useAllReads, { wrapper })
   await waitFor(() => expect(result.current.mine.data?.earned[0].badge.description).toBe(`description-${locale}`))
-  expect(result.current.catalog.data).toEqual(catalog(locale))
   expect(result.current.user.data).toEqual(publicData(locale))
-  expect(fetchBadgeCatalog).toHaveBeenCalledWith(locale)
   expect(fetchMyAchievements).toHaveBeenCalledWith(locale, expect.objectContaining({ owner:'owner-A', beforeFetch:expect.any(Function) }))
   expect(fetchUserAchievements).toHaveBeenCalledWith(104, locale, { authenticated: true })
-  expect(client.getQueryData(queryKeys.achievementsBadges(locale))).toEqual(catalog(locale))
   expect(client.getQueryData(ownKey('owner-A', locale))).toEqual(mine(locale))
   expect(client.getQueryData(queryKeys.achievementsUser(104, 'owner-A', locale))).toEqual(publicData(locale))
 })
 
 it('keeps warm RU → delayed PL → EN → RU responses in their own locale entries', async () => {
-  const pendingCatalog = deferred<ReturnType<typeof catalog>>()
   const pendingMine = deferred<MyAchievements>()
   const pendingUser = deferred<PublicAchievements>()
-  jest.mocked(fetchBadgeCatalog).mockImplementation(locale => locale === 'pl' ? pendingCatalog.promise : Promise.resolve(catalog(locale!)))
   jest.mocked(fetchMyAchievements).mockImplementation(locale => locale === 'pl' ? pendingMine.promise : Promise.resolve(mine(locale!)))
   jest.mocked(fetchUserAchievements).mockImplementation((_id, locale) => locale === 'pl' ? pendingUser.promise : Promise.resolve(publicData(locale!)))
   const { result } = await renderHook(useAllReads, { wrapper })
@@ -102,9 +100,8 @@ it('keeps warm RU → delayed PL → EN → RU responses in their own locale ent
   await switchLocale('ru')
   expect(result.current.mine.data).toEqual(mine('ru'))
   await act(async () => {
-    pendingCatalog.resolve(catalog('pl')); pendingMine.resolve(mine('pl')); pendingUser.resolve(publicData('pl'))
+    pendingMine.resolve(mine('pl')); pendingUser.resolve(publicData('pl'))
   })
-  expect(result.current.catalog.data).toEqual(catalog('ru'))
   expect(result.current.mine.data).toEqual(mine('ru'))
   expect(result.current.user.data).toEqual(publicData('ru'))
   expect(client.getQueryData(ownKey('owner-A', 'pl'))).toBeUndefined()

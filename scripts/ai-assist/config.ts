@@ -23,7 +23,7 @@ export interface AssistConfig {
   worldIndexDir: string | null
   /**
    * Адрес опубликованного файла слоя OpenStreetMap внешнего индекса (ODbL) — `https://metravel.by` +
-   * `WORLD_OSM_LAYER_PUBLIC_PATH`. Задаётся, когда файл выложен: экран показывает ссылку под блоком.
+   * `/assets/data/world-trails-osm.jsonl`. Задаётся, когда файл выложен: экран показывает ссылку под блоком.
    */
   worldLayerUrl: string | null
   /** База бэкенда для лексической половины гибрида (`GET /api/travels/?query=`). */

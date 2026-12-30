@@ -645,6 +645,20 @@ npx serve dist/prod -l 3000 -s
   react-dom. Keep `e2e/hydration-tap-shield.spec.ts` as the browser guard. A new
   control that acts on something other than touch, mouse or `click` events needs
   its own early-tap case there.
+- Markup of a route never depends on whether the global address matches it
+  (#3467). Selective hydration can finish a route after the reader has already
+  navigated away; `usePathname()` then returns the next address, the first client
+  render differs from the server HTML and React #418 rebuilds the tree on the
+  client. Derive the route's own address from its params (`useTravelOwnPath()` for
+  an article) and compare the live address only in an effect.
+- Nothing visible may stand below a list that still grows by itself (#4373,
+  #5531). While pages load automatically, the button, banner and footer are not
+  rendered, and the next page either has its space reserved (`/places`) or is
+  requested before its slot can enter the viewport (`/travelsby`, `/search`); they appear once the
+  automatic budget ends or a page fails. A portion that is already on the client
+  is revealed at the first scroll, not at the end of the grid. A section mounted
+  only after hydration passes `clientOnly` to `useResponsive` and
+  `ResponsiveContainer`. Guard: `e2e/scroll-cls.spec.ts`.
 - Do not treat Expo/Metro dev-network counts as production truth.
   - `localhost:8081/8082` may show extra `*.bundle?platform=web&dev=true...` requests that do not exist in `dist/prod`.
   - Real request-count, chunk-count, and Lighthouse decisions must be made from `npm run build:web:prod` or from the real production URL.

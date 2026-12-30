@@ -4,14 +4,6 @@ import { Platform, StyleSheet, View } from 'react-native'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
-import ReservedSpace from '@/components/ui/ReservedSpace'
-
-const LINE_HEIGHT = 18
-const LINE_GAP = 8
-
-function reservedHeight(lines: number) {
-  return lines * LINE_HEIGHT + Math.max(0, lines - 1) * LINE_GAP
-}
 
 const themedCardStyles = (colors: ReturnType<typeof useThemedColors>) =>
   StyleSheet.create({
@@ -128,24 +120,6 @@ function useThemedCardStyles() {
   return useMemo(() => themedCardStyles(colors), [colors])
 }
 
-export const DescriptionSkeleton: React.FC = () => {
-  const styles = useThemedCardStyles()
-  return (
-    <View style={styles.container}>
-      <ReservedSpace testID="travel-details-description-reserved" height={reservedHeight(8)} />
-    </View>
-  )
-}
-
-export const SectionSkeleton: React.FC<{ lines?: number }> = ({ lines = 4 }) => {
-  const styles = useThemedCardStyles()
-  return (
-    <View style={styles.container}>
-      <ReservedSpace testID="travel-details-section-reserved" height={reservedHeight(lines)} />
-    </View>
-  )
-}
-
 export const QuickFactsSkeleton: React.FC<{ hasWebCategoryTarget?: boolean }> = ({ hasWebCategoryTarget = false }) => (
   <View style={staticStyles.quickFactsContainer} {...(Platform.OS === 'web' ? {
     dataSet: { travelQuickFactsSkeleton: hasWebCategoryTarget ? 'category-target' : 'true' },
@@ -199,7 +173,6 @@ const MediaPlaceholderSkeleton: React.FC = () => (
 )
 
 export const MapSkeleton = MediaPlaceholderSkeleton
-export const VideoSkeleton = MediaPlaceholderSkeleton
 
 export const MapSectionSkeleton: React.FC = () => (
   <View style={staticStyles.mapSectionContainer}>

@@ -83,6 +83,12 @@ it('reserves the lazy FAQ on web without clipping the loaded answers', () => {
   expect(HOME_RESPONSIVE_WEB_CSS).toContain(`${slot}:not(:has([data-testid="home-faq"]))::before`);
 });
 
+it('reserves the measured height of the subscription block (#5531)', () => {
+  const home = fs.readFileSync(path.resolve(__dirname, '../../../components/home/Home.tsx'), 'utf8');
+  expect(home).toContain('minHeight="var(--home-height-subscribe)"');
+  const heights = [...HOME_RESPONSIVE_WEB_CSS.matchAll(/--home-height-subscribe:(\d+)px/g)].map(match => Number(match[1]));
+  expect(heights).toEqual([435, 416, 376, 290, 306]);
+});
 
 it('keeps every mobile popular route in one scrollable row with its existing catalogue action', () => {
   expect(HOME_RESPONSIVE_WEB_CSS).toContain('grid-auto-flow:column;grid-auto-columns:clamp(140px,44%,190px);overflow-x:auto');

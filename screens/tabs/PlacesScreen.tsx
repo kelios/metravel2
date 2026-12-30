@@ -38,6 +38,7 @@ import {
   placesCategoryValue,
 } from './PlacesScreen.helpers'
 import { LoadMoreFooter } from './PlacesLoadMoreFooter'
+import { usePlacesListContinuation } from './usePlacesListContinuation'
 import { SkeletonGrid, StateBlock } from './PlacesScreen.parts'
 import { PlacesCatalogScrollView, PlacesWindowedGrid } from './PlacesWindowedGrid'
 import { createStyles } from './PlacesScreen.styles'
@@ -353,20 +354,14 @@ export default function PlacesScreen() {
   // после гидратации и опускала весь каталог на 115 px (CLS 0,537 на мобильном).
   const renderCompactBar = mobileCompact || (Platform.OS === 'web' && !hasMeasuredWidth)
 
-  // После догрузки подвал остаётся и без кнопки: на последней странице на его
-  // месте живёт итог «показано N из N», куда уходит фокус кнопки (#3687).
-  const showLoadMoreFooter = hasMorePlaces || (!placesQuery.isPlaceholderData && (placesQuery.data?.pages.length ?? 0) > 1)
-  const loadMoreBlock = showLoadMoreFooter ? (
-    <LoadMoreFooter
-      styles={styles}
-      shown={visiblePlaces.length}
-      total={totalCount}
-      failed={loadMoreFailed}
-      loading={placesQuery.isFetching}
-      hasMore={hasMorePlaces}
-      onPress={loadMorePlaces}
-    />
-  ) : null
+  const listKey = JSON.stringify([selectedCategories, selectedCountry, appliedQuery, sortMode])
+  const continuation = usePlacesListContinuation({
+    listKey, active: isFocused, query: placesQuery, shown: visiblePlaces.length, total: totalCount,
+    hasMore: hasMorePlaces, failed: loadMoreFailed, loadMore: loadMorePlaces,
+  })
+  const loadMoreBlock = continuation.footer
+    ? <LoadMoreFooter styles={styles} loading={placesQuery.isFetching} {...continuation.footer} />
+    : null
 
   const [compactRows, setCompactRows] = React.useState(false)
   const [layoutTop, setLayoutTop] = React.useState(0)
@@ -427,7 +422,7 @@ export default function PlacesScreen() {
   } else {
     resultsContent = (
       <PlacesWindowedGrid
-        key={JSON.stringify([selectedCategories, selectedCountry, appliedQuery, sortMode, compactRows])}
+        key={`${listKey}:${compactRows}`}
         places={visiblePlaces}
         columns={compactRows || isSingleColumn ? 1 : isWide ? wideColumns : 2}
         compactRows={compactRows}
@@ -438,6 +433,7 @@ export default function PlacesScreen() {
         requestedDiscussionId={requestedDiscussionId}
         firstScreenCount={firstScreenCount}
         footer={loadMoreBlock}
+        {...continuation.grid}
       />
     )
   }
@@ -744,7 +740,7 @@ export default function PlacesScreen() {
               </React.Suspense>
             ) : null}
             {resultsContent}
-            {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
+            {isWeb && !continuation.autoContinue && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
           </View>
         </View>
     </>
@@ -878,7 +874,7 @@ export default function PlacesScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        onScroll={mapView ? undefined : handleScroll}
+        onScroll={mapView || isWeb ? undefined : handleScroll}
       >
         {mapView ? (
           <View style={styles.main}>
@@ -893,7 +889,7 @@ export default function PlacesScreen() {
           </View>
         ) : <>
           {pageChrome}
-          <ContributionBanner variant="places" />
+          {continuation.autoContinue ? null : <ContributionBanner variant="places" />}
         </>}
       </PlacesCatalogScrollView>
     </View>

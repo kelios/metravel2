@@ -95,6 +95,8 @@ interface MapLogicProps {
   disableFitBounds: boolean;
   L: any;
   travelData: Point[];
+  /** Точки стартового кадра, если он уже всего набора (`PointSetFit.points`). */
+  fitPoints?: Pick<Point, 'coord'>[];
   /**
    * #2450 — server total of the radius result set. The radius auto-fit may tighten
    * the view to `travelData` only when it IS the whole result set; the first page
@@ -145,6 +147,7 @@ export const MapLogicComponent: React.FC<MapLogicProps> = ({
   disableFitBounds,
   L,
   travelData,
+  fitPoints = travelData,
   travelsTotal,
   initialResultsSettled = true,
   onInitialViewReady,
@@ -177,7 +180,7 @@ export const MapLogicComponent: React.FC<MapLogicProps> = ({
 
   const anchorLat = Number(coordinates?.lat);
   const anchorLng = Number(coordinates?.lng);
-  const hasRadiusResults = (travelData ?? []).length > 0;
+  const hasRadiusResults = (fitPoints ?? []).length > 0;
   const radiusResultsComplete =
     travelsTotal === undefined
       ? true
@@ -464,7 +467,7 @@ export const MapLogicComponent: React.FC<MapLogicProps> = ({
 
     // Point bounds are only used to TIGHTEN the view when every result sits
     // comfortably inside the circle — we never let them widen past the circle.
-    const parsedPointCoords = (travelData || [])
+    const parsedPointCoords = (fitPoints || [])
       .map((p) => strToLatLng(p.coord, hintCenter))
       .filter(Boolean) as [number, number][];
 
@@ -734,7 +737,7 @@ export const MapLogicComponent: React.FC<MapLogicProps> = ({
     disableFitBounds,
     mode,
     L,
-    travelData,
+    fitPoints,
     userLocation,
     circleCenter,
     radiusInMeters,

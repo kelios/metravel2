@@ -1,6 +1,6 @@
 import {
   SEASONAL_THEMES, SEASONAL_THEME_IDS, getSeasonalCalendar, getSeasonalThemeByCalendar,
-  isMonthDayInWindow, isSeasonalThemePreference, resolveSeasonalTheme, validateSeasonalRegistry,
+  isSeasonalThemePreference, resolveSeasonalTheme,
 } from '@/constants/seasonalThemes'
 import { seasonalCalendarCore, type SeasonalCalendarDefinition, type SeasonalCivilDate } from '@/utils/seasonalCalendarCore'
 
@@ -10,6 +10,11 @@ const stamp = ({ year, month, day }: SeasonalCivilDate) => year * 10000 + month 
 const fixed = (id: string, priority: number, from: number, to: number): SeasonalCalendarDefinition => ({
   id, priority, rules: [{ kind: 'fixedAnnual', from: { month: 3, day: from }, to: { month: 3, day: to } }],
 })
+
+// Реестр проверяет сам расчёт календаря; прогон по годам ловит конфликты окон на всём горизонте.
+const validateSeasonalRegistry = (registry: readonly SeasonalCalendarDefinition[] = SEASONAL_THEMES) => {
+  for (let year = 2000; year <= 2100; year++) seasonalCalendarCore(registry, { year, month: 1, day: 1 })
+}
 
 describe('seasonal calendar registry', () => {
   it('validates all annual dates across a full century including 2100', () => {
@@ -25,13 +30,6 @@ describe('seasonal calendar registry', () => {
     [1, 14, 'christmas'], [1, 15, null],
   ] as Array<[number, number, string | null]>)('resolves inclusive fixed boundary %s/%s', (month, day, expected) => {
     expect(getSeasonalThemeByCalendar(at(month, day))).toBe(expected)
-  })
-
-  it('keeps the month/day helper inclusive across New Year', () => {
-    const window = { from: { month: 12, day: 1 }, to: { month: 1, day: 14 } }
-    expect(isMonthDayInWindow({ month: 12, day: 31 }, window)).toBe(true)
-    expect(isMonthDayInWindow({ month: 1, day: 14 }, window)).toBe(true)
-    expect(isMonthDayInWindow({ month: 1, day: 15 }, window)).toBe(false)
   })
 
   it('visits every real day including 29–31/leap days with stable reordered selection', () => {

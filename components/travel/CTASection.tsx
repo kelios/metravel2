@@ -19,7 +19,8 @@ import ButtonGroup from '@/components/ui/ButtonGroup';
 import AskAssistantButton from '@/components/assistant/AskAssistantButton';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { usePlanTripFromSource } from '@/hooks/usePlanTripFromSource';
-import { buildExplicitLoginHref } from '@/utils/authNavigation';
+import { armGuestTravelSync } from '@/utils/guestTravelFavorites'
+import { buildArticleSaveAuthChoiceHref, buildExplicitLoginHref } from '@/utils/authNavigation';
 import { buildTripPlanCreateHref } from '@/utils/tripPlanLinks';
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPath } from '@/utils/travelSeo'
@@ -151,9 +152,13 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
         <View style={styles.content}>
           <View style={styles.textSection}>
             <Text style={[styles.title, isMobile && styles.titleMobile]}>
-              {i18nT('travel:components.travel.CTASection.hotite_sohranit_eto_puteshestvie_167594b1')}</Text>
+              {Platform.OS === 'web'
+                ? i18nT('travel:components.travel.CTASection.deystviya_s_marshrutom_29141fd4')
+                : i18nT('travel:components.travel.CTASection.hotite_sohranit_eto_puteshestvie_167594b1')}</Text>
             <Text style={[styles.subtitle, isMobile && styles.subtitleMobile]}>
-              {i18nT('travel:components.travel.CTASection.voydite_ili_zaregistriruytes_chtoby_dobavlya_d198a0d4')}</Text>
+              {Platform.OS === 'web'
+                ? i18nT('travel:components.travel.FavoriteButton.voydite_chtoby_sinhronizirovat_hochu_poehat_f0f4f24d')
+                : i18nT('travel:components.travel.CTASection.voydite_ili_zaregistriruytes_chtoby_dobavlya_d198a0d4')}</Text>
           </View>
           <ButtonGroup>
             {/* #2897: ассистент не требует входа — гостю кнопка тоже нужна (под флагом). */}
@@ -161,11 +166,13 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
             <Button
               label={i18nT('travel:components.travel.CTASection.voyti_registratsiya_6e7ee291')}
               onPress={() => {
+                if (Platform.OS === 'web') armGuestTravelSync()
                 const articlePath = buildTravelPath(travel) ?? '/'
-                router.push(buildExplicitLoginHref({
-                  intent: 'create-travel',
+                const auth = {
+                  intent: Platform.OS === 'web' ? 'favorite' : 'create-travel',
                   fallbackRedirect: articlePath,
-                }) as any)
+                }
+                router.push((buildArticleSaveAuthChoiceHref(auth) ?? buildExplicitLoginHref(auth)) as never)
               }}
               variant="primary"
               style={styles.buttonBase}

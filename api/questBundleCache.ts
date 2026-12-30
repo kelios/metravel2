@@ -18,12 +18,8 @@ export const QUEST_BUNDLE_CACHE_PREFIX = 'quest-bundle:';
 export const QUEST_BUNDLE_CACHE_VERSION = 1;
 
 export {
-    LEGACY_QUEST_LIST_CACHE_KEY,
-    QUEST_LIST_CACHE_KEY_PREFIX,
-    QUEST_LIST_CACHE_VERSION,
-    questListCacheKey,
-    readCachedQuestsList,
-    writeCachedQuestsList,
+  readCachedQuestsList,
+  writeCachedQuestsList,
 } from '@/api/questListCache';
 
 type CachedQuestBundleEnvelope = {

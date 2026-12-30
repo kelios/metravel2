@@ -8,8 +8,6 @@ import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore'
 import { getSessionWriteMark } from '@/utils/authTokenStore'
 import { shareRouteFile } from '@/utils/routeExport/shareRouteFile'
 
-export { ANDROID_ROUTE_SHARE_RETENTION_MS, safeRouteDownloadFilename } from '@/utils/routeExport/routeFilePolicy'
-
 type DownloadableRouteFile = {
   id: number
   ext?: string | null

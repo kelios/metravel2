@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router';
 import { sendFeedback } from '@/api/misc';
 import { openExternalUrl } from '@/utils/externalLinks';
-import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appStore';
+import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appIdentity';
 import { trackAppDownloadClicked } from '@/utils/growthFunnelAnalytics';
 import { showToast } from '@/utils/toast';
 import * as linkProps from '@/components/ui/webLinkPressProps';

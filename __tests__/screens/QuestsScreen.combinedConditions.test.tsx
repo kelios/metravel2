@@ -11,7 +11,7 @@ import type { ComponentProps, ReactElement } from 'react';
 import type QuestsMapSection from '@/screens/tabs/QuestsMapSection';
 import type QuestsContentPanel from '@/screens/tabs/QuestsContentPanel';
 import type { QuestMeta } from '@/utils/questAdapters';
-import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/screens/tabs/QuestsScreen.helpers';
+import { ALL_QUESTS_ID, KIDS_FILTER_ID, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
 import QuestsScreen from '@/screens/tabs/QuestsScreen';
 import { buildQuestCatalogConditions } from '@/screens/tabs/questCatalogConditions';
 

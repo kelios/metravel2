@@ -39,13 +39,6 @@ export const LOAD_STEP_RU: Record<LoadStep, string> = {
 export const WORLD_CARD_TYPE = 'trail'
 export const WORLD_GROUP = 'world'
 
-/**
- * Путь файла слоя OpenStreetMap на сайте: слой полей, полученных из OSM, выкладывается под ODbL как
- * производная база. Файл кладётся в `public/assets/data/` после полной сборки индекса; служба отдаёт его
- * адрес (`AI_WORLD_LAYER_URL`) в событии `sources`, и экран показывает ссылку под блоком «Ещё в мире».
- */
-export const WORLD_OSM_LAYER_PUBLIC_PATH = '/assets/data/world-trails-osm.jsonl'
-
 /** Факты маршрута, с которыми сверяются условия вопроса (`judgeCard`, `questionConditions.ts`). */
 export type TrailFacts = {
   /** Длина по геометрии OpenStreetMap, км. */

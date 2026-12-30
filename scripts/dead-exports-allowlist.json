@@ -1,0 +1,99 @@
+{
+  "entries": [
+    {
+      "path": "api/activeQueryClient.ts",
+      "name": "setActiveQueryClient",
+      "reason": "Тест подставляет свой QueryClient; прод регистрирует его через registerActiveQueryClient."
+    },
+    {
+      "path": "api/miscOptimized.ts",
+      "name": "clearFiltersCache",
+      "reason": "Тест сбрасывает кэш фильтров между случаями; имя старше соглашения resetXForTests."
+    },
+    {
+      "path": "api/plannedTripsRequests.ts",
+      "name": "ROUTE_POINT_PUT_KEYS",
+      "reason": "Таблица полноты полей PUT, её сверяет компилятор и тест: docs/features/trips.md."
+    },
+    {
+      "path": "api/questBundleCache.ts",
+      "name": "readCachedQuestsList",
+      "reason": "Нужен пакетам очереди s49-dot-auth-owner-privacy-6 и -advent-7. После их выхода в main запись удалить."
+    },
+    {
+      "path": "api/questBundleCache.ts",
+      "name": "writeCachedQuestsList",
+      "reason": "Нужен пакетам очереди s49-dot-auth-owner-privacy-6 и -advent-7. После их выхода в main запись удалить."
+    },
+    {
+      "path": "components/auth/GoogleSignInButton.web.tsx",
+      "name": "resetGoogleGsiSession",
+      "reason": "Тест сбрасывает состояние модуля между случаями; имя старше соглашения resetXForTests."
+    },
+    {
+      "path": "components/travel/details/TravelDetailsHero.tsx",
+      "name": "__testables",
+      "reason": "Собранные вместе внутренние функции для модульного теста; отдельными экспортами они не лежат."
+    },
+    {
+      "path": "components/travel/details/useTravelSsgHeroHandoff.web.ts",
+      "name": "__testables",
+      "reason": "Собранные вместе внутренние функции для модульного теста; отдельными экспортами они не лежат."
+    },
+    {
+      "path": "components/travel/stableContent/useRenderConfig.native.tsx",
+      "name": "__testables",
+      "reason": "Собранные вместе внутренние функции для модульного теста; отдельными экспортами они не лежат."
+    },
+    {
+      "path": "hooks/map/liveUserPosition.ts",
+      "name": "resetLiveUserPosition",
+      "reason": "Тест сбрасывает состояние модуля между случаями; имя старше соглашения resetXForTests."
+    },
+    {
+      "path": "hooks/useTravelHeroState.ts",
+      "name": "__testables",
+      "reason": "Собранные вместе внутренние функции для модульного теста; отдельными экспортами они не лежат."
+    },
+    {
+      "path": "services/offline/mapOfflineAdapter.ts",
+      "name": "buildMapRegionId",
+      "reason": "Слой офлайн-региона карты оставлен намеренно: docs/features/offline.md."
+    },
+    {
+      "path": "services/offline/mapOfflineAdapter.ts",
+      "name": "readMapRegionOffline",
+      "reason": "Слой офлайн-региона карты оставлен намеренно: docs/features/offline.md."
+    },
+    {
+      "path": "services/offline/mapOfflineAdapter.ts",
+      "name": "saveMapRegionOffline",
+      "reason": "Слой офлайн-региона карты оставлен намеренно: docs/features/offline.md."
+    },
+    {
+      "path": "utils/bottomChromeReserve.ts",
+      "name": "resetBottomChromeReserve",
+      "reason": "Тест сбрасывает состояние модуля между случаями; имя старше соглашения resetXForTests."
+    },
+    {
+      "path": "utils/mapTileCache.ts",
+      "name": "isTileCacheEntryFresh",
+      "reason": "Слой офлайн-региона карты оставлен намеренно: docs/features/offline.md."
+    },
+    {
+      "path": "utils/mapTileCache.web.ts",
+      "name": "isTileCacheEntryFresh",
+      "reason": "Слой офлайн-региона карты оставлен намеренно: docs/features/offline.md."
+    },
+    {
+      "path": "utils/mediaPlaceholderIndex.ts",
+      "name": "resetMediaPlaceholderIndex",
+      "reason": "Тест сбрасывает состояние модуля между случаями; имя старше соглашения resetXForTests."
+    },
+    {
+      "path": "utils/verifiedOwnerSession.ts",
+      "name": "acquireVerifiedLogin",
+      "reason": "Проверка конкретного входа для восстановления избранного (#5527); вызов добавит #5228. После этого запись удалить."
+    }
+  ]
+}

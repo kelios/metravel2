@@ -43,20 +43,6 @@ const ARRAY_KEYS: ReadonlyArray<{ key: CatalogUrlArrayKey; aliases: readonly str
   { key: 'transports', aliases: [] },
 ]
 
-/** Все ключи адреса, которые писатель ведёт (стирает или переписывает). */
-export const CATALOG_URL_WRITTEN_KEYS: readonly string[] = [
-  ...ARRAY_KEYS.flatMap(({ key, aliases }) => [key, ...aliases]),
-  'sort',
-  'search',
-  'year',
-  'without_car',
-  'has_verified_track',
-  'max_distance_km',
-  'max__distance__km',
-  // The radius writer updates the existing independent city keys only when bound.
-  'from', 'from_lat', 'from_lng', 'from__lat', 'from__lng',
-]
-
 export { isCatalogUrlSyncPath } from '@/utils/catalogPaths'
 
 export type CatalogUrlState = {

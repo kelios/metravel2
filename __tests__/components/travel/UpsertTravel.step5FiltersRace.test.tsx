@@ -30,10 +30,6 @@ jest.mock('react-native-paper', () => {
   };
 });
 
-jest.mock('@/utils/formValidation', () => ({
-  validateStep: jest.fn(() => ({ isValid: true, errors: [], warnings: [] })),
-}));
-
 jest.mock('@/utils/analytics', () => ({
   trackWizardEvent: jest.fn(),
 }));

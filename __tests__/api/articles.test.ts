@@ -13,7 +13,8 @@ const { safeJsonParse } = require('@/utils/safeJsonParse') as {
   safeJsonParse: jest.Mock;
 };
 
-import { fetchArticles, fetchArticle, fetchArticleBySlug, extractArticleIdFromParam } from '@/api/articles';
+import { fetchArticle, fetchArticleBySlug, extractArticleIdFromParam } from '@/api/articles';
+import { fetchArticles } from '@/api/articleCatalog';
 import { fetchArticles as fetchArticlesFromCatalog } from '@/api/articleCatalog';
 import * as articleOffline from '@/services/offline/articleOfflineAdapter';
 

@@ -86,8 +86,5 @@ export const resolveTravelAuthorDisplayName = (authorName: string): string => {
 
 export {
   CARD_MEDIA_SLOT_RATIO,
-  COVER_WIDTH_LADDER,
-  buildCoverWidths,
   isLikelyWatermarked,
-  resolveCoverSlotGeometry,
 } from './travelCardCover'

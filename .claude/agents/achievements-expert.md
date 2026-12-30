@@ -130,7 +130,6 @@ Jest/static checks ниже можно запускать до review; browser/e
 `GrantInput`, `GrantResult`.
 
 **Хуки (`hooks/useAchievementsApi.ts`)**, STALE_TIME 5 мин, retry без auth-ошибок:
-- `useBadgeCatalog()` — публичный справочник значков.
 - `useMyAchievements()` — свои значки + ранг + прогресс + `recentlyEarned`
   (enabled только при auth, Token-header).
 - `useUserAchievements(userId)` — публичный профиль (skipAuth; `rank_levels` НЕ
@@ -141,7 +140,7 @@ Jest/static checks ниже можно запускать до review; browser/e
 
 **Компоненты (`components/achievements/`)**:
 - `BadgeMedal` — единая медаль. Если `badge.imageUrl` есть → `ImageCardMedia`,
-  иначе процедурная градиент-медаль + Feather-иконка из `badgeIcon()`. `earned=false`
+  иначе процедурная эмблема `BadgeEmblem` с мотивом из `badgeMotif()`. `earned=false`
   → затемнение + замок. Прогресс для locked.
 - `BadgeGrid` — сетка медалей (flex wrap).
 - `RankBar` — уровень + XP-прогресс; `compact` для AuthorCard; режим max-level;
@@ -153,7 +152,7 @@ Jest/static checks ниже можно запускать до review; browser/e
 - `PeerBadgeGiveButton` + `PeerBadgePickerSheet` — выдача peer-наград.
 - `PeerBadgeReceivedRow` — ряд полученных peer-значков со счётчиком.
 - `badgeVisuals.ts` — `TIER_VISUALS` (ring/highlight/shade + русский лейбл),
-  `badgeIcon(categorySlug, slug)`, `tierLabel(tier)`. Цвета тиров совпадают с
+  `badgeMotif(categorySlug, slug)`, `tierLabel(tier)`. Цвета тиров совпадают с
   `docs/ACHIEVEMENTS_BADGE_PROMPTS.md` — менять синхронно.
 
 **Бэкенд-контракт** (6 эндпоинтов, репо `../metravel-backend`; этот агент его не правит — тикет `area=back`, реализацию ведёт `backend-expert` по `docs/RULES.md` → «Frontend and backend task lifecycle»):

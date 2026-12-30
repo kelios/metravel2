@@ -1,4 +1,5 @@
 import React from 'react'
+import { Platform } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 const mockPush = jest.fn()
@@ -49,6 +50,27 @@ const travel = {
 describe('CTASection guest route auth (#4198)', () => {
   beforeEach(() => {
     mockPush.mockClear()
+  })
+
+  it('offers explicit web sync with registration and preserves the return URL (#5470, #5477)', async () => {
+    const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS')!
+    const originalPath = window.location.pathname + window.location.search + window.location.hash
+    const articlePath = '/travels/route?from=search#expenses'
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'web' })
+    try {
+      window.history.replaceState(null, '', articlePath)
+      const view = await render(<CTASection travel={travel} />)
+      await fireEvent.press(view.getByTestId('travel-guest-route-auth'))
+      expect(mockPush).toHaveBeenCalledTimes(1)
+      const destination = new URL(mockPush.mock.calls[0][0], 'https://metravel.by')
+      expect(destination.pathname).toBe('/login')
+      expect(Object.fromEntries(destination.searchParams)).toEqual({
+        intent: 'favorite', redirect: articlePath, choose: '1',
+      })
+    } finally {
+      window.history.replaceState(null, '', originalPath)
+      Object.defineProperty(Platform, 'OS', originalOS)
+    }
   })
 
   it('opens the login screen for a route, not registration for a book', async () => {

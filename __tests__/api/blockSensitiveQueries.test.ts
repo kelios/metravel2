@@ -5,9 +5,7 @@ import path from 'path'
 import { QueryClient } from '@tanstack/react-query'
 
 import {
-  BLOCK_EXEMPT_ROOTS,
   BLOCK_SENSITIVE_ENTRIES,
-  BLOCK_SENSITIVE_QUERIES,
   applyAuthorBlock,
   getBlockedAuthorIds,
   installBlockedAuthorGuard,
@@ -20,7 +18,8 @@ import {
 import { blockHiddenCount, servedPageLength, stripCollection, stripCommentTree, travelAuthorIds } from '@/api/blockSensitiveShapes'
 import { queryKeys } from '@/api/queryKeys'
 import { gameQueryKeys } from '@/components/games/gameQueryKeys'
-import { travelPointAccessBlockExemption, travelPointAccessReportKeys } from '@/api/travelPointAccessReports'
+import { BLOCK_EXEMPT_ROOTS } from '@/__tests__/helpers/blockExemptRoots'
+import { travelPointAccessReportKeys } from '@/api/travelPointAccessReports'
 import { travelPointAccessQueueKeys } from '@/api/travelPointAccessReportQueue'
 import { commentKeys } from '@/hooks/comments/commentKeys'
 
@@ -314,12 +313,10 @@ const collectSourceRoots = (): Map<string, string> => {
 
 describe('registry completeness', () => {
   const registryRoots = BLOCK_SENSITIVE_ENTRIES.map((entry) => String(entry.key[0]))
-  // #4357: корни ленивых модулей классифицируются рядом с их ключами, не в стартовом реестре.
-  const exemptRoots: Readonly<Record<string, string>> = { ...BLOCK_EXEMPT_ROOTS, ...travelPointAccessBlockExemption }
+  const exemptRoots = BLOCK_EXEMPT_ROOTS
   const isClassified = (root: string) => registryRoots.includes(root) || root in exemptRoots
 
-  it('exports the registry keys (Task Contract)', () => {
-    expect(BLOCK_SENSITIVE_QUERIES).toHaveLength(BLOCK_SENSITIVE_ENTRIES.length)
+  it('lists every registry root once', () => {
     expect(new Set(registryRoots).size).toBe(registryRoots.length)
   })
 

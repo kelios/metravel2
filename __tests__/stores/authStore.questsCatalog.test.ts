@@ -13,7 +13,9 @@ jest.mock('@/api/auth', () => ({
   loginApi: jest.fn().mockResolvedValue({ ok: true, user: { id: 'A', token: 'test-token', refresh: 'test-refresh' } }),
 }))
 jest.mock('@/api/user', () => ({ fetchUserProfile: jest.fn().mockResolvedValue(null) }))
+jest.mock('expo-secure-store', () => require('../helpers/loginVault'))
 jest.mock('@/utils/authTokenStore', () => ({
+  retireNativeLogin: jest.fn().mockResolvedValue(true),
   clearSessionTokens: jest.fn().mockResolvedValue(undefined),
   getSessionWriteMark: jest.fn().mockReturnValue(0),
   persistSessionTokens: jest.fn().mockResolvedValue('persisted'),

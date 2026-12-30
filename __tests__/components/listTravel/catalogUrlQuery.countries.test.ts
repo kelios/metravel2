@@ -1,6 +1,5 @@
 import { buildListTravelInitialFilter } from '@/components/listTravel/listTravelBaseModel'
 import {
-  CATALOG_URL_WRITTEN_KEYS,
   applyCatalogStateToSearchParams,
 } from '@/components/listTravel/utils/catalogUrlQuery'
 import { TRAVEL_LIST_FILTER_PARAM_KEYS } from '@/utils/travelListPreload'
@@ -41,7 +40,6 @@ describe('адрес каталога: страна, транспорт и го�
 
   it('новые ключи гасят прогрев списка по умолчанию', () => {
     for (const key of ['countries', 'transports', 'year']) {
-      expect(CATALOG_URL_WRITTEN_KEYS).toContain(key)
       expect(TRAVEL_LIST_FILTER_PARAM_KEYS).toContain(key)
     }
   })

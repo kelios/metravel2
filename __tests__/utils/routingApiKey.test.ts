@@ -1,8 +1,10 @@
 import {
-  getRoutingConfigDiagnostics,
   resolveRoutingApiKey,
-  resolveRoutingApiKeyWithSource,
 } from '@/utils/routingApiKey';
+import {
+  getRoutingConfigDiagnosticsCore as getRoutingConfigDiagnostics,
+  resolveRoutingApiKeyWithSourceCore as resolveRoutingApiKeyWithSource,
+} from '@/utils/runtimeConfigContract';
 
 describe('resolveRoutingApiKey', () => {
   it('returns undefined when no supported env key is provided', () => {

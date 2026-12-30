@@ -1,4 +1,4 @@
-import { runClusterClick } from '@/components/MapPage/Map/MarkerClusterGroup'
+import { runClusterClick } from '@/components/MapPage/Map/mapClusterGroup'
 
 type FakeBounds = {
   isValid: () => boolean

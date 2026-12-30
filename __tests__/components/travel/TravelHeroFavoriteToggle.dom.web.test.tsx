@@ -1,6 +1,7 @@
 import type React from 'react'
-import type { Root } from 'react-dom/client'
 import '@testing-library/jest-dom'
+
+type Root = { render(node: React.ReactNode): void; unmount(): void }
 
 // #3144: the guest sign-in explanation under «Хочу поехать» is no longer
 // permanent text. react-native-web 0.21 drops `accessibilityHint` (not in its
@@ -9,10 +10,10 @@ import '@testing-library/jest-dom'
 // (recipe of `__tests__/utils/webTitleRef.dom.web.test.tsx`).
 let act: typeof import('react').act
 let createElement: typeof import('react').createElement
-let createRoot: typeof import('react-dom/client').createRoot
+let createRoot: (container: HTMLElement) => Root
 let TravelHeroFavoriteToggle: React.ComponentType<any>
 
-const HINT = 'Войдите или зарегистрируйтесь, чтобы сохранить маршрут.'
+const HINT = 'Войдите, чтобы синхронизировать «Хочу поехать».'
 const mockUseAuth = jest.fn()
 
 beforeAll(() => {

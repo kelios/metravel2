@@ -12,8 +12,6 @@ import { act, renderHook, waitFor } from '@testing-library/react-native'
 
 import {
   clearGuestQuestProgress,
-  countGuestAnsweredSteps,
-  GUEST_QUEST_FREE_STEPS,
   GUEST_QUEST_PROGRESS_PREFIX,
   loadGuestQuestProgress,
   saveGuestQuestProgress,
@@ -72,17 +70,6 @@ describe('guest quest local progress', () => {
     expect(loaded?.currentIndex).toBe(3)
     expect(loaded?.skipped).toEqual({ 'step-far': true })
     expect(loaded?.earlyFinish).toBe(true)
-  })
-
-  it('counts only answered quest steps and triggers gate at free-step limit', () => {
-    const questStepIds = ['step-1', 'step-2', 'step-3', 'step-4']
-
-    const afterTwo = countGuestAnsweredSteps({ 'step-1': 'a', 'step-2': 'b' }, questStepIds)
-    expect(afterTwo).toBe(GUEST_QUEST_FREE_STEPS)
-    expect(afterTwo >= GUEST_QUEST_FREE_STEPS).toBe(true)
-
-    const afterOne = countGuestAnsweredSteps({ 'step-1': 'a' }, questStepIds)
-    expect(afterOne < GUEST_QUEST_FREE_STEPS).toBe(true)
   })
 })
 

@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 // На нативе SecureStore пишет асинхронно, поэтому фейк ниже умеет держать записи
 // «в полёте» и отпускать их в произвольном порядке — именно так воспроизводится
 // гонка записи пары токенов между входом и подтверждением почты (#1545).
+jest.mock('expo-secure-store', () => require('../helpers/loginVault'));
+
 jest.mock('@/utils/secureStorage', () => ({
     setSecureItem: jest.fn(),
     getSecureItem: jest.fn(),

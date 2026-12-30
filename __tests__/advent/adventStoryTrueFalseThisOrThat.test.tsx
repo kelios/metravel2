@@ -8,7 +8,8 @@ import AdventThisOrThatTask from '@/components/advent/tasks/AdventThisOrThatTask
 import AdventTrueFalseTask from '@/components/advent/tasks/AdventTrueFalseTask'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
 import type { AdventCampaignConfig, AdventStoryGame, AdventThisOrThatGame, AdventTrueFalseGame } from '@/types/advent'
-import { adventStoryIsEnding, adventStoryScene, adventTaskCreditsOnOpen, adventTaskGame } from '@/utils/advent/adventGames'
+import { adventTaskCreditsOnOpen, adventTaskGame } from '@/utils/advent/adventGames'
+import { gameStoryIsEnding as adventStoryIsEnding, gameStoryScene as adventStoryScene } from '@/components/gameKit/rules'
 
 // Игры дверец 10–12 (#3552): история с выбором, «Правда или выдумка», «Или — или».
 

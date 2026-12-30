@@ -17,7 +17,6 @@ import Slider from '@/components/travel/Slider'
 import type { SliderImage, SliderRef } from '@/components/travel/Slider'
 import {
   getTouchGestureAxis,
-  shouldHandleMouseDragStart,
   shouldHandlePointerDragStart,
 } from '@/components/travel/sliderParts/useWebScrollInteraction'
 import { shouldUseRawTouchGesturePath } from '@/components/travel/sliderParts/useSliderPointerDrag'
@@ -380,23 +379,7 @@ describe('Slider navigation - Web', () => {
 
   describe('Web drag gating regression', () => {
     it('allows mouse drag start in narrow web viewport logic', () => {
-      expect(
-        shouldHandleMouseDragStart({
-          button: 0,
-          sourceCapabilities: null,
-        })
-      ).toBe(true)
-
       expect(shouldHandlePointerDragStart('mouse', true)).toBe(true)
-    })
-
-    it('ignores synthesized mouse events that come from touch input', () => {
-      expect(
-        shouldHandleMouseDragStart({
-          button: 0,
-          sourceCapabilities: { firesTouchEvents: true },
-        })
-      ).toBe(false)
     })
 
     it('keeps touch pointer drag disabled on mobile while allowing it on non-mobile web', () => {

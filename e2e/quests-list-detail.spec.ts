@@ -220,6 +220,46 @@ test.describe('Quests list -> detail', () => {
     await expect(farQuestCard).toHaveCount(0)
   })
 
+  test('#5467 phone opens with the quests nearby once the site may locate the visitor', async ({ page }) => {
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: questCity.lat, longitude: questCity.lng })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await preacceptCookies(page)
+    await mockQuestApis(page, [questMeta, farQuestMeta])
+    await page.addInitScript(() => {
+      const shifts: number[] = []
+      ;(window as any).__questCatalogShifts = shifts
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+          if (!entry.hadRecentInput) shifts.push(entry.value)
+        }
+      }).observe({ type: 'layout-shift', buffered: true })
+    })
+    // Мелькнувший целый каталог — дефект: дальняя карточка не должна появиться ни на кадр.
+    await page.addInitScript((testId) => {
+      new MutationObserver(() => {
+        if (document.querySelector(`[data-testid="${testId}"]`)) (window as any).__farQuestSeen = true
+      }).observe(document, { childList: true, subtree: true })
+    }, `quest-card-${FAR_QUEST_ID}`)
+
+    await gotoWithRetry(page, '/quests')
+
+    await expect(page.getByText('Квесты поблизости', { exact: true })).toBeVisible({ timeout: WAIT_MS })
+    await expect(page.getByTestId(`quest-card-${QUEST_ID}`)).toBeVisible({ timeout: WAIT_MS })
+    await expect(page.getByTestId(`quest-card-${FAR_QUEST_ID}`)).toHaveCount(0)
+    expect(await page.evaluate(() => (window as any).__farQuestSeen === true)).toBe(false)
+    const shift = await page.evaluate(() => (window as any).__questCatalogShifts.reduce((sum: number, value: number) => sum + value, 0))
+    expect(shift).toBeLessThanOrEqual(0.01)
+
+    // Сброс возвращает весь каталог, а «Рядом» остаётся под тем же пальцем.
+    const chip = page.getByTestId('quests-show-nearby')
+    const before = await chip.boundingBox()
+    await page.getByTestId('quests-reset-filters').click()
+    await expect(page.getByTestId(`quest-card-${FAR_QUEST_ID}`)).toBeVisible({ timeout: WAIT_MS })
+    expect((await chip.boundingBox())?.x).toBe(before?.x)
+    await expectNoHorizontalScroll(page)
+  })
+
   test('iPhone Safari reveals eager and lazy sharp quest covers', async ({ page }) => {
     const questItems = Array.from({ length: 3 }, (_, index) => ({
       ...questMeta,
@@ -250,8 +290,6 @@ test.describe('Quests list -> detail', () => {
         get: () => 5,
       })
     }, IPHONE_SAFARI_USER_AGENT)
-    await page.context().grantPermissions(['geolocation'])
-    await page.context().setGeolocation({ latitude: questCity.lat, longitude: questCity.lng })
     await page.setViewportSize({ width: 390, height: 844 })
     await preacceptCookies(page)
     await mockQuestApis(page, questItems)
@@ -286,6 +324,9 @@ test.describe('Quests list -> detail', () => {
     const touchTarget = await mobileNearbyButton.boundingBox()
     expect(touchTarget?.height ?? 0).toBeGreaterThanOrEqual(44)
 
+    // Доступ выдаётся здесь: с заранее выданным каталог сразу открылся бы «Рядом» (#5467).
+    await page.context().grantPermissions(['geolocation'])
+    await page.context().setGeolocation({ latitude: questCity.lat, longitude: questCity.lng })
     await mobileNearbyButton.click()
 
     await expect(page.getByText('Квесты поблизости', { exact: true })).toBeVisible({ timeout: WAIT_MS })

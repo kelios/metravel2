@@ -19,10 +19,6 @@ let mockAuthState = {
 const mockFetchFilters = jest.fn();
 const mockFetchAllCountries = jest.fn().mockResolvedValue([]);
 
-jest.mock('@/utils/formValidation', () => ({
-  validateStep: jest.fn(() => ({ isValid: true, errors: [] })),
-}));
-
 jest.mock('@/utils/analytics', () => ({
   trackWizardEvent: jest.fn(),
 }));

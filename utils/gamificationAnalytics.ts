@@ -7,19 +7,6 @@
 import { sendAnalyticsEvent } from '@/utils/analytics';
 import type { ActivityKind, CharacterPathSlug } from '@/api/gamification';
 
-/** Получен бейдж первооткрывателя места. */
-export const trackPlaceFirstBadgeEarned = (params: {
-  placeId: number;
-  placeName: string;
-  date: string;
-}): void => {
-  void sendAnalyticsEvent('place_first_badge_earned', {
-    place_id: params.placeId,
-    place_name: params.placeName,
-    discovered_at: params.date,
-  });
-};
-
 /** Повышение уровня в линейке прогрессии. */
 export const trackProgressionLevelUp = (params: {
   lineSlug: string;

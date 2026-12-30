@@ -7,13 +7,9 @@ import AdventOrderTask from '@/components/advent/tasks/AdventOrderTask'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
 import type { AdventCampaignConfig, AdventEstimateGame, AdventMemoryGame, AdventOddOneGame, AdventOrderGame } from '@/types/advent'
 import {
-  adventEstimateClamp,
-  adventEstimateStars,
-  adventMemoryLayout,
-  adventMemoryPairOf,
-  adventOrderShuffle,
   adventTaskGame,
 } from '@/utils/advent/adventGames'
+import { gameEstimateClamp as adventEstimateClamp, gameEstimateStars as adventEstimateStars, gameMemoryLayout as adventMemoryLayout, gameMemoryPairOf as adventMemoryPairOf, gameOrderShuffle as adventOrderShuffle } from '@/components/gameKit/rules'
 
 // Игры дверец 16, 18, 20, 21 (#3553): «Угадай число», «По порядку», «Мемори», «Найдите лишнее».
 

@@ -2,9 +2,7 @@
 // ✅ Утилита для повторных попыток выполнения операций
 
 import { devError } from './logger';
-import { isServerStillWorkingAfter } from '@/api/clientErrors';
 import { noServerWorkInFlight } from '@/utils/queryRetryPolicy';
-import { isConnectionFailure } from '@/utils/networkFailureTag';
 
 export interface RetryOptions {
     maxAttempts?: number;
@@ -79,13 +77,6 @@ export async function retry<T>(
 
     // Этот код не должен выполняться, но TypeScript требует возврат
     throw lastError || new Error('Unknown error');
-}
-
-/**
- * Проверяет, является ли ошибка сетевой (можно повторить)
- */
-export function isNetworkError(error: Error): boolean {
-    return !isServerStillWorkingAfter(error) && isConnectionFailure(error);
 }
 
 /**

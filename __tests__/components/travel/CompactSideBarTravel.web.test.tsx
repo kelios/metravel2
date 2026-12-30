@@ -90,8 +90,6 @@ jest.mock('@/utils/downloadUrlOnWeb', () => ({
 
 jest.mock('@/api/travelRoutes', () => ({
   __esModule: true,
-  buildTravelRouteDownloadPath: (travelId: unknown, routeId: unknown) =>
-    `/api/travels/${travelId}/routes/${routeId}/download/`,
   downloadTravelRouteFileBlob: (travelId: unknown, routeId: unknown) =>
     mockDownloadTravelRouteFileBlob(travelId, routeId),
 }));

@@ -3,12 +3,9 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 
 import {
-  DescriptionSkeleton,
   FooterSectionSkeleton,
   MapSkeleton,
   PointListSkeleton,
-  SectionSkeleton,
-  VideoSkeleton,
 } from '@/components/travel/TravelDetailSkeletons';
 import { SidebarSectionSkeleton } from '@/components/travel/NearTravelListSkeleton';
 import { Platform, StyleSheet } from 'react-native';
@@ -42,15 +39,6 @@ jest.mock('@/hooks/useResponsive', () => ({
 }));
 
 describe('TravelDetailSkeletons', () => {
-  it('DescriptionSkeleton reserves stable space', async () => {
-    const { getByTestId, queryAllByTestId } = await render(<DescriptionSkeleton />);
-    expect(queryAllByTestId('skeleton-loader')).toHaveLength(0);
-
-    const reserved = getByTestId('travel-details-description-reserved');
-    const flattened = StyleSheet.flatten(reserved.props.style);
-    expect(typeof flattened.height).toBe('number');
-    expect(flattened.height).toBeGreaterThan(0);
-  });
 
   it('MapSkeleton renders exactly one block', async () => {
     const { getAllByTestId } = await render(<MapSkeleton />);
@@ -92,19 +80,4 @@ describe('TravelDetailSkeletons', () => {
       Object.defineProperty(Platform, 'OS', descriptor)
     }
   })
-
-  it('VideoSkeleton renders exactly one block', async () => {
-    const { getAllByTestId } = await render(<VideoSkeleton />);
-    expect(getAllByTestId('skeleton-loader')).toHaveLength(1);
-  });
-
-  it('SectionSkeleton reserves stable space', async () => {
-    const { getByTestId, queryAllByTestId } = await render(<SectionSkeleton lines={5} />);
-    expect(queryAllByTestId('skeleton-loader')).toHaveLength(0);
-
-    const reserved = getByTestId('travel-details-section-reserved');
-    const flattened = StyleSheet.flatten(reserved.props.style);
-    expect(typeof flattened.height).toBe('number');
-    expect(flattened.height).toBeGreaterThan(0);
-  });
 });

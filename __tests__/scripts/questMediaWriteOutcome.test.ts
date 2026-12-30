@@ -157,6 +157,11 @@ describe('writeMediaWithOutcome', () => {
 })
 
 describe('isWriteTimeout / compareMediaState / пауза', () => {
+  it.each(['cover_url', 'video_url', 'poster_url'])('пробелы в %s не подтверждают смену файла', (field) => {
+    const result = compareMediaState({ [field]: ' /old.webp' }, { [field]: '/old.webp ' }, [field])
+    expect(result).toEqual({ changed: [], unchanged: [field] })
+  })
+
   it('узнаёт таймаут общего клиента, AbortSignal.timeout и undici', () => {
     expect(isWriteTimeout(new TokenError('timeout'))).toBe(true)
     expect(isWriteTimeout(Object.assign(new Error('t'), { name: 'TimeoutError' }))).toBe(true)

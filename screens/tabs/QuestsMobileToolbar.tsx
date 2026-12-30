@@ -24,8 +24,8 @@ const EMPTY_THEMES: QuestThemeEntry[] = [];
  *
  * 1. поиск + «карта/список» + «выбрать город» — действия, нужные в любой точке
  *    прокрутки;
- * 2. горизонтальная лента чипов: сброс, «Для детей», подборки («для кого квест»
- *    раньше жанров), «Вело», «Рядом со мной» и порядок каталога. Подпись видна
+ * 2. горизонтальная лента чипов: «Рядом со мной», сброс, «Для детей», подборки
+ *    («для кого квест» раньше жанров), «Вело» и порядок каталога. Подпись видна
  *    прямо на чипе — раньше «детские», «вело» и «рядом» были безымянными
  *    иконками, которые угадывались только по `accessibilityLabel`.
  *
@@ -199,6 +199,17 @@ function QuestsMobileToolbar({
                 contentContainerStyle={styles.mobileChipScrollerContent}
                 testID="quests-mobile-chips"
             >
+                {/* Первым всегда: сброс встаёт после него, чтобы чип не уезжал из-под пальца. */}
+                <ToolbarChip
+                    styles={styles}
+                    active={nearbyActive}
+                    disabled={geoRequesting}
+                    icon={<Feather name="navigation" size={14} color={chipIconColor(nearbyActive)} />}
+                    label={i18nT('quests:screens.tabs.QuestsSidebar.ryadom_so_mnoy_28d9b150')}
+                    onPress={onShowNearby}
+                    accessibilityLabel={geoRequesting ? i18nT('quests:screens.tabs.QuestsContentPanel.ischem_kvesty_ryadom_so_mnoy_f5a72f30') : i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_ryadom_so_mnoy_d7a7ee55')}
+                    testID="quests-show-nearby"
+                />
                 {showResetChip && (
                     <ToolbarChip
                         styles={styles}
@@ -261,16 +272,6 @@ function QuestsMobileToolbar({
                         </View>
                     </LinkPressable>
                 )}
-                <ToolbarChip
-                    styles={styles}
-                    active={nearbyActive}
-                    disabled={geoRequesting}
-                    icon={<Feather name="navigation" size={14} color={chipIconColor(nearbyActive)} />}
-                    label={i18nT('quests:screens.tabs.QuestsSidebar.ryadom_so_mnoy_28d9b150')}
-                    onPress={onShowNearby}
-                    accessibilityLabel={geoRequesting ? i18nT('quests:screens.tabs.QuestsContentPanel.ischem_kvesty_ryadom_so_mnoy_f5a72f30') : i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_ryadom_so_mnoy_d7a7ee55')}
-                    testID="quests-show-nearby"
-                />
                 {sortChips}
             </ScrollView>
             {hasMoreChips && (

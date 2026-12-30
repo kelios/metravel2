@@ -1,1 +1,1 @@
-export { OptimizedLCPHero, TravelHeroSection, __testables } from './TravelDetailsHero'
+export { TravelHeroSection } from './TravelDetailsHero'

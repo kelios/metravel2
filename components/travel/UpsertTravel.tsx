@@ -3,12 +3,6 @@ import { useAuth } from '@/context/AuthContext';
 import { isAuthTransitionBlocked, subscribeAuthTransition } from '@/utils/authTransition';
 import { usePathname } from 'expo-router';
 
-import {
-  initFilters,
-  normalizeCategoryTravelAddress,
-  normalizeTravelCategories,
-} from '@/hooks/useTravelFilters';
-
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import UpsertTravelView from '@/components/travel/upsert/UpsertTravelView';
 import { PendingPointPhotoSession } from '@/components/travel/upsert/PendingPointPhotoSession';
@@ -16,8 +10,6 @@ import { useUpsertTravelController, type PlaceRequestEditorContext } from '@/com
 import { buildCanonicalUrl } from '@/utils/seo';
 import { UPSERT_TRAVEL_NEW_PATH, buildUpsertTravelSeoText } from '@/components/travel/upsert/upsertTravelSeo';
 
-
-export { initFilters, normalizeCategoryTravelAddress, normalizeTravelCategories };
 
 type EditorProps = { placeRequestContext?: PlaceRequestEditorContext };
 

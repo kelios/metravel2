@@ -414,14 +414,17 @@ export function SkeletonGrid({
   styles,
   isCompact,
   isWide,
+  count = isCompact ? 4 : isWide ? 6 : 4,
+  testID = 'places-cards-grid',
 }: {
   styles: PlacesStyles
   isCompact: boolean
   isWide: boolean
+  count?: number
+  testID?: string
 }) {
-  const count = isCompact ? 4 : isWide ? 6 : 4
   return (
-    <View style={styles.cardsGrid} testID="places-cards-grid">
+    <View style={styles.cardsGrid} testID={testID}>
       {Array.from({ length: count }).map((_, i) => (
         <View
           key={i}

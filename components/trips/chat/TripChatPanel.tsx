@@ -37,7 +37,6 @@ import {
 import { translate as i18nT } from '@/i18n'
 import { tripChatDateLabel } from '@/utils/tripDateTime'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
-export { tripChatDateLabel } from '@/utils/tripDateTime'
 import { captureWebChatAnchor, restoreWebChatAnchor, settleWebChatAnchor, type WebChatAnchor } from './webScrollAnchor'
 
 

@@ -114,8 +114,6 @@ jest.mock('@/api/travelsApi', () => ({
 
 jest.mock('@/api/travelListQueries', () => ({
   fetchTravels: jest.fn(() => Promise.resolve({ data: [], total: 0, hasMore: false })),
-  fetchRandomTravels: jest.fn(() => Promise.resolve({ data: [], total: 0, hasMore: false })),
-  fetchTravelFacets: jest.fn(() => Promise.resolve({ total: 0, facets: {} })),
 }));
 
 // #1406: маршрут каталога сообщает removal-скрипту SSG-шелла о готовности

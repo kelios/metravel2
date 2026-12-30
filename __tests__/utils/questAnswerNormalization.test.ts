@@ -4,17 +4,18 @@
 import fs from 'fs'
 import path from 'path'
 
-import { SUPPORTED_LOCALES } from '@/i18n/config'
+import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/config'
 import { buildAnswerChecker } from '@/utils/questAdapters'
 import { evaluateQuestAnswer } from '@/utils/questAnswerEvaluation'
 import {
   QUEST_ANSWER_NORMALIZERS,
   UNIVERSAL_QUEST_ANSWER_NORMALIZER,
   normalize,
-  normalizeQuestAnswer,
-  resolveQuestAnswerNormalizer,
 } from '@/utils/questAnswerNormalization'
 
+/** Правило языка из реестра; язык без записи получает универсальное. */
+const normalizeQuestAnswer = (input: string, locale: string) =>
+  (QUEST_ANSWER_NORMALIZERS[locale as SupportedLocale] ?? UNIVERSAL_QUEST_ANSWER_NORMALIZER).normalize(input)
 const exactAny = (...variants: string[]) => buildAnswerChecker('exact_any', JSON.stringify(variants))
 
 describe('реестр нормализаторов', () => {
@@ -22,19 +23,6 @@ describe('реестр нормализаторов', () => {
     for (const key of Object.keys(QUEST_ANSWER_NORMALIZERS)) {
       expect(SUPPORTED_LOCALES).toContain(key)
     }
-  })
-
-  it('каждая локаль из SUPPORTED_LOCALES разрешается в нормализатор', () => {
-    for (const locale of SUPPORTED_LOCALES) {
-      expect(typeof resolveQuestAnswerNormalizer(locale).normalize).toBe('function')
-    }
-  })
-
-  it('локаль без записи получает универсальное правило, регион отбрасывается', () => {
-    expect(resolveQuestAnswerNormalizer('de')).toBe(UNIVERSAL_QUEST_ANSWER_NORMALIZER)
-    expect(resolveQuestAnswerNormalizer('cs-CZ')).toBe(UNIVERSAL_QUEST_ANSWER_NORMALIZER)
-    expect(resolveQuestAnswerNormalizer('pl-PL')).toBe(QUEST_ANSWER_NORMALIZERS.pl)
-    expect(resolveQuestAnswerNormalizer(undefined)).toBe(QUEST_ANSWER_NORMALIZERS.ru)
   })
 
   it('ru и be сохраняют правила кириллицы', () => {

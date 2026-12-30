@@ -1970,8 +1970,8 @@ html[data-season] [data-header-logo-travel] {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
-/* #4410: резерв панели «В дорогу» статьи до загрузки блока (TravelInTripPanel.web.tsx,
-   IN_TRIP_RESERVE — значения сверяет тест): служебная часть + подпись состава + строки-ссылки
+/* #4410: резерв панели «В дорогу» статьи до загрузки блока (TravelInTripPanel.web.tsx;
+   значения сверяет тест): служебная часть + подпись состава + строки-ссылки
    и строки заданий маршрута, каждая своей высоты. Состав — словами в атрибуте. */
 [data-in-trip-reserve]{--in-trip-chrome:143px;--in-trip-summary:22px;--in-trip-link:93px;--in-trip-tasks:132px;--in-trip-print:24px;--in-trip-has-print:0;--in-trip-has-summary:0;--in-trip-links:0;--in-trip-task-rows:0;min-height:calc(var(--in-trip-chrome) + var(--in-trip-has-summary) * var(--in-trip-summary) + var(--in-trip-links) * var(--in-trip-link) + var(--in-trip-task-rows) * var(--in-trip-tasks) + var(--in-trip-has-print) * var(--in-trip-print))}
 [data-in-trip-reserve~="print"]{--in-trip-has-print:1}
@@ -2022,13 +2022,30 @@ html[data-season] [data-header-logo-travel] {
   .plain-filter-chip:hover, .plain-filter-chip:active:not([aria-pressed="true"]) { transform: none; }
 }
 
+/* #5531: ширина окна до гидратации неизвестна, и скелетоны /places стояли в три
+   колонки, а потом перестраивались. Доли — как у `card` в PlacesScreen.styles.ts. */
+@media (min-width: 760px) and (max-width: 1099.98px) {
+  [data-testid^="places-skeleton-card-"] { flex-basis: 46% !important; max-width: 50% !important; min-width: 260px !important; }
+}
+@media (min-width: 1700px) and (max-width: 2199.98px) {
+  [data-testid^="places-skeleton-card-"] { flex-basis: 21.667% !important; max-width: 25% !important; }
+}
+@media (min-width: 2200px) {
+  [data-testid^="places-skeleton-card-"] { flex-basis: 16.667% !important; max-width: 20% !important; }
+}
+
 /* generated:home-responsive:start */
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-faq:748px;--home-height-games:610px;--home-height-subscribe:435px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]{min-height:var(--home-height-faq)!important}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]:not(:has([data-testid="home-faq"]))>*{display:none!important}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]:not(:has([data-testid="home-faq"]))::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
 @media(max-width:374px){[data-home-runtime-layout]{--home-height-faq:800px}}
 @media(min-width:480px){[data-home-runtime-layout]{--home-height-faq:922px}}
+/* #5531: блок подписки. Высоты измерены; меньший резерв толкал последнюю секцию на 66–195px. */
+@media(min-width:480px){[data-home-runtime-layout]{--home-height-subscribe:416px}}
+@media(min-width:768px){[data-home-runtime-layout]{--home-height-subscribe:376px}}
+@media(min-width:840px){[data-home-runtime-layout]{--home-height-subscribe:290px}}
+@media(min-width:1024px){[data-home-runtime-layout]{--home-height-subscribe:306px}}
 [data-home-responsive-hero="true"]{padding-top:8px!important;padding-bottom:16px!important}
 [data-home-responsive-hero="true"] [data-home-hero-container]{padding:8px 16px!important;max-width:1920px!important}
 [data-home-responsive-hero="true"] [data-home-book-wrapper]{position:relative!important;display:flex!important;flex-direction:column!important;gap:0!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0 auto!important;background-image:none!important;visibility:visible!important;overflow:visible!important}

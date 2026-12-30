@@ -328,8 +328,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     }, [isPublicCatalog, pathname, filter.max_distance_km, filter.radius_origin]);
 
     const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, isSiteSearch ? debSearch : search));
-    const boundedMobileCatalog = Platform.OS === 'web' && viewportState.isCardsSingleColumn &&
-      isPublicCatalog && (isTravelBy || isSearchPathname(pathname));
+    const boundedCatalog = Platform.OS === 'web' && (viewportState.isCardsSingleColumn || hydrationReady) &&
+      isPublicCatalog && (isTravelBy || isSearchPathname(pathname)); // #5531: на ПК серверный HTML сохраняет подвал.
     const resultsReturnPath = useMemo(
       () => buildCatalogResultsReturnPath({
         pathname,
@@ -395,7 +395,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isQueryEnabled,
         relaxCatalog: isPublicCatalog,
         numberedCatalogPage,
-        continueFirstCatalogPage: boundedMobileCatalog,
+        continueFirstCatalogPage: boundedCatalog && viewportState.isCardsSingleColumn,
     });
     const facetParams = useMemo(() => omitTravelSortQueryParams(queryParams), [queryParams]);
     const articleSettled = isQueryEnabled && siteSearch.current &&
@@ -410,7 +410,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       queryParams: facetParams,
     });
     // Preserve loaded results on a failed continuation, with explicit same-page retry.
-    const isError = !(isSiteSearch && siteSearch.short) && isCatalogError && !(boundedMobileCatalog && nextPageFailed && travels.length > 0);
+    const isError = !(isSiteSearch && siteSearch.short) && isCatalogError && !(boundedCatalog && nextPageFailed && travels.length > 0);
     const isInitialLoading = isCatalogLoading || isWaitingForNamedFilters;
 
     /* Delete flow (state + race-guarded mutation + native confirm) lives in the hook. */
@@ -1019,7 +1019,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         isCompactToolbar: usesOverlaySidebar,
         isMobile: isCardsSingleColumn,
         showNextPageLoading: isNextPageLoading,
-        boundedMobileCatalog,
+        boundedCatalog,
         hasMore,
         loadedPageCount,
         paginationIdentity,

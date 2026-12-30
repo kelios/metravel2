@@ -4,7 +4,7 @@
 // без описания, но с явным атрибутом. Текст вместо подписи не выдумываем
 // (раньше клиент писал «Изображение маршрута N», а серверный HTML — ничего).
 
-import { getAttribute, rewriteStartTags, setAttribute, type HtmlAttribute } from '@/utils/htmlTokens'
+import { getAttribute, setAttribute, type HtmlAttribute } from '@/utils/htmlTokens'
 
 /** Правит разобранные атрибуты одного `<img>`; `true` — атрибут изменён. */
 export const applyRichTextImageAlt = (attrs: HtmlAttribute[]): boolean => {
@@ -14,7 +14,3 @@ export const applyRichTextImageAlt = (attrs: HtmlAttribute[]): boolean => {
   setAttribute(attrs, 'alt', '')
   return true
 }
-
-/** Каждый `<img>` в HTML получает `alt`: подпись автора или пустой. */
-export const ensureRichTextImageAlt = (html: string): string =>
-  rewriteStartTags(html, ['img'], ({ attrs }) => (applyRichTextImageAlt(attrs) ? undefined : false))

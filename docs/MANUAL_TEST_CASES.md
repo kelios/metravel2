@@ -576,7 +576,7 @@ Owners/follow-up:
 | AND-USB-11 | P1 | Maestro `quest-reviews.yaml`, `quest-intro-map-points.yaml`, `quest-offline-points.yaml` | repeatable device e2e |
 | AND-USB-12 | P1 | Maestro `recommendation-shelves.yaml` | green regression detector for shelves in demo/release scope |
 | AND-USB-13 | P1 | manual adb/standalone launch; candidate for Maestro launch flow | manual |
-| AND-USB-14 | P1 | manual adb intent/app links; unit `services/notifications.extractDeepLinkFromNotification` | manual |
+| AND-USB-14 | P1 | manual adb intent/app links | manual |
 | AND-USB-15 | P1 | manual adb lifecycle; unit `secureStorage`, `viewHistoryStore`, `travelStatusStore` | manual |
 | AND-USB-15a | P1 (release blocking) | Android release `ExpoActivityRelaunchRouter` Jest + manual standalone APK/APKS, same-PID Activity recreation evidence, logcat and navigation after restore | manual + automated |
 | AND-USB-16 | P1 | manual network toggle; unit `useOfflineTravelCache`, `QuestWizard.offline` | manual |

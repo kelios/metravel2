@@ -8,7 +8,6 @@ import type { DevicePushToken } from 'expo-notifications';
 import Constants from 'expo-constants';
 import { devError, devWarn } from '@/utils/logger';
 import { translate as i18nT, translatePlural } from '@/i18n'
-import { mapNotificationPayloadToHref } from '@/utils/incomingAppLinks';
 import { createNotificationScheduler } from './notificationScheduler';
 
 
@@ -329,11 +328,6 @@ export async function clearLastNotificationResponse(): Promise<void> {
   await Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
 }
 
-/** Backward-compatible data-only cold-start reader. */
-export async function getInitialNotificationData(): Promise<Record<string, unknown> | null> {
-  return (await getInitialNotificationResponse())?.data ?? null;
-}
-
 /**
  * Convert a rotated native APNs/FCM token back into the Expo token expected by
  * the existing backend contract. The token itself is never logged.
@@ -422,23 +416,6 @@ export async function cancelScheduledQuestReminders(current = () => true, scope?
     );
   } catch {
     devError('[Notifications] Failed to cancel scheduled quest reminders');
-  }
-}
-
-/**
- * Inspect notification permission for local reminders without opening an OS
- * prompt. Best-effort and token-free:
- * returns false (silently) if denied or unavailable.
- */
-export async function ensureLocalNotificationPermission(
-  Notifications: NonNullable<typeof NotificationsModule>,
-): Promise<boolean> {
-  try {
-    return isNotificationPermissionAllowed(
-      normalizeNotificationPermission(await Notifications.getPermissionsAsync()),
-    );
-  } catch {
-    return false;
   }
 }
 
@@ -537,15 +514,4 @@ export async function cancelQuestReminder(questId: string): Promise<void> {
   } catch {
     // No matching scheduled notification — ignore.
   }
-}
-
-// --- Deep link routing ---
-
-/**
- * Extract a deep link path from notification data.
- * Expects `data.url` or `data.screen` in the notification payload.
- * Returns null if no deep link data found.
- */
-export function extractDeepLinkFromNotification(data: Record<string, unknown>): string | null {
-  return mapNotificationPayloadToHref(data);
 }

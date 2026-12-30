@@ -3,8 +3,6 @@ import { notFoundRouteMetadata, routeMetadata, shellRouteMetadata } from '@/util
 import { isQuestRouteNotFound, loadQuestPublicRoute } from './questRouteLoader';
 import { questPublicAlternates } from './questPublicStructuredData';
 
-export { buildQuestPublicStructuredData, questPublicAlternates } from './questPublicStructuredData';
-
 export async function questPublicRouteMetadata(request: ImmutableRequest | undefined, params: Record<string, string | string[]>) {
   const data = await loadQuestPublicRoute(request, params);
   if (!data) return shellRouteMetadata();

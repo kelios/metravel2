@@ -1,7 +1,5 @@
 export const questRouteStaticResources = {
   section: 'Проверенный маршрут',
-  lengthLabel: 'Протяжённость',
-  lengthTo5: 'До 5 км',
   lengthFrom20: 'От 20 км',
   modeLabel: 'Как идут',
   modeWalk: 'Пешком',

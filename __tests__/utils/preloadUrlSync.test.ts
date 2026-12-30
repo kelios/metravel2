@@ -3,7 +3,8 @@
  * Этот тест гарантирует, что preload скрипт и OptimizedLCPHero генерируют одинаковые URL
  */
 
-import { optimizeImageUrl, buildResponsiveImageProps } from '@/utils/imageOptimization';
+import { optimizeImageUrl } from '@/utils/imageOptimization';
+import { buildResponsiveImageProps } from '@/utils/imageSrcSet';
 import { restoreWindowStubs, stubWindowProperty } from '../helpers/windowStubs';
 
 describe('Preload URL synchronization', () => {

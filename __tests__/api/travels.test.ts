@@ -1,7 +1,17 @@
-const loadTravelsApi = (): typeof import('@/api/travelsApi') => {
-  let mod!: typeof import('@/api/travelsApi');
+type TravelsApi = typeof import('@/api/travelsApi') &
+  typeof import('@/api/travelListQueries') &
+  typeof import('@/api/travelDetailsQueries') &
+  Pick<typeof import('@/api/travelsNormalize'), 'normalizeTravelItem'>;
+// Фасад отдаёт только то, что зовёт прод; остальное — из модулей-владельцев той же загрузки.
+const loadTravelsApi = (): TravelsApi => {
+  let mod!: TravelsApi;
   jest.isolateModules(() => {
-    mod = require('@/api/travelsApi') as typeof import('@/api/travelsApi');
+    mod = {
+      ...require('@/api/travelsNormalize'),
+      ...require('@/api/travelListQueries'),
+      ...require('@/api/travelDetailsQueries'),
+      ...require('@/api/travelsApi'),
+    };
   });
   return mod;
 };
@@ -18,10 +28,10 @@ import {
   fetchTravelsForMap, 
   fetchTravelsNearRoute 
 } from '@/api/map';
-import { 
-  fetchArticles, 
-  fetchArticle 
+import {
+  fetchArticle,
 } from '@/api/articles';
+import { fetchArticles } from '@/api/articleCatalog';
 import { 
   fetchFilters, 
   fetchFiltersCountry, 

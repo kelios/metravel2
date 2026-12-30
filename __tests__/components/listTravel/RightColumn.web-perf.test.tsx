@@ -228,7 +228,7 @@ describe('RightColumn web row paint optimization', () => {
     const onLoadMore = jest.fn()
     const { Text } = require('react-native')
     const props = {
-      gridColumns: 1, isMobile: true, isMobileViewport: true, boundedMobileCatalog: true,
+      gridColumns: 1, isMobile: true, isMobileViewport: true, boundedCatalog: true,
       hasMore: true, loadedPageCount: 1, onEndReached, onLoadMore,
       listAfterContent: <Text testID="catalog-end-content">end</Text>,
     }
@@ -237,6 +237,7 @@ describe('RightColumn web row paint optimization', () => {
       nativeEvent: { layoutMeasurement: { height: 844 }, contentOffset: { y: 1800 }, contentSize: { height: 2400 } },
     })
     expect(screen.getByTestId('catalog-auto-footer-placeholder')).toBeTruthy()
+    expect(screen.getByTestId('catalog-pagination-slot')).toHaveStyle({ height: 0 })
     expect(screen.queryByTestId('catalog-end-content')).toBeNull()
     await scrollToEnd()
     expect(onEndReached).toHaveBeenCalledTimes(1)
@@ -267,11 +268,26 @@ describe('RightColumn web row paint optimization', () => {
     expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
   })
 
+  it('keeps the bounded footer out of the desktop grid while automatic pages are pending (#5531)', async () => {
+    const { Text } = require('react-native')
+    const props = {
+      gridColumns: 3, isMobile: false, boundedCatalog: true, hasMore: true, loadedPageCount: 1,
+      onEndReached: jest.fn(), onLoadMore: jest.fn(),
+      listAfterContent: <Text testID="catalog-end-content">end</Text>,
+    }
+    const { rerenderWithProviders } = await renderWithProviders(createRightColumn(props))
+    expect(screen.queryByTestId('catalog-end-content')).toBeNull()
+    expect(screen.queryByTestId('catalog-show-more-routes')).toBeNull()
+    await rerenderWithProviders(createRightColumn({ ...props, loadedPageCount: 3 }))
+    expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
+    expect(screen.getByTestId('catalog-show-more-routes')).toBeTruthy()
+  })
+
   it('starts bounded mobile continuation a viewport plus recycler lookahead before the end', async () => {
     const onEndReached = jest.fn()
     const { rerenderWithProviders } = await renderWithProviders(createRightColumn({
       gridColumns: 1, isMobile: true, isMobileViewport: true,
-      boundedMobileCatalog: true, hasMore: true, loadedPageCount: 1, onEndReached,
+      boundedCatalog: true, hasMore: true, loadedPageCount: 1, onEndReached,
     }))
     const scroll = (offset: number) => fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
       nativeEvent: { layoutMeasurement: { height: 676 }, contentOffset: { y: offset }, contentSize: { height: 4000 } },
@@ -283,12 +299,12 @@ describe('RightColumn web row paint optimization', () => {
     expect(onEndReached).toHaveBeenCalledTimes(1)
     await rerenderWithProviders(createRightColumn({
       gridColumns: 1, isMobile: true, isMobileViewport: true,
-      boundedMobileCatalog: true, hasMore: true, loadedPageCount: 3, onEndReached,
+      boundedCatalog: true, hasMore: true, loadedPageCount: 3, onEndReached,
     }))
     await scroll(3250)
     expect(onEndReached).toHaveBeenCalledTimes(1)
     await rerenderWithProviders(createRightColumn({
-      boundedMobileCatalog: false, gridColumns: 2, isMobile: false, onEndReached,
+      boundedCatalog: false, gridColumns: 2, isMobile: false, onEndReached,
     }))
     await scroll(2000)
     expect(onEndReached).toHaveBeenCalledTimes(1)

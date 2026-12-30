@@ -35,7 +35,6 @@ export function questPackageIdentity(value: string): string {
   return id;
 }
 const markerKey = (id: string) => `${QUEST_BUNDLE_DENIAL_PREFIX}${encodeURIComponent(id)}`;
-export const questBundleDenialKey = (questId: string) => markerKey(questPackageIdentity(questId));
 const legacyKey = (id: string) => `quest-bundle:${id}`;
 const storageFailure = () => new ApiError(426, 'Quest package validation unavailable');
 

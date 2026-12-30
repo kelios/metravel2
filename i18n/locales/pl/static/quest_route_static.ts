@@ -1,7 +1,5 @@
 export const questRouteStaticResources = {
   section: 'Sprawdzona trasa',
-  lengthLabel: 'Długość',
-  lengthTo5: 'Do 5 km',
   lengthFrom20: 'Od 20 km',
   modeLabel: 'Jak się idzie',
   modeWalk: 'Pieszo',

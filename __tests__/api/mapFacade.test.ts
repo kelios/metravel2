@@ -12,15 +12,12 @@ const originalExports = [
   'fetchAllMapPlaceSources',
   'fetchFiltersMap',
   'fetchMapClusters',
-  'fetchMapPlaceSources',
   'fetchNearbyTravelMapPoints',
   'fetchTravelsForMap',
   'fetchTravelsNear',
   'fetchTravelsNearRoute',
   'fetchTravelsOfMonth',
   'fetchTravelsPopular',
-  'fetchTravelsRandom',
-  'serializeMapClusterBBox',
 ];
 
 describe('public map API facade', () => {

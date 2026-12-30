@@ -25,14 +25,9 @@ export type TravelPointAccessObservation =
   | { precision: 'day'; value: string }
   | { precision: 'month'; value: string }
 
-// Один корень с очередью (`api/travelPointAccessReportQueue.ts`). Реестр блокировок
-// `api/blockSensitiveQueries.ts` лежит в стартовом чанке, поэтому классификация
-// корня живёт здесь, а полноту реестра сверяет `__tests__/api/blockSensitiveQueries.test.ts`.
+// Один корень с очередью (`api/travelPointAccessReportQueue.ts`). Блок автора его не
+// касается: причина — в `__tests__/helpers/blockExemptRoots.ts`.
 const ROOT = 'travel-point-access'
-
-export const travelPointAccessBlockExemption = {
-  [ROOT]: 'id точек статьи и редакционная очередь сообщений о доступе (#4357): без авторского контента; блок проверяет сервер',
-} as const
 
 export const travelPointAccessReportKeys = {
   capability: (travelId: number) => [ROOT, 'capability', travelId] as const,

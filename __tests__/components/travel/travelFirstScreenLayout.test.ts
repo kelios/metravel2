@@ -1,7 +1,7 @@
 import {
   TRAVEL_FIRST_SCREEN,
   TRAVEL_FIRST_SCREEN_STYLES,
-  buildTravelFirstScreenMeta,
+  buildTravelFirstScreenMetaParts,
   hasKnownWebFactCategoryTarget,
 } from '@/components/travel/details/travelFirstScreenLayout'
 import { METRICS } from '@/constants/layout'
@@ -9,6 +9,11 @@ import { Platform } from 'react-native'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { getTravelDetailsHeroStyles } from '@/components/travel/details/TravelDetailsHeroStyles'
 import type { Travel } from '@/types/types'
+
+const buildTravelFirstScreenMeta = (travel: Travel) => {
+  const { author, details } = buildTravelFirstScreenMetaParts(travel)
+  return [author, details].filter(Boolean).join(' · ')
+}
 
 const { buildSkeletonCSS, buildTravelSkeletonHtml } = require('../../../scripts/ssg-skeletons')
 

@@ -32,8 +32,8 @@ import { apiClient, ApiError } from '@/api/client'
 import {
   fetchContactRequests,
   updateContactRequest,
-  requestContactAccess,
 } from '@/api/contactRequests'
+import { requestContactAccess } from '@/api/privacy'
 
 const mockGet = apiClient.get as jest.MockedFunction<typeof apiClient.get>
 const mockPatch = apiClient.patch as jest.MockedFunction<typeof apiClient.patch>

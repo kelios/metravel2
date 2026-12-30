@@ -4,7 +4,7 @@ import { render, fireEvent, act } from '@testing-library/react-native'
 import AppDownloadScreen from '@/app/app'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openExternalUrl } from '@/utils/externalLinks'
-import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appStore'
+import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appIdentity'
 
 // `/app` рендерит `LinkPressable` на офлайн-библиотеку: ему нужны `Link` и `router` (#4389).
 jest.mock('expo-router', () => ({

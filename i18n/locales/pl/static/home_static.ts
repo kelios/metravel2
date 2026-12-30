@@ -193,7 +193,6 @@ export const homeStaticResources = {
   "components.home.HomeInspirationSections.bez_nochlega_1832bda6": "Żadnego noclegu",
   "components.home.HomeInspirationSections.do_100_km_f0bf8037": "Do 100 km",
   "components.home.HomeInspirationSections.do_30_km_4dac04f8": "Do 30 km",
-  "components.home.HomeInspirationSections.do_60_km_a479d6ea": "Do 60 km",
   "components.home.HomeInspirationSections.gora_12fcc647": "Góra",
   "components.home.HomeInspirationSections.gorod_c7c1f594": "Miasto",
   "components.home.HomeInspirationSections.gorod_i_kvesty_1d72cff3": "Miasto i questy",

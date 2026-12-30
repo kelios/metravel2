@@ -1,6 +1,5 @@
 import { useContext } from 'react';
 import {
-  Button as DefaultButton,
   ButtonProps as RNButtonProps,
   Text as DefaultText,
   TextProps as RNTextProps,
@@ -60,14 +59,4 @@ export function View(props: ViewProps) {
   const pointerEventsStyle = pointerEvents ? ({ pointerEvents } as any) : null;
 
   return <DefaultView style={[{ backgroundColor }, pointerEventsStyle, style]} {...otherProps} />;
-}
-
-/**
- * Компонент Button с поддержкой темной и светлой темы.
- */
-export function Button(props: ButtonProps) {
-  const { lightColor, darkColor, ...otherProps } = props;
-  const color = useThemeColor({ light: lightColor, dark: darkColor }, 'tint');
-
-  return <DefaultButton color={color} {...otherProps} />;
 }

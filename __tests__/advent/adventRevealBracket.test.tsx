@@ -7,16 +7,10 @@ import AdventRevealTask from '@/components/advent/tasks/AdventRevealTask'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
 import type { AdventBracketGame, AdventCampaignConfig, AdventRevealGame } from '@/types/advent'
 import {
-  ADVENT_REVEAL_ORDER,
-  adventBracketChampion,
-  adventBracketPair,
-  adventBracketPick,
-  adventBracketStart,
-  adventRevealPenalty,
-  adventRevealStars,
   adventTaskCreditsOnOpen,
   adventTaskGame,
 } from '@/utils/advent/adventGames'
+import { REVEAL_ORDER as ADVENT_REVEAL_ORDER, gameBracketChampion as adventBracketChampion, gameBracketPair as adventBracketPair, gameBracketPick as adventBracketPick, gameBracketStart as adventBracketStart, gameRevealPenalty as adventRevealPenalty, gameRevealStars as adventRevealStars } from '@/components/gameKit/rules'
 
 // Новые игры дверец 3 и 7 (#3551): «Фото по кусочкам» и «Битва».
 

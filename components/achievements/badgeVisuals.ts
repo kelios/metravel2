@@ -1,14 +1,11 @@
 // Визуальные токены значков. Арт-направление — векторные гравюрные эмблемы
 // (см. BadgeEmblem.tsx): состаренная бумага + тонкая линия + лента-баннер + рамка тира.
 // `ring`/`highlight`/`shade` тиров переиспользуются как цвета рамки/ленты эмблемы;
-// `badgeIcon` оставлен для legacy-потребителей (a11y/иконки), мотив рисует `badgeMotif`.
+// мотив эмблемы выбирает `badgeMotif`.
 // Контракт визуального направления: docs/ACHIEVEMENTS_DESIGN.md.
 
-import type Feather from '@expo/vector-icons/Feather';
 import type { BadgeTier } from '@/api/achievements';
 import { translate as i18nT } from '@/i18n';
-
-type FeatherName = keyof typeof Feather.glyphMap;
 
 export interface TierVisual {
   /** Основной цвет тира (рамка/лента/обводка эмблемы). */
@@ -151,47 +148,6 @@ export function badgeMotif(categorySlug: string, slug: string): MotifKey {
     if (re.test(slug)) return motif;
   }
   return CATEGORY_MOTIFS[categorySlug] ?? CATEGORY_MOTIFS.other;
-}
-
-const CATEGORY_ICONS: Record<string, FeatherName> = {
-  onboarding: 'star',
-  writer: 'edit-3',
-  theme: 'compass',
-  quests: 'flag',
-  social: 'heart',
-  geo: 'globe',
-  monthly: 'trending-up',
-  advent: 'gift',
-  games: 'play-circle',
-  other: 'award',
-};
-
-// Точечные оверрайды по ключевым словам в slug значка (категория «theme» общая).
-const SLUG_ICON_HINTS: Array<[RegExp, FeatherName]> = [
-  // Префикс слага, а не подстрока: `car-adventure` — значок темы, не адвента.
-  [/^advent[_-]|адвент/i, 'gift'],
-  // Значки игр (#4438): штампы паспорта — метка на карте, форматы — сетка видов игр.
-  [/^games-.*stamp/i, 'map-pin'],
-  [/^games-.*format/i, 'grid'],
-  [/hik|поход|trek/i, 'compass'],
-  [/cycl|bike|вело/i, 'navigation'],
-  [/auto|car|авто/i, 'map'],
-  [/water|вод|анкор/i, 'anchor'],
-  [/city|urban|город/i, 'map-pin'],
-  [/place|место|первооткрыват|discover/i, 'map-pin'],
-  [/quest-two-regions/i, 'globe'],
-  [/quest|квест/i, 'flag'],
-  [/like|лайк|favorite/i, 'heart'],
-  [/subscrib|подпис/i, 'users'],
-  [/countr|стран|world|мир/i, 'globe'],
-  [/profile|профиль/i, 'user-check'],
-];
-
-export function badgeIcon(categorySlug: string, slug: string): FeatherName {
-  for (const [re, icon] of SLUG_ICON_HINTS) {
-    if (re.test(slug)) return icon;
-  }
-  return CATEGORY_ICONS[categorySlug] ?? CATEGORY_ICONS.other;
 }
 
 export function tierLabel(tier: BadgeTier): string {

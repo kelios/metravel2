@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
-import { useIsFocused, usePathname } from 'expo-router'
+import { useIsFocused } from 'expo-router'
+import { useTravelOwnPath } from '@/components/travel/details/useTravelOwnPath'
 import { PublicSeriesSlot } from '@/components/travel/series/TravelSeriesSlots'
 import { resolveTravelPublicationStatus } from '@/utils/travelDraftStatus'
 
@@ -12,6 +13,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
 import { buildIndexableTravelPath, getTravelCanonicalUrl } from '@/utils/travelSeo'
+import { buildTravelPath } from '@/utils/routePaths'
 
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { translate as i18nT } from '@/i18n'
@@ -24,11 +26,10 @@ export const TravelDetailsFooterSection: React.FC<{ travel: Travel; isMobile: bo
   const styles = useTravelDetailsStyles()
   const colors = useThemedColors()
   const focused = useIsFocused()
-  const pathname = usePathname()
+  const ownPath = useTravelOwnPath()
   const explicitlyFalse = (value: unknown) => value === false || value === 0 || value === '0' || value === 'false'
-  const canonicalPath = buildIndexableTravelPath(travel.slug)
   const seriesEligible = resolveTravelPublicationStatus(travel) === 'published' && !explicitlyFalse(travel.publish)
-    && !explicitlyFalse(travel.moderation) && (Platform.OS !== 'web' || canonicalPath !== null && pathname?.replace(/\/$/, '') === canonicalPath)
+    && !explicitlyFalse(travel.moderation) && (Platform.OS !== 'web' || buildIndexableTravelPath(travel.slug) !== null && ownPath === buildTravelPath(travel.slug))
   const footerStyles = useMemo(
     () =>
       StyleSheet.create({

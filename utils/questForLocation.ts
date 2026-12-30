@@ -56,64 +56,6 @@ function minDistanceKm(coords: LocationQuery['coords'], lat: number, lng: number
   return min
 }
 
-/**
- * Возвращает наиболее подходящий квест для локации или null.
- * Логика: совпадение города (точное/вхождение) или близость (<40 км),
- * при этом разные страны (если обе известны) дисквалифицируют матч.
- */
-export function findQuestForLocation(
-  quests: QuestMeta[],
-  query: LocationQuery,
-): QuestMeta | null {
-  if (!Array.isArray(quests) || quests.length === 0) return null
-
-  const qCity = query.cityName ? normalize(query.cityName) : ''
-  const qCountry = query.countryName ? normalize(query.countryName) : ''
-  const qCode = (query.countryCode || '').toLowerCase().trim()
-
-  let best: { quest: QuestMeta; score: number; dist: number } | null = null
-
-  for (const quest of quests) {
-    const cCity = quest.cityName ? normalize(quest.cityName) : ''
-    const cCountry = quest.countryName ? normalize(quest.countryName) : ''
-    const cCode = (quest.countryCode || '').toLowerCase().trim()
-
-    // Дисквалификация при явном конфликте стран
-    if (qCode && cCode && qCode !== cCode) continue
-    if (!qCode || !cCode) {
-      if (qCountry && cCountry && qCountry !== cCountry) {
-        // страны заданы именами и не совпадают — пропускаем,
-        // но только если нет очень близкой геопривязки (см. ниже)
-        const near = minDistanceKm(query.coords, quest.lat, quest.lng) < 15
-        if (!near) continue
-      }
-    }
-
-    let score = 0
-    if (qCity && cCity) {
-      if (qCity === cCity) score += 100
-      else if (cCity.includes(qCity) || qCity.includes(cCity)) score += 55
-    }
-
-    const dist = minDistanceKm(query.coords, quest.lat, quest.lng)
-    if (dist < 8) score += 60
-    else if (dist < 20) score += 40
-    else if (dist < 50) score += 40
-
-    if ((qCountry && cCountry && qCountry === cCountry) || (qCode && cCode && qCode === cCode)) {
-      score += 15
-    }
-
-    if (score < 55) continue // порог: нужен либо город, либо близость
-
-    if (!best || score > best.score || (score === best.score && dist < best.dist)) {
-      best = { quest, score, dist }
-    }
-  }
-
-  return best ? best.quest : null
-}
-
 export type QuestForLocationMatch = {
   quest: QuestMeta
   score: number
@@ -122,8 +64,8 @@ export type QuestForLocationMatch = {
 }
 
 /**
- * Возвращает все квесты, подходящие под локацию (по тем же правилам, что и
- * findQuestForLocation), отсортированные по убыванию score, затем по дистанции.
+ * Возвращает все квесты, подходящие под локацию,
+ * отсортированные по убыванию score, затем по дистанции.
  * Используется для блока «Квесты по этому городу и рядом» на travel-странице.
  */
 export function findQuestsNearLocation(

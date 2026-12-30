@@ -1,4 +1,4 @@
-import { buildActiveConditionChips } from '@/components/listTravel/ListTravelBase.helpers'
+import { buildActiveConditionChips } from '@/__tests__/helpers/activeConditionChips'
 import { getDistanceSortLabel } from '@/components/listTravel/utils/sortings'
 
 // #3567: «Ближе…» всегда называет точку отсчёта.

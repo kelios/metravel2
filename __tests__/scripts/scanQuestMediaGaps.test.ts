@@ -56,6 +56,12 @@ afterEach(() => {
 })
 
 describe('questGaps — что считается пропуском', () => {
+  it.each(['  ', ' /static/quests/quest-default-cover.svg ', '/QUEST-DEFAULT-COVER.SVG?x=1'])(
+    'не считает %j загруженной обложкой', (url) => {
+      expect(questGaps({ ...complete('a'), cover_url: url })).toEqual(['cover'])
+    },
+  )
+
   it('полный квест — без пропусков', () => {
     expect(questGaps(complete('a'))).toEqual([])
   })

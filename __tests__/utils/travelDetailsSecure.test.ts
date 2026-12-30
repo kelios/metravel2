@@ -4,12 +4,9 @@
  */
 
 import {
-  validateYoutubeId,
   safeGetYoutubeId,
-  stripHtml,
-  createSafeImageUrl,
-  getSafeOrigin,
 } from '@/utils/travelDetailsSecure';
+import { validateYoutubeId, createSafeImageUrl } from '@/utils/travelMedia'
 
 describe('travelDetailsSecure', () => {
   describe('validateYoutubeId', () => {
@@ -89,45 +86,6 @@ describe('travelDetailsSecure', () => {
     });
   });
 
-  describe('stripHtml', () => {
-    it('should strip HTML tags', () => {
-      expect(stripHtml('<p>Hello</p>')).toBe('Hello');
-      expect(stripHtml('<div><span>Hello World</span></div>'))
-        .toBe('Hello World');
-    });
-
-    it('should sanitize script tags', () => {
-      expect(stripHtml('<script>alert("xss")</script>Hello'))
-        .toBe('Hello');
-    });
-
-    it('should sanitize event handlers', () => {
-      expect(stripHtml('<div onclick="alert(1)">Click</div>'))
-        .toContain('Click');
-    });
-
-    it('should decode HTML entities', () => {
-      expect(stripHtml('Hello &amp; goodbye')).toBe('Hello & goodbye');
-      expect(stripHtml('Quote &quot;test&quot;')).toBe('Quote "test"');
-    });
-
-    it('should handle null/undefined', () => {
-      const fallback = 'Найди место для путешествия и поделись своим опытом.';
-      expect(stripHtml(null)).toBe(fallback);
-      expect(stripHtml(undefined)).toBe(fallback);
-    });
-
-    it('should trim whitespace', () => {
-      expect(stripHtml('  Hello  World  ')).toBe('Hello World');
-      expect(stripHtml('<p>  Multiple   spaces  </p>'))
-        .toBe('Multiple spaces');
-    });
-
-    it('should return default message if empty after stripping', () => {
-      expect(stripHtml('<script></script>')).toContain('путешествия');
-    });
-  });
-
   describe('createSafeImageUrl', () => {
     it('should return empty string for missing URL', () => {
       expect(createSafeImageUrl(undefined)).toBe('');
@@ -170,44 +128,7 @@ describe('travelDetailsSecure', () => {
     });
   });
 
-  describe('getSafeOrigin', () => {
-    it('should extract origin from valid URL', () => {
-      expect(getSafeOrigin('https://example.com/path')).toBe('https://example.com');
-      expect(getSafeOrigin('https://api.example.com:8080/v1'))
-        .toBe('https://api.example.com:8080');
-    });
-
-    it('should convert http to https', () => {
-      expect(getSafeOrigin('http://example.com')).toBe('https://example.com');
-    });
-
-    it('should return null for invalid URLs', () => {
-      expect(getSafeOrigin('not a url')).toBe(null);
-      expect(getSafeOrigin('javascript:alert(1)')).toBe(null);
-    });
-
-    it('should reject path traversal in origin', () => {
-      expect(getSafeOrigin('https://example.com/../../../')).toBe(null);
-    });
-
-    it('should only allow http/https', () => {
-      expect(getSafeOrigin('ftp://example.com')).toBe(null);
-      expect(getSafeOrigin('file:///etc/passwd')).toBe(null);
-    });
-
-    it('should return null for null/undefined', () => {
-      expect(getSafeOrigin(null as any)).toBe(null);
-      expect(getSafeOrigin(undefined)).toBe(null);
-    });
-  });
-
   describe('XSS Prevention Integration', () => {
-    it('should prevent stored XSS via description', () => {
-      const xssPayload = '<img src=x onerror="alert(\'xss\')">';
-      const result = stripHtml(xssPayload);
-      expect(result).not.toContain('onerror');
-      expect(result).not.toContain('<img');
-    });
 
     it('should prevent DOM-based XSS via URL', () => {
       const xssUrl = 'javascript:alert("xss")';

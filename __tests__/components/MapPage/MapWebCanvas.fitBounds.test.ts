@@ -1,4 +1,4 @@
-import { getClusterZoomFitBoundsOptions } from '@/components/MapPage/Map/MapWebCanvas';
+import { getClusterZoomFitBoundsOptions } from '@/components/MapPage/Map/clusterFitBounds';
 
 describe('getClusterZoomFitBoundsOptions', () => {
   it('keeps balanced padding on desktop viewports', () => {

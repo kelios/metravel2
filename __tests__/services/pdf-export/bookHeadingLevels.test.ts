@@ -13,7 +13,7 @@ import { BookHtmlExportService } from '@/services/book/BookHtmlExportService'
 import { translate } from '@/i18n'
 import { getThemeConfig } from '@/services/pdf-export/themes/PdfThemeConfig'
 import {
-  PDF_RICH_TEXT_SECTIONS,
+  PDF_RICH_TEXT_SECTION_TITLE_LEVELS,
   resolveHeadingStyle,
   resolveSectionHeadingLevel,
 } from '@/services/pdf-export/themes/headingLevels'
@@ -102,7 +102,7 @@ describe('PDF-книга: уровни заголовков в текстовы�
   })
 
   it('список блоков книги с заголовками автора совпадает с rich-text полями путешествия', () => {
-    expect([...PDF_RICH_TEXT_SECTIONS].sort()).toEqual([...RICH_TEXT_FIELDS].sort())
+    expect(Object.keys(PDF_RICH_TEXT_SECTION_TITLE_LEVELS).sort()).toEqual([...RICH_TEXT_FIELDS].sort())
   })
 
   it.each(RICH_TEXT_FIELDS)(

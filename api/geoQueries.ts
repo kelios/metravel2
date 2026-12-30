@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient, type QueryFunctionContext } from '@tanstack/react-query'
+import { type QueryClient, type QueryFunctionContext } from '@tanstack/react-query'
 
 import { getActiveQueryClient } from '@/api/activeQueryClient'
 import { queryKeys } from '@/api/queryKeys'
@@ -99,12 +99,6 @@ export interface BigDataCloudReverseResult {
  */
 export type ReverseGeocodePointResult = ReverseGeocodeResult & BigDataCloudReverseResult
 
-interface UseReverseGeocodeQueryArgs {
-  lat: number | null | undefined
-  lng: number | null | undefined
-  enabled?: boolean
-}
-
 type ReverseGeocodeKey = ReturnType<typeof queryKeys.reverseGeocode>
 
 const reverseGeocodeQueryFn = async ({
@@ -129,28 +123,6 @@ const reverseGeocodeQueryFn = async ({
   const data: ReverseGeocodeResult = await response.json()
   if (data?.name || data?.address?.name || data?.display_name) return data
   return null
-}
-
-/**
- * Reverse-geocode a coordinate via Nominatim (zoom=18 for maximum detail).
- * Returns null when Nominatim has no usable name/address for the point.
- */
-export function useReverseGeocodeQuery({ lat, lng, enabled = true }: UseReverseGeocodeQueryArgs) {
-  const hasCoords = typeof lat === 'number' && Number.isFinite(lat) && typeof lng === 'number' && Number.isFinite(lng)
-  const locale = getActiveLocale()
-
-  return useQuery<ReverseGeocodeResult | null, Error, ReverseGeocodeResult | null, ReverseGeocodeKey>({
-    queryKey: queryKeys.reverseGeocode(
-      hasCoords ? (lat as number) : 0,
-      hasCoords ? (lng as number) : 0,
-      locale,
-    ),
-    enabled: enabled && hasCoords,
-    retry: false,
-    staleTime: GEO_STALE_TIME_MS,
-    gcTime: GEO_GC_TIME_MS,
-    queryFn: reverseGeocodeQueryFn,
-  })
 }
 
 /**
@@ -315,8 +287,8 @@ let fallbackGeoQueryClient: QueryClient | null = null
 
 /**
  * Клиент для императивного геокода: тот же, что смонтирован в React-дереве
- * (`api/activeQueryClient.ts`), поэтому `fetchReverseGeocode` и
- * `useReverseGeocodeQuery` делят один кэш и дедуплицируют запросы.
+ * (`api/activeQueryClient.ts`), поэтому `fetchReverseGeocode`
+ * пользуется общим кэшем и дедуплицирует запросы.
  */
 function resolveGeoQueryClient(): QueryClient {
   const active = getActiveQueryClient()
@@ -334,8 +306,8 @@ export function __resetGeoQueryClientForTests(): void {
 
 /**
  * Imperative reverse-geocode for event-driven flows (map click, photo EXIF)
- * where a hook can't be used. Shares the same cache, key and staleTime as
- * useReverseGeocodeQuery, and gets React Query's built-in request cancellation.
+ * where a hook can't be used. Goes through the shared React Query cache, so repeated
+ * lookups of one point are deduplicated.
  */
 export function fetchReverseGeocode(lat: number, lng: number): Promise<ReverseGeocodeResult | null> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return Promise.resolve(null)

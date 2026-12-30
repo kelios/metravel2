@@ -17,7 +17,6 @@ import {
   STORAGE_SELECTED_CITY,
   getQuestCatalogRestoredSelectionCss,
   getQuestCatalogRestoredSelectionScript,
-  isNarrowingStoredQuestCatalogSelection,
   releaseQuestCatalogRestoredClass,
   toCountrySelectionId,
 } from '@/utils/questCatalogSelection'
@@ -46,8 +45,7 @@ describe('сохранённый срез каталога квестов до �
     [ALL_QUESTS_ID, false],
     [NEARBY_ID, false],
     [null, false],
-  ])('срез %s → класс %s, как предикат экрана', (saved, expected) => {
-    expect(isNarrowingStoredQuestCatalogSelection(saved)).toBe(expected)
+  ])('срез %s → класс %s', (saved, expected) => {
     expect(runHeadScript('/quests', saved)).toBe(expected)
     expect(runHeadScript('/quests/', saved)).toBe(expected)
   })

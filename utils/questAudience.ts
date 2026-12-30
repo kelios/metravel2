@@ -48,10 +48,6 @@ export function normalizeQuestTag(tag: unknown): string {
   return typeof tag === 'string' ? tag.trim().toLowerCase() : '';
 }
 
-// Тег велоквестов в meta.tags. Канонический тег — `bike`; `velo` принимаем
-// как синоним на случай ручной разметки. Тег включает бейдж «Вело» на
-// карточках и фильтр велоквестов в каталоге.
-export const BIKE_QUEST_TAG = 'bike';
 const BIKE_QUEST_TAGS = new Set<string>(BIKE_QUEST_TAG_SLUGS);
 
 export function isBikeQuest(tags?: string[] | null): boolean {

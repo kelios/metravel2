@@ -163,9 +163,3 @@ export function buildTravelFirstScreenMetaParts(travel: Travel, locale: Supporte
     .join(' · ')
   return { author, details }
 }
-
-/** «Юля · Октябрь 2019 · 1 день · Беларусь»: пустые части пропускаются. */
-export function buildTravelFirstScreenMeta(travel: Travel): string {
-  const { author, details } = buildTravelFirstScreenMetaParts(travel)
-  return [author, details].filter(Boolean).join(' · ')
-}

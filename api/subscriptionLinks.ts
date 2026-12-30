@@ -50,8 +50,3 @@ export const resolveSubscriptionLink = async (
     return 'error';
   }
 };
-
-export const confirmEmailSubscription = (token: string) => resolveSubscriptionLink('confirm', token);
-
-export const unsubscribeEmailSubscription = (token: string) =>
-  resolveSubscriptionLink('unsubscribe', token);

@@ -33,7 +33,6 @@ jest.mock('@/services/pdf-export/renderers/BlockRenderer', () => ({
 
 jest.mock('@/services/pdf-export/quotes/travelQuotes', () => ({
   pickRandomQuote: jest.fn(() => ({ text: 'quote', author: 'author' })),
-  pickRandomGalleryQuote: jest.fn(() => ({ text: 'gallery-quote' })),
 }))
 
 const baseSettings: BookSettings = {

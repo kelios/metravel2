@@ -10,7 +10,6 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { optimizeImageUrl, generateSrcSet } from '@/utils/imageOptimization';
 import { reviseQuestCoverUrl, reviseQuestCoverSrcSet } from '@/utils/questCoverDeliveryRevision';
 import {
-  LETTERBOX_FILL_ALPHA,
   lookupMediaPlaceholder,
   sampleDominantColor,
   toLetterboxFill,
@@ -896,13 +895,6 @@ type ImageDataPlaceholderProps = {
   style?: any;
   testID?: string;
 };
-
-/**
- * Альфа плоской заливки (native) живёт в `utils/mediaPlaceholderIndex.ts` вместе с
- * механизмом цвета; здесь только ре-экспорт для прежних импортов. Web-рецепт
- * «цветного стекла» — `letterboxGlassFill` ниже.
- */
-export { LETTERBOX_FILL_ALPHA };
 
 /**
  * «Цветное стекло» — заливка полей `contain`-фото на web (решение владельца

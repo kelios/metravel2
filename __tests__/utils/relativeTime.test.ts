@@ -1,5 +1,4 @@
 import { formatRelativeTime } from '@/utils/relativeTime'
-import { pluralizeRu } from '@/utils/pluralize'
 import { i18n } from '@/i18n'
 
 describe('formatRelativeTime', () => {
@@ -69,18 +68,5 @@ describe('formatRelativeTime', () => {
       }
       await i18n.changeLanguage(originalLanguage)
     }
-  })
-})
-
-describe('pluralizeRu', () => {
-  it('selects the correct Russian plural form', () => {
-    expect(pluralizeRu(1, 'день', 'дня', 'дней')).toBe('день')
-    expect(pluralizeRu(2, 'день', 'дня', 'дней')).toBe('дня')
-    expect(pluralizeRu(4, 'день', 'дня', 'дней')).toBe('дня')
-    expect(pluralizeRu(5, 'день', 'дня', 'дней')).toBe('дней')
-    expect(pluralizeRu(11, 'день', 'дня', 'дней')).toBe('дней')
-    expect(pluralizeRu(14, 'день', 'дня', 'дней')).toBe('дней')
-    expect(pluralizeRu(21, 'день', 'дня', 'дней')).toBe('день')
-    expect(pluralizeRu(0, 'день', 'дня', 'дней')).toBe('дней')
   })
 })

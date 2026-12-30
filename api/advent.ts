@@ -6,7 +6,6 @@
 // локальном прогрессе и бандловом конфиге; фейкового успеха нет.
 
 import { apiClient } from '@/api/client'
-import { ApiError } from '@/api/clientErrors'
 import type { AdventCampaignConfig, AdventProgressSnapshot } from '@/types/advent'
 import type { AdventProgressMaps } from '@/utils/advent/adventCalendar'
 import { assertCurrentAdventClock, resolveAdventLocalDay, resolveAdventTimeZone, withAdventTimeZone } from '@/utils/advent/adventTimezone'
@@ -14,10 +13,6 @@ import { captureCatalogMatchScope, getCatalogMatchScopeKey } from '@/utils/catal
 import { authTransitionAbort } from '@/utils/authTransition'
 
 const ADVENT_TIMEOUT_MS = 10000
-
-/** 404/501 — бэкенд адвента ещё не выкачен; повторять запрос бессмысленно. */
-export const isAdventBackendMissing = (error: unknown): boolean =>
-  error instanceof ApiError && (error.status === 404 || error.status === 501)
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}/
 

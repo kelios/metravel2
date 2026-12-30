@@ -6,7 +6,6 @@ export { saveRouteExportFile } from './save';
 export {
   ROUTE_NAVIGATORS,
   buildNavigatorUrl,
-  extractRouteStops,
   getNavigatorStopCoverage,
 } from './navigator';
 export type { NavigatorProvider, NavigatorDescriptor, TravelMode } from './navigator';

@@ -20,7 +20,7 @@ RPG-контур — линейки прогрессии, персонажа с 
 | **badges** — авто-значки за критерий, ранг/XP | `/achievements/badges/`, `/achievements/me/`, `/achievements/user/{id}/` | `BadgeMedal`, `BadgeEmblem`, `BadgeGrid`, `RankBar`, `AchievementsSection`, `AchievementsGalleryModal`, `RecentAwardsTab`, `BadgeDetailSheet`, `BadgeUnlockToast` | живое; бэк отдаёт готовый rank-summary (#721) |
 | **peer awards** — значки, которые выдают друг другу | `/achievements/peer-badges/`, `.../grant/`, `peer_received` в user/travel-ответах | `PeerBadgeGiveButton`, `PeerBadgePickerSheet`, `PeerBadgeReceivedRow` | эндпоинты есть, но каталог исторически приходил пустым (#577) → в DEV подставляется мок; в проде пустой каталог = пикер без вариантов |
 | **rare awards** — редкие награды от админа/модератора | `/achievements/rare-awards/me/`, `/user/{id}/rare-awards/`, `/rare-awards/catalog/`, `POST /rare-awards/grants/` | `RareAwardsSection`, `UserRareAwardsSection`, `RareAwardCard`, `AdminGrantRareAward` | живое; `rare_awards` приходят top-level в консолидированном ответе, отдельные эндпоинты — fallback |
-| **place-first** — «вы первооткрыватель места» | `/achievements/place-badges/me/`, `/achievements/user/{id}/place-badges/` | `PlaceFirstBadgesSection`, `PlaceFirstBadgeCard`, `PlaceFirstBadgeToast` | отдельные запросы, в консолидированный payload НЕ входят |
+| **place-first** — «вы первооткрыватель места» | `/achievements/place-badges/me/`, `/achievements/user/{id}/place-badges/` | `PlaceFirstBadgesSection`, `PlaceFirstBadgeCard` | отдельные запросы, в консолидированный payload НЕ входят |
 | **gamification** — линейки прогрессии, персонаж, выбор пути | `/achievements/progression/me/`, `/achievements/character/me/`, `POST /character/me/path/`, публичные аналоги | `ActivityProgressionSection`, `ProgressionLineBar`, `CharacterProfileCard`, `CharacterPathChoice`, `GamificationOnboarding`, `GamificationIcons` | живое; персонаж и линейки сеются из `/achievements/me/` и `/user/{id}/` (#588) |
 
 Отдельный подконтур — **шеринг достижения** (`api/achievementsShare.ts`,
@@ -39,7 +39,7 @@ peer-выдача — только авторизованным и не на с�
 | Путь | Назначение |
 | --- | --- |
 | `components/screens/profile/ProfileOverviewTab.tsx` | свой профиль, вкладка «Обзор»: `RankProgressCard` → `AwardsHub` → `PlaceFirstBadgesSection`, засев кэшей `useSeedGamificationFromAchievements` |
-| `components/screens/profile/ProfileScreen.tsx` | пилюля-счётчик значков в шапке, `BadgeUnlockToast` и `PlaceFirstBadgeToast` (оба `enabled={activeTab === 'overview'}`) |
+| `components/screens/profile/ProfileScreen.tsx` | пилюля-счётчик значков в шапке, `BadgeUnlockToast` (`enabled={activeTab === 'overview'}`) |
 | `components/screens/profile/PublicProfileOverviewTab.tsx` | чужой профиль: `UserAchievementsSection` + `UserRareAwardsSection` + `AdminGrantRareAward` + `GamificationProfileBlock` |
 | `components/screens/profile/PublicProfileHeader.tsx` | ранг-чип «Ур. N, Титул» и кнопка «Наградить автора» (`PeerBadgeGiveButton`, скрыта на своём профиле) |
 | `app/(tabs)/user/[id].tsx` | резолв userId, пилюля «Достижения» со счётчиком `rank.badgesCount`, ранг для шапки |
@@ -94,7 +94,6 @@ BadgeMedal → imageUrl ? ImageCardMedia : BadgeEmblem (SVG)
 | `components/achievements/PlaceFirstBadgeCard.tsx` | 159 | карточка первооткрытого места (views/saves/visits) |
 | `components/achievements/RankBar.tsx` | 157 | уровень/титул + XP-полоса, три режима `max|progress|unknown` |
 | `components/achievements/ActivityProgressionSection.tsx` | 154 | блок линеек + аналитика level-up |
-| `components/achievements/PlaceFirstBadgeToast.tsx` | 147 | unlock-тост первооткрывателя |
 | `components/achievements/RareAwardCard.tsx` | 141 | редкая награда: медаль из `rareAwardToBadge` + шаринг |
 | `components/achievements/BadgeUnlockToast.tsx` | 170 | unlock-тост значка: поверх экрана или в потоке (`placement`) |
 | `components/achievements/CharacterPathChoice.tsx` | 120 | выбор пути (4 ветки) |
@@ -211,7 +210,6 @@ canonical-путь — поля прямо в `rank`.
 
 | Хук | Ключ | Enabled / особенности |
 |-----|------|-----------------------|
-| `useBadgeCatalog` | `['achievements','badges',locale]` | всегда |
 | `useMyAchievements` | `['achievements','me',owner,locale]` | `isAuthenticated && options.enabled`; таймаут запроса 15 000 мс |
 | `useUserAchievements` | `['achievements','user',String(userId),viewer,locale]` | известная цель, `authReady` и разрешённый viewer; `skipAuth` только для гостя |
 | `usePeerBadgeCatalog` | `['achievements','peer-catalog']` | всегда |
@@ -354,13 +352,20 @@ fallback приходят с сервера без клиентского пер
 неизвестен, тост молчит. Хранилище недоступно — остаётся память процесса, и
 повтор возможен после перезагрузки. Отметка локальная: на втором устройстве в
 те же сутки тост покажется ещё раз, как и в уже открытой второй вкладке — она
-прочитала память до отметки первой. `PlaceFirstBadgeToast` пользуется той же
-памятью, фильтрует по `isFresh` и дополнительно шлёт `trackPlaceFirstBadgeEarned` —
-тоже один раз. Бэкенд поле `is_fresh` в `place-badges` сейчас не отдаёт (в его коде
-поля нет), поэтому на живых данных этот тост не появляется. Оба смонтированы
-в `ProfileScreen` с `enabled={activeTab === 'overview'}`; `BadgeUnlockToast` ещё и
-в адвенте и на финале квеста. Новый тост о награде берёт ту же память, а не
-заводит свой набор «показанных» в модуле.
+прочитала память до отметки первой.
+
+По #5302 оставляем отметку на устройстве. Сервер выдаёт награду один раз.
+На другом устройстве в течение суток допустимо снова сообщить о ней.
+Для синхронизации показов серверу пришлось бы хранить подтверждение показа
+и учитывать одновременное чтение с нескольких устройств.
+
+В #5302 удалили отдельное уведомление `PlaceFirstBadgeToast`. В ответе
+`place-badges` у награды есть `badge`, `earned_at` и список открытий
+`discovery`. Полей `is_fresh` и `place_id` у самой награды нет. О выдаче
+значка первооткрывателя сообщает `BadgeUnlockToast` по `recently_earned`.
+В профиле он включён на вкладке обзора (`activeTab === 'overview'`),
+также используется в адвенте и на финале квеста. Открытые места остаются
+в списке. Событие аналитики об отдельном открытии не отправляем.
 
 У `BadgeUnlockToast` два размещения (`placement`, #5270). `overlay` (по
 умолчанию) — тост поверх экрана у верхнего края, для экрана с шапкой наверху:
@@ -402,8 +407,7 @@ BadgeMedal
   линия `#F0E2C8`) — не нейтральный чёрный.
 - **Мотив линии** (`badgeMotif`): сначала regex-хинты по slug (в т.ч. кириллические —
   `профиль`, `поход`, `вело`, `квест`, `маршрут`, `стран`), первое совпадение
-  выигрывает; иначе дефолт по категории. Отдельно живёт `badgeIcon()` — Feather-иконка
-  для legacy-потребителей и a11y.
+  выигрывает; иначе дефолт по категории.
 
 Locked-значок: `opacity 0.5` + скрим + бейдж-замок в углу + полоса
 `current/threshold` под медалью. Медиа значка обязано идти через `ImageCardMedia`
@@ -455,7 +459,7 @@ Locked-значок: `opacity 0.5` + скрим + бейдж-замок в уг�
   `ProgressionLineBar.test.tsx`, `RareAwardCard.test.tsx`,
   `AdminGrantRareAward.test.tsx`, `CharacterProfileCard.test.tsx`,
   `ShareBadgeSheet.test.tsx`, `ShareCardPreview.test.tsx`, `AwardsHub.test.tsx`.
-- Unlock-тосты: `BadgeUnlockToast.test.tsx` и `PlaceFirstBadgeToast.test.tsx` в
+- Unlock-тост: `BadgeUnlockToast.test.tsx` в
   `__tests__/components/achievements/`, память показанного —
   `__tests__/utils/awardToastSeen.test.ts`.
 - Встройки: `__tests__/components/travel/AuthorCard.achievements.test.tsx`,
@@ -525,8 +529,9 @@ Locked-значок: `opacity 0.5` + скрим + бейдж-замок в уг�
    состояние не проверено.
 3. **Приходят ли `rare_awards` / `character` / `progression_lines` top-level в
    каждом прод-ответе** или fallback-запросы регулярно срабатывают.
-4. **Нужен ли `is_fresh` у place-first бейджей.** Бэкенд поле не отдаёт, а это
-   единственный триггер `PlaceFirstBadgeToast`: тост и его событие не срабатывают.
+4. **Нужно ли отдельное уведомление о каждом открытом месте.** Для него
+   потребуется устойчивый идентификатор события от сервера. Сейчас уведомляем
+   только о выдаче значка (#5302).
 5. **Обновление `/achievements/me/` после публикации статьи или лайка.**
    Для pioneer-квеста и award mutations есть all-locale invalidation; остальные
    действия всё ещё зависят от `staleTime` 5 минут и кэша бэка (`ACH-CACHE-001`).

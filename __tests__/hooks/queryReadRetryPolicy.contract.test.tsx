@@ -14,7 +14,7 @@ const owners: Array<[string, number]> = [
   ['components/auth/TermsReacceptGate.tsx', 1],
   ['components/travel/RelatedTravelActionStack.tsx', 1],
   ['hooks/map/useMapPlaceSources.ts', 1],
-  ['hooks/useAchievementsApi.ts', 9],
+  ['hooks/useAchievementsApi.ts', 8],
   ['hooks/useAuthorEngagementDetails.ts', 1],
   ['hooks/useContactRequestsApi.ts', 1],
   ['hooks/useGamification.ts', 6],
@@ -107,9 +107,9 @@ function namedRead(file: string, name: string) {
 
 const wired = owners.flatMap(([file]) => readBindings(file))
 
-it('keeps all 52 direct and one legacy gear read wired to their canonical imports and old maxima', () => {
-  expect(wired).toHaveLength(53)
-  expect(wired.filter(entry => entry.branch === 'direct')).toHaveLength(52)
+it('keeps all 51 direct and one legacy gear read wired to their canonical imports and old maxima', () => {
+  expect(wired).toHaveLength(52)
+  expect(wired.filter(entry => entry.branch === 'direct')).toHaveLength(51)
   expect(wired.filter(entry => entry.branch === 'legacy-gear')).toEqual([
     { file: gearFile, ordinal: 1, policy: 'readRetryTwice', branch: 'legacy-gear' },
   ])

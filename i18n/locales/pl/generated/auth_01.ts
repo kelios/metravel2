@@ -85,9 +85,5 @@ export const authGenerated1 = {
   "utils.passwordStrength.dobavte_strochnye_bukvy_e00bac42": "Dodaj małe litery",
   "utils.passwordStrength.dobavte_tsifry_e055c31d": "Dodaj liczby",
   "utils.passwordStrength.dobavte_zaglavnye_bukvy_03b32fce": "Dodaj wielkie litery",
-  "utils.passwordStrength.ochen_slabyy_7fa58b46": "Bardzo słaby",
   "utils.passwordStrength.parol_dolzhen_soderzhat_minimum_8_simvolov_be72e44d": "Hasło musi zawierać co najmniej 8 znaków",
-  "utils.passwordStrength.silnyy_2a67b36c": "Silny",
-  "utils.passwordStrength.slabyy_a24c1b95": "Słaby",
-  "utils.passwordStrength.sredniy_35ee0e24": "Średni",
 } as const

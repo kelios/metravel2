@@ -6,7 +6,6 @@ import {
   fetchFiltersCountry,
   fetchAllCountries,
   sendFeedback,
-  sendAIMessage,
   subscribeEmail,
   type SaveFormDataOptions,
   type SubscribeEmailConsent,
@@ -20,7 +19,6 @@ const mockGetSecureItem = jest.fn()
 const mockFetchWithTimeout = jest.fn()
 const mockSafeJsonParse = jest.fn()
 const mockValidateImageFile = jest.fn()
-const mockValidateAIMessage = jest.fn()
 const mockSanitizeInput = jest.fn((...args: any[]) => args[0])
 const mockSanitizeRichText = jest.fn((...args: any[]) => args[0])
 const mockDevError = jest.fn()
@@ -59,7 +57,6 @@ jest.mock('@/utils/safeJsonParse', () => ({
 
 jest.mock('@/utils/aiValidation', () => ({
   validateImageFile: (...args: any[]) => mockValidateImageFile(...args),
-  validateAIMessage: (...args: any[]) => mockValidateAIMessage(...args),
 }))
 
 jest.mock('@/utils/security', () => ({
@@ -736,23 +733,12 @@ describe('api/misc', () => {
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
   })
 
-  it('subscribeEmail and sendAIMessage use the same cookie-less public POST boundary', async () => {
+  it('subscribeEmail uses the cookie-less public POST boundary', async () => {
     mockSanitizeInput.mockImplementation((v: string) => v.trim())
-    mockValidateAIMessage.mockReturnValue({ valid: true })
     mockFetchWithTimeout.mockResolvedValue({ ok: true, status: 201 })
     mockSafeJsonParse.mockResolvedValue({ ok: true, status: 'created' })
 
     await subscribeEmail('a@b.com', 'home')
-    expect(mockFetchWithTimeout.mock.calls[0][1]).toEqual(expect.objectContaining({
-      credentials: 'omit',
-      headers: { 'Content-Type': 'application/json' },
-    }))
-
-    mockFetchWithTimeout.mockClear()
-    mockFetchWithTimeout.mockResolvedValue({ ok: true })
-    mockSafeJsonParse.mockResolvedValue({ answer: 'hi' })
-
-    await sendAIMessage('hello')
     expect(mockFetchWithTimeout.mock.calls[0][1]).toEqual(expect.objectContaining({
       credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
@@ -948,25 +934,6 @@ describe('api/misc', () => {
     await expect(subscribeEmail('a@b.com', 'ПЛОХО')).rejects.toThrow(
       'Use letters, numbers, dots, colons, underscores, or hyphens.',
     )
-  })
-
-  it('sendAIMessage validates input and handles success', async () => {
-    mockValidateAIMessage.mockReturnValue({ valid: false, error: 'bad' })
-    await expect(sendAIMessage(' ')).rejects.toThrow('bad')
-
-    mockValidateAIMessage.mockReturnValue({ valid: true })
-    mockFetchWithTimeout.mockResolvedValue({ ok: true })
-    mockSafeJsonParse.mockResolvedValue({ answer: 'hi' })
-
-    const res = await sendAIMessage('hello')
-    expect(res).toEqual({ answer: 'hi' })
-  })
-
-  it('sendAIMessage throws when server responds non-ok', async () => {
-    mockValidateAIMessage.mockReturnValue({ valid: true })
-    mockFetchWithTimeout.mockResolvedValue({ ok: false, statusText: 'Bad Request' })
-
-    await expect(sendAIMessage('hello')).rejects.toThrow('AI request failed: Bad Request')
   })
 
   it('saveFormData strips base64 images from description before sending', async () => {

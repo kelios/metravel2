@@ -1,12 +1,6 @@
 import { isValidCoordinate } from '@/utils/coordinateValidator'
 
-export function normalizeCoordPair(lat: number, lng: number): string {
-  const safeLat = Number.isFinite(lat) ? Number(lat).toFixed(6) : 'NaN'
-  const safeLng = Number.isFinite(lng) ? Number(lng).toFixed(6) : 'NaN'
-  return `${safeLat},${safeLng}`
-}
-
-export {lngToTileX, latToTileY, calculateFitZoom} from './viewport'
+export { lngToTileX, latToTileY } from './viewport'
 
 export function loadCrossOriginImage(
   url: string,

@@ -1,8 +1,8 @@
 import {
   ROUTE_NAVIGATORS,
   buildNavigatorUrl,
-  extractRouteStops,
 } from '@/utils/routeExport';
+import { extractRouteStops } from '@/utils/routeExport/navigator'
 
 describe('routeExport navigator', () => {
   const waypoints = [

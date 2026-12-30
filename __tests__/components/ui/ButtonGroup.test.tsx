@@ -4,7 +4,8 @@ import { AccessibilityInfo, Dimensions, PixelRatio, Platform, Pressable, StyleSh
 
 import { HeroBanner } from '@/components/about/HeroBanner'
 import Button from '@/components/ui/Button'
-import ButtonGroup, { BUTTON_GROUP_MAX_ITEM_WIDTH, BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
+import ButtonGroup from '@/components/ui/ButtonGroup'
+import { BUTTON_GROUP_MAX_ITEM_WIDTH, BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/buttonGroupLayout'
 import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
 import IconButton from '@/components/ui/IconButton'
 

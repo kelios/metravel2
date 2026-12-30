@@ -157,36 +157,33 @@ export function getQuestCatalogHeading(input: {
         : i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd');
 }
 
-// Ключ хранилища, id виртуальных срезов и предикат личных срезов живут в
+// Id виртуальных срезов и предикат личных срезов живут в
 // листовом `utils/questCatalogSelection.ts`: их читает не только этот экран, но и
 // профиль (#1794), а тянуть ради двух строк таблицу стран и геометрию карты в
 // его бандл незачем. Здесь они ре-экспортируются, чтобы у экрана остался один
 // вход за своими константами.
 export {
-    STORAGE_SELECTED_CITY,
-    ALL_QUESTS_ID,
-    NEARBY_ID,
-    KIDS_FILTER_ID,
-    BIKE_FILTER_ID,
-    REVIEWED_FILTER_ID,
-    COMPLETED_FILTER_ID,
-    COMPLETED_BY_OTHERS_FILTER_ID,
-    THEME_FILTER_PREFIX,
-    toThemeSelectionId,
-    parseThemeSelectionId,
-    UNCOMPLETED_FILTER_ID,
-    // Срез по личному статусу прохождения: правило одно на каталог (#1791) и
-    // профиль (#1794) и лежит рядом со своими id.
-    filterQuestsByCompletion,
-    filterQuestsCompletedByOthers,
-    countQuestCompletions,
-    resolveStoredQuestCatalogSelection,
+  ALL_QUESTS_ID,
+  NEARBY_ID,
+  KIDS_FILTER_ID,
+  BIKE_FILTER_ID,
+  REVIEWED_FILTER_ID,
+  COMPLETED_FILTER_ID,
+  COMPLETED_BY_OTHERS_FILTER_ID,
+  toThemeSelectionId,
+  parseThemeSelectionId,
+  UNCOMPLETED_FILTER_ID,
+  // Срез по личному статусу прохождения: правило одно на каталог (#1791) и
+  // профиль (#1794) и лежит рядом со своими id.
+  filterQuestsByCompletion,
+  filterQuestsCompletedByOthers,
+  countQuestCompletions,
 } from '@/utils/questCatalogSelection';
 // «Поблизости» остаётся единым продуктовым порогом, без пользовательского
-// селектора и окружности радиуса на карте. 10 км резали город пополам (из
-// Кракова было видно 6 квестов из 9 городских), поэтому берём радиус
-// агломерации + ближней вылазки на день.
-export const DEFAULT_NEARBY_RADIUS_KM = 30;
+// селектора и окружности радиуса на карте: 50 км — город, агломерация и ближняя
+// вылазка на день (#5467, выбор владельца). Тот же радиус берёт «Искать в этой
+// области», когда карта не отдала границы кадра.
+export const DEFAULT_NEARBY_RADIUS_KM = 50;
 export type QuestCatalogLocation = { lat: number; lng: number; accuracyMeters: number | null };
 export function getQuestLocationQuality(accuracyMeters: number | null | undefined): 'precise' | 'approximate' | 'unknown' {
     if (typeof accuracyMeters !== 'number' || !Number.isFinite(accuracyMeters) || accuracyMeters <= 0) return 'unknown';
@@ -214,9 +211,6 @@ export function filterKidsQuests<T extends { tags?: string[] | null }>(quests: T
     return quests.filter((quest) => isKidsQuest(quest.tags));
 }
 
-// Канонический тег велоквестов и предикат живут в utils/questAudience.ts —
-// их используют и карточки каталога, и городские лендинги.
-export { BIKE_QUEST_TAG } from '@/utils/questAudience';
 export { isBikeQuest };
 
 export function filterBikeQuests<T extends { tags?: string[] | null }>(quests: T[]): T[] {

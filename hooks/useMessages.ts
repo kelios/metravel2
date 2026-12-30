@@ -6,22 +6,21 @@ import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwne
 import { ApiError } from '@/api/client';
 import { isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest';
 import {
-    fetchMessageThreads,
-    canArchiveMessageThread,
-    setMessageThreadArchived,
-    type MessageFolder,
-    fetchMessages,
-    fetchMessageChanges,
-    MESSAGE_PAGE_SIZE,
-    fetchThreadByUser,
-    fetchAvailableUsers,
-    sendMessage,
-    deleteMessage,
-    deleteThread,
-    markThreadRead,
-    type MessageThread,
-    type Message,
-    type MessagingUser,
+  fetchMessageThreads,
+  canArchiveMessageThread,
+  setMessageThreadArchived,
+  type MessageFolder,
+  fetchMessages,
+  fetchMessageChanges,
+  MESSAGE_PAGE_SIZE,
+  fetchAvailableUsers,
+  sendMessage,
+  deleteMessage,
+  deleteThread,
+  markThreadRead,
+  type MessageThread,
+  type Message,
+  type MessagingUser,
 } from '@/api/messages';
 import { devError } from '@/utils/logger';
 import { getBlockedAuthorIds, subscribeAuthorBlock } from '@/api/blockSensitiveQueries';
@@ -711,36 +710,6 @@ export function useAvailableUsers(enabled: boolean = true) {
     }, [enabled, load]);
 
     return { users: enabled ? users : [], loading: enabled && loading, error: enabled && error, refresh: load };
-}
-
-// ---- useThreadByUser ----
-
-export function useThreadByUser(userId: number | null) {
-    const [threadId, setThreadId] = useState<number | null>(null);
-    const [loading, setLoading] = useState(false);
-
-    useEffect(() => {
-        if (userId == null) {
-            setThreadId(null);
-            return;
-        }
-        let cancelled = false;
-        setLoading(true);
-        fetchThreadByUser(userId)
-            .then((res) => {
-                if (!cancelled) setThreadId(res.thread_id ?? null);
-            })
-            .catch((e) => {
-                devError('useThreadByUser error:', e);
-                if (!cancelled) setThreadId(null);
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => { cancelled = true; };
-    }, [userId]);
-
-    return { threadId, loading };
 }
 
 // ---- useMarkThreadRead ----

@@ -10,7 +10,6 @@ import { allowsUnverifiedPublicRead } from '@/api/publicCatalogReadPaths';
 import { allowsAuthTransitionRequest, authTransitionAbort, captureOrdinaryAuthTransport, getAuthPublicationRevision, getAuthTransitionRevision, isAuthTransitionBlocked, readPublicThroughAuthVerification, type AuthPublicationPermit } from '@/utils/authTransition';
 import {
     getApiRequestCredentials,
-    shouldUseStoredAuthToken,
     usesWebCookieAuth,
 } from '@/utils/authPlatform';
 import { getSecureItem, readSecureItem, type SecureItemRead } from '@/utils/secureStorage';
@@ -177,7 +176,7 @@ class ApiClient {
         };
         // Joining a running refresh can wait for its own pair-write hold.
         if (!this.refreshTokenLock) assertCurrent();
-        if (!shouldUseStoredAuthToken()) {
+        if (Platform.OS === 'web') {
             throw new Error('Web auth refresh is managed by the HttpOnly cookie');
         }
         // Если уже идет обновление, ждем его завершения
@@ -322,7 +321,7 @@ class ApiClient {
      * ✅ FIX-001: Использует безопасное хранилище
      */
     private async getAccessToken(): Promise<string | null> {
-        if (!shouldUseStoredAuthToken()) return null;
+        if (Platform.OS === 'web') return null;
         return await getSecureItem(TOKEN_KEY);
     }
 
@@ -332,7 +331,7 @@ class ApiClient {
      * сбой, по которому стирать живую сессию нельзя (#810).
      */
     private async readAccessToken(): Promise<SecureItemRead> {
-        if (!shouldUseStoredAuthToken()) return { value: null, unavailable: false };
+        if (Platform.OS === 'web') return { value: null, unavailable: false };
         return await readSecureItem(TOKEN_KEY);
     }
 

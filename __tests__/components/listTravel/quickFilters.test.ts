@@ -1,6 +1,7 @@
+import { buildActiveConditionChips } from '@/__tests__/helpers/activeConditionChips'
 import { normalizeFilterDictionaries } from '@/api/filterDictionaries'
 import { buildListTravelInitialFilter } from '@/components/listTravel/listTravelBaseModel'
-import { buildActiveConditionChips, normalizeFilterOptions } from '@/components/listTravel/ListTravelBase.helpers'
+import { normalizeFilterOptions } from '@/components/listTravel/ListTravelBase.helpers'
 import { getModernFiltersActiveCount } from '@/components/listTravel/filters/filterSelectionDefaults'
 import { applyCatalogStateToSearchParams } from '@/components/listTravel/utils/catalogUrlQuery'
 import type { FilterState } from '@/components/listTravel/utils/listTravelTypes'

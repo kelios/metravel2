@@ -1,8 +1,8 @@
 import {
   fetchMapClusters,
-  serializeMapClusterBBox,
   type MapClusterBBox,
 } from '@/api/map';
+import { serializeMapClusterBBox } from '@/api/map/clusterQueries'
 
 const mockFetchWithTimeout = jest.fn();
 

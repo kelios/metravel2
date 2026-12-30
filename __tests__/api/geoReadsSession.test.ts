@@ -11,7 +11,8 @@ jest.mock('@/utils/secureStorage', () => ({ getSecureItem: jest.fn(() => Promise
 
 const { fetchWithTimeout } = require('@/utils/fetchWithTimeout') as { fetchWithTimeout: jest.Mock }
 const { getSecureItem } = require('@/utils/secureStorage') as { getSecureItem: jest.Mock }
-const { fetchMapClusters, fetchTravelsNearRoute, fetchMapPlaceSources } = require('@/api/map')
+const { fetchMapClusters, fetchTravelsNearRoute } = require('@/api/map')
+const { fetchMapPlaceSources } = require('@/api/map/placeSources')
 const { fetchPlacesCatalog } = require('@/api/places')
 
 const okJson = (body: unknown) => ({

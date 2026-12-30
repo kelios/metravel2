@@ -1,5 +1,9 @@
-import { ensureRichTextImageAlt } from '@/utils/richTextImageAlt'
+import { applyRichTextImageAlt } from '@/utils/richTextImageAlt'
+import { rewriteStartTags } from '@/utils/htmlTokens'
 import { prepareStableContentHtml } from '@/components/travel/stableContent/htmlTransform'
+
+const ensureRichTextImageAlt = (html: string) =>
+  rewriteStartTags(html, ['img'], ({ attrs }) => (applyRichTextImageAlt(attrs) ? undefined : false))
 
 // #3237: подпись фото в статье — это `alt` картинки из редактора. Нет подписи —
 // `alt=""` (явный пустой атрибут), текст вместо подписи не выдумывается.

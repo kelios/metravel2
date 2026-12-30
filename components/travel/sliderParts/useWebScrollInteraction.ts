@@ -4,15 +4,6 @@
 const TOUCH_AXIS_THRESHOLD_PX = 8;
 const TOUCH_AXIS_DOMINANCE_PX = 4;
 
-export function shouldHandleMouseDragStart(event: {
-  button: number;
-  sourceCapabilities?: { firesTouchEvents?: boolean } | null;
-}): boolean {
-  if (event.button !== 0) return false;
-  if (event.sourceCapabilities?.firesTouchEvents) return false;
-  return true;
-}
-
 export function shouldHandlePointerDragStart(
   pointerType: string | undefined,
   isMobile: boolean,

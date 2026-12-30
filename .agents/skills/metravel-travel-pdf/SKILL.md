@@ -76,7 +76,7 @@ pdf-lib НЕТ** — не добавляй их, генератор отдаёт
 | Темы | `services/pdf-export/themes/PdfThemeConfig.ts` (реестр), `themes/types.ts` (`PdfThemeConfig`), `themes/configs/*.ts` (20 тем) | Цвета/типографика/отступы темы |
 | Имя темы | `services/pdf-export/themes/types.ts` — канонический `PdfThemeName` (20 имён), реэкспорт из `PdfThemeConfig.ts` и `components/export/ThemePreview.tsx` | Союз допустимых тем |
 | Premium-доступ | `hooks/usePdfPremium.ts` → `services/pdf-export/entitlement/PdfEntitlementSource`, потребитель `components/export/BookSettingsModal.tsx` | Тир, paywall-аналитика |
-| Пресеты | `types/pdf-presets.ts` (`BOOK_PRESETS`, `getPresetById`) | Готовые наборы настроек |
+| Пресеты | `types/pdf-presets.ts` (`BOOK_PRESETS`) | Готовые наборы настроек |
 | Типы | `types/pdf-export.ts` (`ExportStage`, `ExportConfig`), `types/bookSettings.ts` (`BookSettings`), `types/bookDocument.ts`, `types/pdf-gallery.ts` | Енумы/модели |
 | Утилиты | `services/pdf-export/utils/htmlUtils.ts` (escape/safe-url), `services/pdf-export/generators/v2/processors/ImageProcessor.ts`, `services/pdf-export/quotes/travelQuotes.ts`, `utils/openBookPreviewWindow.ts` | Безопасность, картинки, цитаты, открытие окна |
 

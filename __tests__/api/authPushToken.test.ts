@@ -27,7 +27,7 @@ jest.mock('@/utils/logger', () => ({
   devWarn: (...args: unknown[]) => mockDevWarn(...args),
 }));
 
-import { deletePushTokenApi, registerPushTokenApi } from '@/api/auth';
+import { deletePushTokenApi } from '@/api/auth';
 
 describe('push-token API adapter', () => {
   const originalPlatformOS = Platform.OS;
@@ -44,7 +44,7 @@ describe('push-token API adapter', () => {
   });
 
   it('sends POST with the authenticated iOS registration payload', async () => {
-    await expect(registerPushTokenApi('ExponentPushToken[device]')).resolves.toBe(true);
+    await expect(createPushTokenRegistration(() => true)('ExponentPushToken[device]')).resolves.toBe('registered');
 
     expect(mockFetchWithTimeout).toHaveBeenCalledWith(
       expect.stringMatching(/\/user\/push-token\/$/),
@@ -90,12 +90,12 @@ describe('push-token API adapter', () => {
   });
 
   it.each([
-    ['register', registerPushTokenApi],
-    ['unregister', deletePushTokenApi],
-  ])('fails closed without logging the token when %s is unavailable', async (_label, operation) => {
+    ['register', createPushTokenRegistration(() => true), { retryAfterMs: 0 }],
+    ['unregister', deletePushTokenApi, false],
+  ])('fails closed without logging the token when %s is unavailable', async (_label, operation, outcome) => {
     mockFetchWithTimeout.mockRejectedValue(new Error('offline'));
 
-    await expect(operation('ExponentPushToken[sensitive]')).resolves.toBe(false);
+    await expect(operation('ExponentPushToken[sensitive]')).resolves.toEqual(outcome);
 
     expect(mockDevWarn).toHaveBeenCalledWith(expect.stringMatching(/Push token .* unavailable/));
     expect(mockDevWarn.mock.calls.flat().join(' ')).not.toContain('ExponentPushToken');
@@ -117,9 +117,9 @@ describe('push-token API adapter', () => {
     expect(mockFetchWithTimeout).toHaveBeenCalledTimes(1);
   });
 
-  it.each([deletePushTokenApi, registerPushTokenApi])('never dispatches across credential lookup', async operation => {
+  it('never dispatches across credential lookup', async () => {
     mockGetSecureItem.mockImplementationOnce(async () => { beginAuthPublication()?.finish(true); return 'another-login'; });
-    expect(await operation('device')).toBe(false);
+    expect(await deletePushTokenApi('device')).toBe(false);
     expect(mockFetchWithTimeout).not.toHaveBeenCalled();
   });
 });

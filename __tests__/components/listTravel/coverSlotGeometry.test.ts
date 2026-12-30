@@ -2,10 +2,7 @@
 // от ширины бокса. Числа в тесте — прод-замер главной 2026-08-06 (mobile 412,
 // DPR 1.75): бокс рейла 318×200, бокс бенто 344×220, обложки 640×640 и 640×853.
 
-import {
-  buildCoverWidths,
-  resolveCoverSlotGeometry,
-} from '@/components/listTravel/travelListItemHelpers'
+import { buildCoverWidths, resolveCoverSlotGeometry } from '@/components/listTravel/travelCardCover'
 
 /** Что выберет браузер: наименьший кандидат, чья ширина покрывает sizes × DPR. */
 const browserPick = (ladder: readonly number[], sizesPx: number, dpr: number): number =>

@@ -6,6 +6,8 @@
 // queryKeys.favorites(userId) + persistQueryClient (whitelist 'favorites', #1015).
 // Так убирается «параллельный движок» без изменения поведения фичи.
 
+import { Platform } from 'react-native';
+import { editGuestTravels, forgetGuestRetry, transferringGuestTravel } from '@/hooks/guestTravelTransfer';
 import { useQuery, type QueryClient, type QueryFunctionContext } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { queryKeys } from '@/api/queryKeys';
@@ -35,7 +37,7 @@ const getInFlightKey = (
 ): string => `${userId ?? 'guest'}:${type}:${String(id)}`;
 
 export const isFavoriteMutationInFlight = (userId: string | null, type: FavoriteItem['type'], id: number | string): boolean =>
-  inFlightKeys.has(getInFlightKey(userId, type, id));
+  inFlightKeys.has(getInFlightKey(userId, type, id)) || (type === 'travel' && transferringGuestTravel(userId, id));
 
 const readFavorites = (userId: string | null): FavoriteItem[] =>
   getActiveQueryClient()?.getQueryData<FavoriteItem[]>(queryKeys.favorites(userId)) ?? [];
@@ -100,7 +102,7 @@ export function useFavoritesData<T = FavoriteItem[]>(
   select?: (items: FavoriteItem[]) => T,
   subscribed = true,
 ): T | FavoriteItem[] {
-  const { userId } = useAuth((auth) => ({ userId: auth.userId }));
+  const { userId } = useAuth((auth) => ({ userId: auth.isAuthenticated ? auth.userId : null }));
   const { data } = useQuery({
     queryKey: queryKeys.favorites(userId ?? null),
     queryFn: favoritesQueryFn(userId ?? null),
@@ -112,11 +114,14 @@ export function useFavoritesData<T = FavoriteItem[]>(
   return data ?? EMPTY_FAVORITES;
 }
 
+export const sameFavorite = (item: FavoriteIdentity, id: FavoriteIdentity['id'], type: FavoriteIdentity['type']) =>
+  item.type === type && (item.id === id || (type === 'travel' && String(item.id) === String(id)));
+
 export const isFavoriteInCache = (
   userId: string | null,
   id: number | string,
   type: FavoriteItem['type'],
-): boolean => readFavorites(userId).some((f) => f.id === id && f.type === type);
+): boolean => readFavorites(userId).some((f) => sameFavorite(f, id, type));
 
 /** Ленивый догруз серверного избранного (замена ensureServerData('favorites')). */
 const favoritesStaleTime = 5 * 60 * 1000;
@@ -157,7 +162,8 @@ export async function addFavorite(item: Omit<FavoriteItem, 'addedAt'>, { userId 
 
   // Авторский travel — серверный путь с оптимистичным добавлением и откатом.
   if (userId && item.type === 'travel') {
-    if (readFavorites(userId).some((f) => f.id === item.id && f.type === item.type)) {
+    forgetGuestRetry(userId, item.id);
+    if (readFavorites(userId).some((f) => sameFavorite(f, item.id, item.type))) {
       inFlightKeys.delete(inflightKey);
       return;
     }
@@ -168,7 +174,7 @@ export async function addFavorite(item: Omit<FavoriteItem, 'addedAt'>, { userId 
     try {
       await markTravelAsFavorite(item.id);
     } catch (error) {
-      writeFavorites(userId, readFavorites(userId).filter((f) => !(f.id === item.id && f.type === item.type)));
+      writeFavorites(userId, readFavorites(userId).filter((f) => !sameFavorite(f, item.id, item.type)));
       inFlightKeys.delete(inflightKey);
       throw error;
     }
@@ -188,8 +194,14 @@ export async function addFavorite(item: Omit<FavoriteItem, 'addedAt'>, { userId 
   if (!isValidFavoriteId(item.id)) {
     console.warn(`Suspicious favorite ID detected: ${item.id} (looks like HTTP error code), продолжим сохранение`);
   }
+  if (!userId && Platform.OS === 'web' && item.type === 'travel') {
+    try { await editGuestTravels(item.id, { ...item, addedAt: Date.now() }); }
+    finally { inFlightKeys.delete(inflightKey); }
+    return;
+  }
+
   const scoped = userId ?? null;
-  if (readFavorites(scoped).some((f) => f.id === item.id && f.type === item.type)) {
+  if (readFavorites(scoped).some((f) => sameFavorite(f, item.id, item.type))) {
     inFlightKeys.delete(inflightKey);
     return;
   }
@@ -209,9 +221,15 @@ export async function removeFavorite(
   if (inFlightKeys.has(inflightKey)) return;
   inFlightKeys.add(inflightKey);
 
+  if (!userId && Platform.OS === 'web' && type === 'travel') {
+    try { await editGuestTravels(id); }
+    finally { inFlightKeys.delete(inflightKey); }
+    return;
+  }
   if (userId) {
+    if (type === 'travel') forgetGuestRetry(userId, id);
     const before = readFavorites(userId);
-    writeFavorites(userId, before.filter((f) => !(f.id === id && f.type === type)));
+    writeFavorites(userId, before.filter((f) => !sameFavorite(f, id, type)));
 
     if (type === 'travel') {
       try {
@@ -244,7 +262,7 @@ export async function removeFavorite(
     console.warn(`Suspicious favorite ID detected on remove: ${id} (looks like HTTP error code), продолжим удаление`);
   }
   try {
-    writeFavorites(null, readFavorites(null).filter((f) => !(f.id === id && f.type === type)));
+    writeFavorites(null, readFavorites(null).filter((f) => !sameFavorite(f, id, type)));
   } finally {
     inFlightKeys.delete(inflightKey);
   }
@@ -252,6 +270,8 @@ export async function removeFavorite(
 
 export async function clearFavorites({ isAuthenticated, userId }: Auth): Promise<void> {
   if (isAuthenticated && userId) {
+    if (transferringGuestTravel(userId)) throw new Error('Favorite transfer in progress');
+    forgetGuestRetry(userId);
     await clearUserFavorites(userId);
     writeFavorites(userId, []);
     return;

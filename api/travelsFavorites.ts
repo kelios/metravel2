@@ -9,7 +9,7 @@ const updateFavorite = (endpoint: string, beforeFetch?: () => void, expectedOwne
     beforeFetch();
     return apiClient.request<unknown>(endpoint, {
         method: 'PATCH', beforeFetch, scopedMutation: true,
-        ...(expectedOwner ? { headers: expectedOwnerHeaders(expectedOwner) } : {}),
+        ...(expectedOwner ? { headers: expectedOwnerHeaders(expectedOwner), expectedStatus: 200 } : {}),
     });
 };
 

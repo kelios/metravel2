@@ -10,7 +10,6 @@ import { isRecoverablePublicStaleError } from '@/utils/publicStaleCache';
 import { readArticleOffline, saveArticleOffline } from '@/services/offline/articleOfflineAdapter';
 
 import { GET_ARTICLES, LONG_TIMEOUT, fetchArticlesWithSession } from '@/api/articleCatalog';
-export { fetchArticles } from '@/api/articleCatalog';
 
 const ARTICLE_STOPWORDS = new Set([
   'a',

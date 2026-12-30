@@ -274,7 +274,6 @@ export const sharedGenerated2 = {
   "utils.safeJsonParse.pustoy_otvet_ot_servera_fc178b46": "Empty response from server",
   "utils.secureStorage.oshibka_pri_sohranenii_v_secure_storage_d1fc71d2": "Error when saving to secure storage",
   "utils.shareTravel.podelitsya_marshrutom_value1_3d1ef4de": "Share route \"{{value1}}\"",
-  "utils.travelDetailsSecure.naydi_mesto_dlya_puteshestviya_i_podelis_svo_0f229be4": "Find a place to travel and share your experience.",
   "utils.travelRouteDownload.sohranit_fayl_marshruta_7edbd35d": "Save route file",
   "utils.openBookPreviewWindow.title": "We are preparing a printed version...",
   "utils.travelTextLossGuard.sohranit_6bb2a5f7": "Save",

@@ -8,11 +8,14 @@ import {
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { CatalogPlace } from '@/utils/placesCatalog'
-import { PlaceCard } from './PlacesScreen.parts'
-import { PlacesCompactRow } from './PlacesCompactRow'
+import { PlaceCard, SkeletonGrid } from './PlacesScreen.parts'
+import { PlacesCompactRow, PlacesCompactSkeleton } from './PlacesCompactRow'
 
 const gap = DESIGN_TOKENS.spacing.md
 const overscanRows = 2
+// Скелетонов следующей страницы хватает на самый высокий экран, остальное место пустое.
+const maxSkeletonRows = 4
+const maxCompactSkeletonRows = 10
 const initialViewport = { y: 0, height: 800 }
 const ScrollViewport = createContext(initialViewport)
 const anchorStyleId = 'places-catalog-scroll-anchor'
@@ -217,9 +220,13 @@ type GridProps = Pick<React.ComponentProps<typeof PlaceCard>, 'styles' | 'onOpen
   firstScreenCount: number
   footer: React.ReactNode
   compactRows?: boolean
+  /** Карточки следующей страницы, место под которые уже занято (#5531). */
+  pendingCount?: number
+  /** До конца загруженных рядов остался один экран. */
+  onEndApproach?: () => void
 }
 
-export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCount, footer, compactRows = false, ...cardProps }: GridProps) {
+export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCount, footer, compactRows = false, pendingCount = 0, onEndApproach, ...cardProps }: GridProps) {
   const { styles } = cardProps
   const viewport = useContext(ScrollViewport)
   const [layout, setLayout] = useState({ y: 0, width: 0 })
@@ -252,15 +259,22 @@ export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCoun
     setMeasurements(prev => rememberRowHeight(prev, { width, columns: perRow, key, height }))
   }
   const hasFooter = footer != null
+  const estimate = compactRows ? 132 : perRow === 1 ? 500 : 550
   const offsets = useMemo(() => {
     // Unseen rows reserve a typical card height until their natural height is
     // known. Measured rows retain their exact space when scrolled out.
-    const estimate = compactRows ? 132 : perRow === 1 ? 500 : 550
     const result = [0]
     for (const row of rows) result.push(result[result.length - 1] + (heights?.get(row.measurementKey) ?? estimate) + gap)
     if (rows.length && !hasFooter) result[rows.length] -= gap
     return result
-  }, [heights, perRow, rows, hasFooter, compactRows])
+  }, [heights, estimate, rows, hasFooter])
+
+  // Проверяется и после ответа, а не только на событии прокрутки: читатель мог
+  // остановиться на скелетонах, и без нового события страница бы не догрузилась.
+  const loadedEnd = parentTop + layout.y + offsets[rows.length]
+  useEffect(() => {
+    if (onEndApproach && layout.width && viewport.y + viewport.height * 2 >= loadedEnd) onEndApproach()
+  }, [onEndApproach, layout.width, viewport, loadedEnd])
 
   const top = viewport.y - parentTop - layout.y
   const first = Math.max(0, rowAt(offsets, top) - overscanRows)
@@ -330,5 +344,33 @@ export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCoun
     cursor = index + 1
   }
   spacerTo(rows.length)
-  return <View testID="places-cards-grid" onLayout={measureGrid}>{content}{footer}</View>
+  // Последний ряд добирает карточки следующей страницы, поэтому считаются новые ряды.
+  const pendingRows = Math.ceil((places.length + pendingCount) / perRow) - rows.length
+  const lastRow = rows[rows.length - 1]
+  // Строка компактного вида раскрывается по «Подробнее», поэтому её высота не образец.
+  const pendingRowHeight = compactRows ? estimate : (lastRow && heights?.get(lastRow.measurementKey)) ?? estimate
+  return (
+    <View testID="places-cards-grid" onLayout={measureGrid}>
+      {content}
+      {pendingRows > 0 ? (
+        <View
+          // Свой узел у каждой страницы: переехавший вниз резерв браузер считает сдвигом (#5531).
+          key={`next-page-${places.length}`}
+          testID="places-next-page"
+          style={{ height: pendingRows * (pendingRowHeight + gap), paddingTop: hasFooter ? 0 : gap, overflow: 'hidden' }}
+        >
+          {compactRows ? <PlacesCompactSkeleton rows={Math.min(pendingRows, maxCompactSkeletonRows)} height={pendingRowHeight} gap={gap} /> : (
+            <SkeletonGrid
+              styles={styles}
+              isCompact={perRow === 1}
+              isWide={perRow > 2}
+              count={Math.min(pendingRows, maxSkeletonRows) * perRow}
+              testID="places-next-page-skeleton"
+            />
+          )}
+        </View>
+      ) : null}
+      {footer}
+    </View>
+  )
 }

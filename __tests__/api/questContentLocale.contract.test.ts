@@ -58,7 +58,6 @@ const CONTENT_READS: Record<string, (locale?: string) => Promise<unknown>> = {
   fetchQuestsNearLocation: (locale) => questsApi.fetchQuestsNearLocation({ city: 'Kraków' }, { locale }),
   fetchQuestsByCity: (locale) => questsApi.fetchQuestsByCity(1, locale),
   fetchQuestByQuestId: (locale) => questsApi.fetchQuestByQuestId('krakow-dragon', { locale }),
-  fetchQuestById: (locale) => questsApi.fetchQuestById(1, locale),
 }
 
 /** Не контент квеста: отзывы игроков, личный прогресс, ответы, общая статистика. `lang` им не нужен. */
@@ -67,7 +66,6 @@ const NON_CONTENT_FETCHERS = new Set([
   'fetchQuestStats',
   'fetchAllProgress',
   'fetchQuestProgress',
-  'fetchOrCreateProgress',
 ])
 
 const respond = (url: string) => {

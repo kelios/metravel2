@@ -14,8 +14,6 @@ import MapPanelHeader from '@/components/MapPage/MapPanelHeader'
 import { getOnboardingSteps, getPhoneOnboardingSteps } from '@/components/MapPage/MapOnboarding'
 import {
   MAP_ACTION_ICON,
-  MAP_EXPAND_LOOKALIKE_ICONS,
-  MAP_GEOLOCATION_LOOKALIKE_ICONS,
 } from '@/components/MapPage/mapActionIcons'
 import { getThemedColors } from '@/constants/designSystem'
 import { getStyles } from '@/screens/tabs/map.styles'
@@ -25,6 +23,11 @@ import {
 } from '@/components/MapPage/MapMobile/MapMobileTopOverlay.styles'
 import { resources } from '@/i18n/resources'
 import { translate as i18nT } from '@/i18n'
+
+// Иконки «развернуть/свернуть» — не для сброса.
+const MAP_EXPAND_LOOKALIKE_ICONS = ['maximize', 'maximize-2', 'minimize', 'minimize-2']
+// Иконки, которые пользователь читает как «где я / навигатор» — не для маршрута и сброса.
+const MAP_GEOLOCATION_LOOKALIKE_ICONS = ['navigation', 'navigation-2', 'crosshair', 'compass']
 
 const colors = getThemedColors(false) as any
 

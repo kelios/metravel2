@@ -20,16 +20,17 @@
 //   • `mark` (счётчик состоявшихся смен сессии) даёт in-flight операции понять,
 //     что пока она ходила в сеть, диск занял кто-то другой, и не затирать его.
 //
-// Web не участвует: сессия там — HttpOnly-cookie, `shouldUseStoredAuthToken()`
-// возвращает false, и запись отсекается до очереди. Очистка ключей проходит на
-// обеих платформах (на web она вычищает легаси-значения прошлых сборок).
+// Web не участвует: сессия там — HttpOnly-cookie, запись отсекается до очереди.
+// Очистка ключей проходит на обеих платформах (на web она вычищает легаси-значения
+// прошлых сборок).
 
+import { Platform } from 'react-native';
 import { holdAuthCredentialWrite, isAuthPublicationInProgress, resetAuthTransitionForTests } from '@/utils/authTransition';
+import { closeLoginRecovery, takeIssuance, writeBinding } from '@/utils/loginBinding';
 import { setSecureItem, getSecureItem, removeSecureItems } from '@/utils/secureStorage';
 import {
     ACCESS_TOKEN_STORAGE_KEY as ACCESS_TOKEN_KEY,
     REFRESH_TOKEN_STORAGE_KEY as REFRESH_TOKEN_KEY,
-    shouldUseStoredAuthToken,
 } from '@/utils/authPlatform';
 
 const SESSION_TOKEN_KEYS = [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY];
@@ -67,6 +68,7 @@ type SessionWriteOptions = {
      * записи она устарела — на диске уже другая сессия, и запись пропускается.
      */
     expectedMark?: number;
+    source?: object;
     /** Optional guard rechecked inside the serialized credential queue. */
     isCurrent?: () => boolean;
 };
@@ -130,7 +132,7 @@ export const persistSessionTokens = async (
     refresh?: string,
     options: SessionWriteOptions = {},
 ): Promise<SessionTokenWriteResult> => {
-    if (!shouldUseStoredAuthToken() || !token) return 'skipped';
+    if (Platform.OS === 'web' || !token) return 'skipped';
     return enqueue(async () => {
         if ((options.expectedMark !== undefined && options.expectedMark !== sessionMark) || (options.isCurrent && !options.isCurrent())) {
             return 'superseded';
@@ -138,7 +140,14 @@ export const persistSessionTokens = async (
         const release = holdAuthCredentialWrite();
         let complete = false;
         try {
+            const binding = takeIssuance(options.source);
+            // Retire even on a legacy issuance: the access token itself may be reused.
+            await writeBinding(null);
+            if (options.isCurrent && !options.isCurrent()) return 'superseded';
             await writeTokenPair(token, refresh, { clearMissingRefresh: true });
+            if (binding && (!options.isCurrent || options.isCurrent())) {
+                await writeBinding(binding).catch(closeLoginRecovery);
+            }
             advanceSessionWriteMark();
             complete = isAuthPublicationInProgress();
             return 'written';
@@ -155,7 +164,7 @@ export const persistRotatedSessionTokens = async (
     refresh?: string,
     options: SessionWriteOptions = {},
 ): Promise<SessionTokenWriteResult> => {
-    if (!shouldUseStoredAuthToken() || !token) return 'skipped';
+    if (Platform.OS === 'web' || !token) return 'skipped';
     return enqueue(async () => {
         if ((options.expectedMark !== undefined && options.expectedMark !== sessionMark) || (options.isCurrent && !options.isCurrent())) {
             return 'superseded';
@@ -185,6 +194,14 @@ export const readRefreshTokenForRotation = async (): Promise<{
         return { refresh, mark: sessionMark };
     });
 
+// Explicit sign-out must know whether recovery was durably retired before
+// removing the last credential it could use to retry a remote revocation.
+export const retireNativeLogin = (mark: number) => enqueue(async () => {
+    if (Platform.OS === 'web' || mark !== sessionMark) return false;
+    await writeBinding(null);
+    return true;
+});
+
 /** Снять креды сессии (logout, откат, подтверждённая невалидность токена). */
 export const clearSessionTokens = async (current = () => true): Promise<boolean> => {
     return enqueue(async () => {
@@ -195,6 +212,7 @@ export const clearSessionTokens = async (current = () => true): Promise<boolean>
         let complete = false;
         try {
             advanceSessionWriteMark();
+            if (Platform.OS !== 'web') await writeBinding(null).catch(closeLoginRecovery);
             await removeSecureItems(SESSION_TOKEN_KEYS);
             complete = true;
             return true;

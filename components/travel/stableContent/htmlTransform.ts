@@ -30,10 +30,6 @@ import {
   resolveRichTextImageReserve,
 } from '@/utils/richTextImageReserve'
 
-// #3408: адреса картинок тела строит `articleBodyImageUrls.ts` — тот же
-// построитель берёт серверный остров. Публичные имена остаются доступны отсюда.
-export { buildExternalImageUrl } from '@/components/travel/stableContent/articleBodyImageUrls'
-
 export { hasIframe, isYouTubeEmbedUrl } from '@/components/travel/stableContent/articleBodyStructure'
 
 export const isInstagramEmbedUrl = (src: string) => /instagram\.com/i.test(src)

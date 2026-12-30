@@ -119,37 +119,3 @@ export async function removeStorageBatch(keys: string[]): Promise<void> {
     if (__DEV__) console.error('Error in removeStorageBatch:', error);
   }
 }
-
-/**
- * Получает все ключи из AsyncStorage
- * @returns Массив ключей
- */
-export async function getAllStorageKeys(): Promise<string[]> {
-  try {
-    const keys = await AsyncStorage.getAllKeys();
-    return Array.isArray(keys) ? [...keys] : [];
-  } catch (error) {
-    if (__DEV__) {
-      console.error('Error in getAllStorageKeys:', error);
-    }
-    return [];
-  }
-}
-
-/**
- * Очищает все данные из AsyncStorage
- */
-export async function clearAllStorage(): Promise<void> {
-  const web = isWeb();
-  const previous = web ? Array.from(webMemoryBatch.entries()) : [];
-  const clear = async () => {
-    try {
-      await AsyncStorage.clear();
-      if (web) retirePersistedOverrides(previous);
-    } catch (error) {
-      if (__DEV__) console.error('Error in clearAllStorage:', error);
-      throw error;
-    }
-  };
-  return web ? enqueueWebStorage(clear) : clear();
-}

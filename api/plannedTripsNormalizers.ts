@@ -1,6 +1,6 @@
 import { mapParticipantProfile, type ProfileField } from '@/api/participantProfileDto';
 import { isTripBikeType } from '@/utils/bikeRoutingProfile';
-export { TRIP_BIKE_TYPES, isTripBikeType } from '@/utils/bikeRoutingProfile';
+export { TRIP_BIKE_TYPES } from '@/utils/bikeRoutingProfile';
 import { translate as i18nT } from '@/i18n';
 import { useAuthStore } from '@/stores/authStore';
 import { decodeEncodedPolyline } from '@/utils/encodedPolyline';

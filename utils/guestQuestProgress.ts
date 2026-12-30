@@ -73,15 +73,3 @@ export async function clearGuestQuestProgress(questId: string): Promise<void> {
     // noop
   }
 }
-
-// Сколько «настоящих» точек (answers по questSteps) гость уже прошёл.
-export function countGuestAnsweredSteps(
-  answers: Record<string, string>,
-  questStepIds: string[],
-): number {
-  let count = 0
-  for (const stepId of questStepIds) {
-    if (answers[stepId]) count += 1
-  }
-  return count
-}

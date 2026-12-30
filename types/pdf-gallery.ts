@@ -28,19 +28,6 @@ export interface PhotoCaption {
 }
 
 /**
- * Настройки галереи
- */
-export interface GallerySettings {
-  layout: GalleryLayout;
-  columns?: number; // Для grid: 2, 3, 4
-  showCaptions: boolean;
-  captionPosition: CaptionPosition;
-  spacing: 'compact' | 'normal' | 'spacious';
-  borderStyle?: 'none' | 'thin' | 'thick' | 'polaroid';
-  backgroundColor?: string;
-}
-
-/**
  * Фотография с метаданными
  */
 export interface GalleryPhoto {
@@ -68,18 +55,6 @@ export interface GalleryPhoto {
 }
 
 /**
- * Шаблоны коллажей
- */
-export type CollageTemplate = 
-  | 'hero-left'      // Одно большое слева + 4 маленьких справа
-  | 'hero-right'     // Одно большое справа + 4 маленьких слева
-  | 'hero-top'       // Одно большое сверху + 3 маленьких снизу
-  | 'hero-bottom'    // Одно большое снизу + 3 маленьких сверху
-  | 'symmetric'      // Симметричная раскладка
-  | 'asymmetric'     // Асимметричная раскладка
-  | 'magazine';      // Журнальная раскладка
-
-/**
  * Вычислить оптимальное количество колонок для количества фото
  */
 export function calculateOptimalColumns(photoCount: number, layout: GalleryLayout): number {
@@ -90,15 +65,4 @@ export function calculateOptimalColumns(photoCount: number, layout: GalleryLayou
   if (photoCount <= 4) return 2;
   if (photoCount <= 9) return 3;
   return 4;
-}
-
-/**
- * Выбрать оптимальную раскладку на основе количества фото
- */
-export function suggestGalleryLayout(photoCount: number): GalleryLayout {
-  if (photoCount === 1) return 'slideshow';
-  if (photoCount <= 3) return 'grid';
-  if (photoCount <= 6) return 'collage';
-  if (photoCount <= 12) return 'masonry';
-  return 'grid';
 }

@@ -6,7 +6,6 @@ import {
   cleanEmptyFields,
   normalizeTravelId,
   checkTravelEditAccess,
-  validateModerationRequirements,
 } from '@/utils/travelFormUtils';
 import { Travel, MarkerData } from '@/types/types';
 
@@ -256,94 +255,6 @@ describe('travelFormUtils', () => {
 
       const result = checkTravelEditAccess(travel, '123', false);
       expect(result).toBe(false);
-    });
-  });
-
-  describe('validateModerationRequirements', () => {
-    it('should validate complete form data', () => {
-      const formData = {
-        name: 'Test Travel',
-        description: 'A'.repeat(60),
-        countries: ['1'],
-        categories: ['1'],
-        coordsMeTravel: [{ lat: 53.9, lng: 27.5667 }],
-        travel_image_thumb_small_url: 'image.jpg',
-      } as any;
-
-      const result = validateModerationRequirements(formData);
-      expect(result.isValid).toBe(true);
-      expect(result.missingFields).toEqual([]);
-    });
-
-    it('should detect missing name', () => {
-      const formData = {
-        name: '',
-        description: 'A'.repeat(60),
-        countries: ['1'],
-        categories: ['1'],
-        coordsMeTravel: [{}],
-      } as any;
-
-      const result = validateModerationRequirements(formData);
-      expect(result.isValid).toBe(false);
-      expect(result.missingFields).toContain('name');
-    });
-
-    it('should detect short description', () => {
-      const formData = {
-        name: 'Test',
-        description: 'Short',
-        countries: ['1'],
-        categories: ['1'],
-        coordsMeTravel: [{}],
-      } as any;
-
-      const result = validateModerationRequirements(formData);
-      expect(result.isValid).toBe(false);
-      expect(result.missingFields).toContain('description');
-    });
-
-    it('should detect missing countries', () => {
-      const formData = {
-        name: 'Test',
-        description: 'A'.repeat(60),
-        countries: [],
-        categories: ['1'],
-        coordsMeTravel: [{}],
-      } as any;
-
-      const result = validateModerationRequirements(formData);
-      expect(result.isValid).toBe(false);
-      expect(result.missingFields).toContain('countries');
-    });
-
-    it('should detect missing route', () => {
-      const formData = {
-        name: 'Test',
-        description: 'A'.repeat(60),
-        countries: ['1'],
-        categories: ['1'],
-        coordsMeTravel: [],
-      } as any;
-
-      const result = validateModerationRequirements(formData);
-      expect(result.isValid).toBe(false);
-      expect(result.missingFields).toContain('route');
-    });
-
-    it('should detect missing photos', () => {
-      const formData = {
-        name: 'Test',
-        description: 'A'.repeat(60),
-        countries: ['1'],
-        categories: ['1'],
-        coordsMeTravel: [{}],
-        gallery: [],
-      } as any;
-
-      const result = validateModerationRequirements(formData);
-      expect(result.isValid).toBe(false);
-      expect(result.missingFields).toContain('photos');
     });
   });
 });

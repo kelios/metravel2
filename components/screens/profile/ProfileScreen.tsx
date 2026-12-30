@@ -43,7 +43,6 @@ import { useUnreadCount } from '@/hooks/useMessages';
 import { useProfileNavigationActions } from '@/hooks/useProfileNavigationActions';
 import { useSubscriptionsData } from '@/hooks/useSubscriptionsData';
 import BadgeUnlockToast from '@/components/achievements/BadgeUnlockToast';
-import PlaceFirstBadgeToast from '@/components/achievements/PlaceFirstBadgeToast';
 import { useResponsive } from '@/hooks/useResponsive';
 import { isPhoneLayout } from '@/utils/phoneLayout';
 import { confirmAction } from '@/utils/confirmAction';
@@ -855,7 +854,6 @@ export default function ProfileScreen() {
         handleListEndReached={handleListEndReached}
       />
       <BadgeUnlockToast enabled={activeTab === 'overview'} />
-      <PlaceFirstBadgeToast enabled={activeTab === 'overview'} />
     </SafeAreaView>
   );
 }

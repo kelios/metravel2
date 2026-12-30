@@ -62,7 +62,7 @@ describe('production APIs with forbidden fixtures', () => {
     ['@/api/plannedTripsRequests', 'fetchMyPlannedTrips', 'EXPO_PUBLIC_TRIPS_MOCK'],
     ['@/api/publicTrips', 'fetchPublicTrips', 'EXPO_PUBLIC_TRIPS_MOCK'],
     ['@/api/gamification', 'fetchMyPlaceFirstBadges', 'EXPO_PUBLIC_ACHIEVEMENTS_MOCK'],
-    ['@/api/achievementsRequests', 'fetchBadgeCatalog', 'EXPO_PUBLIC_ACHIEVEMENTS_MOCK'],
+    ['@/api/achievementsRequests', 'fetchRareAwardCatalog', 'EXPO_PUBLIC_ACHIEVEMENTS_MOCK'],
   ] as const
   beforeEach(() => {
     jest.resetModules()

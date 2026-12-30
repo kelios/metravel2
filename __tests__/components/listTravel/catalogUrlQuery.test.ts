@@ -1,6 +1,5 @@
 import { buildListTravelInitialFilter } from '@/components/listTravel/listTravelBaseModel'
 import {
-  CATALOG_URL_WRITTEN_KEYS,
   applyCatalogStateToSearchParams,
   isCatalogUrlSyncPath,
 } from '@/components/listTravel/utils/catalogUrlQuery'
@@ -92,7 +91,17 @@ describe('applyCatalogStateToSearchParams (#3569)', () => {
     // `user_id` — маршрут чужих поездок, `q` — алиас поиска, его снимает useListTravelInitialFilter.
     const readKeys = TRAVEL_LIST_FILTER_PARAM_KEYS.filter((key) => key !== 'user_id' && key !== 'q')
 
-    expect([...CATALOG_URL_WRITTEN_KEYS].sort()).toEqual([...readKeys].sort())
+    // Ключи точки отсчёта ведёт только выбранный радиус: он пишет свои координаты и стирает алиасы.
+    const isOriginKey = (key: string) => key === 'from' || key.startsWith('from_')
+    const stale = new URLSearchParams(readKeys.map((key) => [key, 'stale']))
+    applyCatalogStateToSearchParams(stale, { filter: {}, search: '' })
+    expect([...stale.keys()].sort()).toEqual(readKeys.filter(isOriginKey).sort())
+
+    applyCatalogStateToSearchParams(stale, {
+      filter: { max_distance_km: '50', radius_origin: { name: 'Минск', lat: 53.9, lng: 27.56 } },
+      search: '',
+    })
+    expect([...stale.values()]).not.toContain('stale')
   })
 
   it('адрес ведут оба публичных каталога: /search и /travelsby', () => {

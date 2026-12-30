@@ -147,16 +147,6 @@ export function rewriteOfflineAssetUrls<T>(snapshot: T, assets: OfflineStoredAss
   return visit(snapshot, '') as T;
 }
 
-export async function downloadAndRewriteOfflineAssets<T>(
-  packageKey: string,
-  snapshot: T,
-  maxAssets = 12,
-  options: OfflineAssetDownloadOptions = {},
-): Promise<{ snapshot: T; assets: OfflineStoredAsset[] }> {
-  const sources = collectOfflineAssetSources(snapshot, maxAssets);
-  return downloadAndRewriteOfflineAssetSources(packageKey, snapshot, sources, options);
-}
-
 export async function downloadAndRewriteOfflineAssetSources<T>(
   packageKey: string,
   snapshot: T,

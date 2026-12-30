@@ -44,7 +44,6 @@ export const getExactMapPointSourceUrl = (pointId: number) => `${URLAPI}/map/poi
 export const GET_FILTER_FOR_MAP = `${URLAPI}/filterformap/`;
 export const GET_TRAVELS = `${URLAPI}/travels/`;
 export const GET_TRAVELS_OF_MONTH = `${URLAPI}/travels/of-month/`;
-export const GET_TRAVELS_RANDOM = `${URLAPI}/travels/random/`;
 export const SEARCH_TRAVELS_NEAR_ROUTE = `${URLAPI}/travels/near-route/`;
 
 export const withOptionalLimit = (url: string, limit?: number): string => {

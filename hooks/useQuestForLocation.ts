@@ -16,7 +16,6 @@ import {
   type LocationQuery,
   type QuestForLocationMatch,
 } from '@/utils/questForLocation'
-import type { QuestMeta } from '@/utils/questAdapters'
 
 type NearLocationState = {
   matches: QuestForLocationMatch[]
@@ -56,18 +55,6 @@ function useServerQuestsNearLocation(query: LocationQuery, limit?: number): Near
   }, [data])
 
   return { matches, loading: enabled && isLoading && !serverUnavailable, serverUnavailable }
-}
-
-/**
- * Возвращает квест, подходящий под локацию (город/страна/координаты), или null.
- * Используется для блока «Пройдите квест по этому городу» на travel-странице.
- */
-export function useQuestForLocation(query: LocationQuery): {
-  quest: QuestMeta | null
-  loading: boolean
-} {
-  const { matches, loading } = useQuestsForLocation(query, { limit: 1 })
-  return { quest: matches[0]?.quest ?? null, loading }
 }
 
 /**

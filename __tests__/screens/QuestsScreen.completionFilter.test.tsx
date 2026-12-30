@@ -15,10 +15,9 @@ import {
     ALL_QUESTS_ID,
     COMPLETED_FILTER_ID,
     COMPLETED_BY_OTHERS_FILTER_ID,
-    STORAGE_SELECTED_CITY,
     UNCOMPLETED_FILTER_ID,
 } from '@/screens/tabs/QuestsScreen.helpers';
-import { STORAGE_PENDING_CATALOG_SELECTION } from '@/utils/questCatalogSelection';
+import { STORAGE_PENDING_CATALOG_SELECTION, STORAGE_SELECTED_CITY } from '@/utils/questCatalogSelection';
 import { useAuthStore } from '@/stores/authStore';
 import QuestsScreen from '@/screens/tabs/QuestsScreen';
 import { buildQuestCatalogConditions } from '@/screens/tabs/questCatalogConditions';

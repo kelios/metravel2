@@ -1,5 +1,5 @@
 // app/quests/map.tsx
-import React, { Suspense, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import {
     Platform,
@@ -30,6 +30,10 @@ import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/b
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useBreakpoints } from '@/hooks/useResponsive';
 import { getQuestCatalogMapHeight } from '@/screens/tabs/QuestsStyleMetrics';
+import { DEFAULT_NEARBY_RADIUS_KM } from '@/screens/tabs/QuestsScreen.helpers';
+import { useQuestVisitorLocation } from '@/screens/tabs/useQuestVisitorLocation';
+import type { PointSetFit } from '@/components/MapPage/Map/types';
+import { buildQuestMapFocus } from '@/utils/questMapFocus';
 import QuestLandingLoadError from '@/components/quests/QuestLandingLoadError';
 
 
@@ -143,6 +147,27 @@ export default function QuestsMapScreen() {
         return { latitude: lat, longitude: lng };
     }, [quests]);
 
+    // #5467: карта открывается вокруг человека, если позиция доступна без вопроса сайта.
+    // Без неё в кадре весь каталог.
+    const { userLoc, setUserLoc, request, requestForMap } = useQuestVisitorLocation();
+    useEffect(() => {
+        if (!isFocused || userLoc) return undefined;
+        let active = true;
+        request('auto').then(
+            (result) => { if (active && result && 'coords' in result) setUserLoc(result.coords); },
+            () => {},
+        );
+        return () => { active = false; };
+    }, [isFocused, userLoc, request, setUserLoc]);
+    const pointSetFit = useMemo<PointSetFit | null>(() => userLoc
+        ? { key: 'me', points: buildQuestMapFocus(travel.data, userLoc, DEFAULT_NEARBY_RADIUS_KM), passive: true }
+        : null, [travel.data, userLoc]);
+    const visitorProps = {
+        userLocation: userLoc ? { latitude: userLoc.lat, longitude: userLoc.lng } : null,
+        onRequestUserLocation: requestForMap,
+        pointSetFit,
+    };
+
     const handleBack = () => {
         router.replace('/quests'); // всегда уходим на страницу квестов
     };
@@ -220,6 +245,7 @@ export default function QuestsMapScreen() {
                     mode="radius"
                     pointsOnly
                     questCatalog
+                    {...visitorProps}
                     showRadiusCircle={false}
                     routePoints={[]}
                     transportMode="foot"
@@ -270,6 +296,7 @@ export default function QuestsMapScreen() {
                     coordinates={questsCenter}
                     mode="radius"
                     pointsOnly
+                    {...visitorProps}
                     showRadiusCircle={false}
                     routePoints={[]}
                     transportMode="foot"

@@ -19,11 +19,6 @@ export function recordVisitedPath(pathname: unknown): void {
   currentPath = path
 }
 
-/** Экран, открытый перед текущим, или `null`, если текущий — первый в сессии. */
-export function getPreviousVisitedPath(): string | null {
-  return previousPath
-}
-
 /**
  * Откуда пользователь пришёл на текущий экран: предыдущий экран приложения, а
  * при прямой загрузке страницы на web — путь `document.referrer` того же сайта.

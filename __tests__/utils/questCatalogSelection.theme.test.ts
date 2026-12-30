@@ -3,7 +3,6 @@ import {
   ALL_QUESTS_ID,
   resolveQuestThemeQuery,
   getQuestCatalogParamsFromNavigationUrl,
-  isNarrowingStoredQuestCatalogSelection,
   parseCountrySelectionId,
   parseThemeSelectionId,
   toThemeSelectionId,
@@ -21,10 +20,6 @@ describe('questCatalogSelection theme slice', () => {
 
   it('does not collide with the country slice', () => {
     expect(parseCountrySelectionId(toThemeSelectionId('halloween'))).toBeNull();
-  });
-
-  it('counts a stored theme as a narrowing selection (#2320)', () => {
-    expect(isNarrowingStoredQuestCatalogSelection(toThemeSelectionId('halloween'))).toBe(true);
   });
 });
 

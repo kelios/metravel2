@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { StoreApi } from 'zustand';
 import type { AuthStore } from '@/stores/authState';
 import type { UserProfileDto } from '@/api/user';
@@ -6,7 +7,7 @@ import { queryKeys } from '@/api/queryKeys';
 import { readSecureItem } from '@/utils/secureStorage';
 import { getSessionWriteMark } from '@/utils/authTokenStore';
 import { getStorageBatch, setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
-import { ACCESS_TOKEN_STORAGE_KEY, shouldUseStoredAuthToken } from '@/utils/authPlatform';
+import { ACCESS_TOKEN_STORAGE_KEY } from '@/utils/authPlatform';
 import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileName';
 import { type beginAuthPublication, canReadPublicAsGuest, getAuthTransitionRevision, isAuthPublicationInProgress, isAuthTransitionBlocked, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
 import { translate as i18nT } from '@/i18n';
@@ -98,7 +99,7 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
         return runAuthPublication<boolean>(async (publication) => {
             const epochAtStart = getAuthEpoch();
             try {
-                const usesStoredToken = shouldUseStoredAuthToken();
+                const usesStoredToken = Platform.OS !== 'web';
                 const [tokenRead, storageData] = await Promise.all([
                     usesStoredToken
                         ? readSecureItem(ACCESS_TOKEN_STORAGE_KEY)

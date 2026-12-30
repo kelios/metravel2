@@ -387,35 +387,6 @@ export function validateStep(
 }
 
 /**
- * Получить прогресс заполнения шага (0-100%)
- */
-export function getStepProgress(step: number, formData: TravelFormData): number {
-  const rules = STEP_VALIDATION_RULES[step as keyof typeof STEP_VALIDATION_RULES];
-  if (!rules) return 100;
-
-  const allFields = [
-    ...(rules.required || []),
-    ...(rules.recommended || []),
-  ];
-
-  if (allFields.length === 0) return 100;
-
-  let filledCount = 0;
-  for (const fieldName of allFields) {
-    const value = getValidationFieldValue(formData, fieldName);
-    // Используем те же правила пустоты, что и валидация шага: для html-полей
-    // пустота считается по видимому тексту (<p></p> не «заполнено»).
-    const isEmpty = isEmptyForRules(value, rules.fields?.[fieldName]);
-
-    if (!isEmpty) {
-      filledCount++;
-    }
-  }
-
-  return Math.round((filledCount / allFields.length) * 100);
-}
-
-/**
  * Проверка готовности к публикации (все критичные поля заполнены)
  */
 export function validateReadyForModeration(formData: TravelFormData): {
@@ -432,18 +403,6 @@ export function validateReadyForModeration(formData: TravelFormData): {
   return {
     isValid: validation.isValid,
     missingFields: validation.errors.map(e => e.field),
-  };
-}
-
-export function isReadyForModeration(formData: TravelFormData): {
-  ready: boolean;
-  missingFields: string[];
-} {
-  const validation = validateReadyForModeration(formData);
-
-  return {
-    ready: validation.isValid,
-    missingFields: validation.missingFields,
   };
 }
 

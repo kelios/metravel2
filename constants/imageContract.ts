@@ -29,9 +29,6 @@ export const IMAGE_QUALITY = {
   questCover: 60,
 } as const;
 
-export const IMAGE_STORAGE_POLICY_VERSION = 1 as const;
-export const IMAGE_STORAGE_FORMAT = 'webp' as const;
-
 export type StoredImageVariant = Readonly<{
   width: number;
   quality: number;
@@ -422,26 +419,3 @@ export function printWidthForRoute(route: string, targetWidth: number): number |
   if (!widths?.length) return null;
   return widths.find((width) => width >= targetWidth) ?? widths[widths.length - 1];
 }
-
-/** Ширины ключевых frontend-consumers — для transition-проверок. */
-export const ALL_CONTRACT_WIDTHS: readonly number[] = Object.freeze(
-  Array.from(
-    new Set(
-      Object.values(IMAGE_WIDTHS).flatMap((value) =>
-        typeof value === 'number' ? [value] : [...value],
-      ),
-    ),
-  ).sort((a, b) => a - b),
-);
-
-/** Все ширины, которые policy v1 действительно хранит в S3, включая мастера. */
-export const ALL_STORED_IMAGE_WIDTHS: readonly number[] = Object.freeze(
-  Array.from(
-    new Set(
-      Object.values(IMAGE_STORAGE_POLICY_V1).flatMap((profile) => [
-        profile.master.width,
-        ...profile.derivatives.map((variant) => variant.width),
-      ]),
-    ),
-  ).sort((a, b) => a - b),
-);

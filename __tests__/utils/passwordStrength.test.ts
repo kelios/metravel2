@@ -1,8 +1,6 @@
 // __tests__/utils/passwordStrength.test.ts
-import { 
-  checkPasswordStrength, 
-  getPasswordStrengthLabel, 
-  meetsMinimumRequirements 
+import {
+  checkPasswordStrength,
 } from '@/utils/passwordStrength';
 
 describe('passwordStrength', () => {
@@ -41,43 +39,6 @@ describe('passwordStrength', () => {
       const result = checkPasswordStrength('Password123!');
       expect(result.isValid).toBe(true);
       expect(result.score).toBeGreaterThanOrEqual(3);
-    });
-  });
-
-  describe('getPasswordStrengthLabel', () => {
-    it('should return "Очень слабый" for score 0-1', () => {
-      expect(getPasswordStrengthLabel(0)).toBe('Очень слабый');
-      expect(getPasswordStrengthLabel(1)).toBe('Очень слабый');
-    });
-
-    it('should return "Слабый" for score 2', () => {
-      expect(getPasswordStrengthLabel(2)).toBe('Слабый');
-    });
-
-    it('should return "Средний" for score 3', () => {
-      expect(getPasswordStrengthLabel(3)).toBe('Средний');
-    });
-
-    it('should return "Сильный" for score 4', () => {
-      expect(getPasswordStrengthLabel(4)).toBe('Сильный');
-    });
-  });
-
-  describe('meetsMinimumRequirements', () => {
-    it('should return false for short passwords', () => {
-      expect(meetsMinimumRequirements('Pass1')).toBe(false);
-    });
-
-    it('should return false for passwords without uppercase', () => {
-      expect(meetsMinimumRequirements('password123')).toBe(false);
-    });
-
-    it('should return false for passwords without numbers', () => {
-      expect(meetsMinimumRequirements('Password')).toBe(false);
-    });
-
-    it('should return true for valid passwords', () => {
-      expect(meetsMinimumRequirements('Password123')).toBe(true);
     });
   });
 });

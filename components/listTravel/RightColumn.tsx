@@ -35,6 +35,8 @@ import {
   RecommendationsPlaceholder,
   RecommendationsTabs,
 } from '@/components/listTravel/RightColumn.parts'
+import { useRowArrivalTypes, WEB_RECYCLE_POOL_ROWS } from '@/components/listTravel/useRowArrivalTypes'
+import CatalogLoadMoreSlot from '@/components/listTravel/CatalogLoadMoreSlot'
 import RightColumnListStatus from '@/components/listTravel/RightColumnListStatus'
 import { SearchCatalogPageContext } from '@/components/listTravel/searchCatalogPageContext'
 import ListCatalogToolbar, {
@@ -97,7 +99,7 @@ export interface RightColumnProps {
   isCompactToolbar?: boolean
   isMobile: boolean
   showNextPageLoading: boolean
-  boundedMobileCatalog?: boolean
+  boundedCatalog?: boolean
   hasMore?: boolean
   loadedPageCount?: number
   paginationIdentity?: readonly unknown[]
@@ -176,7 +178,7 @@ const RightColumn: React.FC<RightColumnProps> = (
      isCompactToolbar: isCompactToolbarProp,
      isMobile,
      showNextPageLoading,
-     boundedMobileCatalog = false,
+     boundedCatalog = false,
      hasMore = false,
      loadedPageCount = 0,
      paginationIdentity,
@@ -369,6 +371,7 @@ const RightColumn: React.FC<RightColumnProps> = (
     })
 
     const rows = useMemo(() => buildTravelRows(travels, gridColumns, isMobile), [travels, gridColumns, isMobile])
+    const rowArrivalType = useRowArrivalTypes(isWeb ? rows.length : 0)
     const virtualizationConfig = useMemo(
       () => getRightColumnVirtualizationConfig(isWeb, isMobile),
       [isMobile],
@@ -395,16 +398,16 @@ const RightColumn: React.FC<RightColumnProps> = (
 
     // Web: infinite scroll via onScroll instead of FlashList's onEndReached
     const evaluateEndReached = useCallback((contentHeight: number, viewportHeight: number, offsetY: number) => {
-      if (!onEndReached || (boundedMobileCatalog && (!autoContinue || showNextPageLoading))) return
+      if (!onEndReached || (boundedCatalog && (!autoContinue || showNextPageLoading))) return
       if (!viewportHeight) return
       const distanceFromEnd = contentHeight - viewportHeight - offsetY
-      // #4373: the mobile automatic continuation must reach the recycler
+      // #4373, #5531: the bounded automatic continuation must reach the recycler
       // before its fixed footer slot enters the viewport. The live trace shows
       // old visible rows and scrollTop stable, but a reused first new row
       // entering the viewport is counted as a shift. Fetch one viewport plus
-      // the existing virtualization lookahead earlier; desktop/native and
-      // the manual page limit retain their previous behavior.
-      const threshold = boundedMobileCatalog
+      // the existing virtualization lookahead earlier; native and the manual
+      // page limit retain their previous behavior.
+      const threshold = boundedCatalog
         ? viewportHeight + virtualizationConfig.drawDistance
         : (onEndReachedThreshold ?? 0.5) * viewportHeight
       if (distanceFromEnd >= threshold) return
@@ -418,7 +421,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       lastEndReachedAtRef.current = now
       lastEndReachedHeightRef.current = contentHeight
       onEndReached()
-    }, [onEndReached, onEndReachedThreshold, boundedMobileCatalog, autoContinue, showNextPageLoading, virtualizationConfig.drawDistance])
+    }, [onEndReached, onEndReachedThreshold, boundedCatalog, autoContinue, showNextPageLoading, virtualizationConfig.drawDistance])
 
     const webScrollHandler = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
@@ -585,29 +588,15 @@ const RightColumn: React.FC<RightColumnProps> = (
     // #3335: указатель страницы каталога /search?page=N — последним в подвале.
     const catalogPageFooter = useContext(SearchCatalogPageContext)?.footer ?? null
     const listFooter = useMemo(
-      () => boundedMobileCatalog ? (
+      () => boundedCatalog ? (
         <>
-          {hasMore ? (
-            <View
-              testID="catalog-pagination-slot"
-              style={{ height: 64, justifyContent: 'center', alignItems: 'center' }}
-            >
-              {showNextPageLoading ? (
-                <ActivityIndicator size="small" accessibilityLabel={i18nT('travel:components.listTravel.RightColumn.zagruzhaem_esche_marshruty_bcf67a00')} />
-              ) : !autoContinue ? (
-                <Pressable
-                  testID="catalog-show-more-routes"
-                  accessibilityRole="button"
-                  onPress={handleLoadMore}
-                  style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 8, backgroundColor: colors.primary }}
-                >
-                  <Text style={{ color: colors.textOnPrimary, fontWeight: '600' }}>
-                    {i18nT(nextPageFailed ? 'travel:components.listTravel.RightColumn.povtorit_340c3e03' : 'travel:components.listTravel.RightColumn.showMoreRoutes')}
-                  </Text>
-                </Pressable>
-              ) : <View testID="catalog-auto-footer-placeholder" />}
-            </View>
-          ) : null}
+          <CatalogLoadMoreSlot
+            hasMore={hasMore}
+            autoContinue={autoContinue}
+            loading={showNextPageLoading}
+            failed={nextPageFailed}
+            onPress={handleLoadMore}
+          />
           {!autoContinue ? (
             <>
               {listAfterContent}
@@ -636,7 +625,7 @@ const RightColumn: React.FC<RightColumnProps> = (
           {catalogPageFooter}
         </>
       ),
-      [boundedMobileCatalog, hasMore, autoContinue, nextPageFailed, handleLoadMore, showNextPageLoading, footerLoaderStyle, colors.textMuted, colors.primary, colors.textOnPrimary, contributionBannerVariant, catalogPageFooter, listAfterContent]
+      [boundedCatalog, hasMore, autoContinue, nextPageFailed, handleLoadMore, showNextPageLoading, footerLoaderStyle, colors.textMuted, contributionBannerVariant, catalogPageFooter, listAfterContent]
     )
     const restingFooter = useMemo(
       () => (listAfterContent || catalogPageFooter ? (
@@ -729,6 +718,8 @@ const RightColumn: React.FC<RightColumnProps> = (
             )
           }
           drawDistance={virtualizationConfig.drawDistance}
+          getItemType={isWeb ? rowArrivalType : undefined}
+          maxItemsInRecyclePool={isWeb ? WEB_RECYCLE_POOL_ROWS : undefined}
           contentContainerStyle={isWeb ? webContentContainerStyle : nativeContentContainerStyle}
           style={
             isWeb
@@ -767,6 +758,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       onEndReached,
       onEndReachedThreshold,
       renderRow,
+      rowArrivalType,
       rows,
       virtualizationConfig,
       webContentContainerStyle,

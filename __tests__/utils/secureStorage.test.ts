@@ -5,7 +5,6 @@ import {
   getSecureItem,
   readSecureItem,
   removeSecureItem,
-  isSecureStorageAvailable,
 } from '@/utils/secureStorage'
 import { restoreWindowStubs, stubWindowProperties, stubWindowProperty } from '../helpers/windowStubs'
 
@@ -142,11 +141,6 @@ describe('secureStorage (web)', () => {
 
     expect((global.window as any).localStorage.removeItem).toHaveBeenCalledWith('secure_key')
   })
-
-  it('checks availability of web secure storage', async () => {
-    const available = await isSecureStorageAvailable()
-    expect(available).toBe(true)
-  })
 })
 
 describe('secureStorage (native)', () => {
@@ -213,12 +207,6 @@ describe('secureStorage (native)', () => {
     expect(empty).toEqual({ value: null, unavailable: false })
     // Старый контракт не меняется: `getSecureItem` по-прежнему отдаёт значение.
     expect(await getSecureItem('token')).toBeNull()
-  })
-
-  it('checks native secure storage availability via expo-secure-store', async () => {
-    const available = await isSecureStorageAvailable()
-    expect(mockSecureStore.isAvailableAsync).toHaveBeenCalled()
-    expect(available).toBe(true)
   })
 
   it('honors a persisted token revocation before reading Keychain after restart', async () => {

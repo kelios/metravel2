@@ -86,7 +86,6 @@ export const authStaticResources = {
   "authScreen.returnToRoute": "Return to the route",
   "registration.passwordRequirements": "At least 8 characters, including an uppercase and a lowercase Latin letter and a digit.",
   "password.changeFailed": "Error changing password",
-  "password.goToLogin": "Go to sign in",
   "password.requestNewLink": "Request a new link",
   "utils.registrationPasswordStrength.silnyy_ac37343d": "Strong",
   "utils.registrationPasswordStrength.slabyy_14e7800f": "Weak",

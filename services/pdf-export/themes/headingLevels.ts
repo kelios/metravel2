@@ -67,10 +67,6 @@ export const PDF_RICH_TEXT_SECTION_TITLE_LEVELS = {
 
 export type PdfRichTextSection = keyof typeof PDF_RICH_TEXT_SECTION_TITLE_LEVELS;
 
-export const PDF_RICH_TEXT_SECTIONS = Object.keys(
-  PDF_RICH_TEXT_SECTION_TITLE_LEVELS
-) as PdfRichTextSection[];
-
 /**
  * Уровень, которым печатается заголовок автора внутри блока (#1296, #2255).
  * Ступень автора — h1 и h2 первая, h3–h6 вторая — отсчитывается вниз от

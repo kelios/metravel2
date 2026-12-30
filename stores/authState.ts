@@ -1,7 +1,7 @@
 // stores/authState.ts
 // Лист-модуль: формы состояния/экшенов auth + начальное состояние. Держим его
 // БЕЗ рантайм-зависимостей (тяжёлый `authStore` тянет zustand/secureStorage/i18n),
-// чтобы потребители типов и `INITIAL_AUTH_STATE` (напр. `authContextBase`) не
+// чтобы потребители типов (напр. `authContextBase`) и `INITIAL_AUTH_STATE` не
 // создавали циклический импорт через store. (FE-ARCH P3)
 
 import type { AppleAuthResult, AppleCredentialPayload } from '@/api/appleAuth';
@@ -63,7 +63,7 @@ export interface AuthActions {
         code: string,
         termsVersion?: string,
     ) => Promise<FacebookAuthResult>;
-    logout: (options?: { serverAlreadyRevoked?: boolean }) => Promise<boolean>;
+    logout: (options?: { serverAlreadyRevoked?: boolean; inlineFailure?: boolean }) => Promise<boolean>;
     // #2042: успех/отказ сброса решает статус ответа, а не текст сообщения.
     sendPassword: (email: string) => Promise<PasswordResetOutcome>;
     // #2127: причина отказа и текст успеха — из слоя api, экран показывает их сам.

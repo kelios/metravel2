@@ -99,11 +99,6 @@ export interface FiltersContextValue {
 }
 
 /**
- * Filters context
- */
-export const FiltersContext = createContext<FiltersContextValue | null>(null);
-
-/**
  * Filters context provider props
  */
 export interface FiltersProviderProps extends FiltersContextValue {
@@ -179,7 +174,7 @@ function useDomain<K extends readonly (keyof FiltersContextValue)[]>(
 }
 
 function requireDomain<T>(context: T | null): T {
-  if (!context) throw new Error('useFiltersContext must be used within FiltersProvider');
+  if (!context) throw new Error('Filter hooks must be used within FiltersProvider');
   return context;
 }
 
@@ -203,66 +198,20 @@ export function FiltersProvider({ children, ...contextValue }: FiltersProviderPr
   const route = useDomain(ROUTE_KEYS, contextValue);
   const metrics = useDomain(METRIC_KEYS, contextValue);
   const nearby = useDomain(NEARBY_KEYS, contextValue);
-  // Preserve the aggregate compatibility API for callers that explicitly need it.
-  const value = useMemo(() => ({ ...filters, ...actions, ...overlays, ...route, ...metrics, ...nearby }),
-    [filters, actions, overlays, route, metrics, nearby]);
 
   return (
-    <FiltersContext.Provider value={value}>
-      <FilterStateContext.Provider value={filters}>
-        <FilterActionsContext.Provider value={actions}>
-          <FilterOverlayContext.Provider value={overlays}>
-            <FilterRouteContext.Provider value={route}>
-              <FilterMetricsContext.Provider value={metrics}>
+    <FilterStateContext.Provider value={filters}>
+      <FilterActionsContext.Provider value={actions}>
+        <FilterOverlayContext.Provider value={overlays}>
+          <FilterRouteContext.Provider value={route}>
+            <FilterMetricsContext.Provider value={metrics}>
               <FilterNearbyContext.Provider value={nearby}>
                 {children}
               </FilterNearbyContext.Provider>
-              </FilterMetricsContext.Provider>
-            </FilterRouteContext.Provider>
-          </FilterOverlayContext.Provider>
-        </FilterActionsContext.Provider>
-      </FilterStateContext.Provider>
-    </FiltersContext.Provider>
+            </FilterMetricsContext.Provider>
+          </FilterRouteContext.Provider>
+        </FilterOverlayContext.Provider>
+      </FilterActionsContext.Provider>
+    </FilterStateContext.Provider>
   );
-}
-
-/**
- * Hook to access filters context
- *
- * @throws Error if used outside FiltersProvider
- *
- * @example
- * ```typescript
- * function FilterComponent() {
- *   const { filters, filterValue, onFilterChange } = useFiltersContext();
- *   return <Select options={filters.categories} />;
- * }
- * ```
- */
-export function useFiltersContext(): FiltersContextValue {
-  const context = useContext(FiltersContext);
-
-  if (!context) {
-    throw new Error('useFiltersContext must be used within FiltersProvider');
-  }
-
-  return context;
-}
-
-/**
- * Optional hook - returns context if available, otherwise null
- *
- * Useful for components that can work both inside and outside FiltersProvider
- *
- * @example
- * ```typescript
- * function OptionalFilterComponent() {
- *   const context = useOptionalFiltersContext();
- *   if (!context) return null;
- *   return <FilterView filters={context.filters} />;
- * }
- * ```
- */
-export function useOptionalFiltersContext(): FiltersContextValue | null {
-  return useContext(FiltersContext);
 }

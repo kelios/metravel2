@@ -15,7 +15,6 @@ jest.mock('@/utils/consent', () => ({ readConsent: () => ({ analytics: mockAnaly
 
 import {
   GAME_ANALYTICS_EVENTS,
-  GAME_SLOT_ANALYTICS_EVENTS,
   gameDurationBucket,
   gameEntrySource,
   trackGameComplete,
@@ -102,7 +101,8 @@ describe('game analytics (#4265)', () => {
     const rows = [...section.matchAll(/^\| `(game_[a-z_]+)` \| ([^|]+) \|/gm)].map(([, name, state]) => [name, state.trim()])
     expect(rows).toEqual([
       ...GAME_ANALYTICS_EVENTS.map(name => [name, 'отправляется']),
-      ...GAME_SLOT_ANALYTICS_EVENTS.map(name => [name, 'отправляется']),
+      // Показ блока занятий и переход из него (#4275, #4278, #4281, #4282).
+      ['game_slot_impression', 'отправляется'], ['game_slot_click', 'отправляется'],
     ])
   })
 })

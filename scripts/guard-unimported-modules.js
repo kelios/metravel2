@@ -557,7 +557,7 @@ function analyzeGraph(rootDir) {
   const unreachableDetails = unreachable.map((file) => ({ path: file, incoming: [...adjacency].flatMap(([importer, edges]) => edges.filter((edge) => edge.path === file).map((edge) => ({ importer, kind: edge.kind, specifier: edge.specifier }))), outgoing: adjacency.get(file) || [] }))
   const sourceManifest = sorted(manifest.keys()).map((file) => ({ path: file, sha256: manifest.get(file) }))
   const manifestHash = crypto.createHash('sha256').update(JSON.stringify(sourceManifest)).digest('hex')
-  return { files, sourceManifest, manifestHash, toolingInputs: toolingInputs.sort((a, b) => a.importer.localeCompare(b.importer) || a.line - b.line), candidates: sorted(candidates), entries, runtime: sorted(runtime), type: sorted(type), unreachable, unreachableDetails, errors: errors.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))), provenance: Object.fromEntries(provenance), moduleCount: parsed.size }
+  return { files, sourceManifest, manifestHash, toolingInputs: toolingInputs.sort((a, b) => a.importer.localeCompare(b.importer) || a.line - b.line), candidates: sorted(candidates), entries, runtime: sorted(runtime), type: sorted(type), unreachable, unreachableDetails, errors: errors.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))), provenance: Object.fromEntries(provenance), adjacency, moduleCount: parsed.size }
 }
 
 function validateLedger(value, label = 'working ledger') {

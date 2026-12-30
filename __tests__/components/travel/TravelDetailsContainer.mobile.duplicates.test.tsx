@@ -152,10 +152,8 @@ jest.mock('@/components/travel/NavigationArrows', () => ({
 }));
 
 jest.mock('@/components/travel/TravelDetailSkeletons', () => ({
-  DescriptionSkeleton: () => null,
   MapSkeleton: () => null,
   PointListSkeleton: () => null,
-  TravelListSkeleton: () => null,
   QuickFactsSkeleton: () => null,
   QuickJumpSkeleton: () => null,
 }));

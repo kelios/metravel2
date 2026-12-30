@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { Platform } from 'react-native'
-import OptimizedImage, { generateSizes, generateSrcSet, prefetchImage } from '@/components/ui/OptimizedImage'
+import OptimizedImage, { prefetchImage } from '@/components/ui/OptimizedImage'
 
 jest.mock('expo-image', () => {
   const React = require('react')
@@ -146,7 +146,7 @@ describe('OptimizedImage', () => {
     expect(getByTestId('optimized-image-loading')).toBeTruthy()
   })
 
-  it('exposes web-specific loading attributes and helpers', async () => {
+  it('exposes web-specific loading attributes', async () => {
     const { getByTestId } = await render(
       <OptimizedImage source={{ uri: 'https://example.com/photo.jpg' }} priority="high" alt="demo" />
     )
@@ -155,14 +155,6 @@ describe('OptimizedImage', () => {
     expect((image as any).props.loading).toBe('lazy')
     expect((image as any).props.fetchPriority).toBe('high')
     expect((image as any).props.alt).toBe('demo')
-
-    const srcset = generateSrcSet('https://cdn.example.com/image', [320, 640])
-    expect(srcset.split(',').length).toBe(2)
-    expect(srcset).toContain('w=320')
-    expect(srcset).toContain('w=640')
-
-    const sizes = generateSizes({ desktop: '25vw' })
-    expect(sizes).toContain('25vw')
   })
 
   it('maps fetchpriority based on priority prop', async () => {
@@ -226,18 +218,6 @@ describe('OptimizedImage', () => {
       unmount?.()
       ;(Platform as any).OS = previousPlatform
     }
-  })
-
-  it('generateSizes uses defaults and allows overriding breakpoints', () => {
-    const value = generateSizes()
-    expect(value).toContain('100vw')
-    expect(value).toContain('50vw')
-    expect(value).toContain('33vw')
-
-    const overridden = generateSizes({ mobile: '90vw', tablet: '60vw', desktop: '20vw' })
-    expect(overridden).toContain('90vw')
-    expect(overridden).toContain('60vw')
-    expect(overridden).toContain('20vw')
   })
 
   it('uses browser image preloading on web for prefetchImage', async () => {

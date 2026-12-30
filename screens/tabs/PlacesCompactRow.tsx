@@ -44,9 +44,27 @@ export function PlacesCompactRow(props: Props) {
   </View>
 }
 
+/** Место строк, которые ещё грузятся: та же рамка и миниатюра, без текста. */
+export function PlacesCompactSkeleton({ rows, height, gap }: { rows: number; height: number; gap: number }) {
+  const colors = useThemedColors()
+  const fill = { backgroundColor: colors.backgroundSecondary }
+  return <View style={{ gap }} testID="places-next-page-skeleton">
+    {Array.from({ length: rows }, (_, index) => (
+      <View key={index} style={[styles.root, { height, borderColor: colors.borderLight, backgroundColor: colors.surface }]}>
+        <View style={styles.summary}>
+          <View style={[styles.skeletonMedia, fill]} />
+          <View style={[styles.skeletonLine, fill]} />
+        </View>
+      </View>
+    ))}
+  </View>
+}
+
 const styles = StyleSheet.create({
   root: { width: '100%', padding: 8, gap: 4, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8 },
   summary: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  skeletonMedia: { width: 64, height: 64, borderRadius: 6 },
+  skeletonLine: { width: '45%', height: 14, borderRadius: 6 },
   text: { flex: 1, minWidth: 0, gap: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 })

@@ -3,11 +3,9 @@ import {
   getActiveQuestThemes,
   getPrimaryQuestTheme,
   getQuestThemeById,
-  getQuestThemes,
   isQuestInTheme,
-  isQuestThemeActive,
 } from '@/utils/questThemes';
-import { getQuestThemePreviewWindow } from '@/utils/questThemeRegistry';
+import { getQuestThemeDefinitions, getQuestThemePreviewWindow, isQuestThemeActive } from '@/utils/questThemeRegistry';
 import { getSeasonalThemeByCalendar } from '@/constants/seasonalThemes';
 
 const halloween = getQuestThemeById('halloween')!;
@@ -16,7 +14,7 @@ const legends = getQuestThemeById('legends')!;
 
 describe('questThemes', () => {
   it('keeps seasonal themes ahead of evergreen ones in the registry', () => {
-    const ids = getQuestThemes().map((theme) => theme.id);
+    const ids = getQuestThemeDefinitions().map((theme) => theme.id);
     expect(ids.indexOf('halloween')).toBeLessThan(ids.indexOf('legends'));
     expect(ids.indexOf('christmas')).toBeLessThan(ids.indexOf('legends'));
   });
@@ -126,7 +124,7 @@ describe('questThemes', () => {
     const summer = new Date(2026, 6, 15);
     expect(getPrimaryQuestTheme(['first-visit', 'puzzle'], summer)).toBeNull();
     expect(getPrimaryQuestTheme(['city-event', 'mystic'], summer)?.id).toBe('legends');
-    expect(getQuestThemes().filter((theme) => !theme.secondary).map((theme) => theme.id))
+    expect(getQuestThemeDefinitions().filter((theme) => !theme.secondary).map((theme) => theme.id))
       .toEqual(['halloween', 'christmas', 'first-visit', 'for-locals', 'city-event']);
   });
 

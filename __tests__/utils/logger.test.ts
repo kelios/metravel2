@@ -34,37 +34,24 @@ describe('logger dev/prod behaviour', () => {
     ;(global as any).__DEV__ = originalDev
   })
 
-  it('devLog/devWarn/pdfLog/pdfWarn log only in development', () => {
+  it('devLog/devWarn log only in development', () => {
     const devModule = reloadLoggerWithEnv({ ...originalEnv, NODE_ENV: 'development' }, true)
 
     devModule.devLog('msg')
     devModule.devWarn('warn')
-    devModule.pdfLog('pdf log')
-    devModule.pdfWarn('pdf warn')
 
     expect(console.info).toHaveBeenCalledWith('msg')
     expect(console.warn).toHaveBeenCalledWith('warn')
-    expect(console.info).toHaveBeenCalledWith('[PDF]', 'pdf log')
-    expect(console.warn).toHaveBeenCalledWith('[PDF]', 'pdf warn')
   })
 
-  it('devLog/devWarn/pdfLog/pdfWarn are silent in production', () => {
+  it('devLog/devWarn are silent in production', () => {
     const prodModule = reloadLoggerWithEnv({ ...originalEnv, NODE_ENV: 'production' }, false)
 
     prodModule.devLog('msg')
     prodModule.devWarn('warn')
-    prodModule.pdfLog('pdf log')
-    prodModule.pdfWarn('pdf warn')
 
     expect(console.info).not.toHaveBeenCalled()
     expect(console.warn).not.toHaveBeenCalled()
-  })
-
-  it('pdfError always logs with [PDF] prefix', () => {
-    const prodModule = reloadLoggerWithEnv({ ...originalEnv, NODE_ENV: 'production' }, false)
-
-    prodModule.pdfError('oops')
-    expect(console.error).toHaveBeenCalledWith('[PDF]', 'oops')
   })
 
   it('logError sends to monitoring in production but does not log to console via devError', () => {

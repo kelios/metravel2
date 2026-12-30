@@ -5,9 +5,6 @@
  */
 export {
   formatDays,
-  getDayLabel,
   getTravelLabel,
   getPhotoLabel,
-  getCountryLabel,
-  getLocationLabel,
 } from '@/utils/pluralize'

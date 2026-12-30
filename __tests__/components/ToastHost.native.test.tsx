@@ -123,7 +123,8 @@ describe('toast.native: один источник отступа', () => {
 
   it('кнопка действия доходит до хоста через props', async () => {
     const onPress = jest.fn()
-    await showToast({ text1: 'ok', action: { label: 'Отменить', onPress } })
+    await showToast({ text1: 'ok', action: { label: 'Отменить', onPress }, until: new AbortController().signal })
+    expect(mockShow.mock.calls[0][0]).not.toHaveProperty('until')
     expect(mockShow.mock.calls[0][0]).toMatchObject({ props: { action: { label: 'Отменить' } } })
   })
 })

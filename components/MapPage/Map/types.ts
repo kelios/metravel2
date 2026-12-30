@@ -92,9 +92,21 @@ export interface MapProps {
   pointsOnly?: boolean;
   /** Native: quest catalog presentation; not ordinary personal points or route maps. */
   questCatalog?: boolean;
-  /** Web: an explicit catalog selection, independent of changes to its result list. */
-  pointSetViewportKey?: string | null;
+  /**
+   * Кадр поверхности со своим набором точек (`pointsOnly`). `undefined` — поверхность
+   * кадром не управляет; `null` — управляет, но отдельной цели нет (поиск, область, страна).
+   */
+  pointSetFit?: PointSetFit | null;
 }
+
+/** Цель кадра. Карта двигается на смену `key`, а не на обновление точек под ним. */
+export type PointSetFit = {
+  key: string;
+  /** Точки кадра; без них — весь показанный набор. */
+  points?: Pick<Point, 'coord'>[];
+  /** Цель пришла сама, а не выбором человека: уступает уже сделанному жесту. */
+  passive?: boolean;
+};
 
 export type MapMovePayload = Coordinates & {
   bbox?: MapClusterBBox;
