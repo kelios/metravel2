@@ -1,8 +1,9 @@
+import { projectImport } from '@/components/UserPoints/ImportLocationMap';
 import { act, render, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImportWizard } from '@/components/UserPoints/ImportWizard';
 import { Platform } from 'react-native';
-import type { DedupePolicy } from '@/types/userPoints';
+import { PointStatus, type DedupePolicy } from '@/types/userPoints';
 import { beginAuthPublication } from '@/utils/authTransition';
 import { downloadBlobOnWeb } from '@/utils/downloadUrlOnWeb';
 import { deleteAsync, isShareAvailable, shareAsync, writeAsStringAsync } from '@/utils/fileTransfer';
@@ -82,7 +83,7 @@ describe('ImportWizard', () => {
     importId: 'preview-1',
     dryRun: true,
     source: 'geojson',
-    dedupePolicy: 'merge',
+    dedupePolicy: 'skip',
     points: [
       {
         name: 'Point 1',
@@ -119,7 +120,7 @@ describe('ImportWizard', () => {
     mockGetDocumentAsync.mockResolvedValue({ canceled: false, assets: [mockAsset] });
     mockPreviewImport.mockResolvedValue(previewResult);
     mockImportPoints.mockResolvedValue({
-      importId: 'commit-1', source: 'geojson', dedupePolicy: 'merge', totalParsed: 1, created: 1, updated: 0, skipped: 0, errors: [], skippedDuplicates: null, receiptConfirmed: true,
+      importId: 'commit-1', source: 'geojson', dedupePolicy: 'skip', totalParsed: 1, created: 1, updated: 0, skipped: 0, errors: [], skippedDuplicates: null, receiptConfirmed: true,
     });
   });
 
@@ -139,7 +140,7 @@ describe('ImportWizard', () => {
     expect(mockGetDocumentAsync).toHaveBeenCalled();
 
     expect(await screen.findByText('Предпросмотр данных')).toBeTruthy();
-    expect(mockPreviewImport).toHaveBeenCalledWith(mockAsset, { owner: OWNER, dedupePolicy: 'merge', assertCurrent: expect.any(Function) });
+    expect(mockPreviewImport).toHaveBeenCalledWith(mockAsset, { owner: OWNER, dedupePolicy: 'skip', defaultStatus: PointStatus.PLANNING, assertCurrent: expect.any(Function) });
     expect(screen.getByText(/Найдено точек:\s*1/)).toBeTruthy();
   });
 
@@ -173,7 +174,7 @@ describe('ImportWizard', () => {
     await fireEvent.press(screen.getByText('Импортировать'));
 
     await waitFor(() => {
-      expect(mockImportPoints).toHaveBeenCalledWith(mockAsset, { owner: OWNER, dedupePolicy: 'merge', assertCurrent: expect.any(Function) });
+      expect(mockImportPoints).toHaveBeenCalledWith(mockAsset, { owner: OWNER, dedupePolicy: 'skip', defaultStatus: PointStatus.PLANNING, assertCurrent: expect.any(Function) });
     });
 
     expect(await screen.findByText('Импорт завершен!')).toBeTruthy();
@@ -247,7 +248,7 @@ describe('ImportWizard', () => {
   const issues = Array.from({ length: 6 }, (_, index) => ({
     index, reason: 'error-' + index, name: index === 0 ? null : 'name-' + index,
   }));
-  const committed = (created: number, updated: number, skipped: number, total: number, errors: typeof issues = [], dedupePolicy: DedupePolicy = 'merge', duplicates = 0) => {
+  const committed = (created: number, updated: number, skipped: number, total: number, errors: typeof issues = [], dedupePolicy: DedupePolicy = 'skip', duplicates = 0) => {
     const counts = { created, updated, skipped, total_parsed: total, errors };
     return decodeScopedImportCommit({
       ...counts, import_id: 'a1234567-1234-4123-8123-123456789abc', importId: 'a1234567-1234-4123-8123-123456789abc',
@@ -269,6 +270,7 @@ describe('ImportWizard', () => {
     await openPreview();
     expect(screen.getByTestId('point-import-scroll')).toBeTruthy();
     expect(screen.getByText('Точка №1 — error-0')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Точка №6'));
     expect(screen.getByText('Точка №6 — name-5 — error-5')).toBeTruthy();
     const commit = screen.getByRole('button', { name: 'Импортировать' });
     if (allInvalid) expect(commit).toBeDisabled();
@@ -345,6 +347,8 @@ describe('ImportWizard', () => {
     await waitFor(() => expect(writeAsStringAsync).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('button', { name: 'Импортировать' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Назад' })).toBeDisabled();
+    await fireEvent.press(screen.getByText('Посещено'));
+    expect(mockPreviewImport).toHaveBeenCalledTimes(1);
     await act(async () => { await retainedCommit(); retainedBack(); });
     expect(mockImportPoints).not.toHaveBeenCalled();
     expect(screen.getByText('Предпросмотр данных')).toBeTruthy();
@@ -358,14 +362,19 @@ describe('ImportWizard', () => {
   });
 
   it('reveals every error and saves exactly those rows, not duplicates or a shifted preview name', async () => {
-    mockPreviewImport.mockResolvedValueOnce({
+    const merged = {
       ...previewResult, dedupePolicy: 'merge',
       points: Array(3).fill(previewResult.points[0]),
       summary: { ...previewResult.summary, totalParsed: 9, valid: 3, errors: issues, skipped: 6, duplicates: 2 },
-    });
+    };
+    mockPreviewImport.mockResolvedValueOnce({
+      ...merged, dedupePolicy: 'skip', summary: { ...merged.summary, skipped: 8 },
+    }).mockResolvedValueOnce(merged);
     mockImportPoints.mockResolvedValueOnce(partial);
     await renderWithClient();
     await openPreview();
+    await fireEvent.press(screen.getByText('Обновить существующие точки'));
+    await fireEvent.press(screen.getByText('Точка №6'));
     expect(screen.getByText(/error-5/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Импортировать'));
     await screen.findByText('Импорт завершен!');
@@ -445,8 +454,12 @@ describe('ImportWizard', () => {
     try {
       const { invalidateSpy, unmount } = await renderWithClientAndSpy();
       invalidateSpy.mockImplementationOnce(() => pending);
-      mockImportPoints.mockResolvedValueOnce(committed(0, 1, 0, 1));
+      const summary = { ...previewResult.summary, duplicates: 1 };
+      mockPreviewImport.mockResolvedValueOnce({ ...previewResult, summary: { ...summary, skipped: 1 } })
+        .mockResolvedValueOnce({ ...previewResult, dedupePolicy: 'merge', summary });
+      mockImportPoints.mockResolvedValueOnce(committed(0, 1, 0, 1, [], 'merge', 1));
       await openPreview();
+      await fireEvent.press(screen.getByText('Обновить существующие точки'));
       let importing!: Promise<void>;
       await act(async () => { importing = screen.getByRole('button', { name: 'Импортировать' }).props.onPress(); });
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.userPointsAll(OWNER) });
@@ -502,14 +515,52 @@ describe('ImportWizard', () => {
     expect(writeAsStringAsync).not.toHaveBeenCalled();
   });
 
-  it('cannot authorize a server-selected skip policy instead of the requested merge', async () => {
-    mockPreviewImport.mockResolvedValueOnce({ ...previewResult, dedupePolicy: 'skip', receiptConfirmed: true });
+  it('skips a new collision between a clean preview and commit without asking for an extra choice', async () => {
+    mockImportPoints.mockResolvedValueOnce(committed(0, 0, 1, 1, [], 'skip', 1));
+    await renderWithClient();
+    await openPreview();
+    expect(screen.queryByText('Обновить существующие точки')).toBeNull();
+    expect(mockImportPoints).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Импортировать'));
+    expect(mockImportPoints).toHaveBeenCalledWith(mockAsset, expect.objectContaining({ dedupePolicy: 'skip' }));
+    expect(await screen.findByText(/Пропущено дубликатов: 1/)).toBeTruthy();
+    expect(screen.getByText('Импорт завершен!')).toBeTruthy();
+  });
+
+  it('keeps the active radio mounted while a shorter recheck replaces a selected row', async () => {
+    const point = previewResult.points[0];
+    const mixed = { ...previewResult, points: [point, { ...point, status: 'planning', name: 'Point 2' }],
+      summary: { ...previewResult.summary, valid: 2, totalParsed: 2 } };
+    let finish!: (value: ScopedImportPreviewResult) => void;
+    mockPreviewImport.mockResolvedValueOnce(mixed).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await renderWithClient();
+    await openPreview();
+    expect(screen.getAllByText('Планирую · Коричневый')).toHaveLength(2);
+    await fireEvent.press(screen.getByText('Point 2'));
+    const radio = () => screen.getByRole('radio', { name: 'Посещено' });
+    const active = radio();
+    await act(async () => { void active.props.onPress(); });
+    expect(radio() === active).toBe(true);
+    expect(screen.queryByText('Point 2')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Импортировать' })).toBeDisabled();
+    await act(async () => { finish({ ...previewResult, points: [{ ...point, status: 'visited' }] }); });
+    expect(radio() === active).toBe(true);
+    expect(screen.getByText('Посещено · Коричневый')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Планирую'));
+    const expected = expect.objectContaining({ defaultStatus: PointStatus.PLANNING, dedupePolicy: 'skip' });
+    expect(mockPreviewImport).toHaveBeenLastCalledWith(mockAsset, expected);
+    await fireEvent.press(screen.getByText('Импортировать'));
+    expect(mockImportPoints).toHaveBeenCalledWith(mockAsset, expected);
+  });
+
+  it('cannot authorize a server-selected merge policy instead of the requested skip', async () => {
+    mockPreviewImport.mockResolvedValueOnce({ ...previewResult, dedupePolicy: 'merge', receiptConfirmed: true });
     await renderWithClient();
     await openPreview();
     expect(screen.getByRole('button', { name: 'Импортировать' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Импортировать' }));
     expect(mockImportPoints).not.toHaveBeenCalled();
-    expect(mockPreviewImport).toHaveBeenCalledWith(mockAsset, { owner: OWNER, dedupePolicy: 'merge', assertCurrent: expect.any(Function) });
+    expect(mockPreviewImport).toHaveBeenCalledWith(mockAsset, { owner: OWNER, dedupePolicy: 'skip', defaultStatus: PointStatus.PLANNING, assertCurrent: expect.any(Function) });
   });
 
   it('blocks an incomplete preview and never declares a malformed commit successful', async () => {
@@ -526,5 +577,137 @@ describe('ImportWizard', () => {
     expect(screen.queryByText('Импорт завершен!')).toBeNull();
     expect(screen.queryByText(/Создано:/)).toBeNull();
     expect(screen.getByText(/error-5/)).toBeTruthy();
+  });
+
+  const matches = {
+    ...previewResult, points: Array(5).fill(previewResult.points[0]),
+    summary: { ...previewResult.summary, totalParsed: 5, valid: 5, duplicates: 2, skipped: 2 },
+  };
+
+  it.each([
+    ['skip', 'Пропустить совпадения', 2],
+    ['merge', 'Обновить существующие точки', 0],
+    ['duplicate', 'Создать копии', 0],
+  ])('requires explicit %s and a matching new dry run', async (dedupePolicy, label, skipped) => {
+    mockPreviewImport.mockResolvedValueOnce(matches).mockResolvedValueOnce({
+      ...matches, dedupePolicy, summary: { ...matches.summary, skipped },
+    });
+    await renderWithClient();
+    await openPreview();
+    expect(screen.getByText(/Новых мест — 3, совпадений по координатам — 2/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Импортировать'));
+    expect(mockImportPoints).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText(String(label)));
+    const expected = { owner: OWNER, dedupePolicy, defaultStatus: PointStatus.PLANNING, assertCurrent: expect.any(Function) };
+    expect(mockPreviewImport).toHaveBeenLastCalledWith(mockAsset, expected);
+    expect(mockImportPoints).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Импортировать'));
+    expect(mockImportPoints).toHaveBeenCalledWith(mockAsset, expected);
+  });
+
+  it('avoids re-uploading unchanged settings but accepts explicit merge and retries a failed check', async () => {
+    mockPreviewImport.mockResolvedValueOnce(matches).mockRejectedValueOnce(new Error()).mockResolvedValueOnce({
+      ...matches, dedupePolicy: 'merge', summary: { ...matches.summary, skipped: 0 },
+    });
+    await renderWithClient();
+    await openPreview();
+    await fireEvent.press(screen.getByText('Планирую'));
+    await fireEvent.press(screen.getByLabelText('Цвет Коричневый'));
+    expect(mockPreviewImport).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByText('Обновить существующие точки'));
+    expect(screen.getByRole('button', { name: 'Импортировать' })).toBeDisabled();
+    await fireEvent.press(screen.getByText('Обновить существующие точки'));
+    expect(screen.getByRole('button', { name: 'Импортировать' })).toBeEnabled();
+    await fireEvent.press(screen.getByText('Обновить существующие точки'));
+    expect(mockPreviewImport).toHaveBeenCalledTimes(3);
+    expect(mockImportPoints).not.toHaveBeenCalled();
+  });
+
+  it('uses server metadata for both explicit and defaulted points and sends the same defaults', async () => {
+    const point = previewResult.points[0];
+    const mixed = {
+      ...previewResult, points: [{ ...point, status: 'archived', color: 'pink' }, { ...point, status: 'visited', color: 'green' }],
+      summary: { ...previewResult.summary, valid: 2, totalParsed: 2 },
+    };
+    mockPreviewImport.mockResolvedValueOnce(previewResult).mockResolvedValueOnce(previewResult).mockResolvedValueOnce(mixed);
+    await renderWithClient();
+    await openPreview();
+    await fireEvent.press(screen.getByText('Посещено'));
+    await fireEvent.press(screen.getByLabelText('Цвет Зелёный'));
+    const defaults = { owner: OWNER, dedupePolicy: 'skip', defaultStatus: 'visited', defaultColor: 'green', assertCurrent: expect.any(Function) };
+    expect(mockPreviewImport).toHaveBeenLastCalledWith(mockAsset, defaults);
+    expect(screen.getByText(/Архив.*Розовый/)).toBeTruthy();
+    expect(screen.getByText('Посещено · Зелёный')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Импортировать'));
+    expect(mockImportPoints).toHaveBeenCalledWith(mockAsset, defaults);
+  });
+
+  it('retires old confirmations on a failed or mismatched recheck', async () => {
+    mockPreviewImport.mockResolvedValueOnce(matches).mockResolvedValueOnce({
+      ...matches, dedupePolicy: 'merge', summary: { ...matches.summary, skipped: 0 },
+    }).mockRejectedValueOnce(new Error());
+    await renderWithClient();
+    await openPreview();
+    await fireEvent.press(screen.getByText('Пропустить совпадения'));
+    await fireEvent.press(screen.getByText('Импортировать'));
+    await fireEvent.press(screen.getByText('Создать копии'));
+    await fireEvent.press(screen.getByText('Импортировать'));
+    expect(mockImportPoints).not.toHaveBeenCalled();
+  });
+
+  it('retires an outstanding preview and its saved write callback on Back', async () => {
+    let finish!: (value: ScopedImportPreviewResult) => void;
+    mockPreviewImport.mockResolvedValueOnce(previewResult).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await renderWithClient();
+    await openPreview();
+    const stale = screen.getByRole('button', { name: 'Импортировать' }).props.onPress;
+    await act(async () => { void screen.getByRole('radio', { name: 'Посещено' }).props.onPress(); });
+    expect(screen.getByRole('button', { name: 'Импортировать', disabled: true })).toBeTruthy();
+    await act(async () => { await stale(); });
+    await fireEvent.press(screen.getByText('Назад'));
+    await act(async () => { finish(previewResult); });
+    expect(screen.queryByText('Предпросмотр данных')).toBeNull();
+    expect(mockImportPoints).not.toHaveBeenCalled();
+  });
+
+  it('inspects distant same-name points beyond the bounded map sample without writing', async () => {
+    const points = Array.from({ length: 501 }, (_, i) => ({
+      ...previewResult.points[0], latitude: i === 6 ? -35 : 50, address: 'Street ' + i,
+    }));
+    mockPreviewImport.mockResolvedValueOnce({ ...previewResult, points,
+      summary: { ...previewResult.summary, valid: points.length, totalParsed: points.length } });
+    await renderWithClient();
+    await openPreview();
+    expect(screen.getByText(/На карте 100 из 501/)).toBeTruthy();
+    expect(screen.getByText(/Street 0/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Следующая страница'));
+    await fireEvent.press(screen.getByText('-35° · 2°'));
+    expect(screen.getByText(/Street 6/)).toBeTruthy();
+    expect(mockImportPoints).not.toHaveBeenCalled();
+  });
+
+  it('pages through rejected rows separately from valid coordinates and preserves original indexes', async () => {
+    const errors = Array.from({ length: 12 }, (_, i) => ({ index: i === 11 ? null : i + 1, name: null, reason: 'Reason ' + i }));
+    mockPreviewImport.mockResolvedValueOnce({ ...previewResult,
+      summary: { ...previewResult.summary, totalParsed: 13, skipped: 12, errors } });
+    await renderWithClient();
+    await openPreview();
+    expect(screen.getByText('Точка №2 — Reason 0')).toBeTruthy();
+    expect(screen.queryByText('Точка №12')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Следующая страница'));
+    expect(screen.getByText('Точка №12 — Reason 10')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ошибка №12'));
+    expect(screen.getByText('Reason 11')).toBeTruthy();
+    expect(mockImportPoints).not.toHaveBeenCalled();
+  });
+
+  it('fits the dateline and projects the full extent including unsampled rows', () => {
+    const point = previewResult.points[0];
+    const west = { ...point, longitude: 179, latitude: 0 };
+    const east = { ...point, longitude: -179, latitude: 0 };
+    const map = projectImport([west, east, ...Array(500).fill(west)]);
+    expect(map.east - map.west).toBe(2);
+    expect(map.project(west).cx).toBeLessThan(map.project(east).cx);
+    expect(map.sample).toHaveLength(100);
   });
 });
