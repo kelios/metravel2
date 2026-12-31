@@ -46,6 +46,11 @@ describe('prior-proof to exact pin-only source bridge', () => {
     expect(() => bridge.validateBridgeShape(second)).not.toThrow()
     expect(() => bridge.validateBridgeShape({...second,priorParents:forward.priorParents})).toThrow()
     expect(() => bridge.validateBridgeShape({...second,priorTransition:forward.priorTransition})).toThrow()
+    const thirdParentSha = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
+    const third = {...second,parentSha:thirdParentSha,priorParents:[priorProofSha,thirdParentSha],currentParents:[currentSha,thirdParentSha],priorTransition:Buffer.from(JSON.stringify({schema:'reviewed-v29-successor-proof-base-placeholder-v1',status:'HOLD_OBSERVATION_BASE_ONLY',previous_main:thirdParentSha,reference_sha256:ref}))}
+    expect(()=>bridge.validateBridgeShape(third)).not.toThrow()
+    expect(()=>bridge.validateBridgeShape({...third,priorParents:second.priorParents})).toThrow()
+    expect(()=>bridge.validateBridgeShape({...third,priorTransition:second.priorTransition})).toThrow()
   })
   it('external readback binds actual final SHA/tree separately and rejects old or stale evidence', () => {
     const ownerToken = 'f'.repeat(40), priorDigest = '9'.repeat(64)

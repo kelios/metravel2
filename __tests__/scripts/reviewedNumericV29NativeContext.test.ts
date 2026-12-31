@@ -40,6 +40,13 @@ describe('exact V29 successor native-hook shape', () => {
     expect(() => native.parseRemote(remote,candidate,token,'native-before-push',secondForwardParentSha)).toThrow()
     expect(() => native.parseRemote(remote.replace(forwardParentSha,secondForwardParentSha),candidate,token,'native-before-push',secondForwardParentSha)).not.toThrow()
     expect(() => native.validateCurrentSourceRoots(candidate,secondForwardParentSha)).toThrow()
+    const thirdForwardParentSha = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
+    const thirdEnv = {...env,MT_PRE_PUSH_RANGES:'\n'+thirdForwardParentSha+' '+thirdForwardParentSha+' '+candidate}
+    expect(()=>native.validateNativeContextShape(thirdEnv,expected.owner_root,expected,thirdForwardParentSha)).not.toThrow()
+    expect(()=>native.validateNativeContextShape(secondEnv,expected.owner_root,expected,thirdForwardParentSha)).toThrow()
+    expect(()=>native.parseRemote(remote,candidate,token,'native-before-push',thirdForwardParentSha)).toThrow()
+    expect(()=>native.parseRemote(remote.replace(forwardParentSha,thirdForwardParentSha),candidate,token,'native-before-push',thirdForwardParentSha)).not.toThrow()
+    expect(()=>native.validateCurrentSourceRoots(candidate,thirdForwardParentSha)).toThrow()
   })
   it('forbids each exact abandoned local sibling as either current or prior source', () => {
     const initialAbandonedPriorSha = '9a52682b5fa88a0bd0fb494f11b5d4da4abe97b3'
@@ -63,7 +70,13 @@ describe('exact V29 successor native-hook shape', () => {
     const bookFontsAbandonedFinalSha = 'b3810af3c0bea29d8c9ea691198b2586d408a016'
     const mapLockAbandonedPriorSha = 'd153de9a050878d59f8c23502815f6bcf1eae2c5'
     const firstForwardAbandonedPriorSha = 'a35865bbaa14a3a08373978cd812cb9b7be54943'
-    const abandonedShas = [firstForwardAbandonedPriorSha,initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
+    const secondForwardAbandonedPriorSha = '214e7a06a34ba32266f86c000806aa3fc306dd46'
+    const thirdForwardAbandonedPriorSha = 'fbf81bbef2728375ffa5ef9ae8730727722498a3'
+    const thirdForwardAbandonedFinalSha = '5dc35f5f5815786ec5bb545805abf9dcc7e45266'
+    const thirdOwnerRenewalAbandonedPriorSha = '6d0e8078a560f41da058c3aa56c118c5a7df7a07'
+    const thirdNodeExactAbandonedPriorSha = '68280513d09af1db6fb2c116566fabd7a1d3320b'
+    const thirdNodeExactAbandonedFinalSha = '62e5c3efcb3c1637e9207057b00ac3c52ff456ab'
+    const abandonedShas = [thirdNodeExactAbandonedPriorSha, thirdNodeExactAbandonedFinalSha, thirdOwnerRenewalAbandonedPriorSha, thirdForwardAbandonedPriorSha, thirdForwardAbandonedFinalSha, secondForwardAbandonedPriorSha,firstForwardAbandonedPriorSha,initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
       portabilityAbandonedPriorSha, portabilityAbandonedFinalSha,
       secretguardAbandonedPriorSha, secretguardAbandonedFinalSha,
       governanceAbandonedPriorSha, governanceAbandonedFinalSha,

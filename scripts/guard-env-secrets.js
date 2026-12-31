@@ -88,6 +88,7 @@ const V29_TRANSITION_PATH = 'config/reviewed-numeric-dependency-transition.json'
 const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
 const FORWARD_PARENT_SHA = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
 const SECOND_FORWARD_PARENT_SHA = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
+const THIRD_FORWARD_PARENT_SHA = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
 const C67_SHA = '5e7fcb263c461075d479f4512ea3ac73ec6cae9e'
 const C65_SHA = '04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1'
 const V29_HISTORICAL_REFERENCE = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
@@ -137,17 +138,18 @@ const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
     // The writer's canonical pretty JSON gives unique raw coordinates for
     // exact parsed top-level fields; reject duplicate keys, alternative
     // encodings and ambiguous layout rather than suppressing a whole line.
-    if (JSON.stringify(record, null, 2) + '\n' !== text || ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(record.previous_main)
+    if (JSON.stringify(record, null, 2) + '\n' !== text || ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA].includes(record.previous_main)
       || record.reference_sha256 !== V29_HISTORICAL_REFERENCE) return none
-    const second = record.previous_main === SECOND_FORWARD_PARENT_SHA
+    const third = record.previous_main === THIRD_FORWARD_PARENT_SHA
+    const second = third || record.previous_main === SECOND_FORWARD_PARENT_SHA
     const forward = second || record.previous_main === FORWARD_PARENT_SHA
-    const expectedHistory = second ? [SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA]
-    const expectedEvidence = [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : []), ...(second ? ['second_predecessor_publication_failure'] : [])]
+    const expectedHistory = third ? [THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : second ? [SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA]
+    const expectedEvidence = [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : []), ...(second ? ['second_predecessor_publication_failure'] : []), ...(third ? ['third_predecessor_publication_failure'] : [])]
     const placeholder = record.schema === 'reviewed-v29-successor-proof-base-placeholder-v1'
     if (placeholder) {
       if (!hasExactKeys(record, ['schema', 'status', 'previous_main', 'reference_sha256'])
         || record.status !== 'HOLD_OBSERVATION_BASE_ONLY') return none
-    } else if (record.schema !== (second ? 'reviewed-numeric-dependency-transition-c67-v29-forward-second-aeabb-v3' : forward ? 'reviewed-numeric-dependency-transition-c67-v29-forward-829-v2' : 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1')
+    } else if (record.schema !== (third ? 'reviewed-numeric-dependency-transition-c67-v29-forward-third-1fed-v4' : second ? 'reviewed-numeric-dependency-transition-c67-v29-forward-second-aeabb-v3' : forward ? 'reviewed-numeric-dependency-transition-c67-v29-forward-829-v2' : 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1')
       || !hasExactKeys(record, ['schema', 'task', 'base_sha', 'previous_main', 'history', 'proof_base_sha', 'proof_base_tree',
         'dependency', 'evidence', ...V29_HASH_FIELDS])
       || record.task !== 5539 || record.base_sha !== C65_SHA
@@ -164,6 +166,7 @@ const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
     verifiedCommitParents(root, C65_SHA)
     if (forward && JSON.stringify(verifiedCommitParents(root, FORWARD_PARENT_SHA)) !== JSON.stringify([V29_SHA])) return none
     if (second && JSON.stringify(verifiedCommitParents(root, SECOND_FORWARD_PARENT_SHA)) !== JSON.stringify([FORWARD_PARENT_SHA])) return none
+    if (third && JSON.stringify(verifiedCommitParents(root, THIRD_FORWARD_PARENT_SHA)) !== JSON.stringify([SECOND_FORWARD_PARENT_SHA])) return none
     const lines = text.split('\n')
     const uniqueLine = (expected) => {
       const indices = lines.flatMap((line, index) => line === expected ? [index] : [])

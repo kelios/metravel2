@@ -1,5 +1,8 @@
 /** @jest-environment node */
 export {}
+import path from 'node:path'
+import fs from 'node:fs'
+import { makeTempDir, removeDir, runIsolatedGit, writeTextFile } from './cli-test-utils'
 
 const transition = require('../../scripts/lib/reviewedNumericDependencyTransition5519')
 // Known actual evidence digests in a shape-only fixture; no install or receipt files created.
@@ -20,6 +23,35 @@ const shape = () => ({
   evidence:{"install_log":"ff7aa00c2b59dea85785e7ef1dbadbc4a459f5df0baef4b82279655c29c91b64","audit_log":"f12f4949b24ac42138b29a197fb7eee6eeee5ef35ae6b16a500069fba1756d54","install_exit":"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa","audit_exit":"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa","manifest_lock":"3ad2940c969687a6367d117f69057152177e4bc98a9ed52eb7e754c93e9250ba"},
 })
 describe('#5519 exact node-forge transition',()=>{
+  it('routes a committed active successor through its own protected continuation, never the old fallback',()=>{
+    const root=fs.realpathSync(makeTempDir('metravel-5519-successor-route-'))
+    const continuity=require('../../scripts/lib/reviewedNumericDependencyContinuity5519')
+    const successor=require('../../scripts/lib/reviewedNumericUnpublishedV29Successor')
+    const current=jest.spyOn(continuity,'verifyV29SuccessorContinuation').mockImplementation(()=>{throw new Error('fixture successor authorization refused')})
+    const fallback=jest.spyOn(continuity,'verifyAcceptedContinuation').mockImplementation(()=>{throw new Error('fixture historical fallback refused')})
+    try {
+      expect(runIsolatedGit(['init','--quiet'],root).status).toBe(0)
+      const commit=(record:object)=>{
+        writeTextFile(path.join(root,transition.FILE),JSON.stringify(record)+'\n')
+        expect(runIsolatedGit(['add',transition.FILE],root).status).toBe(0)
+        expect(runIsolatedGit(['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','--quiet','-m','fixture'],root).status).toBe(0)
+        return runIsolatedGit(['rev-parse','HEAD'],root).stdout.trim()
+      }
+      const actualHead=commit({schema:successor.SCHEMA})
+      const historicalSha='82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
+      expect(()=>transition.verifyRetainedHistoricalInstall(root,root,historicalSha,{})).toThrow('fixture successor authorization refused')
+      expect(current).toHaveBeenCalledWith(root,root,actualHead)
+      expect(fallback).not.toHaveBeenCalled()
+      current.mockClear()
+      expect(transition.verifyRetainedHistoricalInstall(root,root,'a'.repeat(40),{})).toBe(false)
+      expect(current).not.toHaveBeenCalled()
+      const unrelated=commit({schema:'unreviewed-other-schema'})
+      expect(()=>transition.verifyRetainedHistoricalInstall(root,root,historicalSha,{})).toThrow('fixture historical fallback refused')
+      expect(fallback).toHaveBeenCalledWith(root,root,unrelated)
+      expect(current).not.toHaveBeenCalled()
+    } finally {current.mockRestore();fallback.mockRestore();removeDir(root)}
+  })
+
   it('refuses arbitrary historical revisions and substituted receipt bytes',()=>{
     const historicalSha='82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
     expect(()=>transition.verifyHistoricalChain('f'.repeat(40),Buffer.from('{}'),{},shape())).toThrow()

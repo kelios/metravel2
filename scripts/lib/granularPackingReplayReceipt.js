@@ -35,10 +35,11 @@ const DIAGNOSTIC_MODULES = new Set([
   'granularNumericIdEvidence.js', 'granularPackingReference.js',
   'reviewedNumericUnpublishedV29Successor.js',
   'reviewedNumericV29NativeContext.js', 'reviewedNumericV29ForwardPredecessor.js',
-  'reviewedNumericV29ForwardSecondPredecessor.js',
+  'reviewedNumericV29ForwardSecondPredecessor.js', 'reviewedNumericV29ForwardThirdPredecessor.js',
   'reviewedNumericV29RuntimeBinding.js', 'reviewedNumericV29FinalProof.js',
   'reviewedNumericV29SourceBridge.js', 'reviewedNumericC67UaRecovery.js',
-  'reviewedNumericDependencyTransition.js', 'reviewedPerformanceBudgetMigration.js',
+  'reviewedNumericDependencyTransition.js', 'reviewedNumericDependencyTransition5519.js',
+  'reviewedNumericDependencyContinuity5519.js', 'reviewedPerformanceBudgetMigration.js', 'granularChunkMerge.js',
   'reviewedNumericPublishedLoss.js', 'productionBundleEvidence.js', 'metroCacheInputs.js',
 ])
 function diagnosticLocation(error, root) {
@@ -259,6 +260,11 @@ function preflightStableNumericReplay(root) {
   // packing graph validation, without a second full lineage walk.
   const reference = loadStableNumericReplay(root)
   requireSelectedPackingReference(reference, root)
+  // Opt-in diagnostic only: exercise the exact producer planner budget path
+  // as well, including its historical #5519 continuity and migration checks.
+  // No cached admission or data is passed to the later Metro process.
+  try { require('./granularChunkMerge').readPlannerBundleBudget(root) }
+  catch (error) { throw requiredFailure('planner-budget', error, root, 'Unverified reviewed planner budget') }
   return true
 }
 

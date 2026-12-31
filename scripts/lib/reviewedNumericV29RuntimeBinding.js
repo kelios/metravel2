@@ -5,8 +5,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const BE_SHA = '53872752c8a27c59da5f456265538f6a192229f8'
-const BE_TREE = '9d80db6ff78fbaf4c699c2f8c22f74b79e164653'
+const BE_SHA = '84a3b93cae4f3854d4da5a5b9507730a94afaebf'
+const BE_TREE = 'b482f39ecad67ae46556a008e5118bd081690c69'
 const HELPER_PATH = 'deploy/prod/web_ssr_release.py'
 const HELPER_SHA256 = '56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d'
 const MAX_FILES = 250000
@@ -439,6 +439,52 @@ const PRESERVED_STAGE_AUDITOR_SHA256 = 'f788a8c9eee17af46671ee2775028d268c4c0c08
 const PRESERVED_STAGE_GATE_SHA256 = '99b262c0bd719ff69ce7f8a95b79c2769ee8c0fcc40a505fe83c0852ec19952b'
 const PRESERVED_STAGE_CAPTURE_SHA256 = '9b1f148b635bb62d19af58df90cc3501f0cbfcdba8ecafaeffce4e1cead643e9'
 const PRESERVED_STAGE_INDEPENDENT_SHA256 = '55e1219e37336e8f1e75ca21a9d61d4d8dbdcd7c5c194bfe57c613d6fe2d8cca'
+// Exact metadata-only refresh observed when the owner rebind restored two
+// already-existing immutable blobs. Historical captures remain byte-for-byte
+// unchanged. This returns expected rows, not a live-object or release approval.
+const ownerRefreshSourceParentSha = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
+const OWNER_REBIND_TWO_BLOB_REVIEW_SHA256 = 'ddfc7a1108482070fa52b7bc64f87e1791ad5417be0623a9ccb8e2fe569e0ad5'
+function expectedOwnerRebindTwoBlobRows(raw, historicalLayoutRaw) {
+  const review = verifySealedJson(raw, OWNER_REBIND_TWO_BLOB_REVIEW_SHA256)
+  const historicalLayout = verifySealedJson(historicalLayoutRaw, '0a3c1bf6cc2918d5e2f8b3740578c6cb3fe27ad627504e6ba2c894f8bd620bb0', 64 * 1024 * 1024)
+  need(review.schema === 'reviewed-v29-forward-third-owner-rebind-two-blob-metadata-continuity-independent-v1'
+    && review.status === 'GO_EXACT_TWO_BLOB_CONTINUITY_READBACK_ONLY_FRESH_ADMISSION_REQUIRED'
+    && review.source_sha === '6d0e8078a560f41da058c3aa56c118c5a7df7a07' && review.source_tree === '9d8a03fa9c73669e8ac739cd0e7567678ecfa79d'
+    && review.source_parent === ownerRefreshSourceParentSha
+    && review.reviewed_by === '/root/v29_local_readback' && Number.isFinite(Date.parse(review.reviewed_at)) && Date.parse(review.reviewed_at) <= Date.now()
+    && review.actual_owner_rebind_stage_sha256 === '6ad4eb52fdee44cd9bb4edd3544409484a3ff84c0260dd9e4166a760526721ac'
+    && review.actual_failed_observation_terminal_sha256 === 'aa577bf2832068f55a342279c111576fbb6fb4ed382b4a9403fc8f1906e56088'
+    && review.actual_failed_observation_log_sha256 === 'f7239f3da43cf9d00b6aabd27527731faac19905ef274c9fc43676df42f504ca'
+    && review.actual_historical_layout_sha256 === '0a3c1bf6cc2918d5e2f8b3740578c6cb3fe27ad627504e6ba2c894f8bd620bb0'
+    && review.prior_stage_capture_sha256 === 'f42355d1aa6c0935117da21dad7fd707f1e6ff0a6baa5c0d92ca810aca0b153a'
+    && review.prior_stage_independent_sha256 === 'dfae19f914d3304f96e6bcfc89adddbfa20fc7954070800f5dcca013a82ba53f'
+    && review.latest_stage_capture_sha256 === 'd45dbe5323942f4cfe42e80564ed661ca568fd974dbcbe8e56e0f2da2dd8588e'
+    && review.latest_stage_independent_sha256 === 'b223106022363c3dc5f133c9821caa1f227fc6b3484bc343ee4ae3d8b59102b5'
+    && review.original_python_projection_receipt_sha256 === 'cd4d4b7f0475ac5d1777a040e6883f25b57176a6d4f91d9e55af6dc2feeb7e9f'
+    && review.runtime_node_exact_metadata_verified === true && review.runtime_node_version === 'v22.24.0'
+    && review.runtime_node_exact_metadata_projection_sha256 === 'e0d140480335a0ad159ceb940422ebad007d2b3a8fe9baba0f9613d6ec756bdb'
+    && Date.parse(review.runtime_metadata_projection_corrected_at) >= Date.parse(review.reviewed_at) && Date.parse(review.runtime_metadata_projection_corrected_at) <= Date.now()
+    && review.prior_historical_rows === 591 && review.live_unchanged_metadata_rows === 589 && historicalLayout.rows.length === 591
+    && review.only_mtime_ctime_changed === true && review.all_changed_object_bytes_and_oid_verified === true
+    && review.exact_source_paths_reused_under_new_prior === true && review.old_metadata_restored_claim === false && review.release_authorized === false)
+  const exactSources = [
+    { oid: '0ba2c2ce7d7ae7696127ea184c26302ddbac5952', source: 'config/reviewed-numeric-dependency-transition.json' },
+    { oid: 'f804d74acba2f90340b9c970249777c98692acb4', source: 'scripts/lib/reviewedNumericUnpublishedV29Successor.js' },
+  ]
+  need(Array.isArray(review.exact_metadata_transitions) && review.exact_metadata_transitions.length === exactSources.length)
+  const rows = new Map(historicalLayout.rows.map(row => [row.path, row])), result = new Map()
+  for (const [i, t] of review.exact_metadata_transitions.entries()) {
+    const { oid, source } = exactSources[i], rel = oid.slice(0, 2) + '/' + oid.slice(2), old = rows.get(rel)
+    need(exact(t, ['object', 'path', 'source_path', 'sha256', 'before', 'after'])
+      && t.object === oid && t.path === rel && t.source_path === source && hex(t.sha256)
+      && old && old.sha256 === t.sha256 && same(old.metadata, t.before))
+    const { mtime_ms: om, ctime_ms: oc, ...before } = t.before
+    const { mtime_ms: nm, ctime_ms: nc, ...after } = t.after
+    need(same(before, after) && [om, oc, nm, nc].every(Number.isFinite) && nm > om && nc > oc)
+    result.set(rel, { before: old, after: { ...old, metadata: t.after } })
+  }
+  return result
+}
 function verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, liveRows) {
   const native = require('./reviewedNumericV29NativeContext')
   native.assertVerifiedContext(context)
@@ -544,7 +590,7 @@ function verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, 
   }
   return [...extras,...secondExtras]
 }
-function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null) {
+function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null, thirdPredecessor = null) {
   require('./reviewedNumericV29NativeContext').assertVerifiedContext(context)
   const baseline = verifySealedJson(baselineRaw, baselineDigest, 64 * 1024 * 1024)
   const transfer = verifySealedJson(transferRaw, transferDigest, 64 * 1024 * 1024)
@@ -555,7 +601,7 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
   validateObjectIds(baseline.object_ids)
   let admittedDestinationRows = null
   if (predecessor === null) {
-    need(secondPredecessor === null)
+    need(secondPredecessor === null && thirdPredecessor === null)
     verifyObjectTransfer(transfer, expectedTransfer)
     need(same(baseline.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
   } else {
@@ -609,7 +655,126 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
   need(actual.length <= MAX_OBJECT_FILES && actual.every(id => hex(id, 40)) && new Set(actual).size === actual.length)
   const reachable = ids(context.call(context.ownerRoot, ['rev-list', '--objects', '--no-object-names', context.candidate, context.ownerToken, context.priorProofSha, ...context.abandonedSiblingShas, ...(context.busyToken === undefined ? [] : [context.busyToken])], 120000))
   const preservedStage = secondPredecessor === null ? [] : verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, first.rows)
-  validateReachableObjectIds(baseline.object_ids, [...new Set([...reachable, ...preservedStage])], actual)
+  let historicalFailedBusy = [], thirdPreservedStages = []
+  if (thirdPredecessor !== null) {
+    // All earlier baseline and stage preservation checks ran above. The new
+    // normal child must naturally reach the sixteen actual prior additions.
+    // Only the independently reviewed parentless failed busy token is added.
+    need(secondPredecessor !== null)
+    const third = require('./reviewedNumericV29ForwardThirdPredecessor').assertVerifiedForwardThirdPredecessor(thirdPredecessor)
+    need(third.baselineSha256 === baselineDigest)
+    const evidenceDir = path.join(context.canonicalRoot, '.codex-temp/deploy/dependency-transitions')
+    const sealed = sha => verifySealedJson(readRawEvidence(evidenceDir, sha, 64 * 1024 * 1024), sha, 64 * 1024 * 1024)
+    const capture = sealed(third.actualCaptureSha256), ids = sealed(third.actualPrechangeObjectIdsSha256), layout = sealed(third.actualPrechangeObjectLayoutSha256)
+    need(capture.actual_object_ids_sha256 === third.actualPrechangeObjectIdsSha256 && capture.actual_object_layout_sha256 === third.actualPrechangeObjectLayoutSha256
+      && ids.length === 148727 && layout.rows.length === 564 && same(capture.exact_unexplained_without_preservation_root,[third.failedBusy])
+      && layout.rows.every(row=>same(row,byPath.get(row.path))))
+    validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, ids, layout.rows)
+    const reachableSet = new Set(reachable)
+    need(capture.added_after_both_stages.length === 17 && capture.added_after_both_stages.includes(third.failedBusy)
+      && capture.added_after_both_stages.every(id=>id===third.failedBusy?!reachableSet.has(id):reachableSet.has(id)))
+    historicalFailedBusy = [third.failedBusy]
+    // Two actual stage trees were materialized before the policy-only
+    // fingerprint correction. Neither is release admission. Authenticate
+    // exact history, old/new policy-only diff, and only the 24+3 captured
+    // additional object IDs; keep all old live bytes/metadata strict.
+    const prepolicyTreeSha='99d7fe60687e6b714d42bb00eb3f42489c6cac5b'
+    const policyTreeSha='761fc9e0b66d9c194be4b780b1f92353f846f2aa'
+    const prepolicyCaptureSha256='f42355d1aa6c0935117da21dad7fd707f1e6ff0a6baa5c0d92ca810aca0b153a'
+    const prepolicyIndependentSha256='dfae19f914d3304f96e6bcfc89adddbfa20fc7954070800f5dcca013a82ba53f'
+    const policyCaptureSha256='d45dbe5323942f4cfe42e80564ed661ca568fd974dbcbe8e56e0f2da2dd8588e'
+    const policyIndependentSha256='b223106022363c3dc5f133c9821caa1f227fc6b3484bc343ee4ae3d8b59102b5'
+    const expectedPolicySha256='19cb1ecacbe0e987e3f22cf7e24a5843b38334910af0f543c0a51bb2917896d3'
+    const oldPolicySha256='3fe3e5ce3781c3907c94a3b358ad959d6f27f81bd54c4f83e39d6cfadf53163c'
+    const cp1=sealed(prepolicyCaptureSha256), review1=sealed(prepolicyIndependentSha256), cp2=sealed(policyCaptureSha256), review2=sealed(policyIndependentSha256)
+    need(cp1.status==='ACTUAL_PREPOLICY_STAGE_READONLY_INVENTORY_CAPTURED_HOLD'&&cp1.actual_staged_tree===prepolicyTreeSha&&cp1.prior_stage_capture_sha256===third.actualCaptureSha256
+      && cp1.actual_stage_sha256===null&&cp1.actual_first_review_sha256===null&&cp1.actual_policy_fingerprint===expectedPolicySha256&&cp1.stored_old_policy_fingerprint===oldPolicySha256
+      && cp1.baseline_object_count===148727&&cp1.baseline_rows===564&&cp1.actual_object_count===148751&&cp1.actual_physical_rows===588
+      && review1.status==='GO_EXACT_PREPOLICY_STAGE_HISTORY_ONLY_SOURCE_HOLD_NO_PUBLICATION_ADMISSION'&&review1.policy_mismatch_source_hold===true
+      && review1.actual_policy_fingerprint===expectedPolicySha256&&review1.stored_old_policy_fingerprint===oldPolicySha256
+      && review1.prior_stage_capture_sha256===third.actualCaptureSha256)
+    need(cp2.status==='ACTUAL_POLICY_STAGE_READONLY_INVENTORY_CAPTURED_HISTORY_ONLY'&&cp2.actual_staged_tree===policyTreeSha&&cp2.prior_stage_capture_sha256===prepolicyCaptureSha256
+      && cp2.actual_stage_sha256===null&&cp2.actual_first_review_sha256===null&&cp2.actual_policy_fingerprint===expectedPolicySha256&&cp2.stored_policy_fingerprint===expectedPolicySha256
+      && cp2.baseline_object_count===148751&&cp2.baseline_rows===588&&cp2.actual_object_count===148754&&cp2.actual_physical_rows===591)
+    need(review2.schema==='reviewed-v29-forward-third-policy-stage-object-inventory-independent-v1'
+      && review2.status==='GO_EXACT_POLICY_STAGE_HISTORY_ONLY_NO_SOURCE_GO_NO_PUBLICATION_ADMISSION'
+      && review2.policy_match===true&&review2.exact_policy_only_difference_from_prior_stage===true&&review2.previous_stage_tree===prepolicyTreeSha
+      && review2.prior_stage_capture_sha256===prepolicyCaptureSha256&&review2.prior_stage_independent_sha256===prepolicyIndependentSha256
+      && review2.actual_policy_fingerprint===expectedPolicySha256&&review2.stored_policy_fingerprint===expectedPolicySha256
+      && review1.actual_stage_sha256===null&&review1.actual_first_review_sha256===null&&review2.actual_stage_sha256===null&&review2.actual_first_review_sha256===null)
+    const safe=require('./reviewedNumericV29NativeContext').protectedEnvironmentFor(context,context.ownerRoot)
+    const git=(...args)=>require('node:child_process').execFileSync('/usr/bin/git',args,{cwd:context.ownerRoot,env:safe,stdio:['ignore','pipe','pipe'],timeout:120000,maxBuffer:32*1024*1024})
+    const policyPath='config/granular-numeric-policy.json'
+    need(git('diff','--name-only','--no-renames','-z',prepolicyTreeSha,policyTreeSha).equals(Buffer.from(policyPath+'\0')))
+    for(const [treeSha,stored] of [[prepolicyTreeSha,oldPolicySha256],[policyTreeSha,expectedPolicySha256]]){
+      const rawTree=git('ls-tree','-r','-z',treeSha), chunks=[];let start=0,policyCount=0
+      for(let j=0;j<rawTree.length;j++)if(rawTree[j]===0){const row=rawTree.subarray(start,j),file=row.subarray(row.indexOf(9)+1).toString();if(file===policyPath)policyCount++;else chunks.push(rawTree.subarray(start,j+1));start=j+1}
+      need(start===rawTree.length&&policyCount===1&&digest(Buffer.concat(chunks))===expectedPolicySha256
+        && JSON.parse(git('show',treeSha+':'+policyPath)).release_tree_sha256===stored)
+    }
+    const ownerRefresh = expectedOwnerRebindTwoBlobRows(readRawEvidence(evidenceDir, OWNER_REBIND_TWO_BLOB_REVIEW_SHA256), readRawEvidence(evidenceDir, cp2.actual_object_layout_sha256, 64 * 1024 * 1024))
+    const ownerRefreshSourceSha = '6d0e8078a560f41da058c3aa56c118c5a7df7a07'
+    need(git('rev-parse', ownerRefreshSourceSha + ':config/reviewed-numeric-dependency-transition.json').toString().trim() === '0ba2c2ce7d7ae7696127ea184c26302ddbac5952'
+      && git('rev-parse', ownerRefreshSourceSha + ':scripts/lib/reviewedNumericUnpublishedV29Successor.js').toString().trim() === 'f804d74acba2f90340b9c970249777c98692acb4')
+    const matchHistoricalLive = row => {
+      const changed = ownerRefresh.get(row.path)
+      return changed ? same(row, changed.before) && same(changed.after, byPath.get(row.path)) : same(row, byPath.get(row.path))
+    }
+    let previousIds=ids,previousRows=layout.rows
+    for(const [stageCapture,stageReview,stageCaptureSha,stageTreeSha,count] of [[cp1,review1,prepolicyCaptureSha256,prepolicyTreeSha,24],[cp2,review2,policyCaptureSha256,policyTreeSha,3]]){
+      need(stageCapture.all_baseline_rows_unchanged===true&&stageCapture.all_added_reachable_from_exact_stage===true&&same(stageCapture.exact_unexplained_without_preservation_root,[])
+        && stageCapture.source_changes===false&&stageCapture.object_mutations===false&&stageCapture.release_authorized===false
+        && stageReview.actual_object_continuity_readback_sha256===stageCaptureSha&&stageReview.actual_staged_tree===stageTreeSha&&stageReview.actual_staged_index_sha256===stageCapture.actual_staged_index_sha256
+        && stageReview.actual_object_ids_sha256===stageCapture.actual_object_ids_sha256&&stageReview.actual_object_layout_sha256===stageCapture.actual_object_layout_sha256
+        && stageReview.all_added_live_content_and_oid_verified===true&&stageReview.all_added_reachable_from_exact_stage===true&&stageReview.all_captured_live_metadata_verified===true
+        && stageReview.all_prior_captured_rows_unchanged===true&&stageReview.no_publication_claim===true&&stageReview.release_authorized===false&&stageReview.reviewed_by==='/root/v29_local_readback'
+        && Date.parse(stageReview.reviewed_at)>=Date.parse(stageCapture.observed_end_at)&&Date.parse(stageReview.reviewed_at)<=Date.now())
+      const nextIds=sealed(stageCapture.actual_object_ids_sha256),nextLayout=sealed(stageCapture.actual_object_layout_sha256),old=new Set(previousIds)
+      validateObjectIds(nextIds)
+      const extras=nextIds.filter(id=>!old.has(id)),captured=new Map(nextLayout.rows.map(row=>[row.path,row]))
+      need(extras.length===count&&extras.includes(stageTreeSha)&&same(extras,stageCapture.all_added_ids)&&same(extras,stageReview.all_added_ids)
+        && previousRows.every(row=>same(row,captured.get(row.path)))&&nextLayout.rows.every(matchHistoricalLive))
+      validatePhysicalObjectPaths(previousRows,previousIds,nextIds,nextLayout.rows)
+      const reach=new Set(git('rev-list','--objects','--no-object-names',stageTreeSha).toString().trim().split('\n'))
+      need(extras.every(id=>reach.has(id)))
+      thirdPreservedStages.push(...extras);previousIds=nextIds;previousRows=nextLayout.rows
+    }
+    // Exact failed source stage: its original first source review was superseded
+    // by the independently confirmed Node metadata-precision HOLD. Retain the
+    // actual stage-only objects, not a current proof or a broad orphan allowance.
+    const renewalHoldTreeSha = '9614c5e9742a2e020694f784d09a7fe5a7150d0c'
+    const renewalHoldCaptureSha256 = 'cdbd26fe64f6f3c74ed22295450ec0e9e7fae9d4d271c6042092011ab8a941ee'
+    const renewalHoldIndependentSha256 = '2cfbe03f74b5a858dad949557e120b65e5402cd643286d5cfcb19c9e01877acf'
+    const hold = sealed(renewalHoldCaptureSha256), holdReview = sealed(renewalHoldIndependentSha256)
+    need(hold.schema === 'reviewed-v29-forward-third-owner-refresh-hold-stage-object-inventory-v1'
+      && hold.status === 'ACTUAL_SOURCE_HOLD_NODE_METADATA_STAGE_HISTORY_ONLY'
+      && hold.actual_staged_tree === renewalHoldTreeSha && hold.actual_staged_index_sha256 === 'fcc6a04d35b0c9529b43a79ce04e36bba0f35f9a28a96bfa52b29f936709e338'
+      && hold.actual_first_review_superseded_by_node_metadata_hold === true
+      && hold.prior_stage_capture_sha256 === policyCaptureSha256 && hold.all_other_baseline_rows_unchanged === true
+      && hold.all_baseline_rows_unchanged === false && !hold.release_authorized && !hold.object_mutations
+      && hold.exact_unexplained_without_preservation_root.length === 0)
+    need(holdReview.schema === 'reviewed-v29-forward-third-owner-refresh-hold-stage-object-inventory-independent-v1' && holdReview.status === 'GO_EXACT_OWNER_REFRESH_HOLD_STAGE_HISTORY_ONLY_NO_SOURCE_GO_NO_PUBLICATION_ADMISSION'
+      && holdReview.reviewed_by === '/root/v29_local_readback' && holdReview.release_authorized === false
+      && holdReview.actual_object_continuity_readback_sha256 === renewalHoldCaptureSha256
+      && holdReview.actual_staged_tree === renewalHoldTreeSha && holdReview.actual_object_ids_sha256 === hold.actual_object_ids_sha256
+      && holdReview.actual_object_layout_sha256 === hold.actual_object_layout_sha256
+      && Date.parse(holdReview.reviewed_at) >= Date.parse(hold.observed_end_at) && Date.parse(holdReview.reviewed_at) <= Date.now())
+    const holdIds = sealed(hold.actual_object_ids_sha256), holdLayout = sealed(hold.actual_object_layout_sha256)
+    const holdMap = new Map(holdLayout.rows.map(row => [row.path, row])), priorSet = new Set(previousIds)
+    const holdAdded = holdIds.filter(id => !priorSet.has(id)), exactHoldObjectShaList = ["02dad222357db779d65c10c8c998ed16e813cb6a","2d591ed823fae5c8d48ad160dd084a5ff09ca5f0","4fe1b58c226da5aab6f7c4928f5ce343e22b0199","9614c5e9742a2e020694f784d09a7fe5a7150d0c","9710bab9b459736b70df87521315bb1388f57d7b","b27f8c4db267bd45b1d24fadf4bb4f5805f28942","b6e7acea71e1ec9bf6ea308ee4549a06b745e7d2","cd98fd1c6cf16ca7b0c3d77f911b3f0f2fb1278b","e3873417b69eea66f70734f54efc55deb99846bb","f005870bdf755593d4235e921cdd08a2ed7ac453"]
+    validateObjectIds(holdIds)
+    need(holdIds.length === 148789 && holdLayout.rows.length === 626 && holdAdded.length === 35
+      && same(holdAdded, hold.all_added_ids) && same(exactHoldObjectShaList, hold.exact_stage_only_ids)
+      && previousRows.every(row => same(ownerRefresh.get(row.path)?.after ?? row, holdMap.get(row.path)))
+      && holdLayout.rows.every(row => same(row, byPath.get(row.path))))
+    validatePhysicalObjectPaths(previousRows, previousIds, holdIds, holdLayout.rows)
+    const holdTreeReach = new Set(git('rev-list', '--objects', '--no-object-names', renewalHoldTreeSha).toString().trim().split('\n'))
+    need(exactHoldObjectShaList.every(id => holdAdded.includes(id) && holdTreeReach.has(id))
+      && holdAdded.every(id => exactHoldObjectShaList.includes(id) || reachableSet.has(id)))
+    thirdPreservedStages.push(...exactHoldObjectShaList)
+
+  }
+  validateReachableObjectIds(baseline.object_ids, [...new Set([...reachable, ...preservedStage, ...historicalFailedBusy, ...thirdPreservedStages])], actual)
   validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, actual, first.rows)
   context.call(context.canonicalRoot, ['fsck', '--full', '--strict', '--no-reflogs'], 300000)
   const second = collectObjectLayout(context.commonGitDir, false)
@@ -641,4 +806,4 @@ function verifyPrivateFileContinuity(rawBefore, beforeDigest, rawAfter, afterDig
   }
 }
 module.exports = { BE_SHA, BE_TREE, HELPER_PATH, HELPER_SHA256, validateBackendTracking, verifyBackendTrackingEvidence, verifySealedJson, verifyPrivateAncestor, readRawEvidence,
-  inventoryTree, verifyActualInventory, verifyIndependentRoots, verifyRuntimeInventories, validateTransferScope, verifyTransferFiles, validateObjectTransferScope, verifyObjectTransfer, validateReachableObjectIds, verifyNativeObjectClosure, verifyPrivateFileContinuity, validatePhysicalObjectPaths, validateForwardObjectBaselineTransform }
+  inventoryTree, verifyActualInventory, verifyIndependentRoots, verifyRuntimeInventories, validateTransferScope, verifyTransferFiles, validateObjectTransferScope, verifyObjectTransfer, validateReachableObjectIds, verifyNativeObjectClosure, verifyPrivateFileContinuity, validatePhysicalObjectPaths, validateForwardObjectBaselineTransform, expectedOwnerRebindTwoBlobRows }

@@ -9,6 +9,7 @@ const releasePolicy = require('../../scripts/lib/granularNumericReleasePolicy')
 const lineage = require('../../scripts/lib/granularNumericLineage')
 const evidence = require('../../scripts/lib/productionBundleEvidence')
 const toolchain = require('../../scripts/lib/metroCacheInputs')
+const planner = require('../../scripts/lib/granularChunkMerge')
 
 describe('reviewed dry stable packing replay receipt', () => {
   const root = '/fixture/canon/worktrees/deploy-prod'
@@ -164,8 +165,13 @@ describe('reviewed dry stable packing replay receipt', () => {
     })
     expect(loadStablePackingReplay(root)).toEqual(packingReference)
     expect(verify).toHaveBeenCalledWith({root,canonicalRoot:canonical,current,receipt,roots:packingReference.roots})
+    const checkPlanner=jest.spyOn(planner,'readPlannerBundleBudget').mockReturnValue({})
     expect(preflightStableNumericReplay(root)).toBe(true)
     expect(verify).toHaveBeenCalledTimes(2)
+    expect(checkPlanner).toHaveBeenCalledWith(root)
+    checkPlanner.mockImplementationOnce(()=>{throw new Error('private planner evidence detail')})
+    expect(()=>preflightStableNumericReplay(root)).toThrow('Unverified reviewed planner budget (phase=planner-budget;')
+    checkPlanner.mockRestore()
     expect(process.env.BUNDLE_PACKING_REPLAY_DRY).toBeUndefined()
     expect(process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY).toBeUndefined()
     verify.mockImplementationOnce(() => { throw new Error('invalid accepted variant proof') })

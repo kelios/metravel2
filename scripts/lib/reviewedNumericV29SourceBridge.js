@@ -9,6 +9,7 @@ const path = require('node:path')
 const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
 const FORWARD_PARENT_SHA = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
 const SECOND_FORWARD_PARENT_SHA = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
+const THIRD_FORWARD_PARENT_SHA = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
 const REF = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
 const MODULE = 'scripts/lib/reviewedNumericUnpublishedV29Successor.js'
 const TRANSITION = 'config/reviewed-numeric-dependency-transition.json'
@@ -52,7 +53,7 @@ function renderPinOnlySource(prior, values) {
 function validateBridgeShape({ priorProofSha, priorProofTree, priorParents, currentSha, currentTree,
   currentParents, changedPaths, priorModule, currentModule, pinValues, priorTransition, priorPolicy, finalTransition, finalPolicy,
   approvedPriorModuleSha256, approvedTransitionSha256, actualPriorPolicyTreeFingerprint, actualPolicyTreeFingerprint, parentSha = V29_SHA }) {
-  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(parentSha))
+  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA].includes(parentSha))
   need(hex(priorProofSha, 40) && hex(priorProofTree, 40) && hex(currentSha, 40) && hex(currentTree, 40)
     && priorProofSha !== currentSha && priorProofTree !== currentTree
     && same(priorParents, [priorProofSha, parentSha]) && same(currentParents, [currentSha, parentSha])
@@ -87,7 +88,7 @@ function validateBridgeShape({ priorProofSha, priorProofTree, priorParents, curr
 // genuine review-auditor then code-review-gate approval for these exact bytes.
 function validateExternalFinalReadback(value, actual, window, priorReview, priorReviewDigest, now = Date.now()) {
   const parentSha = actual.parentSha ?? V29_SHA
-  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(parentSha))
+  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA].includes(parentSha))
   need(exact(value, ['schema', 'status', 'prior_sha', 'prior_tree', 'final_sha', 'final_tree', 'bridge_paths',
     'final_transition_sha256', 'final_policy_tree_sha256', 'remote_main', 'owner_token',
     'prepared_by', 'reviewed_by', 'prior_review_sha256', 'observed_at', 'no_publication_claim'])

@@ -9,6 +9,8 @@ const { execFileSync } = require('node:child_process')
 const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
 const FORWARD_PARENT_SHA = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
 const SECOND_FORWARD_PARENT_SHA = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
+const THIRD_FORWARD_PARENT_SHA = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
+const THIRD_FORWARD_PARENT_TREE = '78bfbb5ca21cf0deb7d41f5b1e27280bc680361a'
 const SECOND_FORWARD_PARENT_TREE = 'addc1fa5bf3b983abd523fabba061c8bdcad68b1'
 const FORWARD_PARENT_TREE = '6ad078f427122a5a505b30f1f9f488ec445abdde'
 // Exact ordinary-reviewed local siblings, never pushed/published. 9a's
@@ -53,6 +55,14 @@ const ABANDONED_SIBLINGS = Object.freeze([
   Object.freeze({ sourceSha: 'b3810af3c0bea29d8c9ea691198b2586d408a016', treeSha: '1d6e111707995328aeb5dc983db869b0c805f622' }),
   Object.freeze({ sourceSha: 'd153de9a050878d59f8c23502815f6bcf1eae2c5', treeSha: '21fb696f7c8f58cc9e3fc1c1c9e16cbf3bc9dd66' }),
   Object.freeze({ sourceSha: 'a35865bbaa14a3a08373978cd812cb9b7be54943', treeSha: '71fbff2a0c90574d5fa27cb2a79d9e4a41d87774', parentSha: FORWARD_PARENT_SHA }),
+  Object.freeze({ sourceSha: '214e7a06a34ba32266f86c000806aa3fc306dd46', treeSha: '1048f130ef6688bccbcb85124f79754bb1a78c56', parentSha: SECOND_FORWARD_PARENT_SHA }),
+  // Actual reviewed prior and final preserved after the owner shell disconnected.
+  Object.freeze({ sourceSha: 'fbf81bbef2728375ffa5ef9ae8730727722498a3', treeSha: '765e4b71096d7e8bbfc8a8150177786627c0054a', parentSha: THIRD_FORWARD_PARENT_SHA }),
+  Object.freeze({ sourceSha: '5dc35f5f5815786ec5bb545805abf9dcc7e45266', treeSha: '4945d3d7d5a68fff179167b39193daee4d5896fe', parentSha: THIRD_FORWARD_PARENT_SHA }),
+  Object.freeze({ sourceSha: '6d0e8078a560f41da058c3aa56c118c5a7df7a07', treeSha: '9d8a03fa9c73669e8ac739cd0e7567678ecfa79d', parentSha: THIRD_FORWARD_PARENT_SHA }),
+  // Ordinary native env-secret scanner rejected a legitimate Git parent literal; preserve the observed source siblings.
+  Object.freeze({ sourceSha: '68280513d09af1db6fb2c116566fabd7a1d3320b', treeSha: '9a82cb13ff8847a30b88bb48a85fc63d99e2b6fc', parentSha: THIRD_FORWARD_PARENT_SHA }),
+  Object.freeze({ sourceSha: '62e5c3efcb3c1637e9207057b00ac3c52ff456ab', treeSha: '28f1e38c8c14de1f696551ead1d2fa8c288299fe', parentSha: THIRD_FORWARD_PARENT_SHA }),
 ])
 const ABANDONED_SIBLING_SHAS = Object.freeze(ABANDONED_SIBLINGS.map(row => row.sourceSha))
 const ORIGIN = 'https://github.com/kelios/metravel2.git'
@@ -105,12 +115,13 @@ function validateCurrentSourceRoots(candidate, priorProofSha) {
   need(hex(candidate) && hex(priorProofSha) && candidate !== V29_SHA && priorProofSha !== V29_SHA
     && candidate !== FORWARD_PARENT_SHA && priorProofSha !== FORWARD_PARENT_SHA
     && candidate !== SECOND_FORWARD_PARENT_SHA && priorProofSha !== SECOND_FORWARD_PARENT_SHA
+    && candidate !== THIRD_FORWARD_PARENT_SHA && priorProofSha !== THIRD_FORWARD_PARENT_SHA
     && candidate !== priorProofSha && !ABANDONED_SIBLING_SHAS.includes(candidate)
     && !ABANDONED_SIBLING_SHAS.includes(priorProofSha))
 }
 function validateNativeContextShape(env, cwd, expected, parent = V29_SHA) {
-  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(parent))
-  need(expected && hex(expected.candidate) && ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(expected.candidate)
+  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA].includes(parent))
+  need(expected && hex(expected.candidate) && ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA].includes(expected.candidate)
     && !ABANDONED_SIBLING_SHAS.includes(expected.candidate) && hex(expected.tree)
     && hex(expected.owner_token) && cwd === expected.owner_root && expected.origin === ORIGIN
     && path.isAbsolute(expected.owner_root) && path.isAbsolute(expected.canonical_root)
@@ -130,7 +141,7 @@ function verifyHookFile(root, name, expected) {
     && createHash('sha256').update(bytes).digest('hex') === expected)
 }
 function parseRemote(value, candidate, ownerToken, phase, parent = V29_SHA) {
-  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(parent))
+  need([V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA].includes(parent))
   need(['native-before-push', 'ordinary'].includes(phase))
   const lines = value.split('\n').filter(Boolean).map(row => row.split('\t'))
   need([2, 3].includes(lines.length) && lines.every(row => row.length === 2 && hex(row[0])
@@ -162,7 +173,7 @@ function deriveOrdinarySource(env, expected, root) {
   const call = args => execFileSync(SYSTEM_GIT, args, { cwd: root, env: safe, timeout: 20000,
     maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).toString('utf8').trim()
   const candidate = call(['rev-parse', 'HEAD']), tree = call(['rev-parse', 'HEAD^{tree}'])
-  need(hex(candidate) && hex(tree) && call(['rev-parse', 'HEAD^']) === SECOND_FORWARD_PARENT_SHA)
+  need(hex(candidate) && hex(tree) && call(['rev-parse', 'HEAD^']) === THIRD_FORWARD_PARENT_SHA)
   return { candidate, tree, safe }
 }
 function validateBusyCommit(raw, busy, parentLine, type, candidate) {
@@ -198,11 +209,11 @@ function deriveActualSource(env, expected) {
     maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).toString('utf8').trim()
   need(call(['rev-parse', '--path-format=absolute', '--git-dir']) === expected.owner_git_dir
     && call(['rev-parse', '--path-format=absolute', '--git-common-dir']) === expected.common_git_dir
-    && call(['rev-parse', 'HEAD^']) === SECOND_FORWARD_PARENT_SHA)
+    && call(['rev-parse', 'HEAD^']) === THIRD_FORWARD_PARENT_SHA)
   const candidate = call(['rev-parse', 'HEAD']), tree = call(['rev-parse', 'HEAD^{tree}'])
   need(hex(candidate) && hex(tree) && call(['status', '--porcelain=v1', '--untracked-files=all']) === ''
     && same(before, roots.map(exactRoot)))
-  validateNativeContextShape(env, cwd, { ...expected, candidate, tree }, SECOND_FORWARD_PARENT_SHA)
+  validateNativeContextShape(env, cwd, { ...expected, candidate, tree }, THIRD_FORWARD_PARENT_SHA)
   return { candidate, tree, safe }
 }
 // Actual current native readbacks; expected must be from the independently
@@ -218,7 +229,7 @@ function verifyNativeContext(env, expected, ordinaryRoot = null, bridgeFacts) {
   const isOrdinary = ordinaryRoot !== null
   const cwd = isOrdinary ? expected.owner_root : process.cwd()
   const ordinaryLayout = isOrdinary ? ordinaryRoots(expected, ordinaryRoot) : null
-  if (!isOrdinary) validateNativeContextShape(env, cwd, expected, SECOND_FORWARD_PARENT_SHA)
+  if (!isOrdinary) validateNativeContextShape(env, cwd, expected, THIRD_FORWARD_PARENT_SHA)
   else need(!env.GIT_EXEC_PATH && env.MT_PRE_PUSH_REQUIRED !== '1' && !env.MT_PRE_PUSH_RANGES)
   const original = require('./reviewedNumericC67UaRecovery')
   // Independently authenticate native system binary path, then derive the
@@ -272,7 +283,7 @@ function verifyNativeContext(env, expected, ordinaryRoot = null, bridgeFacts) {
     }
     for (const root of [cwd, expected.canonical_root, ...(deployActive ? [ordinaryLayout.deploy] : [])]) {
       need(call(root, ['rev-parse', 'HEAD']) === expected.candidate
-        && call(root, ['rev-parse', 'HEAD^']) === SECOND_FORWARD_PARENT_SHA
+        && call(root, ['rev-parse', 'HEAD^']) === THIRD_FORWARD_PARENT_SHA
         && call(root, ['rev-parse', 'HEAD^{tree}']) === expected.tree
         && call(root, ['status', '--porcelain=v1', '--untracked-files=all']) === ''
         && call(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']) === common
@@ -283,12 +294,14 @@ function verifyNativeContext(env, expected, ordinaryRoot = null, bridgeFacts) {
     }
     need(call(cwd, ['rev-parse', '--path-format=absolute', '--git-dir']) === gitdir
       && call(cwd, ['rev-parse', '--verify', 'refs/worktree/release-owner']) === expected.owner_token
-      && call(cwd, ['rev-list', '--parents', '-n1', prior.priorProofSha]) === `${prior.priorProofSha} ${SECOND_FORWARD_PARENT_SHA}`
+      && call(cwd, ['rev-list', '--parents', '-n1', prior.priorProofSha]) === `${prior.priorProofSha} ${THIRD_FORWARD_PARENT_SHA}`
       && call(cwd, ['rev-parse', prior.priorProofSha + '^{tree}']) === prior.priorProofTree
       && call(cwd, ['rev-list', '--parents', '-n1', FORWARD_PARENT_SHA]) === `${FORWARD_PARENT_SHA} ${V29_SHA}`
       && call(cwd, ['rev-parse', FORWARD_PARENT_SHA + '^{tree}']) === FORWARD_PARENT_TREE
       && call(cwd, ['rev-list', '--parents', '-n1', SECOND_FORWARD_PARENT_SHA]) === `${SECOND_FORWARD_PARENT_SHA} ${FORWARD_PARENT_SHA}`
       && call(cwd, ['rev-parse', SECOND_FORWARD_PARENT_SHA + '^{tree}']) === SECOND_FORWARD_PARENT_TREE
+      && call(cwd, ['rev-list', '--parents', '-n1', THIRD_FORWARD_PARENT_SHA]) === `${THIRD_FORWARD_PARENT_SHA} ${SECOND_FORWARD_PARENT_SHA}`
+      && call(cwd, ['rev-parse', THIRD_FORWARD_PARENT_SHA + '^{tree}']) === THIRD_FORWARD_PARENT_TREE
       && ABANDONED_SIBLINGS.every(({ sourceSha, treeSha, parentSha = V29_SHA }) =>
         call(cwd, ['rev-list', '--parents', '-n1', sourceSha]) === `${sourceSha} ${parentSha}`
         && call(cwd, ['rev-parse', sourceSha + '^{tree}']) === treeSha))
@@ -297,9 +310,9 @@ function verifyNativeContext(env, expected, ordinaryRoot = null, bridgeFacts) {
   const remote = call(cwd, ['-c', 'http.followRedirects=false', 'ls-remote', 'origin',
     'refs/release/owner', 'refs/release/busy', 'refs/heads/main'])
   const remotePhase = isOrdinary ? 'ordinary' : 'native-before-push'
-  const refs = parseRemote(remote, expected.candidate, expected.owner_token, remotePhase, SECOND_FORWARD_PARENT_SHA)
+  const refs = parseRemote(remote, expected.candidate, expected.owner_token, remotePhase, THIRD_FORWARD_PARENT_SHA)
   busy = refs['refs/release/busy']
-  const phase = !isOrdinary ? 'native-before-push' : busy ? 'production-before-deploy' : refs['refs/heads/main'] === SECOND_FORWARD_PARENT_SHA ? 'ordinary-before-push' : 'ordinary-after-push'
+  const phase = !isOrdinary ? 'native-before-push' : busy ? 'production-before-deploy' : refs['refs/heads/main'] === THIRD_FORWARD_PARENT_SHA ? 'ordinary-before-push' : 'ordinary-after-push'
   if (isOrdinary && env.DEPLOY === '1') need(phase === 'production-before-deploy')
   verifyLocal()
   // Re-run exact local checks and live remote after all consumers complete.
@@ -308,7 +321,7 @@ function verifyNativeContext(env, expected, ordinaryRoot = null, bridgeFacts) {
     const after = call(cwd, ['-c', 'http.followRedirects=false', 'ls-remote', 'origin',
       'refs/release/owner', 'refs/release/busy', 'refs/heads/main'])
     need(after === remote)
-    parseRemote(after, expected.candidate, expected.owner_token, remotePhase, SECOND_FORWARD_PARENT_SHA)
+    parseRemote(after, expected.candidate, expected.owner_token, remotePhase, THIRD_FORWARD_PARENT_SHA)
   }
   // The externally consumed context can execute only these exact read-only
   // object inspection commands; it is not a general Git command capability.

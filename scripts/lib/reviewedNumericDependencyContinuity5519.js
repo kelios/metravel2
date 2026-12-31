@@ -166,4 +166,26 @@ function verifyC67RecoveryContinuation(root,canonical,actualHead){
   const anchor=verifyAcceptedContinuationAt(root,canonical,recovery.ACCEPTED,actualHead)
   return {...anchor,retained}
 }
-module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation}
+// The current protected successor has its own live source/owner/window proof;
+// it cannot reuse C67's old active owner. Only after that actual admission may
+// the same fixed C65 published history be traversed to the #5519 anchor. The
+// returned physical roots are the exact previously retained #5519 and #5400
+// roots, never a caller-selected historical checkout or a substitute HEAD.
+function verifyV29SuccessorContinuation(root,canonical,actualHead){
+  const successor=require('./reviewedNumericUnpublishedV29Successor')
+  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
+  const currentTransition=tracked(root,actualHead,TRANSITION)
+  requireThat(currentTransition&&json(currentTransition).schema===successor.SCHEMA)
+  requireThat(successor.verifyCurrentHistoricalPerformanceReadContext(root)===canonical)
+  git(root,['merge-base','--is-ancestor',successor.ACCEPTED,actualHead])
+  const anchor=verifyAcceptedContinuationAt(root,canonical,successor.ACCEPTED,actualHead)
+  const retained='/Users/juliasavran/PhpstormProjects/metravel2/node_modules'
+  const historicalRoot='/Users/juliasavran/PhpstormProjects/.s49-fe5519-frozen.amR5E8/worktree/node_modules'
+  requireThat(fs.realpathSync(retained)===retained&&fs.realpathSync(historicalRoot)===historicalRoot
+    &&fs.lstatSync(retained).isDirectory()&&fs.lstatSync(historicalRoot).isDirectory()&&retained!==historicalRoot
+    &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
+  // The caller must still check exact locator/adoption, historical root paths,
+  // inode/owner/integrity, installed packages, source, growth and logs.
+  return {...anchor,retained,historicalRoot}
+}
+module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation,verifyV29SuccessorContinuation}

@@ -400,6 +400,10 @@ describe('prod build probe warning', () => {
     const second = {...complete,MT_PRE_PUSH_RANGES:`\n${secondForwardParentSha} ${secondForwardParentSha} ${candidate}`};
     expect(isV29NativeGuardParent(second,owner,owner,secondForwardParentSha)).toBe(true);
     expect(() => isV29NativeGuardParent(forward,owner,owner,secondForwardParentSha)).toThrow();
+    const thirdForwardParentSha = '1fed147c347b23a3a049fc2cab7b25271ee42e80';
+    const third = {...complete,MT_PRE_PUSH_RANGES:`\n${thirdForwardParentSha} ${thirdForwardParentSha} ${candidate}`};
+    expect(isV29NativeGuardParent(third,owner,owner,thirdForwardParentSha)).toBe(true);
+    expect(()=>isV29NativeGuardParent(second,owner,owner,thirdForwardParentSha)).toThrow();
     expect(isV29NativeGuardParent(complete, repoRoot, owner)).toBe(false);
     expect(isV29NativeGuardParent({}, owner, owner)).toBe(false);
     expect(isV29NativeGuardParent(complete, owner, undefined)).toBe(false);

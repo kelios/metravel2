@@ -154,9 +154,14 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
   if(!HISTORICAL_SHA_LIST.includes(rev))return false
   const head=git(root,['rev-parse','HEAD']).toString('utf8').trim()
   const parents=git(root,['rev-list','--parents','-n1',head]).toString('utf8').trim().split(' ')
-  let transitionSha=head,binding,retained5519=null
+  let transitionSha=head,binding,retained5519=null,successorHistoricalRoot=null
   const recovery=require('./reviewedNumericC67UaRecovery')
-  if(recovery.isActive(root)){
+  const successor=require('./reviewedNumericUnpublishedV29Successor')
+  const activeTransition=tracked(root,head,FILE)
+  if(activeTransition&&json(activeTransition).schema===successor.SCHEMA){
+    const continuity=require('./reviewedNumericDependencyContinuity5519').verifyV29SuccessorContinuation(root,canonical,head)
+    transitionSha=continuity.anchorSha;binding=continuity.anchorBinding;retained5519=continuity.retained;successorHistoricalRoot=continuity.historicalRoot
+  }else if(recovery.isActive(root)){
     const continuity=require('./reviewedNumericDependencyContinuity5519').verifyC67RecoveryContinuation(root,canonical,head)
     transitionSha=continuity.anchorSha;binding=continuity.anchorBinding;retained5519=continuity.retained
   }else if(equal(parents,[head,SKIPPED_SHA])){
@@ -210,7 +215,7 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
     &&adoption.expected_before_private===adoption.after_primary&&adoption.after_primary===locator.new_ino
     &&adoption.package_sha256===current.inputs['package.json'].new&&adoption.lock_sha256===current.inputs['yarn.lock'].new)
   const old=locator.old_root,deps=retained5519||fs.realpathSync(path.join(root,'node_modules'))
-  requireThat(typeof old==='string'&&path.isAbsolute(old)&&path.resolve(old)===old&&(old.startsWith(path.dirname(canonical)+path.sep)||(retained5519!==null&&recovery.verifyIsolatedHistoricalRoots(root,canonical,retained5519,old)))
+  requireThat(typeof old==='string'&&path.isAbsolute(old)&&path.resolve(old)===old&&(successorHistoricalRoot!==null?old===successorHistoricalRoot:(old.startsWith(path.dirname(canonical)+path.sep)||(retained5519!==null&&recovery.verifyIsolatedHistoricalRoots(root,canonical,retained5519,old))))
     &&path.basename(old)==='node_modules'&&fs.realpathSync(old)===old&&old!==deps)
   if(retained5519)requireThat(deps===retained5519&&deps!==fs.realpathSync(path.join(canonical,'node_modules')))
   else requireThat(deps===fs.realpathSync(path.join(canonical,'node_modules')))
