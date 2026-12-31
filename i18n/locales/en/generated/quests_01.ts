@@ -513,6 +513,8 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.pending.title_many": "{{count}} points left",
   "components.quests.questWizardStepCard.pending.title_other": "{{count}} points left",
   "components.quests.questWizardStepCard.pending.explain": "You postponed these points with the «Skip» link — they are still required for the finale. Go back to any of them or finish the quest here: progress is kept, but the run counts as partial.",
+  "components.quests.questWizardStepCard.pending.explainCredited": "You postponed part of the route with the «Skip» link. Go back to it or finish the quest here: you already have enough answers for the run to count.",
+  "components.quests.questWizardStepCard.pending.explainNoAnswers": "You postponed part of the route with the «Skip» link, and it is required for the finale. Go back and answer.",
   "components.quests.questWizardStepCard.pending.goBack": "Go back: {{value1}}",
   "components.quests.QuestReviewPhotoPicker.label": "Photos from your walk",
   "components.quests.QuestReviewPhotoPicker.hint": "You can attach up to {{value1}} photos — they appear in the reviews after moderation.",

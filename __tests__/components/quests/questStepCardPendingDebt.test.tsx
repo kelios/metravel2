@@ -10,8 +10,8 @@ import { StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import { QuestStepCard } from '@/components/quests/questWizardStepCard'
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
-import { BUTTON_GROUP_MAX_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
 import { getThemedColors } from '@/constants/designSystem'
 import { buildAnswerChecker } from '@/utils/questAdapters'
 
@@ -75,28 +75,29 @@ describe('QuestStepCard — долг маршрута перед финалом'
     expect(screen.props.onFinishHere).toHaveBeenCalledTimes(1)
   })
 
-  it('переносит ряд возвратов и держит кнопку в карточке: долг бывает и на семь точек', async () => {
-    // Квест из восьми точек (#92, Гомель) даёт семь кнопок «Вернуться» плюс
-    // выход на финал. Строка без переноса вынесла их за карточку и за колонку
-    // контента, поверх карты — это и есть разъехавшаяся вёрстка.
-    const desktopStyles = createQuestWizardStyles(colors, false, 1280)
-
+  it('держит возвраты строками списка и одну кнопку: долг бывает и на семь точек', async () => {
+    // Ряд из семи кнопок с длинными названиями разваливался в столбик на 320–390,
+    // а без переноса уезжал за карточку.
     const pendingBehind = Array.from({ length: 7 }, (_, i) => ({
       id: `p-${i + 1}`,
       title: `${i + 1}. Печать очень длинного названия точки маршрута`,
       index: i,
     }))
-    const screen = await renderCard({ styles: desktopStyles, pendingBehind })
+    const screen = await renderCard({ pendingBehind })
 
-    const buttons = [
-      ...pendingBehind.map((pending) => screen.getByTestId(`quest-step-pending-go-${pending.id}`)),
-      screen.getByTestId('quest-step-pending-finish'),
-    ]
-    // Раскладку даёт `ButtonGroup`: ряд с переносом, равные доли с потолком ширины.
-    expect(StyleSheet.flatten(buttons[0].parent?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-    buttons.forEach((button) => {
-      expect(StyleSheet.flatten(button.props.style)).toMatchObject({ flexShrink: 1, maxWidth: BUTTON_GROUP_MAX_ITEM_WIDTH })
+    pendingBehind.forEach((pending) => {
+      const row = screen.getByTestId(`quest-step-pending-go-${pending.id}`)
+      expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row', minHeight: BUTTON_MIN_TARGET })
     })
+    expect(screen.getAllByTestId('quest-step-pending-finish')).toHaveLength(1)
+  })
+
+  it('без единого ответа не предлагает завершить: прохождение ещё не начато', async () => {
+    const screen = await renderCard({ pendingOutcome: 'unavailable' })
+
+    expect(screen.getByTestId('quest-step-pending-notice')).toBeTruthy()
+    expect(screen.queryByTestId('quest-step-pending-finish')).toBeNull()
+    expect(screen.queryByText(/завершите квест здесь/)).toBeNull()
   })
 
   it('молчит, когда долга нет', async () => {

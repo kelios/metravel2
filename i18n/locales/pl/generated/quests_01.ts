@@ -513,6 +513,8 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.pending.title_many": "Zostało {{count}} punktów",
   "components.quests.questWizardStepCard.pending.title_other": "Zostało {{count}} punktów",
   "components.quests.questWizardStepCard.pending.explain": "Te punkty odłożyłeś linkiem «Pomiń» — nadal są potrzebne do finału. Wróć do dowolnego z nich albo zakończ quest tutaj: postęp zostanie zapisany, ale przejście będzie częściowe.",
+  "components.quests.questWizardStepCard.pending.explainCredited": "Część trasy została odłożona linkiem «Pomiń». Wróć do niej albo zakończ quest tutaj: odpowiedzi już wystarczy, przejście zostanie zaliczone.",
+  "components.quests.questWizardStepCard.pending.explainNoAnswers": "Część trasy została odłożona linkiem «Pomiń», a jest potrzebna do finału. Wróć i odpowiedz.",
   "components.quests.questWizardStepCard.pending.goBack": "Wróć: {{value1}}",
   "components.quests.QuestReviewPhotoPicker.label": "Zdjęcia z przejścia",
   "components.quests.QuestReviewPhotoPicker.hint": "Możesz dodać do {{value1}} zdjęć — pojawią się w opiniach po weryfikacji.",
