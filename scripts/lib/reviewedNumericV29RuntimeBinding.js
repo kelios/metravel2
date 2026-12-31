@@ -590,7 +590,7 @@ function verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, 
   }
   return [...extras,...secondExtras]
 }
-function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null, thirdPredecessor = null) {
+function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null, thirdPredecessor = null, fourthPredecessor = null) {
   require('./reviewedNumericV29NativeContext').assertVerifiedContext(context)
   const baseline = verifySealedJson(baselineRaw, baselineDigest, 64 * 1024 * 1024)
   const transfer = verifySealedJson(transferRaw, transferDigest, 64 * 1024 * 1024)
@@ -601,7 +601,7 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
   validateObjectIds(baseline.object_ids)
   let admittedDestinationRows = null
   if (predecessor === null) {
-    need(secondPredecessor === null && thirdPredecessor === null)
+    need(secondPredecessor === null && thirdPredecessor === null && fourthPredecessor === null)
     verifyObjectTransfer(transfer, expectedTransfer)
     need(same(baseline.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
   } else {
@@ -773,6 +773,24 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
       && holdAdded.every(id => exactHoldObjectShaList.includes(id) || reachableSet.has(id)))
     thirdPreservedStages.push(...exactHoldObjectShaList)
 
+  }
+  if (fourthPredecessor !== null) {
+    // All earlier history/metadata checks remain strict; only the one exact
+    // fourth failed parentless busy object may supplement natural reachability.
+    need(thirdPredecessor !== null)
+    const fourth = require('./reviewedNumericV29ForwardFourthPredecessor').assertVerifiedForwardFourthPredecessor(fourthPredecessor)
+    need(fourth.baselineSha256 === baselineDigest)
+    const evidenceDir = path.join(context.canonicalRoot, '.codex-temp/deploy/dependency-transitions')
+    const sealed = sha => verifySealedJson(readRawEvidence(evidenceDir, sha, 64 * 1024 * 1024), sha, 64 * 1024 * 1024)
+    const capture = sealed(fourth.actualCaptureSha256), ids = sealed(fourth.actualPrechangeObjectIdsSha256), layout = sealed(fourth.actualPrechangeObjectLayoutSha256)
+    need(capture.actual_object_ids_sha256 === fourth.actualPrechangeObjectIdsSha256 && capture.actual_object_layout_sha256 === fourth.actualPrechangeObjectLayoutSha256
+      && ids.length === 148825 && layout.rows.length === 662 && same(capture.exact_unexplained_without_preservation_root,[fourth.failedBusy])
+      && layout.rows.every(row=>same(row,byPath.get(row.path))))
+    validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, ids, layout.rows)
+    const fourthReachableSet = new Set(reachable)
+    need(capture.all_added_ids.length===36 && capture.all_added_ids.includes(fourth.failedBusy)
+      && capture.all_added_ids.every(id=>id===fourth.failedBusy?!fourthReachableSet.has(id):fourthReachableSet.has(id)))
+    historicalFailedBusy.push(fourth.failedBusy)
   }
   validateReachableObjectIds(baseline.object_ids, [...new Set([...reachable, ...preservedStage, ...historicalFailedBusy, ...thirdPreservedStages])], actual)
   validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, actual, first.rows)

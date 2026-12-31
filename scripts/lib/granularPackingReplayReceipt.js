@@ -35,7 +35,7 @@ const DIAGNOSTIC_MODULES = new Set([
   'granularNumericIdEvidence.js', 'granularPackingReference.js',
   'reviewedNumericUnpublishedV29Successor.js',
   'reviewedNumericV29NativeContext.js', 'reviewedNumericV29ForwardPredecessor.js',
-  'reviewedNumericV29ForwardSecondPredecessor.js', 'reviewedNumericV29ForwardThirdPredecessor.js',
+  'reviewedNumericV29ForwardSecondPredecessor.js', 'reviewedNumericV29ForwardThirdPredecessor.js', 'reviewedNumericV29ForwardFourthPredecessor.js',
   'reviewedNumericV29RuntimeBinding.js', 'reviewedNumericV29FinalProof.js',
   'reviewedNumericV29SourceBridge.js', 'reviewedNumericC67UaRecovery.js',
   'reviewedNumericDependencyTransition.js', 'reviewedNumericDependencyTransition5519.js',
