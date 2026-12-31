@@ -7,6 +7,7 @@ const { parseEnv } = require('node:util')
 const { execFileSync } = require('node:child_process')
 const { assertServerExport } = require('./lib/webServerArtifact')
 const { packageQuestWebBuilder } = require('./package-quest-web-builder')
+const { copyServingFile, prepareCopiedExpoServerModes } = require('./lib/servingArtifactModes')
 const { EXTERNALIZED_STYLES, externalizeHeadStyles } = require('./externalize-head-styles')
 const { SHARED_CSS_URL_DIR, SSR_CRITICAL_CSS_ENV, isSharedCriticalCssFile } = require('../utils/ssr/criticalCss')
 
@@ -145,20 +146,22 @@ async function prepareWebSsr({ exportDir, staticDir, runtimeDir, envFile, sha, d
   writeSharedCss(path.join(runtimeDir, 'client'), criticalCss)
   const runtime = path.join(runtimeDir, 'runtime')
   fs.mkdirSync(path.join(runtime, 'lib'), { recursive: true })
-  fs.copyFileSync(path.join(__dirname, 'serve-web-ssr.js'), path.join(runtime, 'serve-web-ssr.js'))
-  fs.copyFileSync(path.join(__dirname, 'deploy-expo-overlay.sh'), path.join(runtime, 'deploy-expo-overlay.sh'))
+  copyServingFile(runtime, 'serve-web-ssr.js', path.join(__dirname, 'serve-web-ssr.js'), { preserveExecute: true })
+  copyServingFile(runtime, 'deploy-expo-overlay.sh', path.join(__dirname, 'deploy-expo-overlay.sh'), { preserveExecute: true })
   for (const helper of ['webServerArtifact.js', 'webOutput.js', 'ssrApiTransport.js']) {
-    fs.copyFileSync(path.join(__dirname, 'lib', helper), path.join(runtime, 'lib', helper))
+    copyServingFile(runtime, `lib/${helper}`, path.join(__dirname, 'lib', helper), { preserveExecute: true })
   }
   fs.mkdirSync(path.join(runtimeDir, 'utils', 'ssr'), { recursive: true })
   for (const helper of [
     'ssr/requestLocale.js', 'ssr/criticalCss.js', 'questLocaleRouting.js', 'questLocalePath.js', 'questLocaleShell.js', 'routeSegment.js',
   ]) {
-    fs.copyFileSync(path.join(__dirname, '..', 'utils', helper), path.join(runtimeDir, 'utils', helper))
+    copyServingFile(runtimeDir, `utils/${helper}`, path.join(__dirname, '..', 'utils', helper), { preserveExecute: true })
   }
   const packageRoot = path.dirname(require.resolve('expo-server/package.json'))
   fs.mkdirSync(path.join(runtime, 'node_modules'), { recursive: true })
-  fs.cpSync(packageRoot, path.join(runtime, 'node_modules/expo-server'), { recursive: true })
+  const copiedExpoServer = path.join(runtime, 'node_modules/expo-server')
+  fs.cpSync(packageRoot, copiedExpoServer, { recursive: true })
+  prepareCopiedExpoServerModes(copiedExpoServer)
   if (config.EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR === 'true') await packageQuestWebBuilder(runtime)
   writePublicConfig(runtimeDir, config)
   fs.writeFileSync(path.join(runtimeDir, '.ssr-build.json'), `${JSON.stringify({ sha, dirty, output: 'server', criticalCss: criticalCss.fileName })}\n`)

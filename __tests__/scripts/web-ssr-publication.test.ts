@@ -475,15 +475,33 @@ printf 'pinned-rsync %s\n' "$*" >> "$SSR_TEST_CALLS"
     const bytes = Buffer.from('%PDF-'+'body'.repeat(65536))
     fs.mkdirSync(path.dirname(first), {recursive:true})
     fs.mkdirSync(path.dirname(duplicate), {recursive:true})
+    // The real export is produced under the public artifact 022 contract.
+    // Model its exact serving modes regardless of the private test runner mask.
+    for (const dir of ['dist/prod', 'dist/prod/travel-books', 'dist/prod/travel-books/book',
+      'dist/prod/travel-books/book/r1', 'dist/prod/travel-books/book/r2']) {
+      fs.chmodSync(path.join(fixture, dir), 0o755)
+    }
     fs.writeFileSync(first, bytes)
+    fs.chmodSync(first, 0o644)
     fs.linkSync(first, duplicate)
     fs.writeFileSync(distinct, 'other bytes')
+    fs.chmodSync(distinct, 0o644)
     const target = path.join(fixture, 'candidate/client')
     fs.mkdirSync(target)
+    fs.chmodSync(target, 0o755)
     fs.writeFileSync(path.join(target, 'stale.html'), 'old candidate')
+    fs.chmodSync(path.join(target, 'stale.html'), 0o644)
+    // The extracted production block runs inside the isolated fixture. Execute
+    // both actual standalone mode guards, not a stub or a weakened substitute.
+    for (const script of ['scripts/lib/servingArtifactModes.js', 'scripts/guard-ssr-artifact-modes.js']) {
+      const destination = path.join(fixture, script)
+      fs.mkdirSync(path.dirname(destination), { recursive: true })
+      fs.copyFileSync(path.resolve(script), destination)
+    }
     const result = runCli('/bin/bash', ['-c', 'set -euo pipefail\n'+source.slice(start,end+3)], {
       cwd: fixture, env: {ENV:'prod',SSR_CODE_RELEASE:'1',SSR_RELEASE_DIR:path.join(fixture,'candidate')},
     })
+    if (result.status !== 0) throw new Error(`Real client packaging failed: ${result.stderr}`)
     expect(result.status).toBe(0)
     expect(fs.existsSync(path.join(target,'stale.html'))).toBe(false)
     const copiedFirst = path.join(target,'travel-books/book/r1/read.pdf')

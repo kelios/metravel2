@@ -15,11 +15,13 @@
 
 const fs = require('fs');
 const path = require('path');
+const { copyServingFile } = require('./lib/servingArtifactModes');
 
 const DEFAULT_BUILD_DIR = path.join(__dirname, '..', 'dist', 'prod');
 const buildDirArg = process.argv[2] ? String(process.argv[2]).trim() : '';
 const buildDir = buildDirArg ? path.resolve(buildDirArg) : DEFAULT_BUILD_DIR;
 const publicDir = path.join(__dirname, '..', 'public');
+const copyWebIcons = process.argv[3] === '--copy-web-icons';
 
 const filesToCopy = [
   'manifest.json',
@@ -38,11 +40,15 @@ const filesToCopy = [
   'assets/icons/apple-touch-icon-180x180.png',
 ];
 
+const webIcons = [
+  'logo_yellow.png', 'logo_yellow_60x60.png', 'logo_yellow_192x192.png', 'logo_yellow_512x512.png', 'apple-touch-icon-180x180.png',
+];
 const externalFilesToCopy = [
   {
     source: path.join(__dirname, '..', 'node_modules', 'quill', 'dist', 'quill.snow.css'),
     destination: 'quill.snow.css',
   },
+  ...(copyWebIcons ? webIcons.map(name => ({ source: path.join(__dirname, '..', 'assets', 'icons', name), destination: `assets/icons/${name}` })) : []),
 ];
 
 if (!fs.existsSync(buildDir)) {
@@ -60,7 +66,6 @@ let skippedCount = 0;
 
 for (const file of filesToCopy) {
   const srcPath = path.join(publicDir, file);
-  const destPath = path.join(buildDir, file);
   
   if (!fs.existsSync(srcPath)) {
     console.log(`⚠️  Source file not found, skipping: ${file}`);
@@ -69,15 +74,12 @@ for (const file of filesToCopy) {
   }
   
   try {
-    const destDir = path.dirname(destPath);
-    if (!fs.existsSync(destDir)) {
-      fs.mkdirSync(destDir, { recursive: true });
-    }
-    fs.copyFileSync(srcPath, destPath);
+    copyServingFile(buildDir, file, srcPath);
     console.log(`✅ Copied: ${file}`);
     copiedCount++;
   } catch (err) {
     console.error(`❌ Failed to copy ${file}:`, err.message);
+    process.exitCode = 1;
   }
 }
 
@@ -89,16 +91,12 @@ for (const file of externalFilesToCopy) {
   }
 
   try {
-    const destPath = path.join(buildDir, file.destination);
-    const destDir = path.dirname(destPath);
-    if (!fs.existsSync(destDir)) {
-      fs.mkdirSync(destDir, { recursive: true });
-    }
-    fs.copyFileSync(file.source, destPath);
+    copyServingFile(buildDir, file.destination, file.source);
     console.log(`✅ Copied: ${file.destination}`);
     copiedCount++;
   } catch (err) {
     console.error(`❌ Failed to copy ${file.destination}:`, err.message);
+    process.exitCode = 1;
   }
 }
 

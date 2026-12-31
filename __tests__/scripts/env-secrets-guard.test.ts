@@ -127,6 +127,7 @@ describe('reviewed V29 transition Git identities are not keys', () => {
   const THIRD_FORWARD_PARENT_SHA = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
   const FOURTH_FORWARD_PARENT_SHA = '176842cde5d4c2b155d5e397784b77a7b4a8d3d6'
   const FIFTH_FORWARD_PARENT_SHA = '021f7adbd1915ad25ee76d3f92ab629258081cdb'
+  const SIXTH_FORWARD_PARENT_SHA = 'ba02692e8d73b5b6591da33cba06bb58845979a8'
   const C67_SHA = '5e7fcb263c461075d479f4512ea3ac73ec6cae9e'
   const C65_SHA = '04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1'
   const scope = 'config/reviewed-numeric-dependency-transition.json'
@@ -157,7 +158,7 @@ describe('reviewed V29 transition Git identities are not keys', () => {
       expect(runIsolatedGit(['init', '--quiet'], root).status).toBe(0)
       // Populate only the exact real public commit objects from the candidate's
       // repository. No mocked identity check, fetch, or mutation of the project.
-      for (const sha of [FIFTH_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA, C65_SHA]) {
+      for (const sha of [SIXTH_FORWARD_PARENT_SHA, FIFTH_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA, C65_SHA]) {
         if (sha === missing) continue
         const raw = runIsolatedGit(['--no-replace-objects', 'cat-file', 'commit', sha], repoRoot)
         expect(raw.status).toBe(0)
@@ -204,6 +205,11 @@ describe('reviewed V29 transition Git identities are not keys', () => {
       expect(scan(root,json(fifth))).toEqual([])
       expect(scan(root,json({...fifth,history:fourth.history}))).not.toEqual([])
       expect(scan(root,json({...fifth,evidence:fourth.evidence}))).not.toEqual([])
+      const sixth = {...fifth,schema:'reviewed-numeric-dependency-transition-c67-v29-forward-sixth-ba026-v7',previous_main:SIXTH_FORWARD_PARENT_SHA,history:[SIXTH_FORWARD_PARENT_SHA,...fifth.history],evidence:{...fifth.evidence,sixth_predecessor_publication_failure:digest}}
+      expect(scan(root,json({...placeholder,previous_main:SIXTH_FORWARD_PARENT_SHA}))).toEqual([])
+      expect(scan(root,json(sixth))).toEqual([])
+      expect(scan(root,json({...sixth,history:fifth.history}))).not.toEqual([])
+      expect(scan(root,json({...sixth,evidence:fifth.evidence}))).not.toEqual([])
       expect(scan(root,json({...second,history:forward.history}))).not.toEqual([])
       expect(scan(root,json({...second,evidence:forward.evidence}))).not.toEqual([])
       expect(scan(root, json({...forward, history: [FORWARD_PARENT_SHA, C67_SHA]}))).not.toEqual([])

@@ -5,8 +5,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const BE_SHA = '84a3b93cae4f3854d4da5a5b9507730a94afaebf'
-const BE_TREE = 'b482f39ecad67ae46556a008e5118bd081690c69'
+const BE_SHA = '1505fc49dce6bed27c040f8c6861af86162381a4'
+const BE_TREE = '2a00ec8d08d017d18f3774093c889c0eae03a88d'
 const HELPER_PATH = 'deploy/prod/web_ssr_release.py'
 const HELPER_SHA256 = '56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d'
 const MAX_FILES = 250000
@@ -590,7 +590,7 @@ function verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, 
   }
   return [...extras,...secondExtras]
 }
-function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null, thirdPredecessor = null, fourthPredecessor = null, fifthPredecessor = null) {
+function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null, thirdPredecessor = null, fourthPredecessor = null, fifthPredecessor = null, sixthPredecessor = null) {
   require('./reviewedNumericV29NativeContext').assertVerifiedContext(context)
   const baseline = verifySealedJson(baselineRaw, baselineDigest, 64 * 1024 * 1024)
   const transfer = verifySealedJson(transferRaw, transferDigest, 64 * 1024 * 1024)
@@ -601,7 +601,7 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
   validateObjectIds(baseline.object_ids)
   let admittedDestinationRows = null
   if (predecessor === null) {
-    need(secondPredecessor === null && thirdPredecessor === null && fourthPredecessor === null && fifthPredecessor === null)
+    need(secondPredecessor === null && thirdPredecessor === null && fourthPredecessor === null && fifthPredecessor === null && sixthPredecessor === null)
     verifyObjectTransfer(transfer, expectedTransfer)
     need(same(baseline.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
   } else {
@@ -809,6 +809,24 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
     need(capture.all_added_ids.length===31 && capture.all_added_ids.includes(fifth.failedBusy)
       && capture.all_added_ids.every(id=>id===fifth.failedBusy?!fifthReachableSet.has(id):fifthReachableSet.has(id)))
     historicalFailedBusy.push(fifth.failedBusy)
+  }
+  if (sixthPredecessor !== null) {
+    // All earlier history/metadata checks remain strict; only the one exact
+    // sixth failed parentless busy object may supplement natural reachability.
+    need(fifthPredecessor !== null)
+    const sixth = require('./reviewedNumericV29ForwardSixthPredecessor').assertVerifiedForwardSixthPredecessor(sixthPredecessor)
+    need(sixth.baselineSha256 === baselineDigest)
+    const evidenceDir = path.join(context.canonicalRoot, '.codex-temp/deploy/dependency-transitions')
+    const sealed = sha => verifySealedJson(readRawEvidence(evidenceDir, sha, 64 * 1024 * 1024), sha, 64 * 1024 * 1024)
+    const capture = sealed(sixth.actualCaptureSha256), ids = sealed(sixth.actualPrechangeObjectIdsSha256), layout = sealed(sixth.actualPrechangeObjectLayoutSha256)
+    need(capture.actual_object_ids_sha256 === sixth.actualPrechangeObjectIdsSha256 && capture.actual_object_layout_sha256 === sixth.actualPrechangeObjectLayoutSha256
+      && ids.length === 148889 && layout.rows.length === 726 && same(capture.exact_unexplained_without_preservation_root,[sixth.failedBusy])
+      && layout.rows.every(row=>same(row,byPath.get(row.path))))
+    validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, ids, layout.rows)
+    const sixthReachableSet = new Set(reachable)
+    need(capture.all_added_ids.length===33 && capture.all_added_ids.includes(sixth.failedBusy)
+      && capture.all_added_ids.every(id=>id===sixth.failedBusy?!sixthReachableSet.has(id):sixthReachableSet.has(id)))
+    historicalFailedBusy.push(sixth.failedBusy)
   }
   validateReachableObjectIds(baseline.object_ids, [...new Set([...reachable, ...preservedStage, ...historicalFailedBusy, ...thirdPreservedStages])], actual)
   validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, actual, first.rows)

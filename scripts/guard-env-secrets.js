@@ -91,6 +91,7 @@ const SECOND_FORWARD_PARENT_SHA = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
 const THIRD_FORWARD_PARENT_SHA = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
 const FOURTH_FORWARD_PARENT_SHA = '176842cde5d4c2b155d5e397784b77a7b4a8d3d6'
 const FIFTH_FORWARD_PARENT_SHA = '021f7adbd1915ad25ee76d3f92ab629258081cdb'
+const SIXTH_FORWARD_PARENT_SHA = 'ba02692e8d73b5b6591da33cba06bb58845979a8'
 const C67_SHA = '5e7fcb263c461075d479f4512ea3ac73ec6cae9e'
 const C65_SHA = '04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1'
 const V29_HISTORICAL_REFERENCE = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
@@ -140,20 +141,21 @@ const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
     // The writer's canonical pretty JSON gives unique raw coordinates for
     // exact parsed top-level fields; reject duplicate keys, alternative
     // encodings and ambiguous layout rather than suppressing a whole line.
-    if (JSON.stringify(record, null, 2) + '\n' !== text || ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, FIFTH_FORWARD_PARENT_SHA].includes(record.previous_main)
+    if (JSON.stringify(record, null, 2) + '\n' !== text || ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, FIFTH_FORWARD_PARENT_SHA, SIXTH_FORWARD_PARENT_SHA].includes(record.previous_main)
       || record.reference_sha256 !== V29_HISTORICAL_REFERENCE) return none
-    const fifth = record.previous_main === FIFTH_FORWARD_PARENT_SHA
+    const sixth = record.previous_main === SIXTH_FORWARD_PARENT_SHA
+    const fifth = sixth || record.previous_main === FIFTH_FORWARD_PARENT_SHA
     const fourth = fifth || record.previous_main === FOURTH_FORWARD_PARENT_SHA
     const third = fourth || record.previous_main === THIRD_FORWARD_PARENT_SHA
     const second = third || record.previous_main === SECOND_FORWARD_PARENT_SHA
     const forward = second || record.previous_main === FORWARD_PARENT_SHA
-    const expectedHistory = fifth ? [FIFTH_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : fourth ? [FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : third ? [THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : second ? [SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA]
-    const expectedEvidence = [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : []), ...(second ? ['second_predecessor_publication_failure'] : []), ...(third ? ['third_predecessor_publication_failure'] : []), ...(fourth ? ['fourth_predecessor_publication_failure'] : []), ...(fifth ? ['fifth_predecessor_publication_failure'] : [])]
+    const expectedHistory = sixth ? [SIXTH_FORWARD_PARENT_SHA, FIFTH_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : fifth ? [FIFTH_FORWARD_PARENT_SHA, FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : fourth ? [FOURTH_FORWARD_PARENT_SHA, THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : third ? [THIRD_FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : second ? [SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA]
+    const expectedEvidence = [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : []), ...(second ? ['second_predecessor_publication_failure'] : []), ...(third ? ['third_predecessor_publication_failure'] : []), ...(fourth ? ['fourth_predecessor_publication_failure'] : []), ...(fifth ? ['fifth_predecessor_publication_failure'] : []), ...(sixth ? ['sixth_predecessor_publication_failure'] : [])]
     const placeholder = record.schema === 'reviewed-v29-successor-proof-base-placeholder-v1'
     if (placeholder) {
       if (!hasExactKeys(record, ['schema', 'status', 'previous_main', 'reference_sha256'])
         || record.status !== 'HOLD_OBSERVATION_BASE_ONLY') return none
-    } else if (record.schema !== (fifth ? 'reviewed-numeric-dependency-transition-c67-v29-forward-fifth-021f7-v6' : fourth ? 'reviewed-numeric-dependency-transition-c67-v29-forward-fourth-176842-v5' : third ? 'reviewed-numeric-dependency-transition-c67-v29-forward-third-1fed-v4' : second ? 'reviewed-numeric-dependency-transition-c67-v29-forward-second-aeabb-v3' : forward ? 'reviewed-numeric-dependency-transition-c67-v29-forward-829-v2' : 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1')
+    } else if (record.schema !== (sixth ? 'reviewed-numeric-dependency-transition-c67-v29-forward-sixth-ba026-v7' : fifth ? 'reviewed-numeric-dependency-transition-c67-v29-forward-fifth-021f7-v6' : fourth ? 'reviewed-numeric-dependency-transition-c67-v29-forward-fourth-176842-v5' : third ? 'reviewed-numeric-dependency-transition-c67-v29-forward-third-1fed-v4' : second ? 'reviewed-numeric-dependency-transition-c67-v29-forward-second-aeabb-v3' : forward ? 'reviewed-numeric-dependency-transition-c67-v29-forward-829-v2' : 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1')
       || !hasExactKeys(record, ['schema', 'task', 'base_sha', 'previous_main', 'history', 'proof_base_sha', 'proof_base_tree',
         'dependency', 'evidence', ...V29_HASH_FIELDS])
       || record.task !== 5539 || record.base_sha !== C65_SHA
@@ -173,6 +175,7 @@ const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
     if (third && JSON.stringify(verifiedCommitParents(root, THIRD_FORWARD_PARENT_SHA)) !== JSON.stringify([SECOND_FORWARD_PARENT_SHA])) return none
     if (fourth && JSON.stringify(verifiedCommitParents(root, FOURTH_FORWARD_PARENT_SHA)) !== JSON.stringify([THIRD_FORWARD_PARENT_SHA])) return none
     if (fifth && JSON.stringify(verifiedCommitParents(root, FIFTH_FORWARD_PARENT_SHA)) !== JSON.stringify([FOURTH_FORWARD_PARENT_SHA])) return none
+    if (sixth && JSON.stringify(verifiedCommitParents(root, SIXTH_FORWARD_PARENT_SHA)) !== JSON.stringify([FIFTH_FORWARD_PARENT_SHA])) return none
     const lines = text.split('\n')
     const uniqueLine = (expected) => {
       const indices = lines.flatMap((line, index) => line === expected ? [index] : [])

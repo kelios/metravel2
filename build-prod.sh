@@ -787,16 +787,8 @@ node scripts/guard-site-owner-name.js --dist "dist/$ENV"
 
 stage "постобработка"
 echo "Постобработка билда..."
-node scripts/copy-public-files.js "dist/$ENV"
+node scripts/copy-public-files.js "dist/$ENV" --copy-web-icons
 node scripts/books/copy-publication.cjs "dist/$ENV"
-
-# Ensure required web icon URLs exist in dist even if some files are missing in public/assets/icons.
-mkdir -p "dist/$ENV/assets/icons"
-for icon in logo_yellow.png logo_yellow_60x60.png logo_yellow_192x192.png logo_yellow_512x512.png apple-touch-icon-180x180.png; do
-  if [[ -f "assets/icons/$icon" ]]; then
-    cp -f "assets/icons/$icon" "dist/$ENV/assets/icons/$icon"
-  fi
-done
 
 node scripts/add-cache-bust-meta.js "dist/$ENV"
 
@@ -824,6 +816,7 @@ if [[ "${METRAVEL_WEB_OUTPUT:-static}" == "server" ]]; then
 fi
 
 if [[ "$ENV" == "prod" ]]; then
+  node scripts/lib/servingArtifactModes.js "$PWD/dist/$ENV"
   echo "Проверка prod-конфига перед деплоем..."
   node scripts/verify-prod-config.js --dist "dist/$ENV"
   # Measure the finished client from this export before any server publication.
@@ -850,6 +843,9 @@ if [[ "$SSR_CODE_RELEASE" == "1" ]]; then
   rm -rf "$SSR_RELEASE_DIR/client"
   # Preserve immutable publication hardlinks inside the fresh candidate.
   rsync -aH "dist/$ENV/" "$SSR_RELEASE_DIR/client/"
+  node scripts/lib/servingArtifactModes.js "$SSR_RELEASE_DIR/client"
+  # The same read-only whole-candidate guard runs again immediately before upload.
+  node scripts/guard-ssr-artifact-modes.js "$SSR_RELEASE_DIR"
 fi
 # Publication evidence and the remaining deploy lifecycle retain the caller's
 # mask; temporary export/media logs and receipts keep their explicit modes.

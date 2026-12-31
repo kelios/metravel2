@@ -8,6 +8,7 @@ const secondForwardParentSha = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
 const thirdForwardParentSha = '1fed147c347b23a3a049fc2cab7b25271ee42e80'
 const fourthForwardParentSha = '176842cde5d4c2b155d5e397784b77a7b4a8d3d6'
 const fifthForwardParentSha = '021f7adbd1915ad25ee76d3f92ab629258081cdb'
+const sixthForwardParentSha = 'ba02692e8d73b5b6591da33cba06bb58845979a8'
 describe('exact unpublished V29 successor source contract (fixture only)', () => {
   const history = {
     history: [s.V29, s.C67], previousSha: s.ACCEPTED, currentSha: candidate,
@@ -54,6 +55,11 @@ describe('exact unpublished V29 successor source contract (fixture only)', () =>
     expect(()=>s.validateHistory(fifth)).not.toThrow()
     expect(()=>s.validateHistory({...fifth,parents:fourth.parents})).toThrow()
     expect(()=>s.validateHistory({...fifth,history:fourth.history})).toThrow()
+    const sixth = {...fifth,history:[sixthForwardParentSha,...fifth.history],parents:[candidate,sixthForwardParentSha],policyHistory:[candidate,sixthForwardParentSha,...fifth.policyHistory.slice(1)]}
+    expect(s.isRecoverySegment(sixth.history)).toBe(true)
+    expect(()=>s.validateHistory(sixth)).not.toThrow()
+    expect(()=>s.validateHistory({...sixth,parents:fifth.parents})).toThrow()
+    expect(()=>s.validateHistory({...sixth,history:fifth.history})).toThrow()
   })
   it('retains the default 60 minute new independent window; rejects old one-shot and expiry extension', () => {
     const window = { previous_expires_at: '2026-12-31T00:40:20.643831+00:00', observed_start_at: '2026-12-31T00:40:21Z',
@@ -77,7 +83,7 @@ describe('exact unpublished V29 successor source contract (fixture only)', () =>
     const accepted = yes(s.ACCEPTED, c57Sha, '309b6f35874a7bb6ff543a3b50cf34f7', 'eb10ce41386a1af394b0ad6925b8925a7430b9a7b90391fbf9968542b21eb041')
     const c57PredecessorSha = '56a2f5ae1ac4d117a10b2e10a4e89bd0c1a36983'
     const previous = yes(c57Sha, c57PredecessorSha, '88a0a3a22a0cb47178a166f91bfcdad6', 'e2564d949558e1c211e06935a12ef6791b4cc92c4d2fc5cad2727d804f7cdc19')
-    const expected = { server_backend_sha: '84a3b93cae4f3854d4da5a5b9507730a94afaebf', publication_helper_sha256: '56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d',
+    const expected = { server_backend_sha: '1505fc49dce6bed27c040f8c6861af86162381a4', publication_helper_sha256: '56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d',
       client_marker_sha256: '771d0795b1e1c7ecc9754fbac3c011971e37d1181a9fd5c57a1e2dd6bd089f41', previous_client_marker_sha256: '21ec4366b7a0d6de24efd818d1b1ff221b59e2451c208b227f226b21564993dd', client_bridge: bridge,
       accepted, previous, observed_start_at: '2026-12-31T00:00:00Z', observed_end_at: '2026-12-31T00:10:00Z' }
     const registry = { schema: 'reviewed-authoritative-code-receipt-read-v29-c67-absence-v1',
@@ -111,6 +117,11 @@ describe('exact unpublished V29 successor source contract (fixture only)', () =>
     expect(()=>s.validateRegistry(fifth,fifthExpected,'fifth')).not.toThrow()
     expect(()=>s.validateRegistry(fourth,fifthExpected,'fifth')).toThrow()
     expect(()=>s.validateRegistry({...fifth,release_records:[...fourth.release_records,{...absent(fifthForwardParentSha),release_lexists:true}]},fifthExpected,'fifth')).toThrow()
+    const sixth = {...fifth,schema:'reviewed-authoritative-code-receipt-read-v29-c67-six-unpublished-parents-absence-v1',release_records:[...fifth.release_records,absent(sixthForwardParentSha)]}
+    const sixthExpected={...fifthExpected,unpublished_fifth_parent:absent(fifthForwardParentSha),unpublished_parent:absent(sixthForwardParentSha)}
+    expect(()=>s.validateRegistry(sixth,sixthExpected,'sixth')).not.toThrow()
+    expect(()=>s.validateRegistry(fifth,sixthExpected,'sixth')).toThrow()
+    expect(()=>s.validateRegistry({...sixth,release_records:[...fifth.release_records,{...absent(sixthForwardParentSha),release_lexists:true}]},sixthExpected,'sixth')).toThrow()
     expect(() => s.validateRegistry({ ...forward, release_records: [...registry.release_records, { ...absent(forwardParentSha), receipt_exists: true }] }, expected, true)).toThrow()
     const before = Buffer.from(JSON.stringify(registry)), after = Buffer.from(JSON.stringify({ ...registry, observed_at: '2026-12-31T00:06:00Z' }))
     const digest = (raw: Buffer) => require('node:crypto').createHash('sha256').update(raw).digest('hex')
