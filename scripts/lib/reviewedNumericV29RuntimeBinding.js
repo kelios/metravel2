@@ -321,6 +321,9 @@ function validateObjectTransferScope(scope, expected) {
   }
 }
 function verifyObjectTransfer(scope, expected) {
+  return verifyObjectTransferDestination(scope, expected, null)
+}
+function verifyObjectTransferDestination(scope, expected, admittedDestinationRows) {
   validateObjectTransferScope(scope, expected)
   const source = path.join(scope.source_common_git_dir, 'objects'), destination = path.join(scope.destination_common_git_dir, 'objects')
   const beforeSource = rootIdentity(source), beforeDestination = rootIdentity(destination)
@@ -329,8 +332,9 @@ function verifyObjectTransfer(scope, expected) {
   for (const row of scope.files) {
     const old = hashRegular(safeFile(source, row.path), MAX_OBJECT_FILE_BYTES)
     const current = hashRegular(safeFile(destination, row.path), MAX_OBJECT_FILE_BYTES)
-    need(old.sha256 === row.sha256 && current.sha256 === row.sha256
-      && same(old.metadata, row.source_metadata) && same(current.metadata, row.destination_metadata))
+    const admitted = admittedDestinationRows === null ? row.destination_metadata : admittedDestinationRows.get(row.path)?.metadata
+    need(admitted && old.sha256 === row.sha256 && current.sha256 === row.sha256
+      && same(old.metadata, row.source_metadata) && same(current.metadata, admitted))
   }
   need(same(beforeSource, rootIdentity(source)) && same(beforeDestination, rootIdentity(destination)))
 }
@@ -389,24 +393,82 @@ function validateReachableObjectIds(baselineIds, reachableIds, actualIds) {
   const expected = new Set([...baselineIds, ...reachableIds])
   need(expected.size === actualIds.length && actualIds.every(id => expected.has(id)))
 }
-function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer) {
+// Pure shape/transform check. Only the real protected context and branded
+// predecessor verifier below may supply the actual sealed historical inputs.
+function validateForwardObjectBaselineTransform(original, baseline, actualIds, actualLayout, transition, transfer) {
+  const shape = value => {
+    need(exact(value, ['schema', 'common_git_dir', 'object_ids', 'rows'])
+      && value.schema === 'reviewed-v29-successor-native-object-baseline-v1'
+      && Array.isArray(value.rows) && value.rows.length > 0 && value.rows.length <= MAX_OBJECT_FILES
+      && value.rows.every((row, i) => exact(row, ['path', 'metadata', 'sha256']) && objectPath(row.path)
+        && hex(row.sha256) && (i === 0 || value.rows[i - 1].path < row.path)
+        && exact(row.metadata, ['dev', 'ino', 'uid', 'gid', 'mode', 'links', 'size', 'mtime_ms', 'ctime_ms'])))
+    validateObjectIds(value.object_ids)
+  }
+  shape(original); shape(baseline)
+  need(exact(actualLayout, ['rows', 'dirs']) && Array.isArray(actualLayout.dirs)
+    && same(baseline, { schema: original.schema, common_git_dir: original.common_git_dir, object_ids: actualIds, rows: actualLayout.rows })
+    && same(original.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
+  validatePhysicalObjectPaths(original.rows, original.object_ids, baseline.object_ids, baseline.rows)
+  const oldRows = new Map(original.rows.map(row => [row.path, row]))
+  const newRows = new Map(baseline.rows.map(row => [row.path, row]))
+  const changed = original.rows.filter(row => !same(row, newRows.get(row.path)))
+  const emptyTreeSha = '4b825dc642cb6eb9a060e54bf8d69288fbee4904', emptyPath = emptyTreeSha.slice(0, 2) + '/' + emptyTreeSha.slice(2)
+  need(exact(transition, ['object', 'before', 'after']) && transition.object === emptyTreeSha
+    && changed.length === 1 && changed[0].path === emptyPath
+    && same(changed[0], transition.before) && same(newRows.get(emptyPath), transition.after))
+  const {mtime_ms: om, ctime_ms: oc, ...oldStable} = transition.before.metadata
+  const {mtime_ms: nm, ctime_ms: nc, ...newStable} = transition.after.metadata
+  need(transition.before.sha256 === transition.after.sha256 && same(oldStable, newStable)
+    && [om, oc, nm, nc].every(Number.isFinite) && nm > om && nc > oc)
+  // Historical transfer remains pinned to the original destination. Only an
+  // actually transferred empty-tree row could use this exact sealed transition.
+  for (const row of transfer.files) {
+    const old = oldRows.get(row.path), current = newRows.get(row.path)
+    need(old && current && old.sha256 === row.sha256 && same(old.metadata, row.destination_metadata)
+      && (row.path === emptyPath ? same(old, transition.before) && same(current, transition.after) : same(old, current)))
+  }
+  return newRows
+}
+function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null) {
   require('./reviewedNumericV29NativeContext').assertVerifiedContext(context)
   const baseline = verifySealedJson(baselineRaw, baselineDigest, 64 * 1024 * 1024)
   const transfer = verifySealedJson(transferRaw, transferDigest, 64 * 1024 * 1024)
-  verifyObjectTransfer(transfer, expectedTransfer)
   need(transfer.destination_common_git_dir === context.commonGitDir
     && exact(baseline, ['schema', 'common_git_dir', 'object_ids', 'rows'])
     && baseline.schema === 'reviewed-v29-successor-native-object-baseline-v1'
     && baseline.common_git_dir === context.commonGitDir && Array.isArray(baseline.rows))
   validateObjectIds(baseline.object_ids)
-  need(same(baseline.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
+  let admittedDestinationRows = null
+  if (predecessor === null) {
+    verifyObjectTransfer(transfer, expectedTransfer)
+    need(same(baseline.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
+  } else {
+    const verified = require('./reviewedNumericV29ForwardPredecessor').assertVerifiedForwardPredecessor(predecessor)
+    const evidenceDir = path.join(context.canonicalRoot, '.codex-temp/deploy/dependency-transitions')
+    const sealed = sha => verifySealedJson(readRawEvidence(evidenceDir, sha, 64 * 1024 * 1024), sha, 64 * 1024 * 1024)
+    const original = sealed(verified.originalBaselineSha256), actual = sealed(verified.actualPrechangeReadbackSha256)
+    const actualIds = sealed(verified.actualPrechangeObjectIdsSha256), actualLayout = sealed(verified.actualPrechangeObjectLayoutSha256)
+    need(actual.original_baseline_sha256 === verified.originalBaselineSha256
+      && actual.actual_object_ids_sha256 === verified.actualPrechangeObjectIdsSha256
+      && actual.actual_object_layout_sha256 === verified.actualPrechangeObjectLayoutSha256)
+    validateObjectTransferScope(transfer, expectedTransfer)
+    admittedDestinationRows = validateForwardObjectBaselineTransform(original, baseline, actualIds, actualLayout, actual.exact_empty_tree_metadata_transition, transfer)
+    // The pinned new baseline must be the exact canonical transform bytes,
+    // not merely a caller-supplied list with a valid-looking digest.
+    need(baselineRaw.equals(Buffer.from(JSON.stringify(stable({
+      schema: original.schema, common_git_dir: original.common_git_dir, object_ids: actualIds, rows: actualLayout.rows,
+    })) + '\n')))
+    verifyObjectTransferDestination(transfer, expectedTransfer, admittedDestinationRows)
+  }
   const first = collectObjectLayout(context.commonGitDir, true), byPath = new Map(first.rows.map(row => [row.path, row]))
   need(baseline.rows.length > 0 && baseline.rows.length <= MAX_OBJECT_FILES
     && baseline.rows.every((row, i) => exact(row, ['path', 'metadata', 'sha256']) && objectPath(row.path)
       && hex(row.sha256) && (i === 0 || baseline.rows[i - 1].path < row.path) && same(row, byPath.get(row.path))))
   need(transfer.files.every(row => {
     const admitted = baseline.rows.find(item => item.path === row.path)
-    return admitted && admitted.sha256 === row.sha256 && same(admitted.metadata, row.destination_metadata)
+    const expected = admittedDestinationRows === null ? row.destination_metadata : admittedDestinationRows.get(row.path)?.metadata
+    return admitted && expected && admitted.sha256 === row.sha256 && same(admitted.metadata, expected)
   }))
   need(context.call(context.canonicalRoot, ['for-each-ref', '--format=%(refname)', 'refs/replace']) === '')
   absent(path.join(context.commonGitDir, 'info/grafts'))
@@ -447,4 +509,4 @@ function verifyPrivateFileContinuity(rawBefore, beforeDigest, rawAfter, afterDig
   }
 }
 module.exports = { BE_SHA, BE_TREE, HELPER_PATH, HELPER_SHA256, validateBackendTracking, verifyBackendTrackingEvidence, verifySealedJson, verifyPrivateAncestor, readRawEvidence,
-  inventoryTree, verifyActualInventory, verifyIndependentRoots, verifyRuntimeInventories, validateTransferScope, verifyTransferFiles, validateObjectTransferScope, verifyObjectTransfer, validateReachableObjectIds, verifyNativeObjectClosure, verifyPrivateFileContinuity, validatePhysicalObjectPaths }
+  inventoryTree, verifyActualInventory, verifyIndependentRoots, verifyRuntimeInventories, validateTransferScope, verifyTransferFiles, validateObjectTransferScope, verifyObjectTransfer, validateReachableObjectIds, verifyNativeObjectClosure, verifyPrivateFileContinuity, validatePhysicalObjectPaths, validateForwardObjectBaselineTransform }

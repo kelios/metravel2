@@ -42,6 +42,7 @@
  */
 
 const { randomUUID } = require('crypto')
+const { inflateSync } = require('zlib')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -324,8 +325,49 @@ function list(top) {
 const localRef = (top, ref) => runGit(top, ['rev-parse', '--verify', '--quiet', ref]).stdout.trim()
 const ownToken = (top) => localRef(top, OWNER_TOKEN_REF)
 
+/** Empty tree is virtual to cat-file even when no object is physically stored. */
+const emptyMarkerTree = (top) => {
+  const oid = git(top, ['hash-object', '-t', 'tree', '--stdin'], { input: '' })
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) refuse('invalid empty release-marker tree OID')
+  const loose = git(top, ['rev-parse', '--path-format=absolute', '--git-path', `objects/${oid.slice(0, 2)}/${oid.slice(2)}`])
+  let initial
+  try { initial = fs.lstatSync(loose, { bigint: true }) } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (initial) {
+    // mktree refreshes an existing loose object's timestamp, invalidating
+    // immutable release evidence. Verify physical content without rewriting it.
+    const expected = Buffer.from('tree 0\0')
+    const same = (left, right) => ['dev', 'ino', 'mode', 'uid', 'gid', 'nlink', 'size', 'mtimeNs', 'ctimeNs'].every(key => left[key] === right[key])
+    if (!initial.isFile() || initial.isSymbolicLink() || initial.size < 1n || initial.size > 128n) refuse('invalid loose release-marker tree')
+    const fd = fs.openSync(loose, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK)
+    try {
+      if (!same(initial, fs.fstatSync(fd, { bigint: true }))) refuse('release-marker tree changed during read')
+      const compressed = Buffer.alloc(Number(initial.size))
+      for (let offset = 0; offset < compressed.length;) {
+        const count = fs.readSync(fd, compressed, offset, compressed.length - offset, offset)
+        if (!count) refuse('truncated loose release-marker tree')
+        offset += count
+      }
+      const inflated = inflateSync(compressed, { maxOutputLength: expected.length, info: true })
+      if (!inflated.buffer.equals(expected) || inflated.engine.bytesWritten !== compressed.length) refuse('invalid loose release-marker tree content')
+      if (!same(initial, fs.fstatSync(fd, { bigint: true })) || !same(initial, fs.lstatSync(loose, { bigint: true }))) refuse('release-marker tree changed during read')
+    } finally { fs.closeSync(fd) }
+  } else {
+    // Only the uncommon no-loose case enumerates physical packed/alternate
+    // objects. An enumeration failure is not proof of absence.
+    const objects = git(top, ['--no-replace-objects', 'cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objectname)'])
+    if (!lines(objects).includes(oid) && git(top, ['mktree'], { input: '' }) !== oid) refuse('unexpected empty release-marker tree OID')
+  }
+  const content = runGit(top, ['--no-replace-objects', 'cat-file', 'tree', oid])
+  if (git(top, ['--no-replace-objects', 'cat-file', '-t', oid]) !== 'tree'
+    || git(top, ['--no-replace-objects', 'cat-file', '-s', oid]) !== '0'
+    || content.status !== 0 || content.stdout !== '') refuse('invalid empty release-marker tree')
+  return oid
+}
+
 /** Коммит-метка без дерева файлов: текст и случайный хвост, чтобы sha не повторялся. */
-const createToken = (top, text) => git(top, ['commit-tree', git(top, ['mktree'], { input: '' }), '-F', '-'], { input: `${text}\n\n${randomUUID()}\n` })
+const createToken = (top, text) => git(top, ['commit-tree', emptyMarkerTree(top), '-F', '-'], { input: `${text}\n\n${randomUUID()}\n` })
 
 /** «выкат web 1a2b3c4, с 23.12 12:40» для метки, которая лежит на origin. */
 const describeToken = (top, ref, sha) => {

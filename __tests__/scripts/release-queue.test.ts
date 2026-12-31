@@ -251,6 +251,74 @@ describeWithGit('release-queue', () => {
         && originRef('main') !== git(first, 'rev-parse', 'HEAD')).toBe(false);
     });
 
+    const physicalEmptyTree = (cwd: string) => {
+      const oid = git(cwd, 'hash-object', '-t', 'tree', '--stdin');
+      const loose = git(cwd, 'rev-parse', '--path-format=absolute', '--git-path', `objects/${oid.slice(0, 2)}/${oid.slice(2)}`);
+      const physical = () => git(cwd, '--no-replace-objects', 'cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objectname)').split('\n').includes(oid);
+      return { oid, loose, physical };
+    };
+
+    it('reuses the verified loose empty tree without refreshing its metadata for claim or busy', () => {
+      const release = worktree(imac, 'release');
+      const { oid, loose, physical } = physicalEmptyTree(release);
+      expect(git(release, 'mktree')).toBe(oid);
+      expect(physical()).toBe(true);
+      fs.utimesSync(loose, new Date('2001-01-01T00:00:00Z'), new Date('2001-01-01T00:00:00Z'));
+      const snapshot = () => {
+        const s = fs.lstatSync(loose, { bigint: true });
+        return { dev: s.dev, ino: s.ino, mode: s.mode, uid: s.uid, gid: s.gid, nlink: s.nlink, size: s.size, mtime: s.mtimeNs, ctime: s.ctimeNs, bytes: fs.readFileSync(loose) };
+      };
+      const before = snapshot();
+      ok(queue(release, 'claim', '--label', 'imac'));
+      expect(git(release, 'rev-parse', 'refs/worktree/release-owner^{tree}')).toBe(oid);
+      expect(snapshot()).toEqual(before);
+      ok(queue(release, 'busy', '--message', 'fixture deploy'));
+      expect(git(release, 'rev-parse', 'refs/worktree/release-busy^{tree}')).toBe(oid);
+      expect(snapshot()).toEqual(before);
+      ok(queue(release, 'idle'));
+      ok(queue(release, 'release'));
+    });
+
+    it('creates the empty tree normally if it is physically missing', () => {
+      const { oid, loose, physical } = physicalEmptyTree(imac);
+      if (fs.existsSync(loose)) fs.unlinkSync(loose);
+      expect(physical()).toBe(false);
+      // Git can report a virtual empty tree despite physical absence.
+      expect(git(imac, 'cat-file', '-t', oid)).toBe('tree');
+      ok(queue(imac, 'busy', '--message', 'fixture deploy'));
+      expect(physical()).toBe(true);
+      expect(fs.lstatSync(loose).isFile()).toBe(true);
+      expect(git(imac, 'rev-parse', 'refs/worktree/release-busy^{tree}')).toBe(oid);
+      ok(queue(imac, 'idle'));
+    });
+
+    it('reuses a packed empty tree without recreating a loose object', () => {
+      const { oid, loose, physical } = physicalEmptyTree(imac);
+      ok(queue(imac, 'busy', '--message', 'first fixture deploy'));
+      git(imac, 'update-ref', 'refs/fixture/keep-marker', 'refs/worktree/release-busy');
+      ok(queue(imac, 'idle'));
+      git(imac, 'repack', '-a', '-d');
+      expect(physical()).toBe(true);
+      expect(fs.existsSync(loose)).toBe(false);
+      ok(queue(imac, 'busy', '--message', 'second fixture deploy'));
+      expect(git(imac, 'rev-parse', 'refs/worktree/release-busy^{tree}')).toBe(oid);
+      expect(fs.existsSync(loose)).toBe(false);
+      ok(queue(imac, 'idle'));
+    });
+
+    it('refuses a corrupt physical empty tree instead of masking it with the virtual tree', () => {
+      const { oid, loose } = physicalEmptyTree(imac);
+      expect(git(imac, 'mktree')).toBe(oid);
+      fs.chmodSync(loose, 0o600);
+      const valid = fs.readFileSync(loose);
+      for (const invalid of [Buffer.from('invalid compressed tree'), Buffer.concat([valid, Buffer.from('trailing')])]) {
+        fs.writeFileSync(loose, invalid);
+        expect(queue(imac, 'busy', '--message', 'fixture deploy').status).not.toBe(0);
+        expect(fs.readFileSync(loose)).toEqual(invalid);
+        expect(originRef('refs/release/busy')).toBe('');
+      }
+    });
+
     it('lets one machine keep production busy while the other one sees it and waits', () => {
       ok(queue(imac, 'busy', '--message', 'выкат бэкенда'));
       expect(ok(queue(macbook, 'list'))).toMatch(/прод занят: выкат бэкенда, с \d/);

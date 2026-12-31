@@ -117,6 +117,7 @@ describe('physical object layout is exactly admitted, not merely logical IDs', (
     const deployRaceAbandonedFinalSha = 'e1603bed8c287430040b519532274534974ddd1d'
     const bookFontsAbandonedPriorSha = '4f1a9a6dd575ba53c0e97526d4b72714b9da2ed9'
     const bookFontsAbandonedFinalSha = 'b3810af3c0bea29d8c9ea691198b2586d408a016'
+    const mapLockAbandonedPriorSha = 'd153de9a050878d59f8c23502815f6bcf1eae2c5'
     const abandonedShas = [initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
       portabilityAbandonedPriorSha, portabilityAbandonedFinalSha,
       secretguardAbandonedPriorSha, secretguardAbandonedFinalSha,
@@ -125,7 +126,7 @@ describe('physical object layout is exactly admitted, not merely logical IDs', (
       fastCacheAbandonedPriorSha, fastCacheAbandonedFinalSha,
       bundleContextAbandonedPriorSha, bundleContextAbandonedFinalSha,
       deployRaceAbandonedPriorSha, deployRaceAbandonedFinalSha,
-      bookFontsAbandonedPriorSha, bookFontsAbandonedFinalSha]
+      bookFontsAbandonedPriorSha, bookFontsAbandonedFinalSha, mapLockAbandonedPriorSha]
     const reachable = [final, owner, prior, ...abandonedShas]
     expect(() => r.validateReachableObjectIds([a], reachable, [a, ...reachable])).not.toThrow()
     expect(() => r.validateReachableObjectIds([a], reachable, [a, ...reachable, unrelated])).toThrow()
@@ -138,5 +139,38 @@ describe('physical object layout is exactly admitted, not merely logical IDs', (
     expect(() => r.validatePhysicalObjectPaths(rows, [a], [a,b], [...current, {path:'pack/pack-'+'d'.repeat(40)+'.pack'}])).toThrow()
     expect(() => r.validatePhysicalObjectPaths(rows, [a], [a,b], [...current, {path:'11/'+'1'.repeat(38)}])).toThrow()
     expect(() => r.validatePhysicalObjectPaths(rows, [a], [b], current)).toThrow()
+  })
+})
+
+describe('forward object baseline is only the exact branded predecessor transform (pure shape fixture)', () => {
+  const emptyTreeSha = '4b825dc642cb6eb9a060e54bf8d69288fbee4904', packed = 'a'.repeat(40), added = 'b'.repeat(40), extra = 'c'.repeat(40)
+  const objPath = (id: string) => id.slice(0,2)+'/'+id.slice(2)
+  const metadata = {dev:1,ino:2,uid:501,gid:20,mode:33024,links:1,size:15,mtime_ms:1,ctime_ms:2}
+  const before = {path:objPath(emptyTreeSha),metadata,sha256:sha('a')}
+  const after = {...before, metadata:{...metadata,mtime_ms:3,ctime_ms:4}}
+  const packRow = {path:'pack/pack-'+'d'.repeat(40)+'.pack',metadata:{...metadata,ino:3},sha256:sha('b')}
+  const addedRow = {path:objPath(added),metadata:{...metadata,ino:4},sha256:sha('c')}
+  const original = {schema:'reviewed-v29-successor-native-object-baseline-v1',common_git_dir:'/fixture/.git',object_ids:[emptyTreeSha,packed],rows:[before,packRow]}
+  const actualIds = [emptyTreeSha,packed,added], actualLayout = {rows:[after,addedRow,packRow],dirs:[]}
+  const next = {...original,object_ids:actualIds,rows:actualLayout.rows}
+  const transition = {object:emptyTreeSha,before,after}
+  const transfer = {baseline_object_ids:[packed],transferred_object_ids:[emptyTreeSha],files:[{path:before.path,sha256:before.sha256,destination_metadata:before.metadata}]}
+  it('accepts the exact transformed IDs/layout while keeping original transfer and empty transition distinct', () => {
+    expect(() => r.validateForwardObjectBaselineTransform(original,next,actualIds,actualLayout,transition,transfer)).not.toThrow()
+  })
+  it('rejects arbitrary extra IDs, physical rows or missing original objects outside the exact observation', () => {
+    expect(() => r.validateForwardObjectBaselineTransform(original,{...next,object_ids:[...actualIds,extra]},actualIds,actualLayout,transition,transfer)).toThrow()
+    expect(() => r.validateForwardObjectBaselineTransform(original,{...next,rows:[...next.rows,{...addedRow,path:objPath(extra)}]},actualIds,actualLayout,transition,transfer)).toThrow()
+    const missingIds = [emptyTreeSha,added], missingLayout = {rows:[after,addedRow],dirs:[]}
+    expect(() => r.validateForwardObjectBaselineTransform(original,{...next,object_ids:missingIds,rows:missingLayout.rows},missingIds,missingLayout,transition,transfer)).toThrow()
+  })
+  it('rejects even mutually matching changed metadata other than the exact historical empty-tree timestamp transition', () => {
+    const badPack = {...packRow,metadata:{...packRow.metadata,mtime_ms:9}}
+    const drift = {rows:[after,addedRow,badPack],dirs:[]}
+    expect(() => r.validateForwardObjectBaselineTransform(original,{...next,rows:drift.rows},actualIds,drift,transition,transfer)).toThrow()
+    const changedEmpty = {...after,metadata:{...after.metadata,ino:99}}
+    const wrong = {rows:[changedEmpty,addedRow,packRow],dirs:[]}
+    expect(() => r.validateForwardObjectBaselineTransform(original,{...next,rows:wrong.rows},actualIds,wrong,{...transition,after:changedEmpty},transfer)).toThrow()
+    expect(() => r.validateForwardObjectBaselineTransform(original,next,actualIds,actualLayout,transition,{...transfer,files:[{...transfer.files[0],destination_metadata:after.metadata}]})).toThrow()
   })
 })

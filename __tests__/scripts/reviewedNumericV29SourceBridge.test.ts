@@ -35,6 +35,13 @@ describe('prior-proof to exact pin-only source bridge', () => {
     expect(() => bridge.validateBridgeShape({ ...shape, currentParents: [currentSha, priorProofSha] })).toThrow()
     expect(() => bridge.renderPinOnlySource(priorModule, { ...pinValues, CURRENT_NATIVE_CONTEXT: { candidate: currentSha } })).toThrow()
   })
+  it('forward bridge requires both direct parents and the exact HOLD placeholder', () => {
+    const parentSha = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
+    const forward = {...shape, parentSha, priorParents: [priorProofSha, parentSha], currentParents: [currentSha, parentSha], priorTransition: Buffer.from(JSON.stringify({schema: 'reviewed-v29-successor-proof-base-placeholder-v1', status: 'HOLD_OBSERVATION_BASE_ONLY', previous_main: parentSha, reference_sha256: ref}))}
+    expect(() => bridge.validateBridgeShape(forward)).not.toThrow()
+    expect(() => bridge.validateBridgeShape({...forward, currentParents: shape.currentParents})).toThrow()
+    expect(() => bridge.validateBridgeShape({...forward, priorTransition: shape.priorTransition})).toThrow()
+  })
   it('external readback binds actual final SHA/tree separately and rejects old or stale evidence', () => {
     const ownerToken = 'f'.repeat(40), priorDigest = '9'.repeat(64)
     const priorReview = { prepared_by: 'fixture author', reviewed_by: 'fixture reviewer' }

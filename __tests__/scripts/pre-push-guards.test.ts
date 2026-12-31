@@ -392,6 +392,10 @@ describe('prod build probe warning', () => {
     // Routing shape is not authorization; no fixture calls the protected native
     // admission or substitutes its source, lease, executable or remote checks.
     expect(isV29NativeGuardParent(complete, owner, owner)).toBe(true);
+    const forwardParentSha = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2';
+    const forward = { ...complete, MT_PRE_PUSH_RANGES: '\n'+forwardParentSha+' '+forwardParentSha+' '+candidate };
+    expect(isV29NativeGuardParent(forward, owner, owner, forwardParentSha)).toBe(true);
+    expect(() => isV29NativeGuardParent(complete, owner, owner, forwardParentSha)).toThrow();
     expect(isV29NativeGuardParent(complete, repoRoot, owner)).toBe(false);
     expect(isV29NativeGuardParent({}, owner, owner)).toBe(false);
     expect(isV29NativeGuardParent(complete, owner, undefined)).toBe(false);

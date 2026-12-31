@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
+const FORWARD_PARENT_SHA = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
 const REF = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
 const MODULE = 'scripts/lib/reviewedNumericUnpublishedV29Successor.js'
 const TRANSITION = 'config/reviewed-numeric-dependency-transition.json'
@@ -49,10 +50,11 @@ function renderPinOnlySource(prior, values) {
 }
 function validateBridgeShape({ priorProofSha, priorProofTree, priorParents, currentSha, currentTree,
   currentParents, changedPaths, priorModule, currentModule, pinValues, priorTransition, priorPolicy, finalTransition, finalPolicy,
-  approvedPriorModuleSha256, approvedTransitionSha256, actualPriorPolicyTreeFingerprint, actualPolicyTreeFingerprint }) {
+  approvedPriorModuleSha256, approvedTransitionSha256, actualPriorPolicyTreeFingerprint, actualPolicyTreeFingerprint, parentSha = V29_SHA }) {
+  need([V29_SHA, FORWARD_PARENT_SHA].includes(parentSha))
   need(hex(priorProofSha, 40) && hex(priorProofTree, 40) && hex(currentSha, 40) && hex(currentTree, 40)
     && priorProofSha !== currentSha && priorProofTree !== currentTree
-    && same(priorParents, [priorProofSha, V29_SHA]) && same(currentParents, [currentSha, V29_SHA])
+    && same(priorParents, [priorProofSha, parentSha]) && same(currentParents, [currentSha, parentSha])
     && Array.isArray(changedPaths) && new Set(changedPaths).size === changedPaths.length
     && same([...changedPaths].sort(), BRIDGE_PATHS)
     && Buffer.isBuffer(priorModule) && Buffer.isBuffer(currentModule) && Buffer.isBuffer(priorTransition)
@@ -65,7 +67,7 @@ function validateBridgeShape({ priorProofSha, priorProofTree, priorParents, curr
   const placeholder = JSON.parse(priorTransition.toString('utf8'))
   need(exact(placeholder, ['schema', 'status', 'previous_main', 'reference_sha256'])
     && placeholder.schema === 'reviewed-v29-successor-proof-base-placeholder-v1'
-    && placeholder.status === 'HOLD_OBSERVATION_BASE_ONLY' && placeholder.previous_main === V29_SHA && placeholder.reference_sha256 === REF)
+    && placeholder.status === 'HOLD_OBSERVATION_BASE_ONLY' && placeholder.previous_main === parentSha && placeholder.reference_sha256 === REF)
   const priorPolicyValue = JSON.parse(priorPolicy.toString('utf8'))
   need(priorPolicyValue.release_tree_sha256 === actualPriorPolicyTreeFingerprint && hex(actualPriorPolicyTreeFingerprint)
     && priorPolicyValue.reference_sha256 === REF)
@@ -83,6 +85,8 @@ function validateBridgeShape({ priorProofSha, priorProofTree, priorParents, curr
 // It is not a cryptographic human signature; the release owner must obtain
 // genuine review-auditor then code-review-gate approval for these exact bytes.
 function validateExternalFinalReadback(value, actual, window, priorReview, priorReviewDigest, now = Date.now()) {
+  const parentSha = actual.parentSha ?? V29_SHA
+  need([V29_SHA, FORWARD_PARENT_SHA].includes(parentSha))
   need(exact(value, ['schema', 'status', 'prior_sha', 'prior_tree', 'final_sha', 'final_tree', 'bridge_paths',
     'final_transition_sha256', 'final_policy_tree_sha256', 'remote_main', 'owner_token',
     'prepared_by', 'reviewed_by', 'prior_review_sha256', 'observed_at', 'no_publication_claim'])
@@ -91,7 +95,7 @@ function validateExternalFinalReadback(value, actual, window, priorReview, prior
     && value.prior_tree === actual.priorProofTree && value.final_sha === actual.currentSha && value.final_tree === actual.currentTree
     && same(value.bridge_paths, BRIDGE_PATHS) && value.final_transition_sha256 === actual.approvedTransitionSha256
     && value.final_policy_tree_sha256 === actual.actualPolicyTreeFingerprint
-    && value.remote_main === V29_SHA && value.owner_token === actual.ownerToken && hex(value.owner_token, 40)
+    && value.remote_main === parentSha && value.owner_token === actual.ownerToken && hex(value.owner_token, 40)
     && hex(priorReviewDigest) && value.prior_review_sha256 === priorReviewDigest
     && priorReview && value.prepared_by === priorReview.prepared_by && value.reviewed_by === priorReview.reviewed_by
     && value.no_publication_claim === true && typeof value.prepared_by === 'string' && value.prepared_by.trim()

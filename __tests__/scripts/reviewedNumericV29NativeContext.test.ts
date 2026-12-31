@@ -23,6 +23,17 @@ describe('exact V29 successor native-hook shape', () => {
     expect(() => successor.assertVerifiedPriorBridgeFacts(forged)).toThrow()
     expect(() => native.verifyNativeContext(env, expected, null, forged)).toThrow()
   })
+  it('requires the exact forward parent for new native ranges and remote phase', () => {
+    const forwardParentSha = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
+    const forwardEnv = { ...env, MT_PRE_PUSH_RANGES: '\n'+forwardParentSha+' '+forwardParentSha+' '+candidate }
+    expect(() => native.validateNativeContextShape(forwardEnv, expected.owner_root, expected, forwardParentSha)).not.toThrow()
+    expect(() => native.validateNativeContextShape(env, expected.owner_root, expected, forwardParentSha)).toThrow()
+    expect(() => native.validateNativeContextShape(forwardEnv, expected.owner_root, expected, token)).toThrow()
+    const remote = forwardParentSha+'\trefs/heads/main\n'+token+'\trefs/release/owner'
+    expect(() => native.parseRemote(remote, candidate, token, 'native-before-push', forwardParentSha)).not.toThrow()
+    expect(() => native.parseRemote(remote.replace(forwardParentSha, v29Sha), candidate, token, 'native-before-push', forwardParentSha)).toThrow()
+    expect(() => native.validateCurrentSourceRoots(candidate, forwardParentSha)).toThrow()
+  })
   it('forbids each exact abandoned local sibling as either current or prior source', () => {
     const initialAbandonedPriorSha = '9a52682b5fa88a0bd0fb494f11b5d4da4abe97b3'
     const revisedAbandonedPriorSha = '693dfc5af915853eeda0ab4d2d4460db4055dca6'
@@ -43,6 +54,7 @@ describe('exact V29 successor native-hook shape', () => {
     const deployRaceAbandonedFinalSha = 'e1603bed8c287430040b519532274534974ddd1d'
     const bookFontsAbandonedPriorSha = '4f1a9a6dd575ba53c0e97526d4b72714b9da2ed9'
     const bookFontsAbandonedFinalSha = 'b3810af3c0bea29d8c9ea691198b2586d408a016'
+    const mapLockAbandonedPriorSha = 'd153de9a050878d59f8c23502815f6bcf1eae2c5'
     const abandonedShas = [initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
       portabilityAbandonedPriorSha, portabilityAbandonedFinalSha,
       secretguardAbandonedPriorSha, secretguardAbandonedFinalSha,
@@ -51,7 +63,7 @@ describe('exact V29 successor native-hook shape', () => {
       fastCacheAbandonedPriorSha, fastCacheAbandonedFinalSha,
       bundleContextAbandonedPriorSha, bundleContextAbandonedFinalSha,
       deployRaceAbandonedPriorSha, deployRaceAbandonedFinalSha,
-      bookFontsAbandonedPriorSha, bookFontsAbandonedFinalSha]
+      bookFontsAbandonedPriorSha, bookFontsAbandonedFinalSha, mapLockAbandonedPriorSha]
     const livePriorSha = 'd'.repeat(40)
     expect(() => native.validateCurrentSourceRoots(candidate, livePriorSha)).not.toThrow()
     for (const sha of abandonedShas) {
