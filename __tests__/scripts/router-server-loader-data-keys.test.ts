@@ -5,7 +5,7 @@
  * (`/(tabs)/travels/<slug>`), а не адреса. Googlebot вынимал их из инлайн-скрипта
  * как ссылки и получал 404 (прод-лог 11–14.11.2026: 46 обращений к `/(tabs)/…`).
  * Эскейп слэша через unicode приёмка 18.11.2026 не приняла: раскодирование JSON
- * снова собирает путь. Патч `patches/@expo+router-server+58.0.20.patch` кладёт
+ * снова собирает путь. Патч `patches/@expo+router-server+58.0.21.patch` кладёт
  * слэш ключа как U+001F. Это не эскейп слэша. Тот же скрипт возвращает ключ до гидрации.
  */
 
@@ -23,9 +23,13 @@ const crawlerUnescape = (source: string): string => {
   return text
 }
 
-const { createLoaderDataScriptAsString, getLoaderDataScriptContents } = require('@expo/router-server/build/utils/html') as {
-  createLoaderDataScriptAsString: (data: unknown) => string
+const { getLoaderDataScriptContents } = require('@expo/router-server/build/utils/html') as {
   getLoaderDataScriptContents: (data: unknown) => string
+}
+
+// router-server 58.0.21 emits the loader through the actual render bootstrap.
+const { getBootstrapContents } = require('@expo/router-server/build/utils/react') as {
+  getBootstrapContents: (options: { hydrate: boolean; loadedData: unknown }) => string
 }
 
 const hydrate = (script: string): unknown => {
@@ -49,7 +53,11 @@ describe('router-server loader data keys (#3410)', () => {
     expect(decoded).not.toContain(ROUTE_KEY)
     expect(decoded).not.toContain('/(tabs)/')
     expect(decoded).not.toContain('/travels/')
-    expect(crawlerUnescape(createLoaderDataScriptAsString({ [ROUTE_KEY]: {} }))).not.toContain('/(tabs)/')
+    const bootstrapData = { [ROUTE_KEY]: {} }
+    const bootstrap = getBootstrapContents({ hydrate: true, loadedData: bootstrapData })
+    expect(bootstrap).toContain('__EXPO_ROUTER_HYDRATE__=true')
+    expect(crawlerUnescape(bootstrap)).not.toContain('/(tabs)/')
+    expect(hydrate(bootstrap)).toEqual(bootstrapData)
     const questKey = '/(tabs)/quests/21/wroclaw-kids-gnome-service'
     const questScript = crawlerUnescape(getLoaderDataScriptContents({ [questKey]: { quest: null } }))
     expect(questScript).not.toContain(questKey)
@@ -88,7 +96,7 @@ describe('router-server loader data keys (#3410)', () => {
   })
 
   it('is carried by the committed patch, not only by this checkout', () => {
-    const patch = fs.readFileSync(path.join(__dirname, '../../patches/@expo+router-server+58.0.20.patch'), 'utf8')
+    const patch = fs.readFileSync(path.join(__dirname, '../../patches/@expo+router-server+58.0.21.patch'), 'utf8')
 
     expect(patch).toContain('build/utils/html.js')
     expect(patch).toContain('function stringifyLoaderData(data)')

@@ -58,6 +58,7 @@ const {
 
 const { runEarlyReleaseAdmission } = require('./early-release-admission')
 const { prepareIsolatedGuardChildEnvironment } = require('./lib/reviewedNumericC67UaRecovery')
+const { prepareV29GuardChildEnvironment } = require('./lib/reviewedNumericUnpublishedV29Successor')
 
 const CHECK_NAME = 'pre-push-guards'
 const RELATED_LABEL = 'related tests'
@@ -81,7 +82,7 @@ const relatedWorkerCount = (env = process.env) => {
 }
 
 const guardEnv = () => {
-  const env = { ...prepareIsolatedGuardChildEnvironment(process.env), [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
+  const env = { ...prepareIsolatedGuardChildEnvironment(prepareV29GuardChildEnvironment(process.env)), [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
   for (const name of PREFLIGHT_CONTROL_ENV) delete env[name]
   return env
 }
@@ -177,12 +178,12 @@ const buildGuardInvocation = (item) => {
   return { command: process.execPath, args: [ESLINT_BIN_PATH, ...rest] }
 }
 
-const runGuard = (item) => {
+const runGuard = (item, env) => {
   const { command, args } = buildGuardInvocation(item)
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     stdio: 'inherit',
-    env: guardEnv(),
+    env,
     shell: process.platform === 'win32' && command !== process.execPath,
   })
   return result.status ?? 1
@@ -304,9 +305,12 @@ const main = () => {
       return
     }
 
+    // Derive and authenticate the actual parent environment once, before any
+    // guard or related Jest child starts. Keep the parent controls unchanged.
+    const childEnv = guardEnv()
     const startedAt = Date.now()
     for (const item of guards) {
-      const status = runGuard(item)
+      const status = runGuard(item, childEnv)
       if (status !== 0) {
         console.error(formatGuardFailure(item.id, status, item.why))
         process.exit(failureExitCode(item.id, status))
@@ -324,7 +328,7 @@ const main = () => {
     let evidence = { suites: 0, passed: 0, pending: 0, todo: 0, nonExecutedAssertions: [] }
     if (related.selected.length) {
       console.log(CHECK_NAME + ': related Jest maxWorkers=' + maxWorkers)
-      const { status, failed, evidence: actualEvidence } = runRelatedTests(related.selected, { env: guardEnv(), maxWorkers, requireComplete: requiredFull || args.full || pushRequired, verifyIdentity: verifyRelatedIdentity })
+      const { status, failed, evidence: actualEvidence } = runRelatedTests(related.selected, { env: childEnv, maxWorkers, requireComplete: requiredFull || args.full || pushRequired, verifyIdentity: verifyRelatedIdentity })
       if (status !== 0) {
         console.error(formatGuardFailure(RELATED_LABEL, status, describeRelatedFailure(failed)))
         process.exit(status)

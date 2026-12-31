@@ -60,8 +60,10 @@ describe('leaflet source fallback removed; dependency cleanup still pending (#54
     expect(pkg.devDependencies?.html2canvas).toBeUndefined()
     const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'))
     expect(lock.toString('utf8')).toContain('html2canvas@^1.4.1:')
-    // #5539 exact independently reviewed C67 ua-parser-js/tar transition;
-    // html2canvas remains installed and its runtime fallback remains forbidden.
-    expect(createHash('sha256').update(lock).digest('hex')).toBe('2a9a5e0e9dc95d7e8524c99546f36aa961f4f5adbc6cd22e21ff14e7f7d8aa66')
+    // Unpublished V29 combined security and SDK compatibility candidate:
+    // the 12 map/React closure selectors and resolved entries remain byte-equivalent
+    // across the reviewed js-yaml/glob/ws repair and Expo 58.0.21 alignment.
+    // Runtime html2canvas fallback remains forbidden.
+    expect(createHash('sha256').update(lock).digest('hex')).toBe('5e57ef5b04bba2c7849adb0edcab073350dd561b021fe774a5e44e8ae18ca473')
   })
 })

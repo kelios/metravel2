@@ -94,7 +94,7 @@ describe('responsive preload fallback compatibility (#3500)', () => {
   })
 
   it('carries the helper and renderer call in the committed package patch', () => {
-    const patch = fs.readFileSync(path.join(__dirname, '../../patches/@expo+router-server+58.0.20.patch'), 'utf8')
+    const patch = fs.readFileSync(path.join(__dirname, '../../patches/@expo+router-server+58.0.21.patch'), 'utf8')
     expect(patch).toContain('function addImagePreloadFallbackHrefs(html)')
     expect(patch).toContain('return (0, _html.addImagePreloadFallbackHrefs)(output)')
     expect(patch).toContain('require("htmlparser2")')

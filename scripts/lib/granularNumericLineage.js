@@ -293,7 +293,11 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     const recovery1c1e = require('./reviewedNumericUnpublished1c1e')
     const recovery7808 = require('./reviewedNumericUnpublished7808')
     const recoveryC67 = require('./reviewedNumericC67UaRecovery')
-    if (recoveryC67.isRecoverySegment(skipped)) {
+    const recoveryV29 = require('./reviewedNumericUnpublishedV29Successor')
+    if (recoveryV29.isRecoverySegment(skipped)) {
+      recoveryV29.verifyReviewedUnpublishedV29Successor({root,canonicalRoot,history:skipped,
+        currentBinding:currentBinding,previousSha,currentSha:history[currentIndex]})
+    } else if (recoveryC67.isRecoverySegment(skipped)) {
       recoveryC67.verifyReviewedUnpublishedC67({root,canonicalRoot,history:skipped,
         currentBinding:currentBinding,previousSha,currentSha:history[currentIndex]})
     } else if (recovery7808.isRecoverySegment(skipped)) {

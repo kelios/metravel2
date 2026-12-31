@@ -1,0 +1,138 @@
+/** @jest-environment node */
+export {}
+const s = require('../../scripts/lib/reviewedNumericUnpublishedV29Successor')
+const sha = (c: string) => c.repeat(64)
+const candidate = 'a'.repeat(40)
+describe('exact unpublished V29 successor source contract (fixture only)', () => {
+  const history = {
+    history: [s.V29, s.C67], previousSha: s.ACCEPTED, currentSha: candidate,
+    parents: [candidate, s.V29], policyHistory: [candidate, s.V29, s.C67, s.ACCEPTED],
+    changedPaths: ['yarn.lock', 'config/reviewed-numeric-dependency-transition.json'],
+    allowedPaths: ['config/reviewed-numeric-dependency-transition.json', 'yarn.lock'],
+  }
+  it('only admits the exact direct child and both unpublished ancestors in the pure shape validator', () => {
+    expect(s.isRecoverySegment(history.history)).toBe(true)
+    expect(() => s.validateHistory(history)).not.toThrow()
+    for (const change of [{ history: [s.C67] }, { history: [s.V29, s.C67, candidate] },
+      { parents: [candidate, s.C67] }, { previousSha: s.V29 }, { allowedPaths: [] },
+      { changedPaths: [...history.changedPaths, 'arbitrary.ts'] }, { changedPaths: ['yarn.lock', 'yarn.lock'] },
+      { policyHistory: [...history.policyHistory, s.C67] }, { policyHistory: [...history.policyHistory, 'bad'] },
+      { policyHistory: [...history.policyHistory, ...Array.from({ length: 126 }, (_, i) => (i + 1).toString(16).padStart(40, '0'))] }]) {
+      expect(() => s.validateHistory({ ...history, ...change })).toThrow()
+    }
+    expect(() => s.verifyReviewedUnpublishedV29Successor({})).toThrow()
+  })
+  it('retains the default 60 minute new independent window; rejects old one-shot and expiry extension', () => {
+    const window = { previous_expires_at: '2026-12-31T00:40:20.643831+00:00', observed_start_at: '2026-12-31T00:40:21Z',
+      observed_end_at: '2026-12-31T00:50:00Z', reviewed_at: '2026-12-31T00:55:00Z', expires_at: '2026-12-31T01:55:00Z' }
+    expect(() => s.validateFreshWindow(window, Date.parse(window.expires_at))).not.toThrow()
+    for (const change of [{ expires_at: '2026-12-31T01:55:01Z' },
+      { observed_start_at: window.previous_expires_at }, { reviewed_at: '2026-12-31T01:01:00Z' }]) {
+      expect(() => s.validateFreshWindow({ ...window, ...change }, Date.parse(window.expires_at))).toThrow()
+    }
+    expect(() => s.validateFreshWindow(window, Date.parse(window.expires_at) + 1)).toThrow()
+  })
+  it('rejects either historical unpublished identity becoming present in actual registry shape', () => {
+    const absent = (id: string) => ({ sha: id, receipt_exists: false, receipt_lexists: false, release_exists: false, release_lexists: false })
+    const bridge = '../web-ssr/current/client'
+    const c57Sha = 'b82ffc6930d9706275366d3cdef991fbd014f0d9'
+    const yes = (id: string, prior: string, publication: string, receipt: string) => ({
+      sha: id, receipt_exists: true, receipt_lexists: true, release_exists: true, release_lexists: true,
+      schema_version: 2, mode: 'code', state: 'finalized', previous: prior, restore: prior, publication,
+      previous_client: bridge, restore_client: bridge, receipt_sha256: receipt,
+    })
+    const accepted = yes(s.ACCEPTED, c57Sha, '309b6f35874a7bb6ff543a3b50cf34f7', 'eb10ce41386a1af394b0ad6925b8925a7430b9a7b90391fbf9968542b21eb041')
+    const c57PredecessorSha = '56a2f5ae1ac4d117a10b2e10a4e89bd0c1a36983'
+    const previous = yes(c57Sha, c57PredecessorSha, '88a0a3a22a0cb47178a166f91bfcdad6', 'e2564d949558e1c211e06935a12ef6791b4cc92c4d2fc5cad2727d804f7cdc19')
+    const expected = { server_backend_sha: '53872752c8a27c59da5f456265538f6a192229f8', publication_helper_sha256: '56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d',
+      client_marker_sha256: '771d0795b1e1c7ecc9754fbac3c011971e37d1181a9fd5c57a1e2dd6bd089f41', previous_client_marker_sha256: '21ec4366b7a0d6de24efd818d1b1ff221b59e2451c208b227f226b21564993dd', client_bridge: bridge,
+      accepted, previous, observed_start_at: '2026-12-31T00:00:00Z', observed_end_at: '2026-12-31T00:10:00Z' }
+    const registry = { schema: 'reviewed-authoritative-code-receipt-read-v29-c67-absence-v1',
+      observed_at: '2026-12-31T00:05:00Z', server_backend_sha: expected.server_backend_sha,
+      publication_helper_sha256: expected.publication_helper_sha256, receipts_regular_dir: true, current_sha: s.ACCEPTED,
+      client_marker_sha256: expected.client_marker_sha256, client_bridge: expected.client_bridge,
+      release_records: [accepted, previous, absent(s.C67), absent(s.V29)],
+      previous_client_marker_sha256: expected.previous_client_marker_sha256, absence_checked_before_after_stable_metadata: true }
+    expect(() => s.validateRegistry(registry, expected)).not.toThrow()
+    const before = Buffer.from(JSON.stringify(registry)), after = Buffer.from(JSON.stringify({ ...registry, observed_at: '2026-12-31T00:06:00Z' }))
+    const digest = (raw: Buffer) => require('node:crypto').createHash('sha256').update(raw).digest('hex')
+    expect(() => s.validateRegistryPair(before, after, expected, digest(before), digest(after))).not.toThrow()
+    expect(() => s.validateRegistryPair(before, after, expected, sha('a'), digest(after))).toThrow()
+    expect(() => s.validateRegistryPair(before, before, expected, digest(before), digest(before))).toThrow()
+    expect(() => s.validateRegistry({ ...registry, release_records: [accepted, { ...previous, sha: candidate }, absent(s.C67), absent(s.V29)] }, expected)).toThrow()
+    for (const i of [2, 3]) {
+      const rows = [...registry.release_records]; rows[i] = { ...absent(i === 2 ? s.C67 : s.V29), release_lexists: true }
+      expect(() => s.validateRegistry({ ...registry, release_records: rows }, expected)).toThrow()
+    }
+    expect(() => s.validateRegistry({ ...registry, current_sha: s.V29 }, expected)).toThrow()
+    expect(() => s.validateRegistry({ ...registry, server_backend_sha: '3a4ffda96a7688fff7e0e24befd0112a6ecdfd5c' }, expected)).toThrow()
+  })
+  it('preserves actual old-root identities and requires independently distinct current-root identity', () => {
+    const row = (n: number) => ({ root: '/fixture/root'+n, dev: 1, ino: n, uid: 501, gid: 20, mode: 16877,
+      integrity_sha256: sha('a'), inventory_sha256: sha(String(n)) })
+    const retained = [row(1), row(2)], finalRoot = row(3)
+    const input = { retained, before: retained, after: retained, finalRoot, finalObserved: finalRoot }
+    expect(() => s.validateRootSeparation(input)).not.toThrow()
+    expect(() => s.validateRootSeparation({ ...input, after: [row(1), row(4)] })).toThrow()
+    expect(() => s.validateRootSeparation({ ...input, finalObserved: row(4) })).toThrow()
+    const nested = { ...finalRoot, root: retained[0].root + '/nested' }
+    expect(() => s.validateRootSeparation({ ...input, finalRoot: nested, finalObserved: nested })).toThrow()
+    const alias = { ...finalRoot, ino: 2 }
+    expect(() => s.validateRootSeparation({ ...input, finalRoot: alias, finalObserved: alias })).toThrow()
+  })
+  it('appends only two actual dependency toolchain transitions and never resets growth', () => {
+    expect(s.R2_CONTEXT_INPUTS.map((row: { path: string }) => row.path)).toEqual([
+      'package.json',
+      'patches/@expo+cli+58.1.19.patch',
+      'patches/@expo+metro-config+58.0.20.patch',
+      'patches/@expo+metro-config+58.0.21.patch',
+      'patches/@expo+router-server+58.0.20.patch',
+      'patches/@expo+router-server+58.0.21.patch',
+      'patches/babel-plugin-module-resolver+5.0.3.patch',
+      'yarn.lock',
+    ])
+    const fields = ['context_toolchain', 'report_toolchain']
+    const before = { anchors: { unchanged: true }, context_transitions: fields.map(field => ({
+      field, to: sha('a'), reviewed_at: '2026-12-30T00:00:00Z',
+    })) }
+    const expected = Object.fromEntries(fields.map(field => [field, { from: sha('a'), to: sha('b') }]))
+    const rows = fields.map(field => ({ task: 1, field, variants: ['assistant-off', 'assistant-on'], from: sha('a'),
+      to: sha('b'), base_sha: s.V29, owner: 'fixture author', reviewed_by: 'fixture reviewer', reviewed_at: '2026-12-31T00:00:00Z',
+      reason: 'fixture only', inputs: field === 'context_toolchain' ? s.R2_CONTEXT_INPUTS : [{ path: 'yarn.lock', before_sha256: s.HISTORICAL['yarn.lock'] }] }))
+    const after = { ...before, context_transitions: [...before.context_transitions, ...rows] }
+    expect(() => s.validateGrowthContinuation(before, after, expected)).not.toThrow()
+    expect(() => s.validateGrowthContinuation(before, { ...after, anchors: {} }, expected)).toThrow()
+    expect(() => s.validateGrowthContinuation(before, { ...after, context_transitions: rows }, expected)).toThrow()
+    expect(() => s.validateGrowthContinuation(before, { ...after, context_transitions: [...before.context_transitions, {...rows[0], inputs: [rows[0].inputs.at(-1)]}, rows[1]] }, expected)).toThrow()
+  })
+  it('requires actual zero high/critical and a matching current named moderate disposition', () => {
+    const advisory = { type: 'auditAdvisory', data: { advisory: { github_advisory_id: 'GHSA-ph72-6qx5-m2gq', module_name: 'glob',
+      severity: 'moderate', findings: [{ paths: ['fixture>glob'] }] } } }
+    const summary = (high: number) => ({ type: 'auditSummary', data: { vulnerabilities: { high, critical: 0, moderate: 1, low: 0 } } })
+    const raw = (high: number) => Buffer.from([advisory, summary(high)].map(item => JSON.stringify(item)).join('\n'))
+    const log = Buffer.from('yarn audit: OK (high/critical: 0, moderate: 1, low: 0)\n')
+    const decision = { advisory: 'GHSA-ph72-6qx5-m2gq', disposition: 'individually_reviewed', actual_paths: ['fixture>glob'],
+      reviewed_at: '2026-12-31T00:00:00Z', review_deadline: '2027-01-05',
+      independent_review_sha256: sha('a'), actual_evidence_sha256: sha('b') }
+    const now = Date.parse('2026-12-31T01:00:00Z')
+    expect(() => s.validateAuditTerminal(raw(0), log, '0\n', '0\n', decision, now)).not.toThrow()
+    expect(() => s.validateAuditTerminal(raw(1), log, '0\n', '0\n', decision, now)).toThrow()
+    expect(() => s.validateAuditTerminal(raw(0), log, '0\n', '0\n', {...decision, actual_paths: []}, now)).toThrow()
+    expect(() => s.validateAuditTerminal(raw(0), log, '0\n', '0\n', {...decision, disposition: 'remediated', review_deadline: null}, now)).toThrow()
+    expect(() => s.validateAuditTerminal(raw(0), log, '0\n', '0\n', {...decision, review_deadline: '2026-12-30'}, now)).toThrow()
+  })
+
+  it('requires exact current hosted green dependency audit, not a prior or skipped success', () => {
+    const required = ['commit-identities', 'lint', 'runtime-config-diagnostics', 'dependency-audit', 'agent-tooling', 'smoke-critical', 'quality-summary']
+    const optional = ['app-targeted-tests', 'validator-contract-checks', 'e2e-selective', 'schema-contract-checks']
+    const candidate = 'a'.repeat(40)
+    const run = { headSha: candidate, workflowName: 'CI Smoke', event: 'push', status: 'completed', conclusion: 'success', databaseId: 1,
+      jobs: [...required.map((name,index) => ({ name, databaseId: index+2, status: 'completed', conclusion: 'success' })),
+        ...optional.map((name,index) => ({ name, databaseId: index+30, status: 'completed', conclusion: 'skipped' }))] }
+    expect(() => s.validateCurrentHostedSuccess(run, candidate)).not.toThrow()
+    expect(() => s.validateCurrentHostedSuccess({...run, headSha: s.V29}, candidate)).toThrow()
+    expect(() => s.validateCurrentHostedSuccess({...run, jobs: run.jobs.map(job => job.name === 'dependency-audit' ? {...job, conclusion: 'skipped'} : job)}, candidate)).toThrow()
+    expect(() => s.validateCurrentHostedSuccess({...run, conclusion:'failure'}, candidate)).toThrow()
+  })
+
+})

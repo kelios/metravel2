@@ -1,15 +1,17 @@
+import fs from 'node:fs'
 import path from 'node:path'
 
 import {
   makeTempDir,
   removeDir,
+  runIsolatedGit,
   runNodeCli,
   writeTextFile,
 } from './cli-test-utils'
 
 const repoRoot = path.resolve(__dirname, '../..')
 const guardPath = path.join(repoRoot, 'scripts/guard-env-secrets.js')
-const { findKeyLiterals } = require('../../scripts/guard-env-secrets')
+const { findKeyLiterals, scanFiles } = require('../../scripts/guard-env-secrets')
 
 // Образцы собираются при запуске: литерал формата ключа в самом тесте был бы
 // нарушением того правила, которое тест проверяет (#3211).
@@ -114,5 +116,98 @@ describe('key literals in source files (#3211)', () => {
 
   it('leaves bare commit references in prose alone', () => {
     expect(scanSource('CHANGELOG.md', `Fixed in \`${HEX40}\`.\n`).status).toBe(0)
+  })
+})
+
+
+describe('reviewed V29 transition Git identities are not keys', () => {
+  const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
+  const C67_SHA = '5e7fcb263c461075d479f4512ea3ac73ec6cae9e'
+  const C65_SHA = '04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1'
+  const scope = 'config/reviewed-numeric-dependency-transition.json'
+  const reference = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
+  const digest = 'a'.repeat(64)
+  const hashes = (names: string[]) => Object.fromEntries(names.map((name) => [name, digest]))
+  const placeholder = { schema: 'reviewed-v29-successor-proof-base-placeholder-v1', status: 'HOLD_OBSERVATION_BASE_ONLY',
+    previous_main: V29_SHA, reference_sha256: reference }
+  // Synthetic structural fixture only. This scanner does not certify release
+  // evidence; the existing release verifier still authenticates every receipt.
+  const final = { schema: 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1', task: 5539,
+    base_sha: C65_SHA, previous_main: V29_SHA, history: [V29_SHA, C67_SHA], reference_sha256: reference,
+    proof_base_sha: 'b'.repeat(40), proof_base_tree: 'c'.repeat(40),
+    ...hashes(['prior_transition_sha256', 'old_lock_sha256', 'new_lock_sha256', 'audit_policy_sha256',
+      'historical_native_sha256', 'historical_off_sha256', 'historical_ci_sha256', 'historical_ci_job_sha256', 'historical_raw_audit_red_sha256']),
+    dependency: { base_sha: C65_SHA, intermediate_sha: V29_SHA,
+      ...hashes(['old_lock_sha256', 'intermediate_lock_sha256', 'new_lock_sha256', 'old_integrity_sha256', 'intermediate_integrity_sha256',
+        'new_integrity_sha256', 'old_context_toolchain', 'intermediate_context_toolchain', 'new_context_toolchain', 'old_report_toolchain',
+        'intermediate_report_toolchain', 'new_report_toolchain', 'old_growth_sha256', 'intermediate_growth_sha256', 'new_growth_sha256']) },
+    evidence: hashes(['object_closure', 'raw_retained_before', 'raw_retained_after', 'raw_final_before', 'raw_final_after',
+      'env_archive_before', 'env_archive_after', 'owner_lease', 'historical_transfer', 'install_log', 'install_exit', 'audit_log',
+      'audit_exit', 'audit_raw', 'manifest_lock', 'install_lifecycle', 'registry_before', 'registry_after', 'backend_tracking',
+      'generated_cache', 'new_moderate_adjudication', 'fresh_owner', 'independent_review']) }
+  const json = (value: object) => JSON.stringify(value, null, 2) + '\n'
+  const withRepo = (callback: (root: string) => void, missing = '') => {
+    const root = fs.realpathSync(makeTempDir('metravel-reviewed-git-secret-guard-'))
+    try {
+      expect(runIsolatedGit(['init', '--quiet'], root).status).toBe(0)
+      // Populate only the exact real public commit objects from the candidate's
+      // repository. No mocked identity check, fetch, or mutation of the project.
+      for (const sha of [V29_SHA, C67_SHA, C65_SHA]) {
+        if (sha === missing) continue
+        const raw = runIsolatedGit(['--no-replace-objects', 'cat-file', 'commit', sha], repoRoot)
+        expect(raw.status).toBe(0)
+        const rawPath = path.join(root, 'raw-commit')
+        // Do not trim or normalize the raw commit. Git authenticates the UTF-8
+        // roundtrip against its expected object id before using this fixture.
+        writeTextFile(rawPath, raw.stdout)
+        const imported = runIsolatedGit(['hash-object', '-t', 'commit', '-w', '--no-filters', rawPath], root)
+        expect(imported.status).toBe(0)
+        expect(imported.stdout.trim()).toBe(sha)
+        const readback = runIsolatedGit(['--no-replace-objects', 'cat-file', 'commit', sha], root)
+        expect(readback.status).toBe(0)
+        expect(readback.stdout).toBe(raw.stdout)
+      }
+      callback(root)
+    } finally { removeDir(root) }
+  }
+  const scan = (root: string, value: string, name = scope) => {
+    writeTextFile(path.join(root, name), value)
+    return scanFiles(root, [name])
+  }
+
+  it('classifies only precise placeholder/final Git fields with exact real Git parent objects', () => {
+    withRepo((root) => {
+      expect(scan(root, json(placeholder))).toEqual([])
+      expect(scan(root, json(final))).toEqual([])
+      // Agent-channel/context-free callers never acquire these file-specific positions.
+      expect(findKeyLiterals(json(final))).toHaveLength(3)
+      expect(scan(root, json(final), 'config/unrelated.json')).toHaveLength(3)
+    })
+  })
+  it('fails closed on absent parent objects, noncanonical or malformed JSON and altered schema/identity/history', () => {
+    withRepo((root) => {
+      for (const value of [
+        json({ ...placeholder, schema: 'unreviewed-schema' }), json({ ...placeholder, previous_main: HEX40 }),
+        json({ ...final, task: 9999 }), json({ ...final, base_sha: HEX40 }),
+        json({ ...final, history: [V29_SHA, HEX40] }), json({ ...final, history: [V29_SHA, C67_SHA, HEX40] }),
+        json({ ...final, evidence: { ...final.evidence, extra: digest } }),
+        json(final).replace('  "previous_main":', '   "previous_main":'),
+        json(final).replace('  "history":', '  "previous_main": ' + JSON.stringify(V29_SHA) + ',\n  "history":'),
+        json(final).slice(0, -3),
+      ]) expect(scan(root, value).some((item: { reason: string }) => item.reason === '40-hex key literal')).toBe(true)
+    })
+    withRepo((root) => expect(scan(root, json(final))).toHaveLength(3), C67_SHA)
+    withRepo((root) => expect(scan(root, json(placeholder))).toHaveLength(1), C65_SHA)
+  })
+  it('still catches same Git-ID bytes or other key bytes in credential contexts and never reveals them', () => {
+    withRepo((root) => {
+      const violations = scan(root, json({ ...final, evidence: { ...final.evidence, fresh_owner: V29_SHA } }))
+      expect(violations.some((item: { reason: string }) => item.reason === '40-hex key literal')).toBe(true)
+      const tokenContext = scan(root, json({ ...final, TOKEN: V29_SHA }))
+      expect(tokenContext.some((item: { key?: string }) => item.key === 'TOKEN')).toBe(true)
+      expect(scan(root, json({ ...final, evidence: { ...final.evidence, fresh_owner: 'Token ' + V29_SHA } }))
+        .some((item: { reason: string }) => item.reason.startsWith('authorization header'))).toBe(true)
+      expect(JSON.stringify([...violations, ...tokenContext])).not.toContain(V29_SHA)
+    })
   })
 })

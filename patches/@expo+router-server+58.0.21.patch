@@ -65,10 +65,18 @@ index 2b1f370..61ea698 100644
          return stream;
      });
 diff --git a/node_modules/@expo/router-server/build/utils/html.js b/node_modules/@expo/router-server/build/utils/html.js
-index 1afa948..cd655cb 100644
+index 1afa948..e999467 100644
 --- a/node_modules/@expo/router-server/build/utils/html.js
 +++ b/node_modules/@expo/router-server/build/utils/html.js
-@@ -27,6 +27,9 @@ function _export(target, all) {
+@@ -8,6 +8,7 @@ Object.defineProperty(exports, "__esModule", {
+     value: true
+ });
+ 0 && (module.exports = {
++    addImagePreloadFallbackHrefs: null,
+     createExternalCssLinkAsString: null,
+     createFaviconAsString: null,
+     createInjectedCssAsString: null,
+@@ -27,6 +28,9 @@ function _export(target, all) {
      });
  }
  _export(exports, {
@@ -78,7 +86,7 @@ index 1afa948..cd655cb 100644
      get createExternalCssLinkAsString () {
          return createExternalCssLinkAsString;
      },
-@@ -86,6 +89,54 @@ function escapeUnsafeCharacters(str) {
+@@ -86,6 +90,54 @@ function escapeUnsafeCharacters(str) {
  function escapeHtmlAttribute(value) {
      return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
  }
@@ -133,7 +141,7 @@ index 1afa948..cd655cb 100644
  function createInjectedCssAsString(hrefs) {
      return hrefs.flatMap((href)=>{
          const safeHref = escapeHtmlAttribute(href);
-@@ -107,9 +158,27 @@ function getHydrationFlagScriptContents() {
+@@ -107,9 +159,27 @@ function getHydrationFlagScriptContents() {
  function getHydrationFlagScriptAsString() {
      return `<script type="module">${getHydrationFlagScriptContents()}</script>`;
  }

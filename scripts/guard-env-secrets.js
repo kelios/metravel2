@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const { execFileSync } = require('node:child_process')
+const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -58,7 +59,7 @@ const normalizePath = (filePath) => filePath.split(path.sep).join('/')
 const nameWords = (text) =>
   String(text).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/)
 
-const findKeyLiterals = (content, { hexLiterals = true } = {}) => {
+const scanKeyLiterals = (content, { hexLiterals = true } = {}, reviewedGitPositions = new Set()) => {
   const text = String(content ?? '')
   if (!KEY_FORMAT_HINT.test(text)) return []
   const found = []
@@ -70,11 +71,109 @@ const findKeyLiterals = (content, { hexLiterals = true } = {}) => {
     }
     if (!hexLiterals) continue
     for (const match of line.matchAll(HEX_KEY_LITERAL)) {
+      if (reviewedGitPositions.has(`${index}:${match.index}`)) continue
       if (nameWords(line.slice(0, match.index)).some((word) => NON_KEY_NAME_WORDS.has(word))) continue
       found.push({ line: index + 1, reason: '40-hex key literal' })
     }
   }
   return found
+}
+
+// Keep the public literal scanner context-free. Only the exact tracked V29
+// recovery JSON below can classify its three structurally identified Git IDs;
+// other callers cannot supply match exclusions.
+const findKeyLiterals = (content, { hexLiterals = true } = {}) => scanKeyLiterals(content, { hexLiterals })
+
+const V29_TRANSITION_PATH = 'config/reviewed-numeric-dependency-transition.json'
+const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
+const C67_SHA = '5e7fcb263c461075d479f4512ea3ac73ec6cae9e'
+const C65_SHA = '04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1'
+const V29_HISTORICAL_REFERENCE = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
+const V29_HASH_FIELDS = ['reference_sha256', 'prior_transition_sha256', 'old_lock_sha256', 'new_lock_sha256',
+  'audit_policy_sha256', 'historical_native_sha256', 'historical_off_sha256', 'historical_ci_sha256',
+  'historical_ci_job_sha256', 'historical_raw_audit_red_sha256']
+const V29_DEPENDENCY_HASH_FIELDS = ['old_lock_sha256', 'intermediate_lock_sha256', 'new_lock_sha256',
+  'old_integrity_sha256', 'intermediate_integrity_sha256', 'new_integrity_sha256',
+  'old_context_toolchain', 'intermediate_context_toolchain', 'new_context_toolchain',
+  'old_report_toolchain', 'intermediate_report_toolchain', 'new_report_toolchain',
+  'old_growth_sha256', 'intermediate_growth_sha256', 'new_growth_sha256']
+const V29_EVIDENCE_HASH_FIELDS = ['object_closure', 'raw_retained_before', 'raw_retained_after', 'raw_final_before',
+  'raw_final_after', 'env_archive_before', 'env_archive_after', 'owner_lease', 'historical_transfer',
+  'install_log', 'install_exit', 'audit_log', 'audit_exit', 'audit_raw', 'manifest_lock', 'install_lifecycle',
+  'registry_before', 'registry_after', 'backend_tracking', 'generated_cache', 'new_moderate_adjudication',
+  'fresh_owner', 'independent_review']
+const hasExactKeys = (value, names) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...names].sort())
+const isHex = (value, length) => typeof value === 'string' && value.length === length && /^[0-9a-f]+$/.test(value)
+const hashFields = (value, names) => names.every((name) => isHex(value[name], 64))
+
+// Read immutable local commit objects only, not a shallow ancestry guess or
+// caller-supplied ID. Recompute the Git object hash and check direct parents.
+// A missing/malformed object or replacement silently denies classification.
+const verifiedCommitParents = (root, sha) => {
+  const raw = execFileSync('git', ['--no-replace-objects', 'cat-file', 'commit', sha], {
+    cwd: root, env: { ...process.env, GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' },
+    maxBuffer: 1024 * 1024, timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  const actual = createHash('sha1').update(`commit ${raw.length}\0`).update(raw).digest('hex')
+  const boundary = raw.indexOf('\n\n')
+  if (actual !== sha || boundary <= 0) throw new Error('Unverified reviewed Git object')
+  const header = raw.subarray(0, boundary).toString('utf8').split('\n')
+  if (!/^tree [0-9a-f]{40}$/.test(header[0])) throw new Error('Unverified reviewed Git object header')
+  const parents = header.filter((line) => line.startsWith('parent ')).map((line) => line.slice(7))
+  if (!parents.every((parent) => isHex(parent, 40))) throw new Error('Unverified reviewed Git object parent')
+  return parents
+}
+
+const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
+  const none = new Set()
+  if (relativePath !== V29_TRANSITION_PATH) return none
+  try {
+    const stat = fs.lstatSync(absolutePath)
+    if (!stat.isFile() || stat.isSymbolicLink() || fs.realpathSync(absolutePath) !== absolutePath) return none
+    const record = JSON.parse(text)
+    // The writer's canonical pretty JSON gives unique raw coordinates for
+    // exact parsed top-level fields; reject duplicate keys, alternative
+    // encodings and ambiguous layout rather than suppressing a whole line.
+    if (JSON.stringify(record, null, 2) + '\n' !== text || record.previous_main !== V29_SHA
+      || record.reference_sha256 !== V29_HISTORICAL_REFERENCE) return none
+    const placeholder = record.schema === 'reviewed-v29-successor-proof-base-placeholder-v1'
+    if (placeholder) {
+      if (!hasExactKeys(record, ['schema', 'status', 'previous_main', 'reference_sha256'])
+        || record.status !== 'HOLD_OBSERVATION_BASE_ONLY') return none
+    } else if (record.schema !== 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1'
+      || !hasExactKeys(record, ['schema', 'task', 'base_sha', 'previous_main', 'history', 'proof_base_sha', 'proof_base_tree',
+        'dependency', 'evidence', ...V29_HASH_FIELDS])
+      || record.task !== 5539 || record.base_sha !== C65_SHA
+      || !isHex(record.proof_base_sha, 40) || !isHex(record.proof_base_tree, 40)
+      || !hashFields(record, V29_HASH_FIELDS) || JSON.stringify(record.history) !== JSON.stringify([V29_SHA, C67_SHA])
+      || !hasExactKeys(record.dependency, ['base_sha', 'intermediate_sha', ...V29_DEPENDENCY_HASH_FIELDS])
+      || record.dependency.base_sha !== C65_SHA || record.dependency.intermediate_sha !== V29_SHA
+      || !hashFields(record.dependency, V29_DEPENDENCY_HASH_FIELDS)
+      || !hasExactKeys(record.evidence, V29_EVIDENCE_HASH_FIELDS) || !hashFields(record.evidence, V29_EVIDENCE_HASH_FIELDS)) return none
+    // A real, exact, single-parent V29 -> C67 -> C65 chain; even the prior
+    // HOLD placeholder must be pinned to the same actual repository history.
+    if (JSON.stringify(verifiedCommitParents(root, V29_SHA)) !== JSON.stringify([C67_SHA])
+      || JSON.stringify(verifiedCommitParents(root, C67_SHA)) !== JSON.stringify([C65_SHA])) return none
+    verifiedCommitParents(root, C65_SHA)
+    const lines = text.split('\n')
+    const uniqueLine = (expected) => {
+      const indices = lines.flatMap((line, index) => line === expected ? [index] : [])
+      if (indices.length !== 1) throw new Error('Ambiguous reviewed Git identity location')
+      return indices[0]
+    }
+    const position = (index, sha) => `${index}:${lines[index].indexOf(`"${sha}"`)}`
+    const previous = uniqueLine(`  "previous_main": "${V29_SHA}",`)
+    const positions = new Set([position(previous, V29_SHA)])
+    if (!placeholder) {
+      const history = uniqueLine('  "history": [')
+      if (lines[history + 1] !== `    "${V29_SHA}",` || lines[history + 2] !== `    "${C67_SHA}"`
+        || lines[history + 3] !== '  ],') return none
+      positions.add(position(history + 1, V29_SHA))
+      positions.add(position(history + 2, C67_SHA))
+    }
+    return positions
+  } catch { return none }
 }
 
 const isAllowedEnvPlaceholder = (filePath) => ALLOWED_ENV_PLACEHOLDER.test(normalizePath(filePath))
@@ -136,7 +235,8 @@ const scanFiles = (root, filePaths) => {
     if (!stat.isFile() || stat.size > 1024 * 1024) continue
     const content = fs.readFileSync(absolutePath, 'utf8')
 
-    for (const { line, reason } of findKeyLiterals(content, { hexLiterals: !HEX_LITERAL_EXEMPT_PATTERN.test(relativePath) })) {
+    const reviewedGitPositions = reviewedV29GitPositions(root, relativePath, absolutePath, content)
+    for (const { line, reason } of scanKeyLiterals(content, { hexLiterals: !HEX_LITERAL_EXEMPT_PATTERN.test(relativePath) }, reviewedGitPositions)) {
       violations.push({ file: relativePath, line, reason })
     }
 

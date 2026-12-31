@@ -515,9 +515,11 @@ describe('tests of a changed extensionless executable (githooks)', () => {
   it('selects install-git-hooks.test.ts for pre-push and pre-commit-scope.test.ts for pre-commit in this repository', () => {
     const prePush = selectRelatedTests({ changedFiles: ['githooks/pre-push'], root: repoRoot });
     const recoveryLoader = 'scripts/lib/reviewedNumericC67UaRecovery.js';
-    const expectedLoaders = ['scripts/install-git-hooks.js', recoveryLoader];
-    const recoveryGraph = listGraphTests([recoveryLoader], repoRoot);
+    const successorLoader = 'scripts/lib/reviewedNumericV29NativeContext.js';
+    const expectedLoaders = ['scripts/install-git-hooks.js', recoveryLoader, successorLoader];
+    const recoveryGraph = listGraphTests([recoveryLoader, successorLoader], repoRoot);
     expect(recoveryGraph).toContain('__tests__/scripts/reviewedNumericC67UaRecovery.test.ts');
+    expect(recoveryGraph).toContain('__tests__/scripts/reviewedNumericV29NativeContext.test.ts');
     expect(prePush.scriptLoaders).toEqual(expectedLoaders);
     expect(prePush.selected).toEqual(expect.arrayContaining(recoveryGraph));
     expect(prePush.selected).toContain('__tests__/scripts/install-git-hooks.test.ts');

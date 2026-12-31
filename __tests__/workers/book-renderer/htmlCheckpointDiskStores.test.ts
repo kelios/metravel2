@@ -121,8 +121,14 @@ describe('private immutable checkpoint disk stores', () => {
     expect(() => createDiskCheckpointStores(join(alias, 'nested'))).toThrow('HTML_CHECKPOINT_DIRECTORY_INVALID')
     symlinkSync(actual, join(root, 'contexts'), 'dir')
     expect(() => createDiskCheckpointStores(root)).toThrow('HTML_CHECKPOINT_DIRECTORY_INVALID')
-    unlinkSync(join(root, 'contexts')); mkdirSync(join(root, 'contexts'), {mode: 0o755})
+    const contexts = join(root, 'contexts')
+    unlinkSync(contexts); mkdirSync(contexts, {mode: 0o700})
+    // Creation modes are masked by a private runner umask; explicitly build
+    // the invalid fixture and prove the production guard does not change it.
+    chmodSync(contexts, 0o755)
+    expect(lstatSync(contexts).mode & 0o777).toBe(0o755)
     expect(() => createDiskCheckpointStores(root)).toThrow('HTML_CHECKPOINT_DIRECTORY_INVALID')
+    expect(lstatSync(contexts).mode & 0o777).toBe(0o755)
   })
   it('refuses symlink files, oversized files and corrupted content/hash lineage', () => {
     const stores = createDiskCheckpointStores(root); stores.text.put(0, 'A'.repeat(1024))

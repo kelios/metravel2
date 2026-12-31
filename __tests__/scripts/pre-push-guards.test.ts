@@ -381,6 +381,30 @@ describe('prod build probe warning', () => {
     expect(resolveQualityGateBusyExitCode(guardEnv())).toBe(SKIPPED_EXIT_CODE);
   });
 
+  it('routes native V29 guard children only from a complete exact-shaped owner context', () => {
+    const { V29, isV29NativeGuardParent, prepareV29GuardChildEnvironment } = require('@/scripts/lib/reviewedNumericUnpublishedV29Successor');
+    const owner = path.resolve(repoRoot, 'fixture-owner');
+    const candidate = 'a'.repeat(40);
+    const complete = {
+      GIT_EXEC_PATH: '/fixture/git-core', MT_PRE_PUSH_REQUIRED: '1',
+      MT_PRE_PUSH_RANGES: `\n${V29} ${V29} ${candidate}`,
+    };
+    // Routing shape is not authorization; no fixture calls the protected native
+    // admission or substitutes its source, lease, executable or remote checks.
+    expect(isV29NativeGuardParent(complete, owner, owner)).toBe(true);
+    expect(isV29NativeGuardParent(complete, repoRoot, owner)).toBe(false);
+    expect(isV29NativeGuardParent({}, owner, owner)).toBe(false);
+    expect(isV29NativeGuardParent(complete, owner, undefined)).toBe(false);
+    expect(() => isV29NativeGuardParent({ GIT_EXEC_PATH: complete.GIT_EXEC_PATH }, owner, owner)).toThrow();
+    expect(() => isV29NativeGuardParent({ ...complete, MT_PRE_PUSH_REQUIRED: '0' }, owner, owner)).toThrow();
+    expect(() => isV29NativeGuardParent({ ...complete, MT_PRE_PUSH_RANGES: `\n${V29} ${candidate} ${candidate}` }, owner, owner)).toThrow();
+    expect(() => isV29NativeGuardParent({ ...complete, MT_PRE_PUSH_RANGES: `\n${V29} ${V29} ${V29}` }, owner, owner)).toThrow();
+    expect(() => isV29NativeGuardParent({ ...complete, MT_PRE_PUSH_RANGES: `${complete.MT_PRE_PUSH_RANGES}\n` }, owner, owner)).toThrow();
+    const ordinary = { PATH: '/usr/bin', FIXTURE_VALUE: 'unchanged' };
+    expect(prepareV29GuardChildEnvironment(ordinary)).toEqual(ordinary);
+    expect(prepareV29GuardChildEnvironment(ordinary)).not.toBe(ordinary);
+  });
+
   it('prints the rule only when there is something to probe', () => {
     expect(formatBundleProbeWarning([])).toEqual([]);
     const lines = formatBundleProbeWarning([{ file: 'utils/tripPlanLinks.ts', added: 2 }]);

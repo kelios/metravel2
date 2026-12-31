@@ -189,7 +189,9 @@ function readReviewedMigration(root,rev,binding) {
   }
   const reports={}
   for(const variant of VARIANTS) {
-    const row=receipt.variants[variant], dir=path.join(canonicalRoot,'.codex-temp/deploy/bundle-artifacts',row.archive)
+    const row=receipt.variants[variant]
+    const originalProbeRoot=require('./reviewedNumericV29HistoricalPerformance').readOriginalProbeOrigin(root,canonicalRoot,rev,receiptBytes,variant,row)
+    const probeArchiveRoot=originalProbeRoot||canonicalRoot,dir=path.join(probeArchiveRoot,'.codex-temp/deploy/bundle-artifacts',row.archive)
     const manifestBytes=read(path.join(dir,'manifest.json'),4*1024*1024),reportBytes=read(path.join(dir,'budget-report.json'),4*1024*1024)
     requireThat(hash(manifestBytes)===row.manifest_sha256&&hash(reportBytes)===row.report_sha256)
     const manifest=json(manifestBytes),report=validateReport(json(reportBytes)),context=evidence.shapeContext(manifest.context)
@@ -212,14 +214,14 @@ function readReviewedMigration(root,rev,binding) {
       && report.sha===receipt.probe_sha&&report.dirty===false&&report.build_run_id===context.run_id&&report.measurement_status==='complete'&&report.verdict!=='error'&&report.errors.length===0&&report.config.fingerprint===receipt.old_budget_sha256&&context.budget_fingerprint===receipt.old_budget_sha256
       && context.browser_input_fingerprint===evidence.browserInputFingerprint(root,receipt.probe_sha)&&context.flags.NODE_ENV==='production'&&context.flags.METRAVEL_WEB_OUTPUT==='server'&&context.flags.EXPO_WEB_BUILD_MINIFY==='true'
       && (context.flags.EXPO_PUBLIC_AI_ASSISTANT==='1')===(variant==='assistant-on'))
-    const historicalRoot=require('./reviewedNumericC67UaRecovery').isolatedHistoricalPerformanceOrigin(root,canonicalRoot,rev,receiptBytes,variant,row)
+    const historicalRoot=originalProbeRoot||require('./reviewedNumericC67UaRecovery').isolatedHistoricalPerformanceOrigin(root,canonicalRoot,rev,receiptBytes,variant,row)
     const expectedRoot=path.join(path.dirname(historicalRoot),'worktrees','deploy-prod'),expectedDeps=path.join(historicalRoot,'node_modules')
     const layout=context.layout
     requireThat(layout.canonical_root===historicalRoot&&layout.project_root===expectedRoot&&layout.expected_project_root===expectedRoot
       && layout.dependency_root===expectedDeps&&layout.expected_dependency_root===expectedDeps
       && Date.parse(report.generated_at)>=Date.parse(context.captured_at)&&Date.parse(report.generated_at)<=Date.now()
       && context.flags.EXPO_WEB_BUILD_GENERATE_SOURCE_MAP==='false'&&context.flags.EXPO_PUBLIC_WEB_RUNTIME_SSR==='true'&&context.flags.EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR==='true')
-    const logBytes=read(path.join(canonicalRoot,'.codex-temp/deploy',row.log_name),16*1024*1024), logPrefix=manifest.log_prefix
+    const logBytes=read(path.join(probeArchiveRoot,'.codex-temp/deploy',row.log_name),16*1024*1024), logPrefix=manifest.log_prefix
     requireThat(exact(logPrefix,['bytes','sha256'])&&integer(logPrefix.bytes)&&logPrefix.bytes>0&&logPrefix.bytes<=logBytes.length&&hex(logPrefix.sha256))
     const prefix=logBytes.subarray(0,logPrefix.bytes);requireThat(hash(prefix)===logPrefix.sha256)
     const stamp=(name,pattern)=>{const m=name.match(pattern);requireThat(m);return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7]?'.'+m[7]:''}Z`)}
@@ -228,7 +230,7 @@ function readReviewedMigration(root,rev,binding) {
     const lines=prefix.toString('utf8').split(/\r?\n/)
     requireThat(lines[0]===`🚀 Прод-выкат ${receipt.probe_sha.slice(0,9)} из ${expectedRoot} (DEPLOY=0)`
       && lines.filter(line=>line===`📊 Bundle budget report: ${path.join(historicalRoot,'.codex-temp/deploy',row.report_name)}`).length===1)
-    requireThat(hash(read(path.join(canonicalRoot,'.codex-temp/deploy',row.report_name),4*1024*1024))===row.report_sha256)
+    requireThat(hash(read(path.join(probeArchiveRoot,'.codex-temp/deploy',row.report_name),4*1024*1024))===row.report_sha256)
     requireThat(require('./bundleGrowthPolicy').reportVariant(report)===variant)
     require('./bundleGrowthPolicy').validateMeasurement(report)
     require('./reviewedPerformanceBudgetArchive').verifyArchiveMeasurements(dir,manifest,report,json(old))

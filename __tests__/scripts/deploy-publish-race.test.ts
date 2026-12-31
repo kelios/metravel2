@@ -158,8 +158,17 @@ describe('rollout overtaken between its start and its publication (#3307)', () =
     // The shipped scripts; the release candidate the stage uploads.
     fs.symlinkSync(path.resolve(process.cwd(), 'scripts'), path.join(work, 'scripts'), 'dir')
     const candidate = path.join(work, '.codex-temp/deploy/ssr-release')
-    fs.mkdirSync(path.join(candidate, 'runtime'), { recursive: true })
-    fs.writeFileSync(path.join(candidate, '.ssr-build.json'), '{}')
+    const runtime = path.join(candidate, 'runtime')
+    const manifest = path.join(candidate, '.ssr-build.json')
+    // Exercise a private runner umask explicitly without changing the Jest
+    // process's umask. The real production build switches its artifacts to
+    // serving modes; model that only inside this throwaway uploaded subtree.
+    sh("umask 077\nmkdir -p .codex-temp/deploy/ssr-release/runtime\nprintf '%s' '{}' > .codex-temp/deploy/ssr-release/.ssr-build.json")
+    expect([candidate, runtime, manifest].map(file => fs.statSync(file).mode & 0o777)).toEqual([0o700, 0o700, 0o600])
+    fs.chmodSync(candidate, 0o755)
+    fs.chmodSync(runtime, 0o755)
+    fs.chmodSync(manifest, 0o644)
+    expect([candidate, runtime, manifest].map(file => fs.statSync(file).mode & 0o777)).toEqual([0o755, 0o755, 0o644])
 
     const bin = path.join(root, 'bin')
     fs.mkdirSync(bin)
@@ -210,6 +219,9 @@ describe('rollout overtaken between its start and its publication (#3307)', () =
         },
       },
     )
+    if (!fs.existsSync(calls)) {
+      throw new Error(`Publisher did not invoke the fixture transport (exit ${result.status}):\n${result.stderr}\n${result.stdout}`)
+    }
     const helperCalls = fs.readFileSync(calls, 'utf8').trim().split('\n')
       .map((line) => /web_ssr_release\.py ([a-z-]+)[^']*/.exec(line)?.[0] ?? '')
       .filter(Boolean)

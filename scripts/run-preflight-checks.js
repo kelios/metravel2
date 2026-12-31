@@ -7,6 +7,7 @@ const { PREFLIGHT_SELECTIVE_TESTS_ENV } = require('./pre-push-guards')
 const { PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV, exactPushScope, exactIdentity } = require('./lib/mandatoryRelatedGate')
 
 const { verifyInstalledPatches } = require('./lib/installedPatches')
+const { prepareV29GuardChildEnvironment } = require('./lib/reviewedNumericUnpublishedV29Successor')
 
 const CHECKS = [
   {
@@ -86,13 +87,20 @@ const buildRunnerArgs = ({ scriptPath, changedFilesFile, dryRun, output }) => {
   return args
 }
 
-const runCheck = ({ scriptPath, changedFilesFile, dryRun, output, selectiveTestsPassed = false, initialIdentity = '' }) => {
-  const downstreamEnv = { ...process.env, [PREFLIGHT_SELECTIVE_TESTS_ENV]: selectiveTestsPassed ? '1' : '0', [PREFLIGHT_IDENTITY_ENV]: initialIdentity }
+// Pure role selection, not an authentication seam: main derives ordinaryEnv
+// through the protected native owner check before invoking any actual child.
+const buildDownstreamEnv = ({ scriptPath, parentEnv, ordinaryEnv, selectiveTestsPassed = false, initialIdentity = '' }) => {
+  const downstreamEnv = { ...(scriptPath === 'scripts/run-pre-push-guards.js' ? parentEnv : ordinaryEnv), [PREFLIGHT_SELECTIVE_TESTS_ENV]: selectiveTestsPassed ? '1' : '0', [PREFLIGHT_IDENTITY_ENV]: initialIdentity }
   // The actual push identity is runner-only context, not a fixture environment
   // for unrelated fast-scope/E2E checks or their child subprocesses.
   if (scriptPath !== 'scripts/run-pre-push-guards.js') {
     for (const name of [PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV]) delete downstreamEnv[name]
   }
+  return downstreamEnv
+}
+
+const runCheck = ({ scriptPath, changedFilesFile, dryRun, output, selectiveTestsPassed, initialIdentity, ordinaryEnv }) => {
+  const downstreamEnv = buildDownstreamEnv({ scriptPath, parentEnv: process.env, ordinaryEnv, selectiveTestsPassed, initialIdentity })
   const result = spawnSync(process.execPath, buildRunnerArgs({ scriptPath, changedFilesFile, dryRun, output }), {
     encoding: 'utf8',
     stdio: output === 'json' ? 'pipe' : 'inherit',
@@ -198,6 +206,10 @@ const main = () => {
       console.log('preflight-checks: PREFLIGHT_SKIP_E2E=1 — skipping e2e-changed (headless)')
     }
 
+    // The true native coordinator retains its original hook context. Other
+    // children run with independently authenticated ordinary Git, not a
+    // half-native environment after the runner-only range controls are scrubbed.
+    const ordinaryEnv = args.dryRun ? process.env : prepareV29GuardChildEnvironment(process.env)
     const checks = []
     for (const check of activeChecks) {
       // Only a successful earlier fast step can account for tests excluded
@@ -212,6 +224,7 @@ const main = () => {
           output: args.output,
           selectiveTestsPassed,
           initialIdentity,
+          ordinaryEnv,
         }),
       })
     }
@@ -262,5 +275,6 @@ module.exports = {
   createChangedFilesTempInput,
   removeTempInput,
   buildRunnerArgs,
+  buildDownstreamEnv,
 }
 

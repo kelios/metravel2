@@ -166,6 +166,76 @@
           "before_sha256": "75d40622117e175b4e2e6aba58e4ed3e8a3b021a6e753ac9256c0db86435e32e"
         }
       ]
+    },
+    {
+      "task": 5539,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "a11c9b34ca1edb63dffcea06bb35d88258dde4b4dea11df849430e73cb637303",
+      "to": "2391c6f25496edfbe200a435e83d8bfffd803be1dedaa555ba38f6e8081610fe",
+      "base_sha": "2cc5b84b987c8bb096632f760e71d3ac347fb1f4",
+      "owner": "dot-root",
+      "reviewed_by": "/root/v29_rebind_readiness (independent growth source reviewer)",
+      "reviewed_at": "2026-12-31T09:41:52.770850+00:00",
+      "reason": "Exact frozen SDK 58.0.21 compatible dependency remediation; local native governance, raw and strict audits verified. Whitespace-only CLI patch context correction has identical executable postimage and actual context fingerprint recaptured. Preserve C65 baseline and V29 transition history; no production or assistant-on build claimed.",
+      "inputs": [
+        {
+          "path": "package.json",
+          "before_sha256": "9ef270b44004e815225ea141b49b5a2b59cd42b8b38b1c8866eb4b00839c509a"
+        },
+        {
+          "path": "patches/@expo+cli+58.1.19.patch",
+          "before_sha256": null
+        },
+        {
+          "path": "patches/@expo+metro-config+58.0.20.patch",
+          "before_sha256": "345e38d9323770429965c30b3a11ccd93343dce468d63fe4d8acb1cb51c26da7"
+        },
+        {
+          "path": "patches/@expo+metro-config+58.0.21.patch",
+          "before_sha256": null
+        },
+        {
+          "path": "patches/@expo+router-server+58.0.20.patch",
+          "before_sha256": "286dba895c632669deab7f16bd1f3888d37f3d74c38406f95d7a1d9dc828cece"
+        },
+        {
+          "path": "patches/@expo+router-server+58.0.21.patch",
+          "before_sha256": null
+        },
+        {
+          "path": "patches/babel-plugin-module-resolver+5.0.3.patch",
+          "before_sha256": null
+        },
+        {
+          "path": "yarn.lock",
+          "before_sha256": "2a9a5e0e9dc95d7e8524c99546f36aa961f4f5adbc6cd22e21ff14e7f7d8aa66"
+        }
+      ]
+    },
+    {
+      "task": 5539,
+      "field": "report_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "3fd7dc285b8d195fe3cadf9fa373f9d3bcf065af45073a4a1a0e22a2f5fab17c",
+      "to": "16ff70f9afd5316750d9d52fb54f3c513f2fd6b7ab2552621df4706c3503539a",
+      "base_sha": "2cc5b84b987c8bb096632f760e71d3ac347fb1f4",
+      "owner": "dot-root",
+      "reviewed_by": "/root/v29_rebind_readiness (independent growth source reviewer)",
+      "reviewed_at": "2026-12-31T09:41:52.770850+00:00",
+      "reason": "Exact frozen SDK 58.0.21 compatible dependency remediation; local native governance, raw and strict audits verified. Whitespace-only CLI patch context correction has identical executable postimage and actual context fingerprint recaptured. Preserve C65 baseline and V29 transition history; no production or assistant-on build claimed.",
+      "inputs": [
+        {
+          "path": "yarn.lock",
+          "before_sha256": "2a9a5e0e9dc95d7e8524c99546f36aa961f4f5adbc6cd22e21ff14e7f7d8aa66"
+        }
+      ]
     }
   ]
 }

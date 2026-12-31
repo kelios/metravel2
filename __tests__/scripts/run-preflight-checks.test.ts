@@ -5,6 +5,7 @@ const {
   CHECKS,
   parseArgs,
   buildRunnerArgs,
+  buildDownstreamEnv,
   createChangedFilesTempInput,
   removeTempInput,
 } = require('@/scripts/run-preflight-checks')
@@ -44,6 +45,23 @@ describe('run-preflight-checks', () => {
       '--dry-run',
       '--json',
     ])
+  })
+
+  it('retains the native coordinator context and scrubs only ordinary child runner controls', () => {
+    // Pure dispatch fixture only, not a substitute for the real parent admission.
+    const parentEnv = { PATH: '/fixture/git-core:/usr/bin', GIT_EXEC_PATH: '/fixture/git-core', MT_PRE_PUSH_REQUIRED: '1', MT_PRE_PUSH_RANGES: 'actual-parent-range-fixture' }
+    const ordinaryEnv = { PATH: '/usr/bin', MT_PRE_PUSH_REQUIRED: '1', MT_PRE_PUSH_RANGES: 'actual-parent-range-fixture' }
+    const coordinator = buildDownstreamEnv({ scriptPath: 'scripts/run-pre-push-guards.js', parentEnv, ordinaryEnv, initialIdentity: 'parent-identity', selectiveTestsPassed: true })
+    expect(coordinator).toMatchObject(parentEnv)
+    expect(coordinator.MT_PRE_PUSH_INITIAL_IDENTITY).toBe('parent-identity')
+    for (const scriptPath of ['scripts/run-fast-scope-checks.js', 'scripts/guard-file-complexity-changed.js', 'scripts/run-e2e-changed.js']) {
+      const child = buildDownstreamEnv({ scriptPath, parentEnv, ordinaryEnv, initialIdentity: 'parent-identity' })
+      expect(child.PATH).toBe('/usr/bin')
+      for (const key of ['GIT_EXEC_PATH', 'MT_PRE_PUSH_REQUIRED', 'MT_PRE_PUSH_RANGES', 'MT_PRE_PUSH_INITIAL_IDENTITY']) expect(child).not.toHaveProperty(key)
+    }
+    expect(parentEnv.GIT_EXEC_PATH).toBe('/fixture/git-core')
+    expect(parentEnv.MT_PRE_PUSH_REQUIRED).toBe('1')
+    expect(ordinaryEnv.MT_PRE_PUSH_REQUIRED).toBe('1')
   })
 
   it('writes and cleans up a temp changed-files file', () => {

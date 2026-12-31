@@ -55,7 +55,9 @@ const { BASELINE_PATH: QUEST_POINT_ROLES_BASELINE_PATH } = require('./scan-quest
 const { ALLOW_PATH: QUEST_ANYTEXT_MINLEN_ALLOW_PATH } = require('./scan-quest-anytext-minlen')
 const { BASELINE_PATH: QUEST_CITY_WALK_BASELINE_PATH } = require('./scan-quest-city-walk')
 const { ALLOW_PATH: QUEST_STEP_NUMBERING_ALLOW_PATH } = require('./scan-quest-step-numbering')
-const ESLINT_CACHE_LOCATION = 'node_modules/.cache/eslint/check-fast/.eslintcache'
+// Keep the ordinary checkout-local lint cache outside the sealed installed
+// dependencies; the native preflight must not mutate a verified dependency root.
+const ESLINT_CACHE_LOCATION = '.codex-temp/cache/eslint/check-fast/.eslintcache'
 const ESLINT_BIN_PATH = path.resolve(process.cwd(), 'node_modules/eslint/bin/eslint.js')
 const MINIMATCH_OPTIONS = Object.freeze({ dot: true })
 const eslintConfig = require(path.resolve(process.cwd(), 'eslint.config.js'))

@@ -103,6 +103,7 @@ describe('run-fast-scope-checks', () => {
   })
 
   it('builds cached eslint invocation with zero warning budget', () => {
+    expect(ESLINT_CACHE_LOCATION).toBe('.codex-temp/cache/eslint/check-fast/.eslintcache')
     expect(buildEslintArgs([
       'scripts/run-fast-scope-checks.js',
       'components/Button.tsx',
