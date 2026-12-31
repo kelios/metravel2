@@ -813,8 +813,14 @@ node scripts/guard-html-charset.js --dist "dist/$ENV"
 node scripts/guard-html-meta-description.js --dist "dist/$ENV"
 
 node scripts/assert-deployable-source.js --copy-marker "dist/$ENV/.build-source.json"
+# copyFileSync preserves source permissions: the private pre-build marker may
+# be 0600 under an inherited 077 mask. Only the two serving copies are public.
+[[ -f "dist/$ENV/.build-source.json" && ! -L "dist/$ENV/.build-source.json" ]]
+chmod 0644 "dist/$ENV/.build-source.json"
 if [[ "${METRAVEL_WEB_OUTPUT:-static}" == "server" ]]; then
   cp "dist/$ENV/.build-source.json" "$SSR_RELEASE_DIR/.build-source.json"
+  [[ -f "$SSR_RELEASE_DIR/.build-source.json" && ! -L "$SSR_RELEASE_DIR/.build-source.json" ]]
+  chmod 0644 "$SSR_RELEASE_DIR/.build-source.json"
 fi
 
 if [[ "$ENV" == "prod" ]]; then

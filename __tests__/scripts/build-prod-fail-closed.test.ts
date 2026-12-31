@@ -52,6 +52,38 @@ function writeExecutable(filePath: string, lines: string[]): void {
 }
 
 describe('build-prod.sh public artifact permissions', () => {
+  it('keeps the private source marker 0600 while both serving copies are 0644', () => {
+    const work = makeTempDir('build-prod-marker-mode-')
+    try {
+      const marker = '{"sha":"fixture","dirty":false}\n'
+      const privateMarker = '.codex-temp/ops/last-build-source.json'
+      const clientMarker = 'dist/prod/.build-source.json'
+      const ssrMarker = 'ssr-release/.build-source.json'
+      const markerBlock = region('node scripts/assert-deployable-source.js --copy-marker', 'if [[ "$ENV" == "prod" ]]; then')
+      const result = runCli('bash', ['-c', [
+        'set -Eeuo pipefail', 'umask 077', 'mkdir -p .codex-temp/ops ssr-release',
+        'printf "%s" "$MARKER_BODY" > .codex-temp/ops/last-build-source.json',
+        // Execute the real production CLI, mapping only the fixture root.
+        'node() { [[ "$1" == scripts/assert-deployable-source.js ]] || return 88; shift; "$NODE_BIN" "$SOURCE_GATE" --cwd "$PWD" "$@"; }',
+        'ENV=prod', 'SSR_RELEASE_DIR="$PWD/ssr-release"', 'METRAVEL_WEB_OUTPUT=server',
+        markerBlock, 'touch private-after',
+      ].join('\n')], { cwd: work, env: {
+        NODE_BIN: process.execPath,
+        SOURCE_GATE: path.resolve(process.cwd(), 'scripts/assert-deployable-source.js'),
+        MARKER_BODY: marker,
+      } })
+      expect(result.status).toBe(0)
+      for (const name of [privateMarker, clientMarker, ssrMarker]) {
+        expect(fs.readFileSync(path.join(work, name), 'utf8')).toBe(marker)
+      }
+      const mode = (name: string) => fs.statSync(path.join(work, name)).mode & 0o777
+      expect(mode(privateMarker)).toBe(0o600)
+      expect(mode(clientMarker)).toBe(0o644)
+      expect(mode(ssrMarker)).toBe(0o644)
+      expect(mode('private-after')).toBe(0o600)
+    } finally { removeDir(work) }
+  })
+
   it('uses 022 only from fresh export through client staging, restoring a private caller mask', () => {
     const work = makeTempDir('build-prod-mode-')
     try {

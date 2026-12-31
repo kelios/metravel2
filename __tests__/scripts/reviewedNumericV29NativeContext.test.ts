@@ -54,6 +54,13 @@ describe('exact V29 successor native-hook shape', () => {
     expect(()=>native.parseRemote(remote,candidate,token,'native-before-push',fourthForwardParentSha)).toThrow()
     expect(()=>native.parseRemote(remote.replace(forwardParentSha,fourthForwardParentSha),candidate,token,'native-before-push',fourthForwardParentSha)).not.toThrow()
     expect(()=>native.validateCurrentSourceRoots(candidate,fourthForwardParentSha)).toThrow()
+    const fifthForwardParentSha = '021f7adbd1915ad25ee76d3f92ab629258081cdb'
+    const fifthEnv = {...env,MT_PRE_PUSH_RANGES:'\n'+fifthForwardParentSha+' '+fifthForwardParentSha+' '+candidate}
+    expect(()=>native.validateNativeContextShape(fifthEnv,expected.owner_root,expected,fifthForwardParentSha)).not.toThrow()
+    expect(()=>native.validateNativeContextShape(fourthEnv,expected.owner_root,expected,fifthForwardParentSha)).toThrow()
+    expect(()=>native.parseRemote(remote,candidate,token,'native-before-push',fifthForwardParentSha)).toThrow()
+    expect(()=>native.parseRemote(remote.replace(forwardParentSha,fifthForwardParentSha),candidate,token,'native-before-push',fifthForwardParentSha)).not.toThrow()
+    expect(()=>native.validateCurrentSourceRoots(candidate,fifthForwardParentSha)).toThrow()
   })
   it('forbids each exact abandoned local sibling as either current or prior source', () => {
     const initialAbandonedPriorSha = '9a52682b5fa88a0bd0fb494f11b5d4da4abe97b3'
@@ -84,7 +91,8 @@ describe('exact V29 successor native-hook shape', () => {
     const thirdNodeExactAbandonedPriorSha = '68280513d09af1db6fb2c116566fabd7a1d3320b'
     const thirdNodeExactAbandonedFinalSha = '62e5c3efcb3c1637e9207057b00ac3c52ff456ab'
     const latestThirdAbandonedPriorSha = '898862ec05e40ec878939948e3066a387689a8c2'
-    const abandonedShas = [latestThirdAbandonedPriorSha, thirdNodeExactAbandonedPriorSha, thirdNodeExactAbandonedFinalSha, thirdOwnerRenewalAbandonedPriorSha, thirdForwardAbandonedPriorSha, thirdForwardAbandonedFinalSha, secondForwardAbandonedPriorSha,firstForwardAbandonedPriorSha,initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
+    const latestFourthAbandonedPriorSha = 'd108cce929f38e84dc08d5b352952cec3c94b829'
+    const abandonedShas = [latestFourthAbandonedPriorSha, latestThirdAbandonedPriorSha, thirdNodeExactAbandonedPriorSha, thirdNodeExactAbandonedFinalSha, thirdOwnerRenewalAbandonedPriorSha, thirdForwardAbandonedPriorSha, thirdForwardAbandonedFinalSha, secondForwardAbandonedPriorSha,firstForwardAbandonedPriorSha,initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
       portabilityAbandonedPriorSha, portabilityAbandonedFinalSha,
       secretguardAbandonedPriorSha, secretguardAbandonedFinalSha,
       governanceAbandonedPriorSha, governanceAbandonedFinalSha,
