@@ -124,7 +124,10 @@ describe('assistant release bundle variants', () => {
     const f=createGuardFixture(root)
     const {repo,git,policy,inspectPolicy}=f
     fs.mkdirSync(path.join(repo,'config'),{recursive:true})
-    const ref=fs.readFileSync(path.resolve('config/granular-numeric-reference.json'))
+    const historicalReferenceSourceSha='4830e7e240e4f717c4659c3f2fe68bfff6221867'
+    const historical=runIsolatedGit(['show',`${historicalReferenceSourceSha}:config/granular-numeric-reference.json`],process.cwd())
+    expect(historical.status).toBe(0)
+    const ref=Buffer.from(historical.stdout,'utf8')
     expect(createHash('sha256').update(ref).digest('hex')).toBe(policy.FIRST_DISABLED_HISTORICAL_REFERENCE)
     const refSha=createHash('sha256').update(ref).digest('hex')
     fs.writeFileSync(path.join(repo,policy.REFERENCE),ref)

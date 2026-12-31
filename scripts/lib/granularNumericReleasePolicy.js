@@ -9,6 +9,7 @@ const REFERENCE = 'config/granular-numeric-reference.json'
 const ASYNC_DESCRIPTOR_EXPERIMENT = 'config/granular-async-descriptor-experiment.json'
 const ASSISTANT_RELEASE_MODE = 'config/assistant-release-mode.json'
 const FIRST_DISABLED_HISTORICAL_REFERENCE = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
+const FIRST_OFF_ONLY_REFERENCE_SHA256 = 'c99a9ed8594b6ca7dbc7dd0b36149b1cd3d8bace4649910397c44b4ca8592b3f'
 const SCHEMA = 'reviewed-stable-numeric-release-v1'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const hex = (value, n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
@@ -115,9 +116,14 @@ function readCommittedAssistantReleaseMode(root, revision, binding) {
   const bytes = git(root,['show',`${revision}:${ASSISTANT_RELEASE_MODE}`])
   assert(bytes.length > 0 && bytes.length <= 1024)
   const value = JSON.parse(bytes)
-  assert(exact(value,['schema','task','mode','reference_sha256'])
-    && value.schema === 'reviewed-assistant-release-mode-v1' && value.task === 5353
-    && value.mode === 'disabled' && value.reference_sha256 === FIRST_DISABLED_HISTORICAL_REFERENCE
+  assert(exact(value,['schema','task','mode','reference_sha256']) && value.task===5353 && value.mode==='disabled')
+  if(value.schema==='reviewed-assistant-release-mode-v2'){
+    assert(value.reference_sha256===FIRST_OFF_ONLY_REFERENCE_SHA256 && hash(binding.referenceBytes)===FIRST_OFF_ONLY_REFERENCE_SHA256)
+    require('./granularNumericLineage').offOnlyDescriptorShape(JSON.parse(binding.referenceBytes))
+    return value.mode
+  }
+  assert(value.schema === 'reviewed-assistant-release-mode-v1'
+    && value.reference_sha256 === FIRST_DISABLED_HISTORICAL_REFERENCE
     && hash(binding.referenceBytes) === FIRST_DISABLED_HISTORICAL_REFERENCE)
   // The first disabled source retains the genuine historical paired v2 input.
   // An OFF-only successor needs a new reviewed descriptor implementation.
@@ -179,9 +185,10 @@ function validateCommittedReleasePreflight(root, revision) {
     let binding = validateCommittedPolicyAt(root, revision)
     let descriptor = JSON.parse(binding.referenceBytes)
     const v2 = "reviewed-stable-numeric-lineage-v2"
-    // Earlier policy formats and full descriptor semantics remain the
-    // canonical verifier's responsibility; diagnose modern v2 history only.
-    if (descriptor.schema !== v2) return policy
+    // Earlier seed formats remain the canonical verifier's responsibility.
+    const v3=require('./granularNumericLineage').OFF_ONLY_SCHEMA
+    const offOnly=descriptor.schema===v3
+    if (descriptor.schema !== v2 && !offOnly) return policy
     let history = policyHistory(root, revision)
     assert(history[0] === revision)
     let index = 0
@@ -194,6 +201,25 @@ function validateCommittedReleasePreflight(root, revision) {
       } catch {
         throw new ReleasePrerequisiteError("MISSING_ARCHIVE", sha, variant)
       }
+    }
+    const offDescriptor=offOnly ? descriptor : null
+    const anchor=offOnly ? require('./reviewedNumericAcceptedOffAnchor4830') : null
+    // Fail before Metro on the new current source/owner/install/closure proof.
+    // The historical anchor brand returned by that genuine current verifier
+    // is reused only for this exact old link; no second historical readback.
+    const offCurrent=offOnly ? require('./reviewedNumericOffOnlyCurrentTransition4830').verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:revision,currentBinding:binding}) : null
+    if(offOnly){
+      require('./granularNumericLineage').offOnlyDescriptorShape(descriptor)
+      const previousIndex=history.indexOf(anchor.ANCHOR_SHA,1)
+      assert(previousIndex>0 && descriptor.release_sha===anchor.ANCHOR_SHA)
+      for(const skippedSha of history.slice(1,previousIndex)){const candidate=readCommittedPolicyAt(root,skippedSha);if(candidate.bound)throw new ReleasePrerequisiteError('SKIPPED_BOUND',skippedSha);assert(candidate.referenceBytes.equals(binding.referenceBytes))}
+      const archive=path.join(artifactRoot,'bundle-artifacts',descriptor.assistant_off.archive)
+      need(path.join(archive,'manifest.json'),anchor.ANCHOR_SHA,'assistant-off')
+      need(path.join(archive,'client/.build-source.json'),anchor.ANCHOR_SHA,'assistant-off')
+      need(path.join(artifactRoot,descriptor.published_log_name),anchor.ANCHOR_SHA)
+      binding=validateCommittedPolicyAt(root,anchor.ANCHOR_SHA);assert(hash(binding.referenceBytes)===descriptor.previous_reference_sha256)
+      descriptor=JSON.parse(binding.referenceBytes);index=previousIndex
+      assert(descriptor.schema===v2&&descriptor.release_sha===anchor.BASE_SHA)
     }
     while (descriptor.schema === v2) {
       const previous = descriptor.release_sha
@@ -215,7 +241,12 @@ function validateCommittedReleasePreflight(root, revision) {
       const recoveryC67 = require('./reviewedNumericC67UaRecovery')
       const recoveryV29 = require('./reviewedNumericUnpublishedV29Successor')
       if (recoveryV29.isRecoverySegment(skipped)) {
-        recoveryV29.verifyReviewedUnpublishedV29Successor({root,canonicalRoot,history:skipped,
+        if(offOnly && history[index]===anchor.ANCHOR_SHA){
+          require('./reviewedNumericOffOnlyCurrentTransition4830').assertVerifiedCurrentOffOnlyDependencyContext(offCurrent)
+          assert(previous===anchor.BASE_SHA && offCurrent.acceptedAnchor.sourceSha===anchor.ANCHOR_SHA && offCurrent.acceptedAnchor.previousSha===previous
+            && hash(anchor.observedMarkerForAcceptedAnchor(offCurrent.acceptedAnchor))===offDescriptor.published_marker_sha256)
+        }
+        else recoveryV29.verifyReviewedUnpublishedV29Successor({root,canonicalRoot,history:skipped,
           currentBinding:binding,previousSha:previous,currentSha:history[index]})
       } else if (recoveryC67.isRecoverySegment(skipped)) {
         recoveryC67.verifyReviewedUnpublishedC67({root,canonicalRoot,history:skipped,

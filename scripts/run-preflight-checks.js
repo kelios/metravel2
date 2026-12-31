@@ -7,7 +7,7 @@ const { PREFLIGHT_SELECTIVE_TESTS_ENV } = require('./pre-push-guards')
 const { PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV, exactPushScope, exactIdentity } = require('./lib/mandatoryRelatedGate')
 
 const { verifyInstalledPatches } = require('./lib/installedPatches')
-const { prepareV29GuardChildEnvironment } = require('./lib/reviewedNumericUnpublishedV29Successor')
+const { prepareReviewedGuardChildEnvironment } = require('./lib/reviewedNumericOffOnlyCurrentTransition4830')
 
 const CHECKS = [
   {
@@ -209,7 +209,7 @@ const main = () => {
     // The true native coordinator retains its original hook context. Other
     // children run with independently authenticated ordinary Git, not a
     // half-native environment after the runner-only range controls are scrubbed.
-    const ordinaryEnv = args.dryRun ? process.env : prepareV29GuardChildEnvironment(process.env)
+    const ordinaryEnv = args.dryRun ? process.env : prepareReviewedGuardChildEnvironment(process.env)
     const checks = []
     for (const check of activeChecks) {
       // Only a successful earlier fast step can account for tests excluded

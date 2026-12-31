@@ -429,6 +429,23 @@ describe('prod build probe warning', () => {
     expect(prepareV29GuardChildEnvironment(ordinary)).not.toBe(ordinary);
   });
 
+  it('dispatches the first OFF-only native coordinator by exact committed schema and accepted parent shape', () => {
+    const off = require('@/scripts/lib/reviewedNumericOffOnlyCurrentTransition4830');
+    const anchor = require('@/scripts/lib/reviewedNumericAcceptedOffAnchor4830');
+    const ownerRoot = '/Users/juliasavran/PhpstormProjects/.s49-fe-v29-prior-proof-20261231/release-owner';
+    const candidate = 'a'.repeat(40), priorParentSha = 'ba02692e8d73b5b6591da33cba06bb58845979a8';
+    const env = { GIT_EXEC_PATH: '/Applications/Xcode.app/Contents/Developer/usr/libexec/git-core', MT_PRE_PUSH_REQUIRED: '1', MT_PRE_PUSH_RANGES: `\n${anchor.ANCHOR_SHA} ${anchor.ANCHOR_SHA} ${candidate}` };
+    expect(off.selectOffOnlyNativeGuardRoute(env, ownerRoot, off.SCHEMA, candidate)).toBe(true);
+    expect(off.selectOffOnlyNativeGuardRoute(env, ownerRoot, 'reviewed-numeric-dependency-transition-c67-v29-forward-sixth-ba026-v7', candidate)).toBe(false);
+    expect(() => off.selectOffOnlyNativeGuardRoute({...env, MT_PRE_PUSH_RANGES:`\n${priorParentSha} ${priorParentSha} ${candidate}`}, ownerRoot, off.SCHEMA, candidate)).toThrow();
+    expect(off.selectOffOnlyNativeGuardRoute(env, '/synthetic-v3-non-owner', off.SCHEMA, candidate)).toBe(false);
+    const ordinary={ PATH:'/usr/bin', FIXTURE_VALUE:'unchanged' };
+    expect(off.prepareReviewedGuardChildEnvironment(ordinary)).toEqual(ordinary);
+    expect(off.prepareReviewedGuardChildEnvironment(ordinary)).not.toBe(ordinary);
+    const cwd=jest.spyOn(process,'cwd').mockReturnValue(ownerRoot);
+    try { expect(()=>off.prepareReviewedGuardChildEnvironment(env)).toThrow(); } finally { cwd.mockRestore(); }
+  });
+
   it('prints the rule only when there is something to probe', () => {
     expect(formatBundleProbeWarning([])).toEqual([]);
     const lines = formatBundleProbeWarning([{ file: 'utils/tripPlanLinks.ts', added: 2 }]);

@@ -191,6 +191,35 @@ describe('reviewed dry stable packing replay receipt', () => {
     expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference (phase=selected-graph;')
   })
 
+  it('dispatches the OFF-only descriptor only in required stable numeric OFF mode', () => {
+    const { numericDescriptor,pair,ledger }=numericReceipt()
+    delete process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
+    const receipt = { schema:lineage.OFF_ONLY_SCHEMA, task:5353,
+      release_sha:sha, assistant_off:pair.variants['assistant-off'] }
+    files.set(numericDescriptor,bytes(receipt));committed=files.get(numericDescriptor)!
+    const graph = JSON.parse(files.get(graphPath)!.toString()).graph
+    const packingReference = { roots: { projectRoot:root,dependencyRoot:current.layout.dependency_root },
+      graph,referenceSource:sha,graphSha256:receipt.assistant_off.graph_sha256 }
+    const mode = jest.spyOn(releasePolicy,'resolveNumericReplayMode').mockReturnValue({mode:'stable'})
+    // This test checks dispatch only. The independent lineage suite is the
+    // authority on exact schema, ancestry, actual archives, and publication.
+    const verify = jest.spyOn(lineage,'verifyNumericLineage').mockReturnValue({
+      roots:packingReference.roots,rows:ledger.rows,referenceSource:sha,packingReference,
+    })
+    expect(loadStableNumericReplay(root)?.rows).toEqual(ledger.rows)
+    expect(verify).toHaveBeenCalledWith({root,canonicalRoot:canonical,current,receipt,roots:packingReference.roots})
+    verify.mockClear()
+    for (const flag of ['1','0','false']) {
+      files.set(contextPath,bytes({...current,flags:{...current.flags,EXPO_PUBLIC_AI_ASSISTANT:flag}}))
+      expect(()=>loadStableNumericReplay(root)).toThrow('Required stable numeric reference unavailable')
+    }
+    expect(verify).not.toHaveBeenCalled()
+    files.set(contextPath,bytes(current))
+    mode.mockReturnValue({mode:'dry'})
+    expect(loadStableNumericReplay(root)).toBeUndefined()
+    expect(verify).not.toHaveBeenCalled()
+  })
+
   it('keeps canonical mode-resolution failures fatal and reports only a fixed diagnostic stage', () => {
     jest.spyOn(releasePolicy,'resolveNumericReplayMode').mockImplementation(() => { throw new Error('private policy detail') })
     const log = jest.spyOn(console,'error').mockImplementation(() => undefined)

@@ -188,4 +188,37 @@ function verifyV29SuccessorContinuation(root,canonical,actualHead){
   // inode/owner/integrity, installed packages, source, growth and logs.
   return {...anchor,retained,historicalRoot}
 }
-module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation,verifyV29SuccessorContinuation}
+// Current OFF-only source is admitted independently of the already published
+// paired history. Keep every historical pair and retained install check exact;
+// neither an old v2 source nor a bare descriptor can substitute for live v3.
+function verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualHead){
+  const current=require('./reviewedNumericOffOnlyCurrentTransition4830')
+  const accepted=require('./reviewedNumericAcceptedOffAnchor4830')
+  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
+  const raw=tracked(root,actualHead,TRANSITION)
+  requireThat(raw&&json(raw).schema===current.SCHEMA)
+  const binding=policy.validateCommittedPolicyAt(root,actualHead)
+  const facts=current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot:canonical,currentSha:actualHead,currentBinding:binding})
+  current.assertVerifiedCurrentOffOnlyDependencyContext(facts)
+  requireThat(facts.sourceSha===actualHead&&facts.canonicalRoot===canonical&&facts.baseSha===accepted.ANCHOR_SHA
+    &&facts.baseTree===accepted.ANCHOR_TREE&&facts.acceptedAnchor.sourceSha===accepted.ANCHOR_SHA
+    &&facts.acceptedAnchor.sourceTree===accepted.ANCHOR_TREE&&facts.acceptedAnchor.historyOnly===true)
+  // Access to the actual historically observed marker is itself brand-gated.
+  requireThat(Buffer.isBuffer(accepted.observedMarkerForAcceptedAnchor(facts.acceptedAnchor)))
+  requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
+  return facts
+}
+function verifyAcceptedOffAnchorContinuation(root,canonical,actualHead){
+  const facts=verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualHead)
+  const successor=require('./reviewedNumericUnpublishedV29Successor')
+  requireThat(facts.acceptedAnchor.previousSha===successor.ACCEPTED)
+  git(root,['merge-base','--is-ancestor',successor.ACCEPTED,actualHead])
+  const anchor=verifyAcceptedContinuationAt(root,canonical,successor.ACCEPTED,actualHead)
+  const retained='/Users/juliasavran/PhpstormProjects/metravel2/node_modules'
+  const historicalRoot='/Users/juliasavran/PhpstormProjects/.s49-fe5519-frozen.amR5E8/worktree/node_modules'
+  requireThat(fs.realpathSync(retained)===retained&&fs.realpathSync(historicalRoot)===historicalRoot
+    &&fs.lstatSync(retained).isDirectory()&&fs.lstatSync(historicalRoot).isDirectory()&&retained!==historicalRoot
+    &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
+  return {...anchor,retained,historicalRoot}
+}
+module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation,verifyV29SuccessorContinuation,verifyCurrentOffOnlyHistoricalPerformanceContext,verifyAcceptedOffAnchorContinuation}

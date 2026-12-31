@@ -158,7 +158,10 @@ function verifyRetainedHistoricalInstall(root,canonical,rev,historical){
   const recovery=require('./reviewedNumericC67UaRecovery')
   const successor=require('./reviewedNumericUnpublishedV29Successor')
   const activeTransition=tracked(root,head,FILE)
-  if(activeTransition&&json(activeTransition).schema===successor.SCHEMA){
+  if(activeTransition&&json(activeTransition).schema===require('./reviewedNumericOffOnlyCurrentTransition4830').SCHEMA){
+    const continuity=require('./reviewedNumericDependencyContinuity5519').verifyAcceptedOffAnchorContinuation(root,canonical,head)
+    transitionSha=continuity.anchorSha;binding=continuity.anchorBinding;retained5519=continuity.retained;successorHistoricalRoot=continuity.historicalRoot
+  }else if(activeTransition&&json(activeTransition).schema===successor.SCHEMA){
     const continuity=require('./reviewedNumericDependencyContinuity5519').verifyV29SuccessorContinuation(root,canonical,head)
     transitionSha=continuity.anchorSha;binding=continuity.anchorBinding;retained5519=continuity.retained;successorHistoricalRoot=continuity.historicalRoot
   }else if(recovery.isActive(root)){

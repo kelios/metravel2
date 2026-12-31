@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import childProcess from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { runIsolatedGit } from './cli-test-utils'
 
 const { POLICY, REFERENCE, ASSISTANT_RELEASE_MODE, FIRST_DISABLED_HISTORICAL_REFERENCE, readCommittedAssistantReleaseMode, assertAssistantBuildMode, assertAssistantCompilerActual, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, validateCommittedReleasePolicy, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
 
@@ -215,8 +216,11 @@ describe('early preflight delegates only the exact reviewed recovery segment', (
 // Synthetic source-lock fixtures only: a declaration never authorizes an ON run.
 describe('reviewed first assistant-disabled release mode', () => {
   const revision = 'c'.repeat(40)
-  const referenceBytes = fs.readFileSync(require('node:path').resolve('config/granular-numeric-reference.json'))
-  // The actual tracked C65 descriptor is the fixture. A different v2 is not accepted.
+  const historicalReferenceSourceSha='4830e7e240e4f717c4659c3f2fe68bfff6221867'
+  const historical=runIsolatedGit(['show',`${historicalReferenceSourceSha}:config/granular-numeric-reference.json`],process.cwd())
+  if (historical.status !== 0) throw new Error('First-disabled historical source unavailable')
+  const referenceBytes=Buffer.from(historical.stdout,'utf8')
+  // The exact historic C65 descriptor from the accepted 4830 commit remains the fixture. A different v2 is not accepted.
   if (hash(referenceBytes) !== FIRST_DISABLED_HISTORICAL_REFERENCE) throw new Error('First-disabled historical fixture changed; update only by reviewed successor protocol')
   const binding = {bound:true,referenceBytes}
   let tracked:Buffer

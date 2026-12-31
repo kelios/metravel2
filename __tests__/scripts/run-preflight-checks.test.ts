@@ -1,6 +1,6 @@
 const fs = require('fs')
 const path = require('path')
-const { runCli, runIsolatedGit, runNodeCli, makeTempDir, writeTextFile } = require('./cli-test-utils')
+const { runIsolatedCli, runIsolatedGit, runNodeCli, makeTempDir, writeTextFile, copyScriptWithLocalRequires } = require('./cli-test-utils')
 const {
   CHECKS,
   parseArgs,
@@ -64,6 +64,25 @@ describe('run-preflight-checks', () => {
     expect(ordinaryEnv.MT_PRE_PUSH_REQUIRED).toBe('1')
   })
 
+  it('retains the exact first OFF-only native range only for the mandatory coordinator', () => {
+    const { ANCHOR_SHA }=require('@/scripts/lib/reviewedNumericAcceptedOffAnchor4830')
+    const { SCHEMA, selectOffOnlyNativeGuardRoute }=require('@/scripts/lib/reviewedNumericOffOnlyCurrentTransition4830')
+    const candidate='a'.repeat(40),ownerRoot='/Users/juliasavran/PhpstormProjects/.s49-fe-v29-prior-proof-20261231/release-owner'
+    const GIT_EXEC_PATH='/Applications/Xcode.app/Contents/Developer/usr/libexec/git-core'
+    const parentEnv={PATH:GIT_EXEC_PATH+':/usr/bin',GIT_EXEC_PATH,MT_PRE_PUSH_REQUIRED:'1',MT_PRE_PUSH_RANGES:`\n${ANCHOR_SHA} ${ANCHOR_SHA} ${candidate}`}
+    expect(selectOffOnlyNativeGuardRoute(parentEnv,ownerRoot,SCHEMA,candidate)).toBe(true)
+    const ordinaryEnv={PATH:'/usr/bin',MT_PRE_PUSH_REQUIRED:'1',MT_PRE_PUSH_RANGES:parentEnv.MT_PRE_PUSH_RANGES}
+    const coordinator=buildDownstreamEnv({scriptPath:'scripts/run-pre-push-guards.js',parentEnv,ordinaryEnv,initialIdentity:'exact-current-identity'})
+    expect(coordinator.GIT_EXEC_PATH).toBe(GIT_EXEC_PATH)
+    expect(coordinator.MT_PRE_PUSH_RANGES).toBe(parentEnv.MT_PRE_PUSH_RANGES)
+    for(const scriptPath of ['scripts/run-fast-scope-checks.js','scripts/guard-file-complexity-changed.js','scripts/run-e2e-changed.js']){
+      const child=buildDownstreamEnv({scriptPath,parentEnv,ordinaryEnv,initialIdentity:'exact-current-identity'})
+      expect(child.PATH).toBe('/usr/bin')
+      for(const key of ['GIT_EXEC_PATH','MT_PRE_PUSH_REQUIRED','MT_PRE_PUSH_RANGES','MT_PRE_PUSH_INITIAL_IDENTITY'])expect(child).not.toHaveProperty(key)
+    }
+    expect(parentEnv.MT_PRE_PUSH_RANGES).toBe(`\n${ANCHOR_SHA} ${ANCHOR_SHA} ${candidate}`)
+  })
+
   it('writes and cleans up a temp changed-files file', () => {
     const tempInput = createChangedFilesTempInput(['README.md', 'components/messages/ChatView.tsx'])
 
@@ -116,21 +135,33 @@ describe('run-preflight-checks', () => {
   it('names every failed step at the end of a red run', () => {
     // Шаги выполняются все, вывод упавшего уезжает на сотни строк вверх (#3371):
     // без итоговой строки красный прогон читается как зелёный. В пустом каталоге
-    // ни один шаг не стартует — это и есть красный прогон без побочных действий.
+    // отдельные синтетические шаги возвращают ошибки без обращения к live-репозиторию.
     const dir = makeTempDir('preflight-checks-red-')
     expect(runIsolatedGit(['init', '-q'], dir).status).toBe(0)
     const changedFilesFile = path.join(dir, 'changed.txt')
     writeTextFile(changedFilesFile, 'docs/TESTING.md\n')
 
-    const result = runCli(
+    // Copy the real coordinator and its local dependencies into the isolated repository.
+    // Its __dirname must not route this red-summary fixture into the live growth
+    // reference, current production proof, or archive scan. No growth policy is
+    // enrolled in this synthetic repository. Only the child checks are fixtures.
+    const runner = 'scripts/run-preflight-checks.js'
+    expect(copyScriptWithLocalRequires(dir, runner)).toContain(runner)
+    fs.symlinkSync(path.resolve('node_modules'), path.join(dir, 'node_modules'), 'dir')
+    fs.mkdirSync(path.join(dir, 'config'), { recursive: true })
+    writeTextFile(path.join(dir, 'config/bundle-budget.json'), '{}\n')
+    for (const check of CHECKS) {
+      writeTextFile(path.join(dir, check.scriptPath), 'process.exitCode = 7\n')
+    }
+    const result = runIsolatedCli(
       process.execPath,
-      [path.join(process.cwd(), 'scripts/run-preflight-checks.js'), '--changed-files-file', changedFilesFile],
-      { cwd: dir, env: { PREFLIGHT_SKIP_E2E: '1' } },
+      [path.join(dir, runner), '--changed-files-file', changedFilesFile],
+      dir, { PREFLIGHT_SKIP_E2E: '1' },
     )
 
     expect(result.status).not.toBe(0)
     for (const name of ['fast-scope-checks', 'guard-file-complexity-changed', 'pre-push-guards']) {
-      expect(result.stderr).toContain(`preflight-checks: FAILED ${name} (exit `)
+      expect(result.stderr).toContain(`preflight-checks: FAILED ${name} (exit 7)`)
     }
     expect(result.stderr).not.toContain('FAILED e2e-changed')
 

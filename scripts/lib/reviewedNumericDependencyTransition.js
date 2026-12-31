@@ -84,10 +84,52 @@ function verifyEvidence(root,canonical,r,rev){
   }
   for(const name of ['expo','metro'])requireThat(json(fs.readFileSync(path.join(deps,name,'package.json'))).version===r.versions[name])
 }
+// The accepted first disabled anchor advances the reference without changing
+// dependencies. A new fully protected current observation is still mandatory.
+// Historical C65 -> 4830 transitions are not reinterpreted as current ones.
+function readOffOnlyIdentityTransition(root,rev,binding,r){
+  const lineage=require('./granularNumericLineage')
+  const anchor=require('./reviewedNumericAcceptedOffAnchor4830')
+  const current=require('./reviewedNumericOffOnlyCurrentTransition4830')
+  requireThat(r.schema===current.SCHEMA)
+  const committed=releasePolicy.validateCommittedPolicyAt(root,rev)
+  requireThat(binding.bound===true&&committed.bound===true
+    &&Buffer.isBuffer(binding.referenceBytes)&&binding.referenceBytes.equals(committed.referenceBytes))
+  const descriptor=json(committed.referenceBytes)
+  lineage.offOnlyDescriptorShape(descriptor)
+  requireThat(descriptor.schema===lineage.OFF_ONLY_SCHEMA&&descriptor.release_sha===anchor.ANCHOR_SHA
+    &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===rev
+    &&git(root,['rev-parse',rev+'^']).toString('utf8').trim()===anchor.ANCHOR_SHA)
+  const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
+  const facts=current.assertVerifiedCurrentOffOnlyDependencyContext(
+    current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:rev,currentBinding:committed}))
+  requireThat(facts.sourceSha===rev&&facts.sourceTree===git(root,['rev-parse',rev+'^{tree}']).toString('utf8').trim()
+    &&facts.baseSha===anchor.ANCHOR_SHA&&facts.baseTree===anchor.ANCHOR_TREE&&facts.canonicalRoot===canonicalRoot)
+  const accepted=json(tracked(root,anchor.ANCHOR_SHA,FILE)).dependency
+  const dep=facts.dependency
+  const identity=['lock_sha256','integrity_sha256','context_toolchain','report_toolchain','growth_sha256']
+  requireThat(record(accepted)&&record(dep)&&identity.every(k=>hex(accepted['new_'+k])
+    &&dep['old_'+k]===accepted['new_'+k]&&dep['new_'+k]===accepted['new_'+k]))
+  const expectedVersions={node:'22.24.0',expo:'58.0.21',metro:'0.87.1',zlib:'1.4-02826db',brotli:'1.1.0'}
+  requireThat(equal(facts.versions,expectedVersions)&&process.versions.node===expectedVersions.node
+    &&process.versions.zlib===expectedVersions.zlib&&process.versions.brotli===expectedVersions.brotli)
+  for(const file of ['package.json','yarn.lock',GROWTH]){
+    const before=tracked(root,anchor.ANCHOR_SHA,file),after=tracked(root,rev,file)
+    requireThat(before&&after&&before.equals(after))
+  }
+  requireThat(hash(tracked(root,rev,'yarn.lock'))===dep.new_lock_sha256
+    &&hash(tracked(root,rev,GROWTH))===dep.new_growth_sha256)
+  // Ordinary comparators consume a positive identity proof, not a null
+  // transition (which would silently omit the current admission checks).
+  const endpoints=Object.fromEntries(identity.flatMap(k=>[['old_'+k,dep['old_'+k]],['new_'+k,dep['new_'+k]]]))
+  return Object.freeze({...endpoints,base_sha:anchor.ANCHOR_SHA,
+    versions:Object.freeze({...facts.versions}),inputs:Object.freeze({'yarn.lock':Object.freeze({old:dep.old_lock_sha256,new:dep.new_lock_sha256})})})
+}
 function readReviewedDependencyTransition(root,rev,binding){
   if(!git(root,['ls-tree','-z',rev,'--',FILE]).length)return null
   binding=binding||releasePolicy.validateCommittedPolicyAt(root,rev);requireThat(binding.bound===true)
   const bytes=tracked(root,rev,FILE);requireThat(bytes.length<=16384);const r=json(bytes);
+  if(r.schema==='reviewed-numeric-dependency-transition-off-only-4830-v1')return readOffOnlyIdentityTransition(root,rev,binding,r)
   if(r.schema==='reviewed-numeric-dependency-transition-5519-v2')return require('./reviewedNumericDependencyTransition5519').readReviewedDependencyTransition(root,rev,binding)
   if(r.schema===require('./reviewedNumericUnpublishedV29Successor').SCHEMA)return require('./reviewedNumericUnpublishedV29Successor').readActiveDependencyTransition(root,rev,binding)
   if(r.schema===require('./reviewedNumericC67UaRecovery').SCHEMA)return require('./reviewedNumericC67UaRecovery').readActiveDependencyTransition(root,rev,binding)

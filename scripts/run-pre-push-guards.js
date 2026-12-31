@@ -58,7 +58,7 @@ const {
 
 const { runEarlyReleaseAdmission } = require('./early-release-admission')
 const { prepareIsolatedGuardChildEnvironment } = require('./lib/reviewedNumericC67UaRecovery')
-const { prepareV29GuardChildEnvironment } = require('./lib/reviewedNumericUnpublishedV29Successor')
+const { prepareReviewedGuardChildEnvironment } = require('./lib/reviewedNumericOffOnlyCurrentTransition4830')
 
 const CHECK_NAME = 'pre-push-guards'
 const RELATED_LABEL = 'related tests'
@@ -82,7 +82,7 @@ const relatedWorkerCount = (env = process.env) => {
 }
 
 const guardEnv = () => {
-  const env = { ...prepareIsolatedGuardChildEnvironment(prepareV29GuardChildEnvironment(process.env)), [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
+  const env = { ...prepareIsolatedGuardChildEnvironment(prepareReviewedGuardChildEnvironment(process.env)), [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
   for (const name of PREFLIGHT_CONTROL_ENV) delete env[name]
   return env
 }

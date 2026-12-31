@@ -350,6 +350,42 @@ feature/quality/security tests, and verify any real activation. Until then
 this schema rejects any ON or enable mode; old ON evidence cannot unlock it.
 
 
+### First exact OFF-only lineage advancement (v3)
+
+The first ordinary assistant-disabled release was independently observed live
+at source `4830e7e240e4f717c4659c3f2fe68bfff6221867`. Its exact finalized OFF
+archive, original code publication log and finalized receipt, actual public
+marker, full native/hosted CI and original source/owner observation remain
+immutable history. The first reviewed v3 descriptor has **one** accepted OFF
+row and the exact older dormant historical ON identity; no current ON archive
+or qualification is created. `reviewed-assistant-release-mode-v2` permits
+only explicit disabled mode and the exact v3 reference. Any other v3 descriptor
+or attempted enablement still fails closed pending separately reviewed
+advancement. Existing v2 history and old publication proofs remain unchanged.
+
+The historical accepted-4830 verifier replaces only its previously verified
+live V29 recovery link, with exact original source, historical timestamps,
+immutable evidence, accepted publication and the original eight unpublished
+parents. It does not authorize a new source, re-open an expired owner window,
+or admit a different/unpublished anchor. Actual current source verification is
+separate and fail-closed: a direct 4830 child with exact unchanged dependency
+inputs/toolchain, genuine independently reviewed current install-equivalence,
+current raw and strict audit, live owner/remote/registry/backend, exact physical
+Git-object closure and current source scope. A committed source-specific
+pin-only bridge binds the current proof; an actual independently reviewed
+final-source receipt binds the final exact tree. Existing source and serving
+mode guards, full stable numeric archive/client/allocator/budget/growth
+verification, native related/required checks, hosted CI and ordinary OFF
+production verification remain mandatory. A rejected or changed current
+observation is HOLD, never an old source relabel or a metadata exemption.
+
+The historical 4830 object baseline contains one explicitly independently
+reviewed exact pack timestamp transition with identical pack bytes, Git trailer,
+index, inode, mode, owner/group and size; the cause was not observed. All
+other historical metadata remains exact; no future arbitrary pack/loose-object
+refresh is permitted. Retain the genuine full accepted OFF archive and prior
+paired historical anchors; metadata copies do not replace raw client bytes.
+
 ## Mandatory related worker memory
 
 Complete mandatory related runs keep the exact full test selection and exact

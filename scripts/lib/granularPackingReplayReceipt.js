@@ -32,6 +32,7 @@ const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
 const DIAGNOSTIC_MODULES = new Set([
   'granularPackingReplayReceipt.js', 'granularNumericLineage.js',
   'granularNumericReleasePolicy.js', 'granularNumericPublicationProof.js',
+  'reviewedNumericAcceptedOffAnchor4830.js',
   'granularNumericIdEvidence.js', 'granularPackingReference.js',
   'reviewedNumericUnpublishedV29Successor.js',
   'reviewedNumericV29NativeContext.js', 'reviewedNumericV29ForwardPredecessor.js',
@@ -114,7 +115,11 @@ function loadReviewedReplay(root, numeric, required = false) {
     const receipt = json(descriptor)
     if (numeric && required) {
       const lineage = require('./granularNumericLineage')
-      assert(receipt.schema === lineage.SCHEMA)
+      // Only stable numeric mode recognizes the independently reviewed
+      // OFF-only successor; a disabled descriptor never admits an ON build.
+      assert(receipt.schema === lineage.SCHEMA
+        || (receipt.schema === lineage.OFF_ONLY_SCHEMA
+          && current.flags.EXPO_PUBLIC_AI_ASSISTANT === '<unset>'))
       phase = 'full-numeric-lineage'
       const result = lineage.verifyNumericLineage({
         root,canonicalRoot,current,receipt,roots:{ projectRoot:root,dependencyRoot },
