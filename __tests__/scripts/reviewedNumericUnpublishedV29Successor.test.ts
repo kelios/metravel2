@@ -4,6 +4,7 @@ const s = require('../../scripts/lib/reviewedNumericUnpublishedV29Successor')
 const sha = (c: string) => c.repeat(64)
 const candidate = 'a'.repeat(40)
 const forwardParentSha = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
+const secondForwardParentSha = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
 describe('exact unpublished V29 successor source contract (fixture only)', () => {
   const history = {
     history: [s.V29, s.C67], previousSha: s.ACCEPTED, currentSha: candidate,
@@ -30,6 +31,11 @@ describe('exact unpublished V29 successor source contract (fixture only)', () =>
     expect(() => s.validateHistory({ ...forward, parents: [candidate, s.V29] })).toThrow()
     expect(() => s.validateHistory({ ...forward, history: [candidate, s.V29, s.C67] })).toThrow()
     expect(() => s.validateHistory({ ...forward, policyHistory: [candidate, s.V29, s.C67, s.ACCEPTED] })).toThrow()
+    const second = {...forward, history:[secondForwardParentSha,...forward.history],parents:[candidate,secondForwardParentSha],policyHistory:[candidate,secondForwardParentSha,...forward.policyHistory.slice(1)]}
+    expect(s.isRecoverySegment(second.history)).toBe(true)
+    expect(() => s.validateHistory(second)).not.toThrow()
+    expect(() => s.validateHistory({...second,parents:forward.parents})).toThrow()
+    expect(() => s.validateHistory({...second,history:forward.history})).toThrow()
   })
   it('retains the default 60 minute new independent window; rejects old one-shot and expiry extension', () => {
     const window = { previous_expires_at: '2026-12-31T00:40:20.643831+00:00', observed_start_at: '2026-12-31T00:40:21Z',
@@ -66,6 +72,12 @@ describe('exact unpublished V29 successor source contract (fixture only)', () =>
     const forward = { ...registry, schema: 'reviewed-authoritative-code-receipt-read-v29-c67-unpublished-parent-absence-v1', release_records: [...registry.release_records, absent(forwardParentSha)] }
     expect(() => s.validateRegistry(forward, expected, true)).not.toThrow()
     expect(() => s.validateRegistry(registry, expected, true)).toThrow()
+    const second = {...forward,schema:'reviewed-authoritative-code-receipt-read-v29-c67-two-unpublished-parents-absence-v1',release_records:[...forward.release_records,absent(secondForwardParentSha)]}
+    const secondExpected = {...expected,unpublished_first_parent:absent(forwardParentSha),unpublished_parent:absent(secondForwardParentSha)}
+    expect(() => s.validateRegistry(second,secondExpected,'second')).not.toThrow()
+    expect(() => s.validateRegistry(forward,secondExpected,'second')).toThrow()
+    expect(() => s.validateRegistry({...second,release_records:[...forward.release_records,{...absent(secondForwardParentSha),receipt_lexists:true}]},secondExpected,'second')).toThrow()
+    expect(() => s.validateRegistry(second,{...secondExpected,unpublished_parent:absent(forwardParentSha)},'second')).toThrow()
     expect(() => s.validateRegistry({ ...forward, release_records: [...registry.release_records, { ...absent(forwardParentSha), receipt_exists: true }] }, expected, true)).toThrow()
     const before = Buffer.from(JSON.stringify(registry)), after = Buffer.from(JSON.stringify({ ...registry, observed_at: '2026-12-31T00:06:00Z' }))
     const digest = (raw: Buffer) => require('node:crypto').createHash('sha256').update(raw).digest('hex')

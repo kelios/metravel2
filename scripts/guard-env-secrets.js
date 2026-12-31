@@ -87,6 +87,7 @@ const findKeyLiterals = (content, { hexLiterals = true } = {}) => scanKeyLiteral
 const V29_TRANSITION_PATH = 'config/reviewed-numeric-dependency-transition.json'
 const V29_SHA = '2cc5b84b987c8bb096632f760e71d3ac347fb1f4'
 const FORWARD_PARENT_SHA = '8291247a5908cd55c71e8fa850a87eb4d61ab4f2'
+const SECOND_FORWARD_PARENT_SHA = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
 const C67_SHA = '5e7fcb263c461075d479f4512ea3ac73ec6cae9e'
 const C65_SHA = '04b3c87ba00e3a0d1d704e71e6a2afbe2e25fae1'
 const V29_HISTORICAL_REFERENCE = '7d044735034360eacc0f9839a2f58354155c8b55ac14caaa006500042deb9373'
@@ -136,29 +137,33 @@ const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
     // The writer's canonical pretty JSON gives unique raw coordinates for
     // exact parsed top-level fields; reject duplicate keys, alternative
     // encodings and ambiguous layout rather than suppressing a whole line.
-    if (JSON.stringify(record, null, 2) + '\n' !== text || ![V29_SHA, FORWARD_PARENT_SHA].includes(record.previous_main)
+    if (JSON.stringify(record, null, 2) + '\n' !== text || ![V29_SHA, FORWARD_PARENT_SHA, SECOND_FORWARD_PARENT_SHA].includes(record.previous_main)
       || record.reference_sha256 !== V29_HISTORICAL_REFERENCE) return none
-    const forward = record.previous_main === FORWARD_PARENT_SHA
+    const second = record.previous_main === SECOND_FORWARD_PARENT_SHA
+    const forward = second || record.previous_main === FORWARD_PARENT_SHA
+    const expectedHistory = second ? [SECOND_FORWARD_PARENT_SHA, FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA]
+    const expectedEvidence = [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : []), ...(second ? ['second_predecessor_publication_failure'] : [])]
     const placeholder = record.schema === 'reviewed-v29-successor-proof-base-placeholder-v1'
     if (placeholder) {
       if (!hasExactKeys(record, ['schema', 'status', 'previous_main', 'reference_sha256'])
         || record.status !== 'HOLD_OBSERVATION_BASE_ONLY') return none
-    } else if (record.schema !== (forward ? 'reviewed-numeric-dependency-transition-c67-v29-forward-829-v2' : 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1')
+    } else if (record.schema !== (second ? 'reviewed-numeric-dependency-transition-c67-v29-forward-second-aeabb-v3' : forward ? 'reviewed-numeric-dependency-transition-c67-v29-forward-829-v2' : 'reviewed-numeric-dependency-transition-c67-v29-continuation-v1')
       || !hasExactKeys(record, ['schema', 'task', 'base_sha', 'previous_main', 'history', 'proof_base_sha', 'proof_base_tree',
         'dependency', 'evidence', ...V29_HASH_FIELDS])
       || record.task !== 5539 || record.base_sha !== C65_SHA
       || !isHex(record.proof_base_sha, 40) || !isHex(record.proof_base_tree, 40)
-      || !hashFields(record, V29_HASH_FIELDS) || JSON.stringify(record.history) !== JSON.stringify(forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA])
+      || !hashFields(record, V29_HASH_FIELDS) || JSON.stringify(record.history) !== JSON.stringify(expectedHistory)
       || !hasExactKeys(record.dependency, ['base_sha', 'intermediate_sha', ...V29_DEPENDENCY_HASH_FIELDS])
       || record.dependency.base_sha !== C65_SHA || record.dependency.intermediate_sha !== V29_SHA
       || !hashFields(record.dependency, V29_DEPENDENCY_HASH_FIELDS)
-      || !hasExactKeys(record.evidence, [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : [])]) || !hashFields(record.evidence, [...V29_EVIDENCE_HASH_FIELDS, ...(forward ? ['predecessor_publication_failure'] : [])])) return none
+      || !hasExactKeys(record.evidence, expectedEvidence) || !hashFields(record.evidence, expectedEvidence)) return none
     // A real, exact, single-parent V29 -> C67 -> C65 chain; even the prior
     // HOLD placeholder must be pinned to the same actual repository history.
     if (JSON.stringify(verifiedCommitParents(root, V29_SHA)) !== JSON.stringify([C67_SHA])
       || JSON.stringify(verifiedCommitParents(root, C67_SHA)) !== JSON.stringify([C65_SHA])) return none
     verifiedCommitParents(root, C65_SHA)
     if (forward && JSON.stringify(verifiedCommitParents(root, FORWARD_PARENT_SHA)) !== JSON.stringify([V29_SHA])) return none
+    if (second && JSON.stringify(verifiedCommitParents(root, SECOND_FORWARD_PARENT_SHA)) !== JSON.stringify([FORWARD_PARENT_SHA])) return none
     const lines = text.split('\n')
     const uniqueLine = (expected) => {
       const indices = lines.flatMap((line, index) => line === expected ? [index] : [])
@@ -170,7 +175,7 @@ const reviewedV29GitPositions = (root, relativePath, absolutePath, text) => {
     const positions = new Set([position(previous, record.previous_main)])
     if (!placeholder) {
       const history = uniqueLine('  "history": [')
-      const ids = forward ? [FORWARD_PARENT_SHA, V29_SHA, C67_SHA] : [V29_SHA, C67_SHA]
+      const ids = expectedHistory
       for (let i = 0; i < ids.length; i++) {
         if (lines[history + 1 + i] !== `    "${ids[i]}"${i + 1 < ids.length ? ',' : ''}`) return none
         positions.add(position(history + 1 + i, ids[i]))

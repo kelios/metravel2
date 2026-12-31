@@ -4,6 +4,7 @@ const { makeTempDir } = require('./cli-test-utils')
 
 const {
   createIsolatedExpoTempDir,
+  preflightStableNumericReference,
   getExpoExportArgs,
   getPassthroughArgs,
   hasPlatformFlag,
@@ -61,6 +62,31 @@ describe('build-web-safe helpers', () => {
     } catch {
       // best-effort cleanup
     }
+  })
+
+  it('runs no duplicate by default and bounds an explicitly opted-in diagnostic with the exact compiler environment', () => {
+    const processModule = require('child_process')
+    const run = jest.spyOn(processModule, 'spawnSync').mockReturnValue({status:0,signal:null})
+    try {
+      const env = {BUNDLE_BUDGET_RUN_ID:'a'.repeat(32), TMPDIR:'/fixture/compiler-tmp', PATH:'/usr/bin'}
+      preflightStableNumericReference(projectRoot, env, undefined)
+      preflightStableNumericReference(projectRoot, env, '')
+      expect(run).not.toHaveBeenCalled()
+      expect(() => preflightStableNumericReference(projectRoot, env, '0')).toThrow('Invalid stable numeric diagnostic request')
+      expect(() => preflightStableNumericReference(projectRoot, {}, '1')).toThrow('Stable numeric diagnostic requires canonical compiler context')
+      expect(() => preflightStableNumericReference(projectRoot, {...env,MT_DIAGNOSTIC_STABLE_REFERENCE:'1'}, '1')).toThrow('Stable numeric diagnostic is wrapper-only')
+      expect(run).not.toHaveBeenCalled()
+      preflightStableNumericReference(projectRoot, env, '1')
+      expect(run).toHaveBeenCalledWith(process.execPath, ['-e',expect.stringContaining('preflightStableNumericReplay(process.cwd())')],
+        {cwd:projectRoot,env,stdio:'inherit',timeout:300000,killSignal:'SIGKILL'})
+      expect(run.mock.calls[0][2].env).toBe(env)
+      run.mockReturnValueOnce({status:1,signal:null})
+      expect(() => preflightStableNumericReference(projectRoot, env, '1')).toThrow('Required stable numeric lineage preflight failed before Metro')
+      run.mockReturnValueOnce({status:null,signal:'SIGTERM'})
+      expect(() => preflightStableNumericReference(projectRoot, env, '1')).toThrow('Required stable numeric lineage preflight failed before Metro')
+      run.mockReturnValueOnce({status:null,error:new Error('private child exception')})
+      expect(() => preflightStableNumericReference(projectRoot, env, '1')).toThrow('Required stable numeric lineage preflight failed before Metro')
+    } finally { run.mockRestore() }
   })
 
   it('detects Expo clear-cache flags', () => {

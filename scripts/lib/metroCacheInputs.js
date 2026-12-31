@@ -136,10 +136,62 @@ const createFsObserver = () => {
   return { observe, stillValid, currentState }
 }
 
-const defaultMemoFile = (projectRoot) => path.join(
-  projectRoot, 'node_modules', '.cache', 'metravel-metro-cache-inputs',
-  `${sha256().update(fs.realpathSync(projectRoot)).digest('hex').slice(0, 16)}.json`,
-)
+const MEMO_DIRECTORY = 'metravel-metro-cache-inputs'
+
+// The deployment worktree links node_modules to a source-bound, read-only
+// dependency inventory. This memo is generated acceleration data, not a
+// dependency or a proof. Keep production memo writes outside that inventory.
+// A cold/no-memo calculation remains authoritative if a local cache path is
+// unsafe or unavailable. Never follow a symlink in the production memo path.
+const checkedMemoFile = (root, directories, name, createDirectories = false) => {
+  try {
+    if (!fs.lstatSync(root).isDirectory() || fs.realpathSync(root) !== root) return null
+    let current = root
+    for (const component of [...directories, name]) {
+      const parent = current
+      current = path.join(parent, component)
+      let info
+      try { info = fs.lstatSync(current) }
+      catch (error) {
+        if (error.code !== 'ENOENT') return null
+        if (component === name || !createDirectories) continue
+        // The release/cache lease serializes ordinary writes; additionally
+        // refuse unsafe parent paths immediately before each single mkdir.
+        if (!fs.lstatSync(parent).isDirectory() || fs.realpathSync(parent) !== parent) return null
+        try { fs.mkdirSync(current, { mode: 0o700 }) }
+        catch (mkdirError) { if (mkdirError.code !== 'EEXIST') return null }
+        info = fs.lstatSync(current)
+      }
+      if (info.isSymbolicLink() || fs.realpathSync(current) !== current) return null
+      if (component === name ? !info.isFile() : !info.isDirectory()) return null
+    }
+    return current
+  } catch { return null }
+}
+const isDeployRoot = (realRoot) => path.basename(realRoot) === 'deploy-prod'
+  && path.basename(path.dirname(realRoot)) === 'worktrees'
+// Expo can force NODE_ENV=production for an explicit EXPO_ENV=dev export.
+// Preserve that existing nonproduction path unless it is the actual protected
+// deploy layout, which must never write the dependency memo even on a wrong flag.
+const shouldUseProtectedMemo = (projectRoot) => isDeployRoot(fs.realpathSync(projectRoot))
+  || (process.env.NODE_ENV === 'production' && process.env.EXPO_ENV !== 'dev')
+const defaultMemoFile = (projectRoot, createDirectories = false) => {
+  const realRoot = fs.realpathSync(projectRoot)
+  const name = `${sha256().update(realRoot).digest('hex').slice(0, 16)}.json`
+  if (!shouldUseProtectedMemo(projectRoot))
+    return path.join(projectRoot, 'node_modules', '.cache', MEMO_DIRECTORY, name)
+  // deploy-prod.sh owns this exact persistent sibling under its worktree/cache
+  // lease, so a warm deploy can reuse the memo across worktree cleanup. No
+  // arbitrary environment-supplied path can become a write destination.
+  const worktrees = path.dirname(realRoot)
+  const deployCache = path.join(worktrees, 'deploy-prod-metro-cache')
+  if (isDeployRoot(realRoot)
+    && process.env.METRAVEL_METRO_CACHE_DIR === deployCache) {
+    const persistent = checkedMemoFile(worktrees, ['deploy-prod-metro-cache', MEMO_DIRECTORY], name, createDirectories)
+    if (persistent) return persistent
+  }
+  return checkedMemoFile(realRoot, ['.codex-temp', 'cache', MEMO_DIRECTORY], name, createDirectories)
+}
 
 const readMemo = (file, salt) => {
   try {
@@ -151,14 +203,31 @@ const readMemo = (file, salt) => {
   return { imports: {}, facts: {} }
 }
 
-const writeMemo = (file, memo) => {
+const writeMemo = (file, memo, validateProductionPath = null) => {
+  const temporary = `${file}.${process.pid}.tmp`
+  let created = false
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    const temporary = `${file}.${process.pid}.tmp`
-    fs.writeFileSync(temporary, JSON.stringify(memo))
+    if (validateProductionPath) {
+      if (!validateProductionPath(true)) return
+      // Only our newly created private file may be written or cleaned up.
+      // An existing temporary symlink or file must never be followed.
+      const fd = fs.openSync(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600)
+      created = true
+      try { fs.writeFileSync(fd, JSON.stringify(memo)) }
+      finally { fs.closeSync(fd) }
+      if (!validateProductionPath()) return
+    } else {
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(temporary, JSON.stringify(memo))
+    }
     fs.renameSync(temporary, file)
+    created = false
   } catch {
     // Память — только ускорение, ревизию она не меняет.
+  } finally {
+    if (created) {
+      try { if (validateProductionPath()) fs.unlinkSync(temporary) } catch { /* optional memo */ }
+    }
   }
 }
 
@@ -184,7 +253,9 @@ const readImports = (parser, source) => {
   return imports
 }
 
-const getReactiveLocaleRevision = (projectRoot, { platform = 'web', memoFile = defaultMemoFile(projectRoot) } = {}) => {
+const getReactiveLocaleRevision = (projectRoot, { platform = 'web', memoFile } = {}) => {
+  const defaultMemo = memoFile === undefined
+  if (defaultMemo) memoFile = defaultMemoFile(projectRoot)
   const parser = require('@babel/parser')
   const plugin = require('../../i18n/babel-reactive-locale-plugin.js')
   const pluginRevision = fileDigest(projectRoot, ['i18n/babel-reactive-locale-plugin.js'])
@@ -226,7 +297,9 @@ const getReactiveLocaleRevision = (projectRoot, { platform = 'web', memoFile = d
       }
     }
   }
-  if (memoFile) writeMemo(memoFile, next)
+  const validateProductionPath = defaultMemo && shouldUseProtectedMemo(projectRoot)
+    ? (createDirectories = false) => defaultMemoFile(projectRoot, createDirectories) === memoFile : null
+  if (memoFile && (!validateProductionPath || validateProductionPath())) writeMemo(memoFile, next, validateProductionPath)
   return digestEntries([
     ['plugin', pluginRevision],
     ['localized-imports', [...localized].sort()],

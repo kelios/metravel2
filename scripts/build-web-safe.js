@@ -105,6 +105,30 @@ function getCompilerLaunchEnv(projectRoot, env = process.env, argv = []) {
   return require('./lib/productionBundleEvidence').verifyCompilerEnvironment(projectRoot, launchEnv);
 }
 
+// Explicit, one-run diagnostic only: check stable lineage before Metro, using
+// exactly the same projected environment/cwd as the forthcoming Expo child.
+// This is an early failure diagnostic, not a cached admission or a substitute
+// for the required serializer/publisher checks. Never expose a child exception
+// or command output via a thrown error (the loader emits safe phase labels).
+function preflightStableNumericReference(projectRoot, compilerEnv, requested) {
+  if (requested === undefined || requested === '') return;
+  if (requested !== '1') throw new Error('Invalid stable numeric diagnostic request');
+  if (!compilerEnv.BUNDLE_BUDGET_RUN_ID) throw new Error('Stable numeric diagnostic requires canonical compiler context');
+  if (Object.hasOwn(compilerEnv, 'MT_DIAGNOSTIC_STABLE_REFERENCE')) throw new Error('Stable numeric diagnostic is wrapper-only');
+  const result = require('child_process').spawnSync(process.execPath, ['-e', `
+    try {
+      if (require('./scripts/lib/granularPackingReplayReceipt').preflightStableNumericReplay(process.cwd()))
+        console.info('[build-web-safe] required stable numeric lineage preflight verified');
+    } catch {
+      console.error('[build-web-safe] required stable numeric lineage preflight failed');
+      process.exitCode = 1;
+    }
+  `], { cwd: projectRoot, env: compilerEnv, stdio: 'inherit', timeout: 300000, killSignal: 'SIGKILL' });
+  if (result.error || result.signal || result.status !== 0) {
+    throw new Error('Required stable numeric lineage preflight failed before Metro');
+  }
+}
+
 function main() {
   const outputMode = resolveWebOutput();
   const childEnv = getCompilerLaunchEnv(rootDir, process.env, process.argv.slice(2));
@@ -138,23 +162,22 @@ function main() {
     }
   };
 
+  const compilerEnv = {
+    ...childEnv,
+    ...(isolatedExpoTempDir
+      ? { TMPDIR: isolatedExpoTempDir, TMP: isolatedExpoTempDir, TEMP: isolatedExpoTempDir }
+      : null),
+  };
+  try {
+    preflightStableNumericReference(rootDir, compilerEnv, process.env.MT_DIAGNOSTIC_STABLE_REFERENCE);
+  } catch (error) {
+    cleanupIsolatedExpoTempDir();
+    throw error;
+  }
   const child = spawn(
     process.execPath,
     ['./node_modules/expo/bin/cli', 'export', ...expoExportArgs],
-    {
-      cwd: rootDir,
-      stdio: 'inherit',
-      env: {
-        ...childEnv,
-        ...(isolatedExpoTempDir
-          ? {
-              TMPDIR: isolatedExpoTempDir,
-              TMP: isolatedExpoTempDir,
-              TEMP: isolatedExpoTempDir,
-            }
-          : null),
-      },
-    }
+    { cwd: rootDir, stdio: 'inherit', env: compilerEnv }
   );
 
   let interrupted = false;
@@ -273,6 +296,7 @@ function main() {
 module.exports = {
   createIsolatedExpoTempDir,
   getCompilerLaunchEnv,
+  preflightStableNumericReference,
   getExpoExportArgs,
   getPassthroughArgs,
   hasPlatformFlag,

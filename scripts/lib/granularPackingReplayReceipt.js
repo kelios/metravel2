@@ -26,6 +26,49 @@ const json = (bytes) => JSON.parse(bytes.toString('utf8'))
 const safeName = (name) => typeof name === 'string' && name.length <= 512
   && !name.includes('\\') && name.split('/').every(part => part && part !== '.' && part !== '..' && !Array.from(part).some(character => character.charCodeAt(0) <= 31))
 const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
+// Diagnostic only. Never return the original message, path, stack, env, or
+// command output. Only fixed source-module names and bounded numeric lines may
+// leave the required-reference boundary; the original failure stays fatal.
+const DIAGNOSTIC_MODULES = new Set([
+  'granularPackingReplayReceipt.js', 'granularNumericLineage.js',
+  'granularNumericReleasePolicy.js', 'granularNumericPublicationProof.js',
+  'granularNumericIdEvidence.js', 'granularPackingReference.js',
+  'reviewedNumericUnpublishedV29Successor.js',
+  'reviewedNumericV29NativeContext.js', 'reviewedNumericV29ForwardPredecessor.js',
+  'reviewedNumericV29ForwardSecondPredecessor.js',
+  'reviewedNumericV29RuntimeBinding.js', 'reviewedNumericV29FinalProof.js',
+  'reviewedNumericV29SourceBridge.js', 'reviewedNumericC67UaRecovery.js',
+  'reviewedNumericDependencyTransition.js', 'reviewedPerformanceBudgetMigration.js',
+  'reviewedNumericPublishedLoss.js', 'productionBundleEvidence.js', 'metroCacheInputs.js',
+])
+function diagnosticLocation(error, root) {
+  try {
+    const stack = error instanceof Error ? error.stack : undefined
+    if (typeof stack !== 'string' || stack.length > 32768) return 'unavailable'
+    const prefix = path.join(root, 'scripts', 'lib') + path.sep
+    // Ignore message text. Return at most four recognized source frames, so an
+    // internal shared assertion's caller can identify the failing predicate.
+    const frames = []
+    for (const row of stack.split('\n').slice(1, 21)) {
+      if (!/^\s+at /.test(row)) continue
+      const start = row.lastIndexOf(prefix)
+      if (start < 0) continue
+      const match = /^([A-Za-z0-9]+\.js):([1-9][0-9]{0,5}):[1-9][0-9]{0,5}\)?$/.exec(row.slice(start + prefix.length))
+      if (match && DIAGNOSTIC_MODULES.has(match[1])) frames.push(`${match[1]}:${match[2]}`)
+      if (frames.length === 4) break
+    }
+    return frames.join(',') || 'unavailable'
+  } catch { return 'unavailable' }
+}
+function requiredFailure(phase, error, root, prefix = 'Required stable numeric reference unavailable') {
+  const diagnostic = `phase=${phase}; source=${diagnosticLocation(error, root)}`
+  console.error(`[granular-chunks] required stable numeric reference failed: ${diagnostic}`)
+  return new Error(`${prefix} (${diagnostic})`)
+}
+function resolveReplayMode(root) {
+  try { return require('./granularNumericReleasePolicy').resolveNumericReplayMode(root).mode }
+  catch (error) { throw requiredFailure('replay-mode', error, root, 'Unverified stable numeric release policy') }
+}
 const git = (root, args) => childProcess.execFileSync('git', args, {
   cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1024 * 1024,
 })
@@ -41,6 +84,7 @@ const contextMatches = (before, current) => [
 function loadReviewedReplay(root, numeric, required = false) {
   const descriptorPath = numeric ? NUMERIC_DESCRIPTOR : DESCRIPTOR
   const label = numeric ? 'numeric ID' : 'packing'
+  let phase = 'build-context'
   try {
     const evidence = require('./productionBundleEvidence')
     root = fs.realpathSync(root)
@@ -49,6 +93,7 @@ function loadReviewedReplay(root, numeric, required = false) {
       && current.layout.project_root === root && current.node === process.version
       && current.flags.NODE_ENV === 'production' && current.flags.METRAVEL_WEB_OUTPUT === 'server'
       && current.flags.EXPO_WEB_BUILD_MINIFY === 'true')
+    phase = 'canonical-layout'
     const commonDir = path.resolve(root, git(root, ['rev-parse', '--git-common-dir']).toString().trim())
     const canonicalRoot = fs.realpathSync(path.dirname(commonDir))
     const expectedRoot = path.join(path.dirname(canonicalRoot), 'worktrees', 'deploy-prod')
@@ -57,16 +102,19 @@ function loadReviewedReplay(root, numeric, required = false) {
     assert(root === expectedRoot && dependencyRoot === expectedDependencyRoot
       && current.layout.canonical_root === canonicalRoot && current.layout.expected_project_root === expectedRoot
       && current.layout.dependency_root === dependencyRoot && current.layout.expected_dependency_root === expectedDependencyRoot)
+    phase = 'source-inputs'
     assert(git(root, ['rev-parse', 'HEAD']).toString().trim() === current.source_sha
       && git(root, ['status', '--porcelain']).length === 0
       && evidence.browserInputFingerprint(root, current.source_sha) === current.browser_input_fingerprint
       && require('./metroCacheInputs').getToolchainRevision(root) === current.toolchain_fingerprint)
+    phase = 'committed-descriptor'
     const descriptor = read(path.join(root, descriptorPath), 16 * 1024)
     assert(descriptor.equals(git(root, ['show', `${current.source_sha}:${descriptorPath}`])))
     const receipt = json(descriptor)
     if (numeric && required) {
       const lineage = require('./granularNumericLineage')
       assert(receipt.schema === lineage.SCHEMA)
+      phase = 'full-numeric-lineage'
       const result = lineage.verifyNumericLineage({
         root,canonicalRoot,current,receipt,roots:{ projectRoot:root,dependencyRoot },
       })
@@ -160,8 +208,8 @@ function loadReviewedReplay(root, numeric, required = false) {
     }
     console.info('[granular-chunks] reviewed dry stable packing reference verified')
     return { roots, graph: record.graph }
-  } catch {
-    if (required) throw new Error('Required stable numeric reference unavailable')
+  } catch (error) {
+    if (required) throw requiredFailure(phase, error, root)
     // All hard gates still run on the unmodified legacy winner. No guessing
     // graph/receipt, no automatic enrollment or disclosure of private data.
     console.warn(`[granular-chunks] reviewed dry stable ${label} reference unavailable`)
@@ -169,28 +217,49 @@ function loadReviewedReplay(root, numeric, required = false) {
   }
 }
 
+function requireSelectedPackingReference(reference, root) {
+  try {
+    const selected = reference?.packingReference
+    assert(selected && selected.referenceSource === reference.referenceSource
+      && hex(selected.graphSha256, 64) && packing.isPackingGraphValid(selected.graph))
+    return selected
+  } catch (error) { throw requiredFailure('selected-graph', error, root, 'Unverified packing reference') }
+}
+
 function loadStablePackingReplay(root) {
   if (!hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
-  const { mode } = require('./granularNumericReleasePolicy').resolveNumericReplayMode(root)
+  const mode = resolveReplayMode(root)
   if (mode === 'stable') {
     // Stable releases already require the reviewed accepted numeric lineage.
     // Reuse its exact selected variant graph, never a separate dry receipt.
     // Required reference errors remain fatal; the preference is optional only
     // after that reference has been successfully verified.
     const reference = loadReviewedReplay(root, true, true)
-    const selected = reference?.packingReference
-    assert(selected && selected.referenceSource === reference.referenceSource
-      && hex(selected.graphSha256, 64) && packing.isPackingGraphValid(selected.graph))
-    return selected
+    return requireSelectedPackingReference(reference, root)
   }
   if (process.env.BUNDLE_PACKING_REPLAY_DRY !== '1' || process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY) return undefined
   return loadReviewedReplay(root, false)
 }
 
 function loadStableNumericReplay(root) {
-  const { mode } = require('./granularNumericReleasePolicy').resolveNumericReplayMode(root)
+  const mode = resolveReplayMode(root)
   if (mode === 'legacy' || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
   return loadReviewedReplay(root, true, mode === 'stable')
 }
 
-module.exports = { loadStablePackingReplay, loadStableNumericReplay }
+// The explicitly opted-in diagnostic wrapper calls this in a separate process
+// with the exact compiler environment, before Metro starts. It does not emit a
+// reusable proof or change any later serializer checks. Dry/legacy runs retain
+// their existing behavior and cannot become stable through this diagnostic.
+function preflightStableNumericReplay(root) {
+  if (!hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return false
+  const mode = resolveReplayMode(root)
+  if (mode !== 'stable') return false
+  // Exact numeric loader used by Metro, followed by its separate selected
+  // packing graph validation, without a second full lineage walk.
+  const reference = loadStableNumericReplay(root)
+  requireSelectedPackingReference(reference, root)
+  return true
+}
+
+module.exports = { loadStablePackingReplay, loadStableNumericReplay, preflightStableNumericReplay }

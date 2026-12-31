@@ -33,6 +33,13 @@ describe('exact V29 successor native-hook shape', () => {
     expect(() => native.parseRemote(remote, candidate, token, 'native-before-push', forwardParentSha)).not.toThrow()
     expect(() => native.parseRemote(remote.replace(forwardParentSha, v29Sha), candidate, token, 'native-before-push', forwardParentSha)).toThrow()
     expect(() => native.validateCurrentSourceRoots(candidate, forwardParentSha)).toThrow()
+    const secondForwardParentSha = 'aeabb62fb9762d4a8e19320dafbeb3f0da1e953f'
+    const secondEnv = {...env,MT_PRE_PUSH_RANGES:'\n'+secondForwardParentSha+' '+secondForwardParentSha+' '+candidate}
+    expect(() => native.validateNativeContextShape(secondEnv,expected.owner_root,expected,secondForwardParentSha)).not.toThrow()
+    expect(() => native.validateNativeContextShape(forwardEnv,expected.owner_root,expected,secondForwardParentSha)).toThrow()
+    expect(() => native.parseRemote(remote,candidate,token,'native-before-push',secondForwardParentSha)).toThrow()
+    expect(() => native.parseRemote(remote.replace(forwardParentSha,secondForwardParentSha),candidate,token,'native-before-push',secondForwardParentSha)).not.toThrow()
+    expect(() => native.validateCurrentSourceRoots(candidate,secondForwardParentSha)).toThrow()
   })
   it('forbids each exact abandoned local sibling as either current or prior source', () => {
     const initialAbandonedPriorSha = '9a52682b5fa88a0bd0fb494f11b5d4da4abe97b3'
@@ -55,7 +62,8 @@ describe('exact V29 successor native-hook shape', () => {
     const bookFontsAbandonedPriorSha = '4f1a9a6dd575ba53c0e97526d4b72714b9da2ed9'
     const bookFontsAbandonedFinalSha = 'b3810af3c0bea29d8c9ea691198b2586d408a016'
     const mapLockAbandonedPriorSha = 'd153de9a050878d59f8c23502815f6bcf1eae2c5'
-    const abandonedShas = [initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
+    const firstForwardAbandonedPriorSha = 'a35865bbaa14a3a08373978cd812cb9b7be54943'
+    const abandonedShas = [firstForwardAbandonedPriorSha,initialAbandonedPriorSha, revisedAbandonedPriorSha, abandonedFinalSha,
       portabilityAbandonedPriorSha, portabilityAbandonedFinalSha,
       secretguardAbandonedPriorSha, secretguardAbandonedFinalSha,
       governanceAbandonedPriorSha, governanceAbandonedFinalSha,

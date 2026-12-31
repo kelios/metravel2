@@ -107,7 +107,7 @@ describe('reviewed dry stable packing replay receipt', () => {
     else process.env.BUNDLE_BUDGET_RUN_ID = saved.run
   })
   // Require before installing fs spies: Jest's module loader itself uses fs.
-  const { loadStablePackingReplay, loadStableNumericReplay } = require('../../scripts/lib/granularPackingReplayReceipt')
+  const { loadStablePackingReplay, loadStableNumericReplay, preflightStableNumericReplay } = require('../../scripts/lib/granularPackingReplayReceipt')
   function numericReceipt() {
     delete process.env.BUNDLE_PACKING_REPLAY_DRY
     process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY = '1'
@@ -164,14 +164,45 @@ describe('reviewed dry stable packing replay receipt', () => {
     })
     expect(loadStablePackingReplay(root)).toEqual(packingReference)
     expect(verify).toHaveBeenCalledWith({root,canonicalRoot:canonical,current,receipt,roots:packingReference.roots})
+    expect(preflightStableNumericReplay(root)).toBe(true)
+    expect(verify).toHaveBeenCalledTimes(2)
     expect(process.env.BUNDLE_PACKING_REPLAY_DRY).toBeUndefined()
     expect(process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY).toBeUndefined()
     verify.mockImplementationOnce(() => { throw new Error('invalid accepted variant proof') })
     expect(() => loadStablePackingReplay(root)).toThrow('Required stable numeric reference unavailable')
+    const err = new Error('private diagnostic sample')
+    err.stack = `Error: private diagnostic sample\n    at internal (${root}/scripts/lib/reviewedNumericV29RuntimeBinding.js:417:9)\n    at caller (/private/other/value.js:1:2)`
+    const log = jest.spyOn(console,'error').mockImplementation(() => undefined)
+    verify.mockImplementationOnce(() => { throw err })
+    expect(() => preflightStableNumericReplay(root)).toThrow('phase=full-numeric-lineage; source=reviewedNumericV29RuntimeBinding.js:417')
+    expect(log).toHaveBeenCalledWith('[granular-chunks] required stable numeric reference failed: phase=full-numeric-lineage; source=reviewedNumericV29RuntimeBinding.js:417')
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private diagnostic sample')
+    expect(JSON.stringify(log.mock.calls)).not.toContain('/private/')
+    log.mockRestore()
     verify.mockReturnValueOnce({referenceSource:sha,packingReference:{ ...packingReference,graph:null }})
-    expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference')
+    expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference (phase=selected-graph;')
     verify.mockReturnValueOnce({referenceSource:sha,packingReference:{ ...packingReference,referenceSource:'f'.repeat(40) }})
-    expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference')
+    expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference (phase=selected-graph;')
+  })
+
+  it('keeps canonical mode-resolution failures fatal and reports only a fixed diagnostic stage', () => {
+    jest.spyOn(releasePolicy,'resolveNumericReplayMode').mockImplementation(() => { throw new Error('private policy detail') })
+    const log = jest.spyOn(console,'error').mockImplementation(() => undefined)
+    try {
+      expect(() => loadStablePackingReplay(root)).toThrow('Unverified stable numeric release policy (phase=replay-mode;')
+      expect(() => loadStableNumericReplay(root)).toThrow('Unverified stable numeric release policy (phase=replay-mode;')
+      expect(JSON.stringify(log.mock.calls)).not.toContain('private policy detail')
+    } finally { log.mockRestore() }
+  })
+
+  it('does not preflight dry or legacy mode or read a reference without the canonical run id', () => {
+    jest.spyOn(releasePolicy,'resolveNumericReplayMode').mockReturnValue({mode:'dry'})
+    expect(preflightStableNumericReplay(root)).toBe(false)
+    ;(releasePolicy.resolveNumericReplayMode as jest.Mock).mockReturnValue({mode:'legacy'})
+    expect(preflightStableNumericReplay(root)).toBe(false)
+    delete process.env.BUNDLE_BUDGET_RUN_ID
+    expect(preflightStableNumericReplay(root)).toBe(false)
+    expect(fs.readFileSync).not.toHaveBeenCalled()
   })
 
   it('is absent by default without reading any archive', () => {

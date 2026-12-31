@@ -151,6 +151,119 @@ describe('Metro transform cache inputs', () => {
     expect(parts(root)['scaled-assets']).toBe(before)
   })
 
+  describe('generated reactive locale memo storage', () => {
+    const directory = 'metravel-metro-cache-inputs'
+    const savedNodeEnv = process.env.NODE_ENV
+    const savedExpoEnv = process.env.EXPO_ENV
+    const savedMetroCache = process.env.METRAVEL_METRO_CACHE_DIR
+    afterEach(() => {
+      if (savedNodeEnv === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = savedNodeEnv
+      if (savedExpoEnv === undefined) delete process.env.EXPO_ENV
+      else process.env.EXPO_ENV = savedExpoEnv
+      if (savedMetroCache === undefined) delete process.env.METRAVEL_METRO_CACHE_DIR
+      else process.env.METRAVEL_METRO_CACHE_DIR = savedMetroCache
+    })
+    const linkDependencies = () => {
+      const dep = path.join(root,'.fixture-shared-deps')
+      fs.renameSync(path.join(root,'node_modules'),dep)
+      fs.symlinkSync(dep,path.join(root,'node_modules'),'dir')
+      return dep
+    }
+    const checkMemo = (dir: string) => {
+      const names = fs.readdirSync(dir)
+      expect(names).toHaveLength(1)
+      expect(names[0]).toMatch(/^[a-f0-9]{16}\.json$/)
+      return JSON.parse(fs.readFileSync(path.join(dir,names[0]),'utf8'))
+    }
+    it('keeps the existing nonproduction default and computes the exact same locale revision', () => {
+      process.env.NODE_ENV = 'test'
+      const cold = inputs.getReactiveLocaleRevision(root,{memoFile:null})
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+      expect(checkMemo(path.join(root,'node_modules','.cache',directory)).version).toBe(1)
+      expect(fs.existsSync(path.join(root,'.codex-temp','cache',directory))).toBe(false)
+    })
+    it('preserves explicit dev export default even when Expo forces NODE_ENV=production', () => {
+      process.env.NODE_ENV = 'production'
+      process.env.EXPO_ENV = 'dev'
+      const cold = inputs.getReactiveLocaleRevision(root,{memoFile:null})
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+      expect(checkMemo(path.join(root,'node_modules','.cache',directory)).version).toBe(1)
+      expect(fs.existsSync(path.join(root,'.codex-temp','cache',directory))).toBe(false)
+    })
+    it('writes production memo outside linked dependencies, retains memo key/salt and invalidation', () => {
+      process.env.NODE_ENV = 'production'
+      process.env.EXPO_ENV = 'prod'
+      const dep = linkDependencies()
+      const before = fs.readdirSync(dep)
+      const cold = inputs.getReactiveLocaleRevision(root,{memoFile:null})
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+      const local = path.join(root,'.codex-temp','cache',directory)
+      const memo = checkMemo(local)
+      expect(memo.version).toBe(1)
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+      expect(checkMemo(local).salt).toBe(memo.salt)
+      write(root,'utils/labels.ts',LOCALIZED_LABELS)
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(inputs.getReactiveLocaleRevision(root,{memoFile:null}))
+      expect(inputs.getReactiveLocaleRevision(root)).not.toBe(cold)
+      expect(fs.readdirSync(dep)).toEqual(before)
+      expect(fs.existsSync(path.join(dep,'.cache',directory))).toBe(false)
+    })
+    it('reuses only the exact persistent deploy-cache sibling and refuses a symlink or arbitrary env path', () => {
+      // An incorrect dev flag must not write through the deploy worktree's symlink.
+      process.env.NODE_ENV = 'production'
+      process.env.EXPO_ENV = 'dev'
+      const outer = makeTempDir('metro-cache-deploy-layout-',{root:path.join(ROOT,'.codex-temp')})
+      const worktrees = path.join(outer,'worktrees')
+      const deploy = path.join(worktrees,'deploy-prod')
+      fs.mkdirSync(worktrees)
+      fs.renameSync(root,deploy)
+      root = deploy
+      try {
+        const dep = linkDependencies()
+        const persistent = path.join(worktrees,'deploy-prod-metro-cache')
+        process.env.METRAVEL_METRO_CACHE_DIR = persistent
+        const cold = inputs.getReactiveLocaleRevision(root,{memoFile:null})
+        expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+        expect(checkMemo(path.join(persistent,directory)).version).toBe(1)
+        expect(fs.existsSync(path.join(root,'.codex-temp','cache',directory))).toBe(false)
+        removeDir(persistent)
+        fs.symlinkSync(dep,persistent,'dir')
+        expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+        expect(checkMemo(path.join(root,'.codex-temp','cache',directory)).version).toBe(1)
+        process.env.METRAVEL_METRO_CACHE_DIR = dep
+        expect(inputs.getReactiveLocaleRevision(root)).toBe(cold)
+        expect(fs.existsSync(path.join(dep,directory))).toBe(false)
+        expect(fs.existsSync(path.join(dep,'.cache',directory))).toBe(false)
+      } finally { removeDir(outer) }
+    })
+    it('does not overwrite a preexisting temporary symlink into the shared dependency root', () => {
+      process.env.NODE_ENV = 'production'
+      process.env.EXPO_ENV = 'prod'
+      const dep = linkDependencies()
+      const directoryPath = path.join(root,'.codex-temp','cache',directory)
+      fs.mkdirSync(directoryPath,{recursive:true})
+      const hash = require('crypto').createHash('sha256').update(fs.realpathSync(root)).digest('hex').slice(0,16)
+      const target = path.join(dep,'.yarn-integrity')
+      const before = fs.readFileSync(target)
+      const temporaryPath = path.join(directoryPath,`${hash}.json.${process.pid}.tmp`)
+      fs.symlinkSync(target,temporaryPath)
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(inputs.getReactiveLocaleRevision(root,{memoFile:null}))
+      expect(fs.readFileSync(target)).toEqual(before)
+      expect(fs.lstatSync(temporaryPath).isSymbolicLink()).toBe(true)
+      expect(fs.existsSync(path.join(directoryPath,`${hash}.json`))).toBe(false)
+    })
+    it('does not follow a symlink from a production local memo root; cold calculation is unchanged', () => {
+      process.env.NODE_ENV = 'production'
+      process.env.EXPO_ENV = 'prod'
+      const dep = linkDependencies()
+      fs.symlinkSync(dep,path.join(root,'.codex-temp'),'dir')
+      expect(inputs.getReactiveLocaleRevision(root)).toBe(inputs.getReactiveLocaleRevision(root,{memoFile:null}))
+      expect(fs.existsSync(path.join(dep,'cache',directory))).toBe(false)
+      expect(fs.existsSync(path.join(dep,'.cache',directory))).toBe(false)
+    })
+  })
+
   describe('cross-module locale decisions', () => {
     const revision = (memoFile: string | null) => inputs.getReactiveLocaleRevision(root, { memoFile })
 

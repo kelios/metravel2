@@ -430,7 +430,121 @@ function validateForwardObjectBaselineTransform(original, baseline, actualIds, a
   }
   return newRows
 }
-function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null) {
+// An earlier, genuinely reviewed stage was not committed because a live
+// cache continuity check failed before the hook. Preserve only its exact
+// already observed objects. It is neither a commit nor current authorization.
+const PRESERVED_STAGE_TREE_SHA = 'eccea7dacff143a61e4fe6ec80d8a05f7cef8724'
+const PRESERVED_STAGE_RECEIPT_SHA256 = '1cf046e8c7effe9fee7713a0177837b00ec6a9ea0b7a894abeaef2fd72b514ed'
+const PRESERVED_STAGE_AUDITOR_SHA256 = 'f788a8c9eee17af46671ee2775028d268c4c0c08e8a5366fd1cae1fa703bf541'
+const PRESERVED_STAGE_GATE_SHA256 = '99b262c0bd719ff69ce7f8a95b79c2769ee8c0fcc40a505fe83c0852ec19952b'
+const PRESERVED_STAGE_CAPTURE_SHA256 = '9b1f148b635bb62d19af58df90cc3501f0cbfcdba8ecafaeffce4e1cead643e9'
+const PRESERVED_STAGE_INDEPENDENT_SHA256 = '55e1219e37336e8f1e75ca21a9d61d4d8dbdcd7c5c194bfe57c613d6fe2d8cca'
+function verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, liveRows) {
+  const native = require('./reviewedNumericV29NativeContext')
+  native.assertVerifiedContext(context)
+  const evidenceDir = path.join(context.canonicalRoot, '.codex-temp/deploy/dependency-transitions')
+  const sealed = sha => verifySealedJson(readRawEvidence(evidenceDir, sha, 64 * 1024 * 1024), sha, 64 * 1024 * 1024)
+  const capture = sealed(PRESERVED_STAGE_CAPTURE_SHA256), stage = sealed(PRESERVED_STAGE_RECEIPT_SHA256)
+  const audit = sealed(PRESERVED_STAGE_AUDITOR_SHA256), gate = sealed(PRESERVED_STAGE_GATE_SHA256), independent = sealed(PRESERVED_STAGE_INDEPENDENT_SHA256)
+  need(stage.status === 'PASS_ACTUAL_FORWARD_SECOND_PRIOR_EXACT_STAGE' && stage.actual_staged_tree === PRESERVED_STAGE_TREE_SHA
+    && stage.actual_staged_index_entries === 11793 && stage.actual_relative_paths === 19 && stage.actual_aggregate_paths === 54 && stage.release_authorized === false)
+  for (const review of [audit, gate]) need(review.status === 'GO_SOURCE_STAGE_ONLY' && review.actual_staged_tree === PRESERVED_STAGE_TREE_SHA
+    && review.actual_staged_index_entries === stage.actual_staged_index_entries && review.semantic_index_sha256 === stage.actual_staged_index_sha256
+    && review.actual_post_stage_sha256 === PRESERVED_STAGE_RECEIPT_SHA256 && review.release_authorized === false && review.no_publication_claim === true)
+  need(audit.reviewed_by !== gate.reviewed_by && gate.review_auditor_sha256 === PRESERVED_STAGE_AUDITOR_SHA256
+    && capture.status === 'ACTUAL_REVIEWED_STAGE_READONLY_INVENTORY_CAPTURED' && capture.actual_staged_tree === PRESERVED_STAGE_TREE_SHA
+    && capture.actual_staged_index_sha256 === stage.actual_staged_index_sha256 && capture.actual_stage_sha256 === PRESERVED_STAGE_RECEIPT_SHA256
+    && capture.actual_first_review_sha256 === PRESERVED_STAGE_AUDITOR_SHA256 && capture.transformed_baseline_sha256 === baselineDigest
+    && capture.baseline_rows === 511 && capture.baseline_object_count === 148674 && capture.actual_object_count === 148700 && capture.actual_physical_rows === 537
+    && capture.all_baseline_rows_unchanged === true && capture.all_added_reachable_from_exact_stage === true && same(capture.exact_unexplained_without_preservation_root, [])
+    && capture.source_changes === false && capture.object_mutations === false && capture.release_authorized === false)
+  // Actual independent history-only review is bound after publication failure,
+  // not a re-label of the previous release or permission to build.
+  need(independent.schema === 'reviewed-v29-forward-second-staged-object-inventory-independent-v1'
+    && independent.status === 'GO_EXACT_PREVIOUS_STAGE_HISTORY_ONLY_NO_PUBLICATION_ADMISSION'
+    && independent.reviewed_by === '/root/v29_local_readback' && independent.reviewed_by !== capture.reviewed_by
+    && Date.parse(independent.reviewed_at) >= Date.parse(capture.observed_end_at) && Date.parse(independent.reviewed_at) <= Date.now()
+    && independent.source_sha === stage.source_sha && independent.actual_staged_tree === PRESERVED_STAGE_TREE_SHA
+    && independent.actual_stage_sha256 === PRESERVED_STAGE_RECEIPT_SHA256 && independent.actual_first_review_sha256 === PRESERVED_STAGE_AUDITOR_SHA256
+    && independent.actual_second_review_sha256 === PRESERVED_STAGE_GATE_SHA256 && independent.actual_object_continuity_readback_sha256 === PRESERVED_STAGE_CAPTURE_SHA256
+    && independent.actual_staged_index_sha256 === stage.actual_staged_index_sha256 && independent.actual_baseline_sha256 === baselineDigest
+    && independent.actual_object_ids_sha256 === capture.actual_object_ids_sha256 && independent.actual_object_layout_sha256 === capture.actual_object_layout_sha256
+    && independent.actual_object_ids === 148700 && independent.actual_physical_rows === 537 && independent.prior_object_ids === 148674 && independent.prior_physical_rows === 511
+    && same(independent.all_added_ids,capture.all_added_ids) && independent.all_added_live_content_and_oid_verified === true
+    && independent.all_added_reachable_from_exact_stage === true && independent.all_captured_live_metadata_verified === true
+    && independent.all_prior_captured_rows_unchanged === true && independent.no_publication_claim === true && independent.release_authorized === false)
+  const actualIds = sealed(capture.actual_object_ids_sha256), actualLayout = sealed(capture.actual_object_layout_sha256)
+  need(actualIds.length === 148700 && actualLayout.rows.length === 537)
+  validateObjectIds(actualIds)
+  const old = new Set(baseline.object_ids), extras = actualIds.filter(id=>!old.has(id)), capturedRows = new Map(actualLayout.rows.map(row=>[row.path,row]))
+  need(extras.length === 26 && extras.includes(PRESERVED_STAGE_TREE_SHA) && same(extras, capture.all_added_ids)
+    && baseline.rows.every(row=>same(row,capturedRows.get(row.path))))
+  validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, actualIds, actualLayout.rows)
+  const safe = native.protectedEnvironmentFor(context, context.ownerRoot)
+  const git = (...args) => require('node:child_process').execFileSync('/usr/bin/git', args, {cwd:context.ownerRoot,env:safe,stdio:['ignore','pipe','pipe'],timeout:120000,maxBuffer:32*1024*1024}).toString().trim()
+  need(git('cat-file','-t',PRESERVED_STAGE_TREE_SHA)==='tree')
+  const reach = new Set(git('rev-list','--objects','--no-object-names',PRESERVED_STAGE_TREE_SHA).split('\n'))
+  const live = new Map(liveRows.map(row=>[row.path,row]))
+  // Return only the exact captured additions, not all reachable objects.
+  for (const id of extras) {
+    const file = id.slice(0,2)+'/'+id.slice(2)
+    need(reach.has(id) && same(capturedRows.get(file),live.get(file)))
+  }
+  // The next actual reviewed memo-correction stage was also not committed:
+  // ordinary precommit lint rejected one hook-like variable name. Preserve
+  // its exact ten additional objects, without adding arbitrary stage roots.
+  const secondStageTreeSha = '7399827c1b677484f7fd7c21bfd94cf5f385d292'
+  const secondStageReceiptSha256 = '9e2c69267e77331805f5e67751c17fa8dfdb1912ab7839201952fc036cf9e580'
+  const secondStageAuditorSha256 = '336e08acf50fe0f49631e9b83677533f5951bbe22a19dab6233284a640cede9e'
+  const secondStageGateSha256 = '945a4b655ccb593a34bf9df570f1f5177d30c032befb32bfe015bce31170daf7'
+  const secondStageCaptureSha256 = 'e6de9a6045f125cc602f1b6fec0a49767ae89cd6269fc6308007837876804554'
+  const secondStageIndependentSha256 = 'eaee200628f1a25975d5483bf6faad08f8f9fd6aab179623b4042cb952a6920e'
+  const nextCapture = sealed(secondStageCaptureSha256), nextStage = sealed(secondStageReceiptSha256)
+  const nextAudit = sealed(secondStageAuditorSha256), nextGate = sealed(secondStageGateSha256), nextIndependent = sealed(secondStageIndependentSha256)
+  need(nextStage.status === 'PASS_ACTUAL_FORWARD_SECOND_MEMO_PRIOR_EXACT_STAGE' && nextStage.actual_staged_tree === secondStageTreeSha
+    && nextStage.actual_staged_index_entries === 11793 && nextStage.actual_relative_paths === 21 && nextStage.actual_aggregate_paths === 56 && nextStage.release_authorized === false)
+  for (const review of [nextAudit, nextGate]) need(review.status === 'GO_SOURCE_STAGE_ONLY' && review.actual_staged_tree === secondStageTreeSha
+    && review.actual_staged_index_entries === nextStage.actual_staged_index_entries && review.semantic_index_sha256 === nextStage.actual_staged_index_sha256
+    && review.actual_post_stage_sha256 === secondStageReceiptSha256 && review.release_authorized === false && review.no_publication_claim === true)
+  need(nextAudit.reviewed_by !== nextGate.reviewed_by && nextGate.review_auditor_sha256 === secondStageAuditorSha256
+    && nextGate.prior_retained_stage_tree === PRESERVED_STAGE_TREE_SHA && nextGate.prior_staged_code_review_sha256 === PRESERVED_STAGE_GATE_SHA256
+    && nextCapture.status === 'ACTUAL_REVIEWED_STAGE_READONLY_INVENTORY_CAPTURED' && nextCapture.actual_staged_tree === secondStageTreeSha
+    && nextCapture.actual_staged_index_sha256 === nextStage.actual_staged_index_sha256 && nextCapture.actual_stage_sha256 === secondStageReceiptSha256
+    && nextCapture.actual_first_review_sha256 === secondStageAuditorSha256 && nextCapture.prior_stage_capture_sha256 === PRESERVED_STAGE_CAPTURE_SHA256
+    && nextCapture.transformed_baseline_sha256 === baselineDigest && nextCapture.baseline_rows === 537 && nextCapture.baseline_object_count === 148700
+    && nextCapture.actual_object_count === 148710 && nextCapture.actual_physical_rows === 547 && nextCapture.all_baseline_rows_unchanged === true
+    && nextCapture.all_added_reachable_from_exact_stage === true && same(nextCapture.exact_unexplained_without_preservation_root, [])
+    && nextCapture.source_changes === false && nextCapture.object_mutations === false && nextCapture.release_authorized === false)
+  need(nextIndependent.schema === 'reviewed-v29-forward-second-memo-staged-object-inventory-independent-v1'
+    && nextIndependent.status === 'GO_EXACT_PREVIOUS_STAGE_HISTORY_ONLY_NO_PUBLICATION_ADMISSION'
+    && nextIndependent.reviewed_by === '/root/v29_local_readback' && nextIndependent.reviewed_by !== nextCapture.reviewed_by
+    && Date.parse(nextIndependent.reviewed_at) >= Date.parse(nextCapture.observed_end_at) && Date.parse(nextIndependent.reviewed_at) <= Date.now()
+    && nextIndependent.source_sha === nextStage.source_sha && nextIndependent.actual_staged_tree === secondStageTreeSha
+    && nextIndependent.actual_stage_sha256 === secondStageReceiptSha256 && nextIndependent.actual_first_review_sha256 === secondStageAuditorSha256
+    && nextIndependent.actual_second_review_sha256 === secondStageGateSha256 && nextIndependent.actual_object_continuity_readback_sha256 === secondStageCaptureSha256
+    && nextIndependent.actual_staged_index_sha256 === nextStage.actual_staged_index_sha256 && nextIndependent.actual_baseline_sha256 === baselineDigest
+    && nextIndependent.prior_stage_capture_sha256 === PRESERVED_STAGE_CAPTURE_SHA256 && nextIndependent.prior_stage_independent_sha256 === PRESERVED_STAGE_INDEPENDENT_SHA256
+    && nextIndependent.actual_object_ids_sha256 === nextCapture.actual_object_ids_sha256 && nextIndependent.actual_object_layout_sha256 === nextCapture.actual_object_layout_sha256
+    && nextIndependent.actual_object_ids === 148710 && nextIndependent.actual_physical_rows === 547 && nextIndependent.prior_object_ids === 148700 && nextIndependent.prior_physical_rows === 537
+    && same(nextIndependent.all_added_ids,nextCapture.all_added_ids) && nextIndependent.all_added_live_content_and_oid_verified === true
+    && nextIndependent.all_added_reachable_from_exact_stage === true && nextIndependent.all_captured_live_metadata_verified === true
+    && nextIndependent.all_prior_captured_rows_unchanged === true && nextIndependent.no_publication_claim === true && nextIndependent.release_authorized === false)
+  const nextIds = sealed(nextCapture.actual_object_ids_sha256), nextLayout = sealed(nextCapture.actual_object_layout_sha256)
+  need(nextIds.length === 148710 && nextLayout.rows.length === 547)
+  validateObjectIds(nextIds)
+  const firstIds = new Set(actualIds), secondExtras = nextIds.filter(id=>!firstIds.has(id)), nextRows = new Map(nextLayout.rows.map(row=>[row.path,row]))
+  need(secondExtras.length === 10 && secondExtras.includes(secondStageTreeSha) && same(secondExtras,nextCapture.all_added_ids)
+    && actualLayout.rows.every(row=>same(row,nextRows.get(row.path))))
+  validatePhysicalObjectPaths(actualLayout.rows, actualIds, nextIds, nextLayout.rows)
+  need(git('cat-file','-t',secondStageTreeSha)==='tree')
+  const secondReach = new Set(git('rev-list','--objects','--no-object-names',secondStageTreeSha).split('\n'))
+  for (const id of secondExtras) {
+    const file = id.slice(0,2)+'/'+id.slice(2)
+    need(secondReach.has(id) && same(nextRows.get(file),live.get(file)))
+  }
+  return [...extras,...secondExtras]
+}
+function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transferRaw, transferDigest, expectedTransfer, predecessor = null, secondPredecessor = null) {
   require('./reviewedNumericV29NativeContext').assertVerifiedContext(context)
   const baseline = verifySealedJson(baselineRaw, baselineDigest, 64 * 1024 * 1024)
   const transfer = verifySealedJson(transferRaw, transferDigest, 64 * 1024 * 1024)
@@ -441,6 +555,7 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
   validateObjectIds(baseline.object_ids)
   let admittedDestinationRows = null
   if (predecessor === null) {
+    need(secondPredecessor === null)
     verifyObjectTransfer(transfer, expectedTransfer)
     need(same(baseline.object_ids, [...transfer.baseline_object_ids, ...transfer.transferred_object_ids].sort()))
   } else {
@@ -453,12 +568,28 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
       && actual.actual_object_ids_sha256 === verified.actualPrechangeObjectIdsSha256
       && actual.actual_object_layout_sha256 === verified.actualPrechangeObjectLayoutSha256)
     validateObjectTransferScope(transfer, expectedTransfer)
-    admittedDestinationRows = validateForwardObjectBaselineTransform(original, baseline, actualIds, actualLayout, actual.exact_empty_tree_metadata_transition, transfer)
-    // The pinned new baseline must be the exact canonical transform bytes,
-    // not merely a caller-supplied list with a valid-looking digest.
-    need(baselineRaw.equals(Buffer.from(JSON.stringify(stable({
+    const canonicalBaseline = Buffer.from(JSON.stringify(stable({
       schema: original.schema, common_git_dir: original.common_git_dir, object_ids: actualIds, rows: actualLayout.rows,
-    })) + '\n')))
+    })) + '\n')
+    const firstBaseline = secondPredecessor === null ? baseline : sealed(
+      require('./reviewedNumericV29ForwardSecondPredecessor').assertVerifiedForwardSecondPredecessor(secondPredecessor).priorBaselineSha256)
+    admittedDestinationRows = validateForwardObjectBaselineTransform(original, firstBaseline, actualIds, actualLayout, actual.exact_empty_tree_metadata_transition, transfer)
+    if (secondPredecessor === null) {
+      // The pinned new baseline must be the exact canonical transform bytes,
+      // not merely a caller-supplied list with a valid-looking digest.
+      need(baselineRaw.equals(canonicalBaseline))
+    } else {
+      const second = require('./reviewedNumericV29ForwardSecondPredecessor').assertVerifiedForwardSecondPredecessor(secondPredecessor)
+      need(readRawEvidence(evidenceDir, second.priorBaselineSha256, 64 * 1024 * 1024).equals(canonicalBaseline)
+        && baselineDigest === second.nextBaselineSha256)
+      const secondIds = sealed(second.actualPrechangeObjectIdsSha256), secondLayout = sealed(second.actualPrechangeObjectLayoutSha256)
+      require('./reviewedNumericV29ForwardSecondPredecessor').validateSecondBaselineTransform(firstBaseline, baseline, secondIds, secondLayout, sealed(second.classificationSha256))
+      need(baselineRaw.equals(Buffer.from(JSON.stringify(stable({
+        schema: firstBaseline.schema, common_git_dir: firstBaseline.common_git_dir, object_ids: secondIds, rows: secondLayout.rows,
+      })) + '\n')))
+      // All first-baseline destination rows were proved unchanged. Existing
+      // transfer pins remain exact against the first transform and live rows.
+    }
     verifyObjectTransferDestination(transfer, expectedTransfer, admittedDestinationRows)
   }
   const first = collectObjectLayout(context.commonGitDir, true), byPath = new Map(first.rows.map(row => [row.path, row]))
@@ -477,7 +608,8 @@ function verifyNativeObjectClosure(context, baselineRaw, baselineDigest, transfe
   const actual = ids(context.call(context.canonicalRoot, ['cat-file', '--batch-all-objects', '--unordered', '--batch-check=%(objectname)'], 120000))
   need(actual.length <= MAX_OBJECT_FILES && actual.every(id => hex(id, 40)) && new Set(actual).size === actual.length)
   const reachable = ids(context.call(context.ownerRoot, ['rev-list', '--objects', '--no-object-names', context.candidate, context.ownerToken, context.priorProofSha, ...context.abandonedSiblingShas, ...(context.busyToken === undefined ? [] : [context.busyToken])], 120000))
-  validateReachableObjectIds(baseline.object_ids, reachable, actual)
+  const preservedStage = secondPredecessor === null ? [] : verifyPreservedReviewedStageObjects(context, baseline, baselineDigest, first.rows)
+  validateReachableObjectIds(baseline.object_ids, [...new Set([...reachable, ...preservedStage])], actual)
   validatePhysicalObjectPaths(baseline.rows, baseline.object_ids, actual, first.rows)
   context.call(context.canonicalRoot, ['fsck', '--full', '--strict', '--no-reflogs'], 300000)
   const second = collectObjectLayout(context.commonGitDir, false)
