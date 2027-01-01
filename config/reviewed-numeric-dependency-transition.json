@@ -4,7 +4,7 @@
   "base_sha": "193e6bb2295aebb827c3c30c55a5ef4918e1df5b",
   "base_tree": "bbb4c8033093e3394c8f85c5033ae57d50f45515",
   "reference_sha256": "95315798919a6e6f1edab231759a2913d100d2efb44605076598dccbcc86157d",
-  "proof_base_sha": "ca2c84d9e9ad4a1e90f74b91308eb40df41e886b",
-  "proof_base_tree": "aca07ab1fd7facece66458d66105cb1ebc9eed40",
-  "current_proof_sha256": "0d4ad5d8229c3993f2c8cea58b120d946a598c718bde899946187524454f1662"
+  "proof_base_sha": "fc2e7c2fc00aaed9a002e15874f6316982469926",
+  "proof_base_tree": "02ee2452b2b42135a5d1dc9e086ab9be20048503",
+  "current_proof_sha256": "96379955bc97451089225a1d18653adefcb06351072ff93c9ff5de133d4f64ae"
 }

@@ -39,10 +39,16 @@ function hasPlatformFlag(args = []) {
   })
 }
 
-function getExpoExportArgs(argv = process.argv.slice(2), resolvedOutputDir = outputDir) {
+function getExpoExportArgs(argv = process.argv.slice(2), resolvedOutputDir = outputDir, canonicalProduction = false) {
+  if (canonicalProduction) assertCanonicalExportArgs(argv)
   const passthroughArgs = getPassthroughArgs(argv)
   const platformArgs = hasPlatformFlag(passthroughArgs) ? [] : ['-p', 'web']
-  return [...platformArgs, ...passthroughArgs, '--output-dir', resolvedOutputDir]
+  // Expo 58 delegates this exact option to Metro. One worker uses the
+  // in-process transformer, avoiding a separate transform pool on the
+  // canonical release host. This is a fixed scheduling bound, not a caller
+  // override; development and noncanonical exports retain their defaults.
+  const workerArgs = canonicalProduction ? ['--max-workers', '1'] : []
+  return [...platformArgs, ...passthroughArgs, ...workerArgs, '--output-dir', resolvedOutputDir]
 }
 
 function hasClearFlag(args) {
@@ -140,7 +146,7 @@ function main() {
   acquireBuildLock();
 
   const passthroughArgs = getPassthroughArgs();
-  const expoExportArgs = getExpoExportArgs(process.argv.slice(2), outputDir);
+  const expoExportArgs = getExpoExportArgs(process.argv.slice(2), outputDir, Boolean(childEnv.BUNDLE_BUDGET_RUN_ID));
 
   // Prevent stale dist artifacts from making the readiness check pass immediately.
   try {

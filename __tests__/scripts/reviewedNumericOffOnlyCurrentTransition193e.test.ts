@@ -32,10 +32,15 @@ describe('exact second accepted OFF anchor source boundary',()=>{
   const ownerRoot='/Users/juliasavran/PhpstormProjects/.s49-fe-v29-prior-proof-20261231/release-owner'
   const nativeEnv={GIT_EXEC_PATH:'/Applications/Xcode.app/Contents/Developer/usr/libexec/git-core',MT_PRE_PUSH_REQUIRED:'1',MT_PRE_PUSH_RANGES:`\n${current.TRANSPORT_PARENT_SHA} ${current.TRANSPORT_PARENT_SHA} ${fake}`}
   expect(current.TRANSPORT_PARENT_SHA).not.toBe(anchor.ANCHOR_SHA)
+  expect(current.TRANSPORT_PARENT_CHAIN).toHaveLength(2)
+  expect(current.TRANSPORT_PARENT_CHAIN[0].sourceSha).toBe(current.TRANSPORT_PARENT_SHA)
+  expect(current.TRANSPORT_PARENT_CHAIN[1].sourceSha).not.toBe(anchor.ANCHOR_SHA)
+  expect(()=>current.validateCurrentNativePhaseShape(nativeEnv,ownerRoot,current.TRANSPORT_PARENT_CHAIN[1].sourceSha)).toThrow()
+  expect(()=>current.validateCurrentNativePhaseShape({...nativeEnv,MT_PRE_PUSH_RANGES:`\n${current.TRANSPORT_PARENT_CHAIN[1].sourceSha} ${current.TRANSPORT_PARENT_CHAIN[1].sourceSha} ${fake}`},ownerRoot,fake)).toThrow()
   expect(current.validateCurrentNativePhaseShape(nativeEnv,ownerRoot,fake)).toBe(true)
   expect(()=>current.validateCurrentNativePhaseShape({...nativeEnv,MT_PRE_PUSH_RANGES:`\n${anchor.ANCHOR_SHA} ${anchor.ANCHOR_SHA} ${fake}`},ownerRoot,fake)).toThrow()
   expect(()=>current.validateCurrentNativePhaseShape(nativeEnv,ownerRoot,current.TRANSPORT_PARENT_SHA)).toThrow()
-  expect(()=>current.assertVerifiedUnpublishedTransportParent(Object.freeze({sourceSha:current.TRANSPORT_PARENT_SHA,historyOnly:true}))).toThrow()
+  expect(()=>current.assertVerifiedUnpublishedTransportParents(Object.freeze({sourceSha:current.TRANSPORT_PARENT_SHA,historyOnly:true}))).toThrow()
  })
  it('allows only forward timestamp freshness on the two exact immutable pack rows',()=>{
   const old={path:'pack/pack-d36040ed55765f8e63726af52a867c4a7342025d.pack',sha256:'ebb054776644eb0a511ad27a914c837508163e2d810948f73dba3728e9ddcb2e',metadata:{dev:16777234,ino:153647446,uid:501,gid:20,mode:33060,links:1,size:14284800,mtime_ms:1798766179394.8757,ctime_ms:1798766179396.868}}

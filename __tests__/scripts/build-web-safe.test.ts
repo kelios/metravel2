@@ -124,6 +124,22 @@ describe('build-web-safe helpers', () => {
     ])
   })
 
+  it('bounds only admitted canonical export to one internal Metro worker without accepting caller overrides', () => {
+    const args = ['-p', 'web', '--output-dir', 'custom-dist', '--clear']
+    expect(getExpoExportArgs(args, 'custom-dist', true)).toEqual([
+      '-p', 'web', '--clear', '--max-workers', '1', '--output-dir', 'custom-dist',
+    ])
+    expect(getExpoExportArgs([], 'custom-dist', true)).toEqual([
+      '-p', 'web', '--max-workers', '1', '--output-dir', 'custom-dist',
+    ])
+    for (const override of [['--max-workers', '2'], ['--max-workers=2'], ['--max-workers', '1']]) {
+      expect(() => getExpoExportArgs([...args, ...override], 'custom-dist', true)).toThrow('Canonical production web export permits only')
+    }
+    expect(getExpoExportArgs([...args, '--max-workers', '2'], 'custom-dist')).toEqual([
+      '-p', 'web', '--clear', '--max-workers', '2', '--output-dir', 'custom-dist',
+    ])
+  })
+
   it('creates a deterministic isolated temp dir inside the repo', () => {
     const tempDir = createIsolatedExpoTempDir(projectRoot, 123, 456)
 

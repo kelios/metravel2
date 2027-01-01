@@ -148,7 +148,7 @@ function readSecondOffOnlyIdentityTransition(root,rev,binding,r){
     current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:rev,currentBinding:committed}))
   requireThat(facts.sourceSha===rev&&facts.sourceTree===git(root,['rev-parse',rev+'^{tree}']).toString('utf8').trim()
     &&facts.baseSha===anchor.ANCHOR_SHA&&facts.baseTree===anchor.ANCHOR_TREE&&facts.canonicalRoot===canonicalRoot)
-  releasePolicy.assertVerifiedSecondOffTransportParent(root,rev,committed,facts,[current.TRANSPORT_PARENT_SHA])
+  releasePolicy.assertVerifiedSecondOffTransportParent(root,rev,committed,facts,current.TRANSPORT_PARENT_CHAIN.map(x=>x.sourceSha))
   // Both opaque anchor proofs must be genuine, even though neither grants
   // current authority. The new current brand above is independently mandatory.
   requireThat(facts.acceptedAnchor.historicalAnchor===facts.historicalAnchor

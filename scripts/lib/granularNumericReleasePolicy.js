@@ -179,24 +179,38 @@ class ReleasePrerequisiteError extends Error {
     super(`Unverified stable numeric release policy [${code} ${revision.slice(0,9)}${variant ? ` ${variant}` : ""}]`)
   }
 }
-// Only the exact independently proven unpublished transport parent can be
-// crossed by the current OFF candidate. It is not a published archive anchor.
+// Only the exact ordered independently proven unpublished transport chain can
+// be crossed by the current OFF candidate. Neither member is a published archive anchor.
 function assertVerifiedSecondOffTransportParent(root,revision,binding,facts,skipped) {
   const verifier=require('./reviewedNumericOffOnlyCurrentTransition193e')
   const anchor=require('./reviewedNumericAcceptedOffAnchor193e')
   verifier.assertVerifiedCurrentOffOnlyDependencyContext(facts)
-  const transport=verifier.assertVerifiedUnpublishedTransportParent(facts)
-  const sha=verifier.TRANSPORT_PARENT_SHA,tree=verifier.TRANSPORT_PARENT_TREE
-  assert(transport.historyOnly===true&&transport.sourceSha===sha&&transport.sourceTree===tree
-    &&transport.acceptedAnchorSha===anchor.ANCHOR_SHA&&facts.sourceSha===revision&&facts.baseSha===anchor.ANCHOR_SHA
+  const transports=verifier.assertVerifiedUnpublishedTransportParents(facts)
+  const chain=verifier.TRANSPORT_PARENT_CHAIN
+  const latestTransportSha='d8eb7bac704cfae9b4c7e0befd6d054c11bbdabf', earlierTransportSha='3cdd5fbecb7864e2017c4d3f945f8d8e31b4ad7e'
+  assert(Array.isArray(chain)&&chain.length===2&&chain[0].sourceSha===verifier.TRANSPORT_PARENT_SHA
+    &&chain[0].sourceTree===verifier.TRANSPORT_PARENT_TREE
+    &&chain[0].sourceSha===latestTransportSha
+    &&chain[1].sourceSha===earlierTransportSha
+    &&Array.isArray(transports)&&transports.length===chain.length
+    &&facts.sourceSha===revision&&facts.baseSha===anchor.ANCHOR_SHA
     &&facts.sourceTree===git(root,['rev-parse',`${revision}^{tree}`]).toString().trim()
-    &&Array.isArray(skipped)&&skipped.length===1&&skipped[0]===sha
-    &&git(root,['rev-list','--parents','-n1',revision]).toString().trim()===`${revision} ${sha}`
-    &&git(root,['rev-list','--parents','-n1',sha]).toString().trim()===`${sha} ${anchor.ANCHOR_SHA}`
-    &&git(root,['rev-parse',`${sha}^{tree}`]).toString().trim()===tree)
-  const candidate=validateCommittedPolicyAt(root,sha)
-  assert(binding.bound===true&&candidate.referenceBytes.equals(binding.referenceBytes)
-    &&hash(candidate.referenceBytes)===SECOND_OFF_ONLY_REFERENCE_SHA256)
+    &&Array.isArray(skipped)&&skipped.length===chain.length
+    &&skipped.every((sha,i)=>sha===chain[i].sourceSha)&&binding.bound===true)
+  let child=revision
+  for(let i=0;i<chain.length;i++){
+    const {sourceSha:sha,sourceTree:tree}=chain[i],transport=transports[i]
+    const parent=chain[i+1]?.sourceSha??anchor.ANCHOR_SHA
+    assert(transport.historyOnly===true&&transport.sourceSha===sha&&transport.sourceTree===tree
+      &&transport.acceptedAnchorSha===anchor.ANCHOR_SHA
+      &&git(root,['rev-list','--parents','-n1',child]).toString().trim()===`${child} ${sha}`
+      &&git(root,['rev-list','--parents','-n1',sha]).toString().trim()===`${sha} ${parent}`
+      &&git(root,['rev-parse',`${sha}^{tree}`]).toString().trim()===tree)
+    const candidate=validateCommittedPolicyAt(root,sha)
+    assert(candidate.bound===true&&candidate.referenceBytes.equals(binding.referenceBytes)
+      &&hash(candidate.referenceBytes)===SECOND_OFF_ONLY_REFERENCE_SHA256)
+    child=sha
+  }
   return true
 }
 function validateCommittedReleasePreflight(root, revision) {
