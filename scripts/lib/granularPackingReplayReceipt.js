@@ -34,7 +34,7 @@ const DIAGNOSTIC_MODULES = new Set([
   'granularNumericReleasePolicy.js', 'granularNumericPublicationProof.js',
   'reviewedNumericAcceptedOffAnchor4830.js',
   'reviewedNumericAcceptedOffAnchor193e.js', 'reviewedNumericOffOnlyCurrentTransition193e.js',
-  'reviewedNumericOffHistory.js', 'reviewedNumericAcceptedOffAnchor693161.js', 'reviewedNumericOffOnlyCurrentTransition693161.js',
+  'reviewedOffHeldDeployment.js', 'reviewedNumericOffHistory.js', 'reviewedNumericAcceptedOffAnchor693161.js', 'reviewedNumericOffOnlyCurrentTransition693161.js',
   'granularNumericIdEvidence.js', 'granularPackingReference.js',
   'reviewedNumericUnpublishedV29Successor.js',
   'reviewedNumericV29NativeContext.js', 'reviewedNumericV29ForwardPredecessor.js',

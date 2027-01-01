@@ -417,3 +417,15 @@ transition and policy. Old live proofs expire and cannot issue a new admission.
 The preflight and Metro consumers use the same authenticated steps. Replay
 runs from the historic paired tip through every OFF artifact. The historical
 ON tip stays dormant. No budget or test selection is reset by advancement.
+
+### Recovery after an unpublished OFF deployment
+
+The recovery profile is specific to the interrupted 09d67d2b7 deployment.
+Both recovery revisions must have that sole Git parent. The accepted publication
+remains 5a018a00a until successful deployment and independent readback.
+Verify the held inventory and busy object, then require a fresh proof and two
+registry snapshots showing no receipt or release directory for either interrupted
+revision, including dangling links. Both revisions must use the exact reviewed
+release-only file list. Preserve the active and dormant budgets. A future ordinary
+verification replays the extra Git step without inserting a publication.
+A further interruption or unexpected object stops the release for review.

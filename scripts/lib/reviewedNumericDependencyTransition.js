@@ -182,9 +182,10 @@ function readThirdOffOnlyIdentityTransition(root,rev,binding,r){
   const first=require('./reviewedNumericAcceptedOffAnchor4830')
   const second=require('./reviewedNumericAcceptedOffAnchor193e')
   const anchor=require('./reviewedNumericAcceptedOffAnchor693161')
-  const extended=r.schema===require('./reviewedNumericOffHistory').SCHEMA
+  const recovering=r.schema===require('./reviewedNumericOffHistory').RECOVERY_SCHEMA
+  const extended=recovering||r.schema===require('./reviewedNumericOffHistory').SCHEMA
   const route=require('./reviewedNumericOffOnlyCurrentTransition693161')
-  const current=extended?route.chain:route
+  const current=recovering?route.recovery:extended?route.chain:route
   const tip=extended?require('./reviewedNumericOffHistory'):anchor
   requireThat(r.schema===current.SCHEMA)
   const committed=releasePolicy.validateCommittedPolicyAt(root,rev)
@@ -193,7 +194,7 @@ function readThirdOffOnlyIdentityTransition(root,rev,binding,r){
   const descriptor=json(committed.referenceBytes);lineage.offOnlyDescriptorShape(descriptor)
   requireThat(descriptor.schema===lineage.OFF_ONLY_SCHEMA&&descriptor.release_sha===tip.ANCHOR_SHA
     &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===rev
-    &&git(root,['rev-parse',rev+'^']).toString('utf8').trim()===tip.ANCHOR_SHA
+    &&git(root,['rev-parse',rev+'^']).toString('utf8').trim()===(recovering?require('./reviewedOffHeldDeployment').PARENT_SHA:tip.ANCHOR_SHA)
     &&anchor.BASE_SHA===second.ANCHOR_SHA&&second.BASE_SHA===first.ANCHOR_SHA)
   const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
   const facts=current.assertVerifiedCurrentOffOnlyDependencyContext(current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:rev,currentBinding:committed}))
@@ -222,7 +223,7 @@ function readReviewedDependencyTransition(root,rev,binding){
   if(!git(root,['ls-tree','-z',rev,'--',FILE]).length)return null
   binding=binding||releasePolicy.validateCommittedPolicyAt(root,rev);requireThat(binding.bound===true)
   const bytes=tracked(root,rev,FILE);requireThat(bytes.length<=16384);const r=json(bytes);
-  if(r.schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'||r.schema==='reviewed-numeric-dependency-transition-off-only-chain-v1')return readThirdOffOnlyIdentityTransition(root,rev,binding,r)
+  if(r.schema==='reviewed-numeric-dependency-transition-off-only-recovery-v1'||r.schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'||r.schema==='reviewed-numeric-dependency-transition-off-only-chain-v1')return readThirdOffOnlyIdentityTransition(root,rev,binding,r)
   if(r.schema==='reviewed-numeric-dependency-transition-off-only-193e-v1')return readSecondOffOnlyIdentityTransition(root,rev,binding,r)
   if(r.schema==='reviewed-numeric-dependency-transition-off-only-4830-v1')return readOffOnlyIdentityTransition(root,rev,binding,r)
   if(r.schema==='reviewed-numeric-dependency-transition-5519-v2')return require('./reviewedNumericDependencyTransition5519').readReviewedDependencyTransition(root,rev,binding)

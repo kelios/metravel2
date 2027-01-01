@@ -122,16 +122,54 @@ function verifyDeclinedHistory(read,live,baselineIds,actualMap,currentSha,priorS
 }
 // Only fixed, reviewed profiles are instantiated below. Each one has its
 // own live brand, so facts from one release cannot authorize another.
-function createVerifier(profile){
+// The transport is a Git parent only. Never advance the accepted site here.
+const recoveryScope=Object.freeze([
+  '__tests__/scripts/reviewedNumericOffHistory.test.ts',
+  '__tests__/scripts/reviewedOffHeldDeployment.test.ts',
+  '__tests__/scripts/reviewedOffRecovery.test.ts',
+  'config/granular-numeric-policy.json',
+  'config/reviewed-numeric-dependency-transition.json',
+  'docs/GRANULAR_NUMERIC_RELEASE.md',
+  'openspec/changes/recover-off-deployment/.openspec.yaml',
+  'openspec/changes/recover-off-deployment/design.md',
+  'openspec/changes/recover-off-deployment/proposal.md',
+  'openspec/changes/recover-off-deployment/specs/off-publication-history/spec.md',
+  'openspec/changes/recover-off-deployment/tasks.md',
+  'scripts/lib/granularNumericLineage.js',
+  'scripts/lib/granularNumericReleasePolicy.js',
+  'scripts/lib/granularPackingReplayReceipt.js',
+  'scripts/lib/reviewedNumericDependencyContinuity5519.js',
+  'scripts/lib/reviewedNumericDependencyTransition.js',
+  'scripts/lib/reviewedNumericOffHistory.js',
+  'scripts/lib/reviewedNumericOffOnlyCurrentTransition693161.js',
+  'scripts/lib/reviewedOffHeldDeployment.js',
+  'scripts/probe-off-only-recovery-registry.py',
+  'scripts/run-pre-push-guards.js',
+  'scripts/run-preflight-checks.js'
+])
+function checkRecoveryScope(paths){
+ need(Array.isArray(paths)&&same(paths,recoveryScope))
+ return true
+}
+function checkRecoveryAbsence(v){
+ const held=require('./reviewedOffHeldDeployment')
+ for(const [key,sha] of [['unpublished_absent',held.PARENT_SHA],['unpublished_prior_absent',held.PRIOR_SHA]]){
+  need(same(v[key],{sha,receipt_exists:false,receipt_lexists:false,release_exists:false,release_lexists:false}))
+ }
+ return true
+}
+function createVerifier(profile,recover=false){
 const chain=profile!==anchor
-const SCHEMA=chain?profile.SCHEMA:'reviewed-numeric-dependency-transition-off-only-693161-v1'
+const SCHEMA=recover?profile.RECOVERY_SCHEMA:chain?profile.SCHEMA:'reviewed-numeric-dependency-transition-off-only-693161-v1'
 const BASE_SHA=profile.ANCHOR_SHA,BASE_TREE=profile.ANCHOR_TREE,REF_SHA256=profile.REFERENCE_SHA256
+const held=recover?require('./reviewedOffHeldDeployment'):null
+const gitParent=recover?held.PARENT_SHA:BASE_SHA
 const acceptedContexts=new WeakSet()
-const schema=name=>'reviewed-off-only-'+(chain?'chain':'693161')+'-current-'+name+'-v1'
-function recordShape(r,hold=false){need(exact(r,RECORD_KEYS)&&r.schema===SCHEMA&&r.task===5539&&r.base_sha===BASE_SHA&&r.base_tree===BASE_TREE&&r.reference_sha256===REF_SHA256);if(hold)need(r.proof_base_sha===null&&r.proof_base_tree===null&&r.current_proof_sha256===null);else need(hex(r.proof_base_sha,40)&&hex(r.proof_base_tree,40)&&hex(r.current_proof_sha256)&&r.proof_base_sha!==BASE_SHA&&r.proof_base_sha!==TRANSPORT_PARENT_SHA&&r.proof_base_sha!==EARLIER_TRANSPORT_PARENT_SHA&&r.proof_base_sha!==MIDDLE_TRANSPORT_PARENT_SHA)}
+const schema=name=>'reviewed-off-only-'+(recover?'recovery':chain?'chain':'693161')+'-current-'+name+'-v1'
+function recordShape(r,hold=false){need(exact(r,RECORD_KEYS)&&r.schema===SCHEMA&&r.task===5539&&r.base_sha===BASE_SHA&&r.base_tree===BASE_TREE&&r.reference_sha256===REF_SHA256);if(hold)need(r.proof_base_sha===null&&r.proof_base_tree===null&&r.current_proof_sha256===null);else need(hex(r.proof_base_sha,40)&&hex(r.proof_base_tree,40)&&hex(r.current_proof_sha256)&&r.proof_base_sha!==BASE_SHA&&r.proof_base_sha!==gitParent&&r.proof_base_sha!==held?.LOCAL_SHA&&r.proof_base_sha!==held?.RETRY_PRIOR_SHA&&r.proof_base_sha!==held?.RETRY_FINAL_SHA&&r.proof_base_sha!==TRANSPORT_PARENT_SHA&&r.proof_base_sha!==EARLIER_TRANSPORT_PARENT_SHA&&r.proof_base_sha!==MIDDLE_TRANSPORT_PARENT_SHA)}
 // Shape-only helpers are deliberately separate from live protected authority.
 function validateOffOnlyTransitionRecordShape(r,hold=false){recordShape(r,hold);return true}
-function validateCurrentNativePhaseShape(env,cwd,candidate){need(hex(candidate,40)&&candidate!==BASE_SHA&&candidate!==TRANSPORT_PARENT_SHA&&candidate!==EARLIER_TRANSPORT_PARENT_SHA&&candidate!==MIDDLE_TRANSPORT_PARENT_SHA);const hook=Object.hasOwn(env,'GIT_EXEC_PATH'),keys=Object.keys(env).filter(k=>['GIT_DIR','GIT_PREFIX','GIT_EXEC_PATH'].includes(k.toUpperCase())).sort();if(hook)need(same(keys,['GIT_EXEC_PATH'])&&env.GIT_EXEC_PATH===GIT_EXEC&&env.MT_PRE_PUSH_REQUIRED==='1'&&env.MT_PRE_PUSH_RANGES===`\n${BASE_SHA} ${BASE_SHA} ${candidate}`&&cwd===OWNER_ROOT);else need(keys.length===0&&env.MT_PRE_PUSH_REQUIRED!=='1'&&!env.MT_PRE_PUSH_RANGES);return hook}
+function validateCurrentNativePhaseShape(env,cwd,candidate){need(hex(candidate,40)&&candidate!==BASE_SHA&&candidate!==gitParent&&candidate!==held?.LOCAL_SHA&&candidate!==held?.RETRY_PRIOR_SHA&&candidate!==held?.RETRY_FINAL_SHA&&candidate!==TRANSPORT_PARENT_SHA&&candidate!==EARLIER_TRANSPORT_PARENT_SHA&&candidate!==MIDDLE_TRANSPORT_PARENT_SHA);const hook=Object.hasOwn(env,'GIT_EXEC_PATH'),keys=Object.keys(env).filter(k=>['GIT_DIR','GIT_PREFIX','GIT_EXEC_PATH'].includes(k.toUpperCase())).sort();if(hook)need(same(keys,['GIT_EXEC_PATH'])&&env.GIT_EXEC_PATH===GIT_EXEC&&env.MT_PRE_PUSH_REQUIRED==='1'&&env.MT_PRE_PUSH_RANGES===`\n${gitParent} ${gitParent} ${candidate}`&&cwd===OWNER_ROOT);else need(keys.length===0&&env.MT_PRE_PUSH_REQUIRED!=='1'&&!env.MT_PRE_PUSH_RANGES);return hook}
 function safeEnvironment(candidate){const env=process.env,hook=validateCurrentNativePhaseShape(env,process.cwd(),candidate);if(hook)old.verifyActualGitPath(env,true);const ordinary={...env,PATH:hook?old.isolatedChildPath(env.PATH):env.PATH};delete ordinary.GIT_EXEC_PATH;old.verifyActualGitPath(ordinary,false);return {hook,safe:old.isoGitSafeEnvironment(ordinary)}}
 function verifyLiveSource({root,sourceSha,sourceTree,p}){
   const {hook,safe}=safeEnvironment(sourceSha),call=(r,args,timeout=30000)=>execFileSync(SYSTEM_GIT,args,{cwd:r,env:safe,timeout,maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']}).toString().trim()
@@ -144,9 +182,9 @@ function verifyLiveSource({root,sourceSha,sourceTree,p}){
     const ps=execFileSync('/bin/ps',['-p',String(lease.owner_pid),'-o','uid=,lstart='],{env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin',LANG:'C',LC_ALL:'C'},encoding:'utf8'}).trim().split(/\s+/);need(ps[0]==='501'&&ps.slice(1).join(' ')===lease.owner_start_identity)
     const cwd=execFileSync('/usr/sbin/lsof',['-a','-p',String(lease.owner_pid),'-d','cwd','-Fn'],{env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin',LANG:'C',LC_ALL:'C'},encoding:'utf8'}).split('\n').filter(l=>l.startsWith('n'));need(same(cwd,['n'+OWNER_ROOT]))
     if(deploy)need(owned(path.join(DEPLOY_ROOT,'.git')).toString()===`gitdir: ${DEPLOY_GIT}\n`&&owned(path.join(DEPLOY_GIT,'commondir')).toString()==='../..\n'&&owned(path.join(DEPLOY_GIT,'gitdir')).toString()===`${DEPLOY_ROOT}/.git\n`&&owned(path.join(DEPLOY_GIT,'HEAD')).toString()===sourceSha+'\n')
-    for(const r of [OWNER_ROOT,CANONICAL,...(deploy?[DEPLOY_ROOT]:[])]){need(call(r,['rev-parse','HEAD'])===sourceSha&&call(r,['rev-parse','HEAD^{tree}'])===sourceTree&&call(r,['rev-list','--parents','-n1','HEAD'])===sourceSha+' '+BASE_SHA&&call(r,['status','--porcelain=v1','--untracked-files=all'])===''&&call(r,['rev-parse','--path-format=absolute','--git-common-dir'])===COMMON_GIT&&call(r,['--exec-path'])===GIT_EXEC);verifyOrigin(r);for(const k of ['pre-commit','pre-push']){const f=path.join(r,'githooks',k);need((fs.lstatSync(f).mode&0o111)!==0&&hash(owned(f))===n.hooks[k])}}
+    for(const r of [OWNER_ROOT,CANONICAL,...(deploy?[DEPLOY_ROOT]:[])]){need(call(r,['rev-parse','HEAD'])===sourceSha&&call(r,['rev-parse','HEAD^{tree}'])===sourceTree&&call(r,['rev-list','--parents','-n1','HEAD'])===sourceSha+' '+gitParent&&call(r,['status','--porcelain=v1','--untracked-files=all'])===''&&call(r,['rev-parse','--path-format=absolute','--git-common-dir'])===COMMON_GIT&&call(r,['--exec-path'])===GIT_EXEC);verifyOrigin(r);for(const k of ['pre-commit','pre-push']){const f=path.join(r,'githooks',k);need((fs.lstatSync(f).mode&0o111)!==0&&hash(owned(f))===n.hooks[k])}}
     need(call(OWNER_ROOT,['rev-parse','--verify','refs/worktree/release-owner'])===n.owner_token&&call(OWNER_ROOT,['rev-parse','--path-format=absolute','--git-dir'])===OWNER_GIT);if(deploy)need(call(DEPLOY_ROOT,['rev-parse','--path-format=absolute','--git-dir'])===DEPLOY_GIT);need(same(before,roots.map(rootIdentity)))}
-  const refs=()=>{const text=call(OWNER_ROOT,['-c','http.followRedirects=false','ls-remote','--refs','origin','refs/release/owner','refs/release/busy','refs/heads/main']);const rows=text.split('\n').map(l=>l.split('\t'));need([2,3].includes(rows.length)&&rows.every(x=>x.length===2&&hex(x[0],40)&&['refs/release/owner','refs/release/busy','refs/heads/main'].includes(x[1]))&&new Set(rows.map(x=>x[1])).size===rows.length);const map=Object.fromEntries(rows.map(([sha,ref])=>[ref,sha]));need(map['refs/release/owner']===n.owner_token&&[BASE_SHA,sourceSha].includes(map['refs/heads/main']));const busy=map['refs/release/busy'],busyFile=path.join(OWNER_GIT,'refs/worktree/release-busy');if(hook)need(map['refs/heads/main']===BASE_SHA&&busy===undefined);if(process.env.DEPLOY==='1')need(map['refs/heads/main']===sourceSha&&busy!==undefined);if(busy!==undefined){need(!hook&&map['refs/heads/main']===sourceSha&&busy!==sourceSha&&busy!==n.owner_token&&owned(busyFile).toString()===busy+'\n'&&call(OWNER_ROOT,['rev-parse','--verify','refs/worktree/release-busy'])===busy);native.validateBusyCommit(call(OWNER_ROOT,['cat-file','-p',busy]),busy,call(OWNER_ROOT,['rev-list','--parents','-n1',busy]),call(OWNER_ROOT,['cat-file','-t',busy]),sourceSha);for(const file of ['scripts/deploy-prod.sh','scripts/release-queue.js'])need(call(OWNER_ROOT,['hash-object','--no-filters',path.join(OWNER_ROOT,file)])===call(OWNER_ROOT,['rev-parse',`${BASE_SHA}:${file}`]))}else absent(busyFile);return text}
+  const refs=()=>{const text=call(OWNER_ROOT,['-c','http.followRedirects=false','ls-remote','--refs','origin','refs/release/owner','refs/release/busy','refs/heads/main']);const rows=text.split('\n').map(l=>l.split('\t'));need([2,3].includes(rows.length)&&rows.every(x=>x.length===2&&hex(x[0],40)&&['refs/release/owner','refs/release/busy','refs/heads/main'].includes(x[1]))&&new Set(rows.map(x=>x[1])).size===rows.length);const map=Object.fromEntries(rows.map(([sha,ref])=>[ref,sha]));need(map['refs/release/owner']===n.owner_token&&[gitParent,sourceSha].includes(map['refs/heads/main']));const busy=map['refs/release/busy'],busyFile=path.join(OWNER_GIT,'refs/worktree/release-busy');if(hook)need(map['refs/heads/main']===gitParent&&busy===undefined);if(process.env.DEPLOY==='1')need(map['refs/heads/main']===sourceSha&&busy!==undefined);if(busy!==undefined){need(!hook&&map['refs/heads/main']===sourceSha&&busy!==sourceSha&&busy!==n.owner_token&&owned(busyFile).toString()===busy+'\n'&&call(OWNER_ROOT,['rev-parse','--verify','refs/worktree/release-busy'])===busy);native.validateBusyCommit(call(OWNER_ROOT,['cat-file','-p',busy]),busy,call(OWNER_ROOT,['rev-list','--parents','-n1',busy]),call(OWNER_ROOT,['cat-file','-t',busy]),sourceSha);for(const file of ['scripts/deploy-prod.sh','scripts/release-queue.js'])need(call(OWNER_ROOT,['hash-object','--no-filters',path.join(OWNER_ROOT,file)])===call(OWNER_ROOT,['rev-parse',`${BASE_SHA}:${file}`]))}else absent(busyFile);return text}
   rootFiles();const first=refs(),liveRefs=Object.fromEntries(first.split('\n').map(l=>l.split('\t').reverse()));return {call,finalCheck(){rootFiles();need(refs()===first)},ownerToken:n.owner_token,busyToken:liveRefs['refs/release/busy']}
 }
 // Actual new successful baseline must be independently captured before source binding.
@@ -174,9 +212,29 @@ function verifyPublishedObjects(read,live,baselineIds,declined,actualMap,current
   const busyRow=actualMap.get(busy.slice(0,2)+'/'+busy.slice(2))
   need(busyRow.sha256===h.actual_successful_busy_raw_compressed_sha256&&same(busyRow.metadata,h.actual_successful_busy_metadata))
   const reachable=tree=>live.call(OWNER_ROOT,['rev-list','--objects','--no-object-names',tree,'^'+pin.sourceSha],120000).split('\n').filter(x=>!retained.has(x)).sort()
-  for(const id of profile.heldAfterFirst(pin,h,read,reachable,actualMap)){retained.add(id);additions.push(id)}
+  const replay=pin===profile.roster[0]&&(recover||profile.replaysRecovery(OWNER_ROOT))
+  const transport=replay?require('./reviewedOffHeldDeployment'):null
+  const historicalMap=replay?transport.beforeLocalAttempt(read):actualMap
+  for(const id of profile.heldAfterFirst(pin,h,read,reachable,historicalMap)){retained.add(id);additions.push(id)}
   parent=pin.sourceSha
+  if(replay){
+   const inputs={
+    read,git:args=>live.call(OWNER_ROOT,args,120000),retained,actualMap,
+    packMatches:immutableKnownPackFreshnessMatches,canonicalRoot:CANONICAL,
+   }
+   const ids=transport.verifyHeldDeployment({...inputs,actualMap:historicalMap})
+   need(ids.length===19)
+   for(const id of ids){need(!retained.has(id));retained.add(id);additions.push(id)}
+   const local=transport.verifyLocalAttempt(inputs,historicalMap)
+   need(local.length===34)
+   for(const id of local){need(!retained.has(id));retained.add(id);additions.push(id)}
+   const replayPin=recover?{priorSha,sourceSha:currentSha}:profile.roster[1]
+   const retry=transport.verifyRetries(inputs,replayPin.priorSha,replayPin.sourceSha)
+   for(const id of retry){need(!retained.has(id));retained.add(id);additions.push(id)}
+   parent=transport.PARENT_SHA
+  }
  }
+ if(recover)need(parent===gitParent)
  return additions
 }
 function verifyActualCurrentObjectClosure({read,live,currentSha,priorSha}){
@@ -204,16 +262,26 @@ function currentAudit(raw,oldRaw){
 function verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha,currentBinding}){
   need(canonicalRoot===CANONICAL&&root===fs.realpathSync(root)&&hex(currentSha,40)&&currentSha!==BASE_SHA&&currentSha!==TRANSPORT_PARENT_SHA&&currentSha!==EARLIER_TRANSPORT_PARENT_SHA&&currentSha!==MIDDLE_TRANSPORT_PARENT_SHA&&currentBinding?.bound===true&&hash(currentBinding.referenceBytes)===REF_SHA256)
   const {safe}=safeEnvironment(currentSha),call=(r,args,timeout=30000)=>execFileSync(SYSTEM_GIT,args,{cwd:r,env:safe,timeout,maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']}).toString().trim(),show=(r,sha,file)=>execFileSync(SYSTEM_GIT,['show',`${sha}:${file}`],{cwd:r,env:safe,timeout:30000,maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']})
-  const actualBinding=policy.validateCommittedPolicyAt(root,currentSha);need(actualBinding.referenceBytes.equals(currentBinding.referenceBytes)&&actualBinding.policyBytes.equals(currentBinding.policyBytes));const sourceTree=call(root,['rev-parse','HEAD^{tree}']);need(call(root,['rev-parse','HEAD'])===currentSha&&hex(sourceTree,40)&&call(root,['rev-list','--parents','-n1','HEAD'])===currentSha+' '+BASE_SHA)
+  const actualBinding=policy.validateCommittedPolicyAt(root,currentSha);need(actualBinding.referenceBytes.equals(currentBinding.referenceBytes)&&actualBinding.policyBytes.equals(currentBinding.policyBytes));const sourceTree=call(root,['rev-parse','HEAD^{tree}']);need(call(root,['rev-parse','HEAD'])===currentSha&&hex(sourceTree,40)&&call(root,['rev-list','--parents','-n1','HEAD'])===currentSha+' '+gitParent)
   const recordBytes=show(root,currentSha,FILE),r=json(recordBytes);recordShape(r);const priorRecord=json(show(root,r.proof_base_sha,FILE));recordShape(priorRecord,true)
-  need(call(root,['rev-list','--parents','-n1',r.proof_base_sha])===r.proof_base_sha+' '+BASE_SHA&&call(root,['rev-parse',`${r.proof_base_sha}^{tree}`])===r.proof_base_tree)
+  need(call(root,['rev-list','--parents','-n1',r.proof_base_sha])===r.proof_base_sha+' '+gitParent&&call(root,['rev-parse',`${r.proof_base_sha}^{tree}`])===r.proof_base_tree)
   const priorBinding=policy.validateCommittedPolicyAt(root,r.proof_base_sha);need(priorBinding.referenceBytes.equals(currentBinding.referenceBytes))
   const bridgePaths=call(root,['diff','--name-only','--no-renames',r.proof_base_sha,currentSha]).split('\n').sort();need(same(bridgePaths,[POL,FILE].sort()))
-  const scope=call(root,['diff','--name-only','--no-renames',BASE_SHA,currentSha]).split('\n').sort(),priorScope=call(root,['diff','--name-only','--no-renames',BASE_SHA,r.proof_base_sha]).split('\n').sort();need(same(scope,priorScope)&&scope.includes(FILE)&&scope.includes(POL))
+  const scope=call(root,['diff','--name-only','--no-renames',gitParent,currentSha]).split('\n').sort(),priorScope=call(root,['diff','--name-only','--no-renames',gitParent,r.proof_base_sha]).split('\n').sort();need(same(scope,priorScope)&&scope.includes(FILE)&&scope.includes(POL))
+  if(recover){
+   checkRecoveryScope(scope)
+   need(currentSha!==held.LOCAL_SHA&&r.proof_base_sha!==held.LOCAL_SHA)
+   const amended=call(root,['diff','--name-only','--no-renames',held.RETRY_PRIOR_SHA,r.proof_base_sha]).split('\n')
+   need(same(amended,['__tests__/scripts/reviewedOffHeldDeployment.test.ts','config/granular-numeric-policy.json','scripts/lib/reviewedNumericOffOnlyCurrentTransition693161.js','scripts/lib/reviewedOffHeldDeployment.js','scripts/probe-off-only-recovery-registry.py']))
+   for(const sha of [currentSha,r.proof_base_sha]){
+    const files=call(root,['ls-tree','-r',sha,'--',...scope]).split('\n')
+    need(files.length===scope.length&&files.every(row=>/^100644 blob [0-9a-f]{40}\t/.test(row)))
+   }
+  }
   const originalRaw=show(root,oldAnchor.ANCHOR_SHA,FILE);need(hash(originalRaw)===ORIGINAL_TRANSITION_SHA256);const original=json(originalRaw),origDependency=original.dependency
   const descriptor=json(currentBinding.referenceBytes);require('./granularNumericLineage').offOnlyDescriptorShape(descriptor)
   const historicalBinding=policy.validateCommittedPolicyAt(root,BASE_SHA)
-  const acceptedAnchor=chain?profile.verifyHistory({root,canonicalRoot,currentSha,descriptor}):anchor.verifyAcceptedOffAnchor693161({root,canonicalRoot,history:anchor.TRANSPORT_CHAIN,previousSha:anchor.BASE_SHA,currentSha:BASE_SHA,currentBinding:historicalBinding,descriptor}),historicalAnchor=acceptedAnchor.historicalAnchor
+  const acceptedAnchor=chain?profile.verifyHistory({root,canonicalRoot,currentSha,descriptor,recovery:recover}):anchor.verifyAcceptedOffAnchor693161({root,canonicalRoot,history:anchor.TRANSPORT_CHAIN,previousSha:anchor.BASE_SHA,currentSha:BASE_SHA,currentBinding:historicalBinding,descriptor}),historicalAnchor=acceptedAnchor.historicalAnchor
   const dir=path.join(canonicalRoot,'.codex-temp/deploy/dependency-transitions'),read=(d,max=128*1024*1024,empty=false)=>runtime.readRawEvidence(dir,d,max,empty)
   const p=json(read(r.current_proof_sha256));need(exact(p,['schema','source_sha','source_tree','base_sha','base_tree','reference_sha256','scope_sha256','native_context','owner_lease','fresh_window','evidence','backend_command_pins'])&&p.schema===schema('dependency-proof')&&p.source_sha===r.proof_base_sha&&p.source_tree===r.proof_base_tree&&p.base_sha===BASE_SHA&&p.base_tree===BASE_TREE&&p.reference_sha256===REF_SHA256&&p.scope_sha256===hash(Buffer.from(JSON.stringify(scope))))
   const live=verifyLiveSource({root,sourceSha:currentSha,sourceTree,p});const w=p.fresh_window;need(exact(w,['observed_start_at','observed_end_at','reviewed_at','expires_at']));const start=date(w.observed_start_at),end=date(w.observed_end_at),reviewed=date(w.reviewed_at),expires=date(w.expires_at);need(start<end&&end<=reviewed&&reviewed-end<=600000&&expires-reviewed===3600000&&Date.now()>=reviewed&&Date.now()<expires&&date(p.owner_lease.observed_at)>=start&&date(p.owner_lease.observed_at)<=end)
@@ -222,7 +290,7 @@ function verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha,cu
   const independent=json(read(evidence.independent_review));const body={...p,evidence:Object.fromEntries(Object.entries(evidence).filter(([k])=>k!=='independent_review'))}
   need(exact(independent,['schema','status','source_sha','source_tree','scope_sha256','binding_sha256','prepared_by','reviewed_by','reviewed_at','no_publication_claim'])&&independent.schema===schema('dependency-independent')&&independent.status==='PASS_ACTUAL_CURRENT_OBSERVATION_ONLY'&&independent.source_sha===p.source_sha&&independent.source_tree===p.source_tree&&independent.scope_sha256===p.scope_sha256&&independent.binding_sha256===hash(canonical(body))&&independent.reviewed_at===w.reviewed_at&&typeof independent.reviewed_by==='string'&&independent.reviewed_by!==independent.prepared_by&&independent.no_publication_claim===true)
   const pointer=owned(path.join(dir,`off-only-current-final-${currentSha}.sha256`),65,true).toString();need(/^[a-f0-9]{64}\n$/.test(pointer));const finalReceipt=json(read(pointer.trim()));
-  need(exact(finalReceipt,['schema','status','prior_sha','prior_tree','final_sha','final_tree','final_transition_sha256','current_proof_sha256','prior_review_sha256','owner_token','remote_main','reviewed_by','prepared_by','observed_at','no_publication_claim'])&&finalReceipt.schema===schema('final-source-independent')&&finalReceipt.status==='PASS_ACTUAL_FINAL_SOURCE_OBSERVATION_ONLY'&&finalReceipt.prior_sha===p.source_sha&&finalReceipt.prior_tree===p.source_tree&&finalReceipt.final_sha===currentSha&&finalReceipt.final_tree===sourceTree&&finalReceipt.final_transition_sha256===hash(recordBytes)&&finalReceipt.current_proof_sha256===r.current_proof_sha256&&finalReceipt.prior_review_sha256===evidence.independent_review&&finalReceipt.owner_token===live.ownerToken&&finalReceipt.remote_main===BASE_SHA&&finalReceipt.reviewed_by===independent.reviewed_by&&finalReceipt.prepared_by===independent.prepared_by&&date(finalReceipt.observed_at)>=reviewed&&date(finalReceipt.observed_at)<expires&&finalReceipt.no_publication_claim===true)
+  need(exact(finalReceipt,['schema','status','prior_sha','prior_tree','final_sha','final_tree','final_transition_sha256','current_proof_sha256','prior_review_sha256','owner_token','remote_main','reviewed_by','prepared_by','observed_at','no_publication_claim'])&&finalReceipt.schema===schema('final-source-independent')&&finalReceipt.status==='PASS_ACTUAL_FINAL_SOURCE_OBSERVATION_ONLY'&&finalReceipt.prior_sha===p.source_sha&&finalReceipt.prior_tree===p.source_tree&&finalReceipt.final_sha===currentSha&&finalReceipt.final_tree===sourceTree&&finalReceipt.final_transition_sha256===hash(recordBytes)&&finalReceipt.current_proof_sha256===r.current_proof_sha256&&finalReceipt.prior_review_sha256===evidence.independent_review&&finalReceipt.owner_token===live.ownerToken&&finalReceipt.remote_main===gitParent&&finalReceipt.reviewed_by===independent.reviewed_by&&finalReceipt.prepared_by===independent.prepared_by&&date(finalReceipt.observed_at)>=reviewed&&date(finalReceipt.observed_at)<expires&&finalReceipt.no_publication_claim===true)
   const install=json(read(evidence.accepted_install_origin)),oldInv=json(read(evidence.accepted_install_inventory));validateAcceptedInstallOriginShape(install,original)
   const before=json(read(evidence.inventory_before)),after=json(read(evidence.inventory_after));for(const x of [before,after])need(exact(x,['schema','source_sha','source_tree','observed_at','inventory'])&&x.schema===schema('install-equivalence-observation')&&x.source_sha===p.source_sha&&x.source_tree===p.source_tree&&date(x.observed_at)>=start&&date(x.observed_at)<=end&&same(x.inventory,oldInv.inventory));need(date(before.observed_at)<date(after.observed_at)&&evidence.inventory_before!==evidence.inventory_after)
   // The original install retains its original source identity. The current
@@ -237,16 +305,26 @@ function verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha,cu
   const audit=json(read(evidence.audit_command));validateActualAuditCommandShape(audit,json(read(audit.raw_argv_sha256)),json(read(audit.strict_argv_sha256)),p,evidence);read(audit.raw_stderr_sha256,1024*1024,true);need(read(audit.strict_stderr_sha256,1024*1024,true).length===0)
   const auditTimes=[audit.raw_started_at,audit.raw_finished_at,audit.strict_started_at,audit.strict_finished_at].map(date);need(auditTimes.every((t,i)=>t>=start&&t<=end&&(!i||t>=auditTimes[i-1])));need(read(evidence.audit_exit).toString()==='0\n'&&read(evidence.audit_log).toString().includes('yarn audit: OK (high/critical: 0, moderate: 38, low: 1)'));currentAudit(read(evidence.audit_raw),read(original.evidence.audit_raw))
   const registry=[evidence.registry_before,evidence.registry_after].map(d=>json(read(d)));need(evidence.registry_before!==evidence.registry_after)
-  for(const v of registry){need(exact(v,['schema','observed_at','current_sha','client_marker_sha256','backend_sha','publication_helper_sha256','accepted_release','candidate_absent','transport_parent_absent','transport_ancestor_absent','transport_earlier_ancestor_absent','actual_command_sha256'])&&v.schema===schema('registry')&&v.current_sha===BASE_SHA&&v.client_marker_sha256===descriptor.published_marker_sha256&&v.backend_sha===runtime.BE_SHA&&v.publication_helper_sha256===runtime.HELPER_SHA256&&date(v.observed_at)>=start&&date(v.observed_at)<=end)
+  for(const v of registry){
+    let retryBinding
+    if(recover){
+     checkRecoveryAbsence(v)
+     retryBinding=held.retryPrefix(v.retry_history,p.source_sha,currentSha,read).binding
+     const head=owned(path.join(dir,'off-only-retry-history-'+p.source_sha+'.sha256'),65,true)
+     need(head.toString()===v.retry_history.head_sha256+'\n')
+    }
+    need(exact(v,['schema','observed_at','current_sha','client_marker_sha256','backend_sha','publication_helper_sha256','accepted_release','candidate_absent',...(recover?['unpublished_absent','unpublished_prior_absent','retry_history']:[]),'transport_parent_absent','transport_ancestor_absent','transport_earlier_ancestor_absent','actual_command_sha256'])&&v.schema===schema('registry')&&v.current_sha===BASE_SHA&&v.client_marker_sha256===descriptor.published_marker_sha256&&v.backend_sha===runtime.BE_SHA&&v.publication_helper_sha256===runtime.HELPER_SHA256&&date(v.observed_at)>=start&&date(v.observed_at)<=end)
     need(exact(v.accepted_release,['sha','state','mode','receipt_exists','release_exists','publication','receipt_sha256'])&&v.accepted_release.sha===BASE_SHA&&v.accepted_release.state==='finalized'&&v.accepted_release.mode==='code'&&v.accepted_release.receipt_exists===true&&v.accepted_release.release_exists===true&&v.accepted_release.publication===(chain?profile.publication:'b5c55d664eedb8df11b8b553e7e3d6f6')&&hex(v.accepted_release.receipt_sha256));const acceptedReceipt=json(read(v.accepted_release.receipt_sha256));need(acceptedReceipt.sha===BASE_SHA&&acceptedReceipt.state==='finalized'&&acceptedReceipt.mode==='code'&&acceptedReceipt.schema_version===2&&acceptedReceipt.previous===profile.BASE_SHA&&acceptedReceipt.restore===profile.BASE_SHA&&acceptedReceipt.publication===v.accepted_release.publication&&acceptedReceipt.previous_client==='../web-ssr/current/client'&&acceptedReceipt.restore_client==='../web-ssr/current/client')
     need(same(v.candidate_absent,{sha:p.source_sha,receipt_exists:false,receipt_lexists:false,release_exists:false,release_lexists:false})&&same(v.transport_parent_absent,{sha:TRANSPORT_PARENT_SHA,receipt_exists:false,receipt_lexists:false,release_exists:false,release_lexists:false})&&same(v.transport_ancestor_absent,{sha:MIDDLE_TRANSPORT_PARENT_SHA,receipt_exists:false,receipt_lexists:false,release_exists:false,release_lexists:false})&&same(v.transport_earlier_ancestor_absent,{sha:EARLIER_TRANSPORT_PARENT_SHA,receipt_exists:false,receipt_lexists:false,release_exists:false,release_lexists:false}));const cmd=json(read(v.actual_command_sha256));need(exact(cmd,['schema','argv_sha256','stdin_probe_sha256','stdout_sha256','stderr_sha256','exit_code','started_at','finished_at'])&&cmd.schema===schema('registry-command')&&cmd.exit_code===0&&date(cmd.started_at)>=start&&date(cmd.finished_at)<=end&&date(cmd.started_at)<=date(cmd.finished_at));
-    const template=show(root,currentSha,chain?'scripts/probe-off-only-current-registry.py':'scripts/probe-off-only-693161-current-registry.py').toString('utf8');need(template.split('__ACTUAL_PRIOR_SHA__').length===2);const bound=Buffer.from(template.replace('__ACTUAL_PRIOR_SHA__',p.source_sha));need(hash(bound)===cmd.stdin_probe_sha256&&read(cmd.stdin_probe_sha256).equals(bound));const argv=json(read(cmd.argv_sha256));const sshScriptSha256='e10729619474d9de49a368605055d5038b0a13350a1fc59121f5056921727414',envDeploySha256='af3811e72c713ff17c19b1d898f4417289f909101ac234ee9232ad64520f1083';need(exact(argv,['cwd','argv','stdin_probe_sha256','approved_env_path','approved_env_sha256','prior_env_receipt_sha256'])&&argv.cwd===OWNER_ROOT&&argv.stdin_probe_sha256===cmd.stdin_probe_sha256&&argv.approved_env_path===path.join(path.dirname(path.dirname(CANONICAL)),'metravel2/.env.deploy')&&argv.approved_env_sha256===envDeploySha256&&hash(owned(argv.approved_env_path,8192))===envDeploySha256&&same(argv.prior_env_receipt_sha256,['c424b6bcc5dbc44f352a6ac7983a7fcfcfc0825f54b9ff05669c80c170f8ba08','7256f344a169ee531eec1a34c7e844b7711440015ee5cd2d9a59d4c3db615952'])&&argv.argv.length===5&&argv.argv[0]==='/bin/bash'&&argv.argv[1]==='-c'&&hash(Buffer.from(argv.argv[2]))===sshScriptSha256&&argv.argv[3]==='verified-env-fd'&&/^\d+$/.test(argv.argv[4]));
+    const template=show(root,currentSha,recover?'scripts/probe-off-only-recovery-registry.py':chain?'scripts/probe-off-only-current-registry.py':'scripts/probe-off-only-693161-current-registry.py').toString('utf8');if(recover)need(hash(Buffer.from(template))==='8909669786e9b23e0e0111d43720e635b2caa6a215c79d42b72eba1855842a66');need(template.split('__ACTUAL_PRIOR_SHA__').length===2);const source=template.replace('__ACTUAL_PRIOR_SHA__',p.source_sha)
+    if(recover)need(source.split('__ACTUAL_RETRY_PREFIX__').length===2)
+    const bound=Buffer.from(recover?source.replace('__ACTUAL_RETRY_PREFIX__',retryBinding):source);need(hash(bound)===cmd.stdin_probe_sha256&&read(cmd.stdin_probe_sha256).equals(bound));const argv=json(read(cmd.argv_sha256));const sshScriptSha256='e10729619474d9de49a368605055d5038b0a13350a1fc59121f5056921727414',envDeploySha256='af3811e72c713ff17c19b1d898f4417289f909101ac234ee9232ad64520f1083';need(exact(argv,['cwd','argv','stdin_probe_sha256','approved_env_path','approved_env_sha256','prior_env_receipt_sha256'])&&argv.cwd===OWNER_ROOT&&argv.stdin_probe_sha256===cmd.stdin_probe_sha256&&argv.approved_env_path===path.join(path.dirname(path.dirname(CANONICAL)),'metravel2/.env.deploy')&&argv.approved_env_sha256===envDeploySha256&&hash(owned(argv.approved_env_path,8192))===envDeploySha256&&same(argv.prior_env_receipt_sha256,['c424b6bcc5dbc44f352a6ac7983a7fcfcfc0825f54b9ff05669c80c170f8ba08','7256f344a169ee531eec1a34c7e844b7711440015ee5cd2d9a59d4c3db615952'])&&argv.argv.length===5&&argv.argv[0]==='/bin/bash'&&argv.argv[1]==='-c'&&hash(Buffer.from(argv.argv[2]))===sshScriptSha256&&argv.argv[3]==='verified-env-fd'&&/^\d+$/.test(argv.argv[4]));
     const envStat=fs.lstatSync(argv.approved_env_path),envIdentity={dev:envStat.dev,gid:envStat.gid,ino:envStat.ino,mode:envStat.mode&0o777,sha256:envDeploySha256,size:envStat.size,uid:envStat.uid};for(const d of argv.prior_env_receipt_sha256){const oldEnv=json(read(d)).value.env['.env.deploy'];need(same(oldEnv.source_before,envIdentity)&&same(oldEnv.source_after,envIdentity))}
     const observed=json(read(cmd.stdout_sha256));need(typeof observed.accepted_receipt_base64==='string'&&Buffer.from(observed.accepted_receipt_base64,'base64').equals(read(v.accepted_release.receipt_sha256))&&same(Object.fromEntries(Object.entries(observed).filter(([k])=>k!=='accepted_receipt_base64')),Object.fromEntries(Object.entries(v).filter(([k])=>k!=='actual_command_sha256'))));read(cmd.stderr_sha256,1024*1024,true)}
   need(date(registry[0].observed_at)<date(registry[1].observed_at)&&same(registry[0].accepted_release,registry[1].accepted_release));runtime.verifyBackendTrackingEvidence(json(read(evidence.backend_tracking)),dir,w.observed_start_at,w.observed_end_at,p.backend_command_pins)
   const packFreshnessObservations=verifyActualCurrentObjectClosure({read,live,currentSha,priorSha:p.source_sha});live.finalCheck();need(Date.now()<expires)
   const dependency=Object.freeze(Object.fromEntries(['lock_sha256','integrity_sha256','context_toolchain','report_toolchain','growth_sha256'].flatMap(k=>[[`old_${k}`,origDependency[`new_${k}`]],[`new_${k}`,origDependency[`new_${k}`]]])))
-  const facts=Object.freeze({sourceSha:currentSha,sourceTree,baseSha:BASE_SHA,baseTree:BASE_TREE,canonicalRoot,dependency,versions:VALID_VERSIONS,acceptedAnchor,historicalAnchor,packFreshnessObservations,unpublishedTransportParents:Object.freeze([])});acceptedContexts.add(facts);return facts
+  const facts=Object.freeze({sourceSha:currentSha,sourceTree,baseSha:BASE_SHA,baseTree:BASE_TREE,canonicalRoot,dependency,versions:VALID_VERSIONS,acceptedAnchor,historicalAnchor,packFreshnessObservations,unpublishedTransportParents:Object.freeze(recover?[Object.freeze({sourceSha:gitParent,sourceTree:held.PARENT_TREE})]:[])});acceptedContexts.add(facts);return facts
 }
 function assertVerifiedCurrentOffOnlyDependencyContext(facts){need(acceptedContexts.has(facts));return facts}
 function assertVerifiedUnpublishedTransportParents(facts){return assertVerifiedCurrentOffOnlyDependencyContext(facts).unpublishedTransportParents}
@@ -258,7 +336,7 @@ function selectOffOnlyNativeGuardRoute(env,cwd,committedSchema,candidate){
  return validateCurrentNativePhaseShape(env,cwd,candidate)
 }
 function prepareReviewedGuardChildEnvironment(env){
- const prior=chain?legacy:require('./reviewedNumericOffOnlyCurrentTransition193e'),cwd=process.cwd()
+ const prior=recover?chainVerifier:chain?legacy:require('./reviewedNumericOffOnlyCurrentTransition193e'),cwd=process.cwd()
  if(cwd!==OWNER_ROOT||!Object.keys(env).some(k=>k.toUpperCase()==='GIT_EXEC_PATH'))return prior.prepareReviewedGuardChildEnvironment(env)
  need(env===process.env&&env.GIT_EXEC_PATH===GIT_EXEC);old.verifyActualGitPath(env,true)
  const child={...env,PATH:old.isolatedChildPath(env.PATH)};delete child.GIT_EXEC_PATH;old.verifyActualGitPath(child,false);const safe=old.isoGitSafeEnvironment(child)
@@ -274,8 +352,10 @@ function prepareReviewedGuardChildEnvironment(env){
 }
 
 function verifyCurrentDependencyTransition({root,revision,binding}){return verifyCurrentOffOnlyDependencyContext({root,canonicalRoot:CANONICAL,currentSha:revision,currentBinding:binding})}
-return Object.freeze({validateDeclinedRows,SCHEMA,FILE,TRANSPORT_PARENT_SHA,TRANSPORT_PARENT_TREE,TRANSPORT_PARENT_CHAIN,assertVerifiedUnpublishedTransportParents,immutableKnownPackFreshnessMatches,validateOffOnlyTransitionRecordShape,validateCurrentNativePhaseShape,selectOffOnlyNativeGuardRoute,prepareReviewedGuardChildEnvironment,validateAcceptedInstallOriginShape,validateActualAuditCommandShape,verifyCurrentOffOnlyDependencyContext,assertVerifiedCurrentOffOnlyDependencyContext,verifyCurrentDependencyTransition,assertVerifiedCurrentDependencyTransition:assertVerifiedCurrentOffOnlyDependencyContext})
+return Object.freeze({...(recover?{checkRecoveryScope,checkRecoveryAbsence}:{}),validateDeclinedRows,SCHEMA,FILE,TRANSPORT_PARENT_SHA,TRANSPORT_PARENT_TREE,TRANSPORT_PARENT_CHAIN,assertVerifiedUnpublishedTransportParents,immutableKnownPackFreshnessMatches,validateOffOnlyTransitionRecordShape,validateCurrentNativePhaseShape,selectOffOnlyNativeGuardRoute,prepareReviewedGuardChildEnvironment,validateAcceptedInstallOriginShape,validateActualAuditCommandShape,verifyCurrentOffOnlyDependencyContext,assertVerifiedCurrentOffOnlyDependencyContext,verifyCurrentDependencyTransition,assertVerifiedCurrentDependencyTransition:assertVerifiedCurrentOffOnlyDependencyContext})
 }
 const legacy=createVerifier(anchor)
-const chain=createVerifier(require('./reviewedNumericOffHistory'))
-module.exports={...legacy,chain}
+const history=require('./reviewedNumericOffHistory')
+const chainVerifier=createVerifier(history)
+const recovery=createVerifier(history,true)
+module.exports={...legacy,chain:chainVerifier,recovery}

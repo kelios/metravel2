@@ -21,25 +21,26 @@ describe('reviewed direct OFF publications', () => {
     expect(
       continuity.isCurrentOffOnlyHistoricalPerformanceSchema(transition.schema),
     ).toBe(true)
-    expect(
-      routes.chain.validateOffOnlyTransitionRecordShape(
-        transition,
-        transition.current_proof_sha256 === null,
-      ),
-    ).toBe(true)
-    expect(() =>
-      routes.validateOffOnlyTransitionRecordShape(
-        transition,
-        transition.current_proof_sha256 === null,
-      ),
-    ).toThrow()
+    const hold = transition.current_proof_sha256 === null
+    const recovery = transition.schema === history.RECOVERY_SCHEMA
+    const current = recovery ? routes.recovery : routes.chain
+    const other = recovery ? routes.chain : routes.recovery
+    expect(current.validateOffOnlyTransitionRecordShape(transition, hold)).toBe(
+      true,
+    )
+    for (const wrong of [other, routes]) {
+      expect(() =>
+        wrong.validateOffOnlyTransitionRecordShape(transition, hold),
+      ).toThrow()
+    }
     for (const patch of [
       { base_sha: legacy.ANCHOR_SHA },
       { schema: routes.SCHEMA },
+      { schema: other.SCHEMA },
       { reference_sha256: legacy.REFERENCE_SHA256 },
     ]) {
       expect(() =>
-        routes.chain.validateOffOnlyTransitionRecordShape(
+        current.validateOffOnlyTransitionRecordShape(
           { ...transition, ...patch },
           transition.current_proof_sha256 === null,
         ),
@@ -58,9 +59,14 @@ describe('reviewed direct OFF publications', () => {
       historyOnly: true,
     })
     expect(() => history.observedMarkerForAcceptedAnchor(forged)).toThrow()
-    expect(() =>
-      routes.chain.assertVerifiedCurrentOffOnlyDependencyContext(forged),
-    ).toThrow()
+    for (const route of [routes.chain, routes.recovery]) {
+      expect(() =>
+        route.assertVerifiedCurrentOffOnlyDependencyContext(forged),
+      ).toThrow()
+      expect(() =>
+        route.assertVerifiedUnpublishedTransportParents(forged),
+      ).toThrow()
+    }
     expect(() =>
       history.steps('/unused', transition.base_sha, {}, forged),
     ).toThrow()
@@ -130,6 +136,136 @@ describe('reviewed direct OFF publications', () => {
       history.checkLinks([first, first], [original, original]),
     ).toThrow()
     expect(() => history.checkLinks([first, pin], [original])).toThrow()
+  })
+})
+
+describe('single unpublished OFF deployment', () => {
+  const held = require('../../scripts/lib/reviewedOffHeldDeployment')
+  const first = history.roster[0]
+  const accepted = first.sourceSha
+  const transport = held.PARENT_SHA
+  const prior = held.PRIOR_SHA
+  const base = legacy.ANCHOR_SHA
+  const current = 'a'.repeat(40)
+  const published = {
+    ...first,
+    sourceSha: 'b'.repeat(40),
+    priorSha: 'c'.repeat(40),
+    reference: 'd'.repeat(64),
+    publication: 'e'.repeat(32),
+  }
+  it('selects only the exact committed schema before requiring the live brand', () => {
+    jest.isolateModules(() => {
+      const cp = require('node:child_process')
+      const git = jest.spyOn(cp, 'execFileSync')
+      try {
+        const archive = require('../../scripts/lib/reviewedNumericOffHistory')
+        const profiles = require('../../scripts/lib/reviewedNumericOffOnlyCurrentTransition693161')
+        for (const profile of [profiles.chain, profiles.recovery]) {
+          git.mockReturnValue(
+            Buffer.from(JSON.stringify({ schema: profile.SCHEMA })),
+          )
+          expect(archive.currentVerifier('/fixture', current)).toBe(profile)
+          expect(git).toHaveBeenLastCalledWith(
+            'git',
+            [
+              'show',
+              current + ':config/reviewed-numeric-dependency-transition.json',
+            ],
+            expect.objectContaining({ cwd: '/fixture' }),
+          )
+          expect(() =>
+            archive.steps(
+              '/fixture',
+              current,
+              {},
+              { sourceSha: current, unpublishedTransportParents: [] },
+            ),
+          ).toThrow()
+        }
+        git.mockReturnValue(Buffer.from(JSON.stringify({ schema: 'unknown' })))
+        expect(() => archive.currentVerifier('/fixture', current)).toThrow()
+      } finally {
+        git.mockRestore()
+      }
+    })
+  })
+  it('accepts a direct publication or the exact recovery, never a generic gap', () => {
+    const direct = [current, accepted, base]
+    const recovery = [current, transport, accepted, base]
+    const check = (prefix: string[], recovering: boolean) =>
+      history.checkPolicyPrefix(prefix, current, [first], recovering, false)
+    expect(check(direct, false)).toBe(true)
+    expect(check(recovery, true)).toBe(true)
+    expect(() => check(recovery, false)).toThrow()
+    for (const invalid of [
+      direct,
+      [current, prior, accepted, base],
+      [current, transport, prior, accepted, base],
+      [current, transport, transport, accepted, base],
+      [current, transport, accepted, prior, base],
+      [current, transport, base],
+    ])
+      expect(() => check(invalid, true)).toThrow()
+  })
+  it('derives historical replay only from the committed second roster entry', () => {
+    jest.isolateModules(() => {
+      const file = '../../config/reviewed-off-history.json'
+      jest.doMock(file, () => [first, published])
+      const git = jest.spyOn(require('node:child_process'), 'execFileSync')
+      try {
+        const archive = require('../../scripts/lib/reviewedNumericOffHistory')
+        const committed = (schema: string) =>
+          Buffer.from(JSON.stringify({ schema }))
+        git.mockReturnValue(committed(history.SCHEMA))
+        expect(archive.replaysRecovery('/fixture')).toBe(false)
+        git.mockReturnValue(committed(history.RECOVERY_SCHEMA))
+        expect(archive.replaysRecovery('/fixture')).toBe(true)
+        expect(git).toHaveBeenLastCalledWith(
+          'git',
+          [
+            'show',
+            published.sourceSha +
+              ':config/reviewed-numeric-dependency-transition.json',
+          ],
+          expect.objectContaining({ cwd: '/fixture' }),
+        )
+      } finally {
+        git.mockRestore()
+        jest.dontMock(file)
+      }
+    })
+  })
+  it('replays the archived recovery only at its pinned edge', () => {
+    const entries = [first, published]
+    const path = [current, published.sourceSha, transport, accepted, base]
+    const check = (prefix: string[], recovery: boolean, replay: boolean) =>
+      history.checkPolicyPrefix(prefix, current, entries, recovery, replay)
+    expect(check(path, false, true)).toBe(true)
+    expect(() => check(path, false, false)).toThrow()
+    expect(() => check(path, true, false)).toThrow()
+    expect(() => check(path, true, true)).toThrow()
+    expect(() =>
+      check(
+        [current, transport, published.sourceSha, accepted, base],
+        false,
+        true,
+      ),
+    ).toThrow()
+    for (const sha of [transport, prior]) {
+      for (const key of ['sourceSha', 'priorSha']) {
+        const bad = { ...published, [key]: sha }
+        expect(() =>
+          history.checkPolicyPrefix(
+            [current, bad.sourceSha, transport, accepted, base],
+            current,
+            [first, bad],
+            false,
+            true,
+          ),
+        ).toThrow()
+      }
+    }
   })
 })
 

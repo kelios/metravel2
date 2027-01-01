@@ -261,7 +261,7 @@ function validateCommittedReleasePreflight(root, revision) {
     const extended=offOnly&&require('./reviewedNumericOffHistory').hasReference(hash(binding.referenceBytes))
     const thirdAnchor=offOnly&&(extended||descriptor.release_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor693161'):null
     const secondAnchor=offOnly&&(thirdAnchor||descriptor.release_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor193e'):null
-    const currentVerifier=extended?require('./reviewedNumericOffOnlyCurrentTransition693161').chain:offOnly?(thirdAnchor?require('./reviewedNumericOffOnlyCurrentTransition693161'):secondAnchor?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')):null
+    const currentVerifier=extended?require('./reviewedNumericOffHistory').currentVerifier(root,revision):offOnly?(thirdAnchor?require('./reviewedNumericOffOnlyCurrentTransition693161'):secondAnchor?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')):null
     // Fail before Metro on the new current source/owner/install/closure proof.
     // The historical anchor brand returned by that genuine current verifier
     // is reused only for this exact old link; no second historical readback.
@@ -272,9 +272,9 @@ function validateCommittedReleasePreflight(root, revision) {
       if(thirdAnchor){
         if(extended){
           const proof=require('./reviewedNumericOffHistory').steps(root,revision,binding,offCurrent)
+          for(const sha of proof.gitPath)assert(history[++index]===sha)
           for(const link of proof.links){
             const d=link.descriptor
-            assert(history[++index]===d.release_sha)
             const archive=path.join(artifactRoot,'bundle-artifacts',d.assistant_off.archive)
             need(path.join(archive,'manifest.json'),d.release_sha,'assistant-off')
             need(path.join(archive,'client/.build-source.json'),d.release_sha,'assistant-off')

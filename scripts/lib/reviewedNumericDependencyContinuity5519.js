@@ -192,17 +192,18 @@ function verifyV29SuccessorContinuation(root,canonical,actualHead){
 // paired history. Keep every historical pair and retained install check exact;
 // neither an old v2 source nor a bare descriptor can substitute for live v3.
 function isCurrentOffOnlyHistoricalPerformanceSchema(schema){
-  return schema==='reviewed-numeric-dependency-transition-off-only-chain-v1'||schema==='reviewed-numeric-dependency-transition-off-only-4830-v1'||schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'||schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'
+  return schema==='reviewed-numeric-dependency-transition-off-only-recovery-v1'||schema==='reviewed-numeric-dependency-transition-off-only-chain-v1'||schema==='reviewed-numeric-dependency-transition-off-only-4830-v1'||schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'||schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'
 }
 function verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualHead){
   requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
   const raw=tracked(root,actualHead,TRANSITION)
   const schema=raw&&json(raw).schema
   requireThat(isCurrentOffOnlyHistoricalPerformanceSchema(schema))
-  const extended=schema==='reviewed-numeric-dependency-transition-off-only-chain-v1'
+  const recovering=schema==='reviewed-numeric-dependency-transition-off-only-recovery-v1'
+  const extended=recovering||schema==='reviewed-numeric-dependency-transition-off-only-chain-v1'
   const third=schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'
   const second=schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'
-  const current=extended?require('./reviewedNumericOffOnlyCurrentTransition693161').chain:third?require('./reviewedNumericOffOnlyCurrentTransition693161')
+  const current=recovering?require('./reviewedNumericOffOnlyCurrentTransition693161').recovery:extended?require('./reviewedNumericOffOnlyCurrentTransition693161').chain:third?require('./reviewedNumericOffOnlyCurrentTransition693161')
     :second?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')
   const accepted=extended?require('./reviewedNumericOffHistory'):third?require('./reviewedNumericAcceptedOffAnchor693161')
     :second?require('./reviewedNumericAcceptedOffAnchor193e'):require('./reviewedNumericAcceptedOffAnchor4830')

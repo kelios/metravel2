@@ -304,12 +304,12 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     if(thirdAnchor){
       ancestor(root,thirdAnchor.ANCHOR_SHA,current.source_sha)
       const route=require('./reviewedNumericOffOnlyCurrentTransition693161')
-      const verifier=extended?route.chain:route
+      const verifier=extended?require('./reviewedNumericOffHistory').currentVerifier(root,current.source_sha):route
       const verified=verifier.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:current.source_sha,currentBinding})
       if(extended){
         const proof=require('./reviewedNumericOffHistory').steps(root,current.source_sha,currentBinding,verified)
         publishedLinks=proof.links
-        for(const link of publishedLinks)assert(history[++currentIndex]===link.descriptor.release_sha)
+        for(const sha of proof.gitPath)assert(history[++currentIndex]===sha)
         currentBinding=proof.binding
         thirdOffDescriptor=json(currentBinding.referenceBytes)
         thirdAcceptedOffAnchor=proof.third

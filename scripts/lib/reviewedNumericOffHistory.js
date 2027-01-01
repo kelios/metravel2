@@ -48,6 +48,8 @@ const git = (root, args) =>
 
 const ROSTER = 'config/reviewed-off-history.json'
 const SCHEMA = 'reviewed-numeric-dependency-transition-off-only-chain-v1'
+const RECOVERY_SCHEMA =
+  'reviewed-numeric-dependency-transition-off-only-recovery-v1'
 const pinnedFirst =
   'f638a1ea21a4ff76f13ec34cf0629c5094ce12e8403f4beb16aa1e7db6e81047'
 const hex = (s, n = 64) =>
@@ -66,6 +68,11 @@ function validateRoster(entries) {
       entries[0].reference === pinnedFirst,
   )
   const seen = new Set([old.ANCHOR_SHA])
+  if (entries.length > 1) {
+    const held = require('./reviewedOffHeldDeployment')
+    seen.add(held.PARENT_SHA)
+    seen.add(held.PRIOR_SHA)
+  }
   for (const pin of entries) {
     need(
       exact(pin, [
@@ -192,6 +199,56 @@ function checkLinks(entries, descriptors) {
 function hasReference(digest) {
   return roster.some((p) => p.reference === digest)
 }
+function currentVerifier(root, revision) {
+  need(hex(revision, 40))
+  const schema = json(show(root, revision, FILE)).schema
+  const routes = require('./reviewedNumericOffOnlyCurrentTransition693161')
+  need(schema === SCHEMA || schema === RECOVERY_SCHEMA)
+  return schema === RECOVERY_SCHEMA ? routes.recovery : routes.chain
+}
+// A recovery is possible only immediately above the first publication.
+// Later releases replay it exclusively from the second pinned archive.
+function replaysRecovery(root) {
+  return (
+    roster.length > 1 &&
+    json(show(root, roster[1].sourceSha, FILE)).schema === RECOVERY_SCHEMA
+  )
+}
+function gitPathFor(entries, recovery, replay) {
+  validateRoster(entries)
+  need(!recovery || entries.length === 1)
+  need(!replay || entries.length > 1)
+  const path = entries.map((pin) => pin.sourceSha).reverse()
+  if (recovery || replay)
+    path.splice(
+      path.length - 1,
+      0,
+      require('./reviewedOffHeldDeployment').PARENT_SHA,
+    )
+  return path
+}
+function checkPolicyPrefix(history, currentSha, entries, recovery, replay) {
+  const gitPath = gitPathFor(entries, recovery, replay)
+  const expected = [currentSha, ...gitPath, legacy.sourceSha]
+  need(same(history.slice(0, expected.length), expected))
+  return true
+}
+function checkedTransport(root) {
+  const held = require('./reviewedOffHeldDeployment')
+  const sha = held.PARENT_SHA
+  need(
+    git(root, ['rev-list', '--parents', '-n1', sha]).toString().trim() ===
+      sha + ' ' + roster[0].sourceSha &&
+      git(root, ['rev-parse', sha + '^{tree}'])
+        .toString()
+        .trim() === held.PARENT_TREE &&
+      hash(show(root, sha, REF)) === pinnedFirst &&
+      same(json(show(root, sha, ROSTER)), [roster[0]]) &&
+      policy.validateCommittedReleasePolicy(root, sha).reference_sha256 ===
+        pinnedFirst,
+  )
+  return held
+}
 function verifyStep(
   root,
   canonicalRoot,
@@ -209,6 +266,9 @@ function verifyStep(
     priorTree: PRIOR_TREE,
   } = pin
   const { sourceSha: BASE_SHA, reference: PREVIOUS_REFERENCE_SHA256 } = previous
+  const held =
+    index === 1 && replaysRecovery(root) ? checkedTransport(root) : null
+  const gitParent = held ? held.PARENT_SHA : BASE_SHA
   const row = descriptor.assistant_off,
     ANCHOR_EVIDENCE_SHA256 = descriptor.accepted_anchor_evidence_sha256
   const currentBinding = policy.validateCommittedPolicyAt(root, ANCHOR_SHA)
@@ -228,7 +288,7 @@ function verifyStep(
   ]) {
     need(
       git(root, ['rev-list', '--parents', '-n1', rev]).toString().trim() ===
-        rev + ' ' + BASE_SHA,
+        rev + ' ' + gitParent,
     )
     need(
       git(root, ['rev-parse', rev + '^{tree}'])
@@ -262,6 +322,10 @@ function verifyStep(
   )
   need(
     physical.actual_anchor_evidence_sha256 === ANCHOR_EVIDENCE_SHA256 &&
+      physical.parent_sha === gitParent &&
+      (!held ||
+        (physical.accepted_parent_sha === BASE_SHA &&
+          physical.prior_failed_deploy_sha256 === held.HOLD_SHA256)) &&
       physical.source_sha === ANCHOR_SHA &&
       physical.source_tree === ANCHOR_TREE,
   )
@@ -396,17 +460,44 @@ function verifyStep(
     tr.schema ===
       (index === 0
         ? 'reviewed-numeric-dependency-transition-off-only-693161-v1'
-        : SCHEMA) &&
+        : held
+          ? RECOVERY_SCHEMA
+          : SCHEMA) &&
       tr.base_sha === BASE_SHA &&
       tr.base_tree === previous.tree &&
       tr.proof_base_sha === PRIOR_SHA &&
       tr.proof_base_tree === PRIOR_TREE &&
       tr.reference_sha256 === PREVIOUS_REFERENCE_SHA256 &&
       tr.current_proof_sha256 === ev.files.actual_current_proof.sha256 &&
+      p.base_sha === BASE_SHA &&
+      p.base_tree === previous.tree &&
+      p.reference_sha256 === PREVIOUS_REFERENCE_SHA256 &&
       p.source_sha === PRIOR_SHA &&
       p.source_tree === PRIOR_TREE &&
       p.evidence.independent_review === ev.files.actual_combined_review.sha256,
   )
+  if (held) {
+    const scope = (rev) =>
+      git(root, [
+        'diff',
+        '--name-only',
+        '--no-renames',
+        '-z',
+        gitParent,
+        rev,
+        '--',
+      ])
+        .toString()
+        .split('\0')
+        .slice(0, -1)
+        .sort()
+    const direct = scope(PRIOR_SHA)
+    need(
+      same(direct, scope(ANCHOR_SHA)) &&
+        p.scope_sha256 === hash(Buffer.from(JSON.stringify(direct))) &&
+        p.schema === 'reviewed-off-only-recovery-current-dependency-proof-v1',
+    )
+  }
   const oldRecord = json(show(root, PRIOR_SHA, FILE))
   need(
     same(oldRecord, {
@@ -442,7 +533,7 @@ function verifyStep(
       external.prior_tree === PRIOR_TREE &&
       external.final_transition_sha256 === hash(transitionRaw) &&
       external.current_proof_sha256 === tr.current_proof_sha256 &&
-      external.remote_main === BASE_SHA &&
+      external.remote_main === gitParent &&
       external.no_publication_claim === true,
   )
   const w = p.fresh_window,
@@ -538,22 +629,36 @@ function verifyStep(
     value.release_exists === false &&
     value.release_lexists === false
   const previousDescriptor = oldDesc
-  for (const key of ['registry_before', 'registry_after']) {
-    const registry = json(read(p.evidence[key]))
+  const observations = [
+    p.evidence.registry_before,
+    p.evidence.registry_after,
+  ].map((digest) => json(read(digest)))
+  need(
+    date(observations[0].observed_at) < date(observations[1].observed_at) &&
+      same(observations[0].accepted_release, observations[1].accepted_release),
+  )
+  for (const registry of observations) {
     need(
       registry.schema ===
         (index === 0
           ? 'reviewed-off-only-693161-current-registry-v1'
-          : 'reviewed-off-only-chain-current-registry-v1') &&
+          : held
+            ? 'reviewed-off-only-recovery-current-registry-v1'
+            : 'reviewed-off-only-chain-current-registry-v1') &&
         registry.current_sha === BASE_SHA &&
         registry.client_marker_sha256 ===
           previousDescriptor.published_marker_sha256 &&
         registry.accepted_release.sha === BASE_SHA &&
+        (index === 0 ||
+          registry.accepted_release.publication === previous.publication) &&
         registry.accepted_release.state === 'finalized' &&
         registry.accepted_release.mode === 'code' &&
         registry.accepted_release.receipt_exists === true &&
         registry.accepted_release.release_exists === true &&
         absent(registry.candidate_absent, PRIOR_SHA) &&
+        (!held ||
+          (absent(registry.unpublished_absent, held.PARENT_SHA) &&
+            absent(registry.unpublished_prior_absent, held.PRIOR_SHA))) &&
         absent(registry.transport_parent_absent, transport[0]) &&
         absent(registry.transport_ancestor_absent, transport[1]) &&
         absent(registry.transport_earlier_ancestor_absent, transport[2]) &&
@@ -565,8 +670,8 @@ function verifyStep(
     native.actual_owner_link_verified === true &&
       native.actual_remote_after['refs/heads/main'] === ANCHOR_SHA &&
       same(native.actual_native_receipt, nt.receipt) &&
-      same(nt.receipt.bases, [BASE_SHA]) &&
-      same(nt.receipt.advertised, [BASE_SHA]) &&
+      same(nt.receipt.bases, [gitParent]) &&
+      same(nt.receipt.advertised, [gitParent]) &&
       nt.receipt.selected > 0 &&
       nt.receipt.execution.suites === nt.receipt.selected &&
       nt.receipt.execution.passed > 0 &&
@@ -600,6 +705,7 @@ function verifyStep(
     sourceSha: ANCHOR_SHA,
     sourceTree: ANCHOR_TREE,
     previousSha: BASE_SHA,
+    gitParentSha: gitParent,
     historyOnly: true,
     historicalAnchor,
   })
@@ -610,16 +716,24 @@ function observedMarkerForAcceptedAnchor(facts) {
   need(verified.has(facts))
   return Buffer.from(verified.get(facts))
 }
-function verifyHistory({ root, canonicalRoot, currentSha, descriptor }) {
+function verifyHistory({
+  root,
+  canonicalRoot,
+  currentSha,
+  descriptor,
+  recovery = false,
+}) {
   need(same(json(show(root, currentSha, ROSTER)), roster))
-  const releases = roster.map((p) => p.sourceSha).reverse()
-  const history = policy.policyHistory(root, currentSha)
   need(
-    same(history.slice(0, releases.length + 2), [
-      currentSha,
-      ...releases,
-      legacy.sourceSha,
-    ]),
+    currentVerifier(root, currentSha).SCHEMA ===
+      (recovery ? RECOVERY_SCHEMA : SCHEMA),
+  )
+  checkPolicyPrefix(
+    policy.policyHistory(root, currentSha),
+    currentSha,
+    roster,
+    recovery,
+    replaysRecovery(root),
   )
   return readArchives(root, canonicalRoot, descriptor)
 }
@@ -661,22 +775,31 @@ function readArchives(root, canonicalRoot, descriptor) {
   return acceptedAnchor
 }
 function steps(root, revision, binding, facts) {
-  const current =
-    require('./reviewedNumericOffOnlyCurrentTransition693161').chain
-  current.assertVerifiedCurrentOffOnlyDependencyContext(facts)
+  const current = currentVerifier(root, revision)
+  const recovery = current.SCHEMA === RECOVERY_SCHEMA
+  const parents = current.assertVerifiedUnpublishedTransportParents(facts)
+  const held = recovery ? checkedTransport(root) : null
+  need(
+    same(
+      parents,
+      held
+        ? [{ sourceSha: held.PARENT_SHA, sourceTree: held.PARENT_TREE }]
+        : [],
+    ),
+  )
   need(
     facts.sourceSha === revision &&
       facts.baseSha === tip.sourceSha &&
-      facts.baseTree === tip.tree &&
-      facts.unpublishedTransportParents.length === 0,
+      facts.baseTree === tip.tree,
   )
   need(
     hash(binding.referenceBytes) === tip.reference &&
       git(root, ['rev-list', '--parents', '-n1', revision])
         .toString()
         .trim() ===
-        revision + ' ' + tip.sourceSha,
+        revision + ' ' + (held ? held.PARENT_SHA : tip.sourceSha),
   )
+  const gitPath = parents.map((parent) => parent.sourceSha)
   const links = []
   let accepted = facts.acceptedAnchor
   for (const pin of [...roster].reverse()) {
@@ -686,6 +809,9 @@ function steps(root, revision, binding, facts) {
         hash(observedMarkerForAcceptedAnchor(accepted)) ===
           descriptor.published_marker_sha256,
     )
+    gitPath.push(pin.sourceSha)
+    if (accepted.gitParentSha !== accepted.previousSha)
+      gitPath.push(accepted.gitParentSha)
     links.push({ descriptor, accepted })
     binding = policy.validateCommittedPolicyAt(root, pin.sourceSha)
     need(hash(binding.referenceBytes) === descriptor.previous_reference_sha256)
@@ -696,7 +822,8 @@ function steps(root, revision, binding, facts) {
       hash(old.observedMarkerForAcceptedAnchor(accepted)) ===
         json(binding.referenceBytes).published_marker_sha256,
   )
-  return { links, third: accepted, binding }
+  need(same(gitPath, gitPathFor(roster, recovery, replaysRecovery(root))))
+  return { links, gitPath, third: accepted, binding }
 }
 // The first normal commit stopped in lint after Git wrote the index tree.
 // Historical objects only. Never count them as a commit or publication.
@@ -776,6 +903,10 @@ module.exports = {
   checkHeldRows,
   heldAfterFirst,
   SCHEMA,
+  RECOVERY_SCHEMA,
+  currentVerifier,
+  replaysRecovery,
+  checkPolicyPrefix,
   checkLinks,
   checkPublicationArchives,
   roster,

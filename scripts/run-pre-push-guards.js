@@ -58,7 +58,7 @@ const {
 
 const { runEarlyReleaseAdmission } = require('./early-release-admission')
 const { prepareIsolatedGuardChildEnvironment } = require('./lib/reviewedNumericC67UaRecovery')
-const { prepareReviewedGuardChildEnvironment } = require('./lib/reviewedNumericOffOnlyCurrentTransition693161').chain
+const { prepareReviewedGuardChildEnvironment } = require('./lib/reviewedNumericOffOnlyCurrentTransition693161').recovery
 
 const CHECK_NAME = 'pre-push-guards'
 const RELATED_LABEL = 'related tests'

@@ -1,10 +1,10 @@
 {
-  "schema": "reviewed-numeric-dependency-transition-off-only-chain-v1",
+  "schema": "reviewed-numeric-dependency-transition-off-only-recovery-v1",
   "task": 5539,
   "base_sha": "5a018a00a22368de5637029d6cb521212015ae38",
   "base_tree": "4f44ad9b07e9a46d5fac3f1d203e2f4773fb7387",
   "reference_sha256": "f638a1ea21a4ff76f13ec34cf0629c5094ce12e8403f4beb16aa1e7db6e81047",
-  "proof_base_sha": "54e3b36aed3f58947339403401a47ca8f16ba4cb",
-  "proof_base_tree": "ba6b6a432a985ffbec5d929a776b96598f7717bf",
-  "current_proof_sha256": "2243e322c23ef5571b13ab6310924532a4cde5358da5a8a2c02e8111e9f95f46"
+  "proof_base_sha": "3fac7b26e08f5c2a4385f2c61a5ada8559a36f8d",
+  "proof_base_tree": "49b0d4b89b2b7a97d67c5c25576876325c933f67",
+  "current_proof_sha256": "7a546db65c7fc24c7235c6e6ee78778bc9640ae141d8947a7261441558b4be0d"
 }
