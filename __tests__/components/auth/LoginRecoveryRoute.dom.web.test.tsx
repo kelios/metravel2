@@ -9,6 +9,7 @@ let fireEvent: typeof import('@testing-library/dom').fireEvent
 let SetPasswordForm: typeof import('@/components/auth/SetPasswordForm').default
 let mockToken: string | null = 'synthetic-reset-token'
 const mockSetNewPassword = jest.fn()
+let authReady = true
 const login = jest.fn()
 let LoginForm: typeof import('@/components/auth/LoginForm').default
 
@@ -33,6 +34,7 @@ beforeAll(() => {
   jest.doMock('@/context/AuthContext', () => ({
     useAuth: () => ({
       login,
+      authReady,
       setNewPassword: mockSetNewPassword,
       loginWithGoogle: jest.fn(),
       loginWithApple: jest.fn(),
@@ -72,6 +74,7 @@ describe('login password recovery route', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    authReady = true
     canGoBack = false
     for (const key of Object.keys(params)) delete params[key]
     window.history.replaceState(null, '', '/login')
@@ -83,6 +86,37 @@ describe('login password recovery route', () => {
   afterEach(async () => {
     await act(async () => root.unmount())
     container.remove()
+  })
+
+  it('waits for the initial session check before submitting by click or Enter (#4304)', async () => {
+    authReady = false
+    await renderForm()
+    const view = within(container)
+    const email = container.querySelector<HTMLInputElement>('input[autocomplete="email"]')!
+    const password = container.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!
+    const submit = () => view.getByRole('button', { name: 'Войти', exact: true })
+    await act(async () => {
+      fireEvent.change(email, { target: { value: 'synthetic@example.test' } })
+      fireEvent.change(password, { target: { value: 'SyntheticPassword1!' } })
+    })
+    expect(submit().getAttribute('aria-disabled')).toBe('true')
+    await act(async () => {
+      submit().click()
+      fireEvent.keyDown(password, { key: 'Enter', keyCode: 13 })
+      view.getByRole('button', { name: 'Забыли пароль?' }).click()
+    })
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(login).not.toHaveBeenCalled()
+    authReady = true
+    await renderForm()
+    expect(login).not.toHaveBeenCalled()
+    login.mockResolvedValueOnce({ ok: false, message: 'Отказ' }).mockResolvedValueOnce({ ok: true })
+    await act(async () => { fireEvent.keyDown(password, { key: 'Enter', keyCode: 13 }) })
+    expect(login).toHaveBeenCalledTimes(1)
+    expect(replace).not.toHaveBeenCalled()
+    await act(async () => { submit().click() })
+    expect(login).toHaveBeenCalledTimes(2)
+    expect(replace).toHaveBeenCalledTimes(1)
   })
 
   it('names recovery in the heading and tab title and does not request a reset', async () => {

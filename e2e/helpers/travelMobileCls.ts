@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type TestInfo } from '@playwright/test';
+import { test, expect, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { preacceptCookies } from './navigation';
 import { mobileProfile } from './mobileProfile';
 import { completePointReportCapability } from './pointAccessReports';
@@ -9,6 +9,15 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const MEDIA_PATH = /^\/(?:address-image|avatar|gallery|quest-cover|travel-description-image|travel-image)\//;
 // Match the rich-text image renderer's default ratio when the article has no dimensions.
 const MISSING_LOCAL_IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>';
+
+export async function observeTravelMobileWheel(page: Page, point: { x: number; y: number }) {
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.wheel(0, 600);
+  // #4304: a busy renderer can consume the whole observation window during
+  // move/wheel dispatch. Keep the 300 ms cadence after the single input.
+  const start = await page.evaluate(() => performance.now());
+  await page.waitForFunction(since => performance.now() - since >= 300, start);
+}
 
 // Shared #2329 contract: five mobile guest traversals against real article data.
 export async function assertTravelMobileCls(
@@ -131,11 +140,7 @@ export async function assertTravelMobileCls(
       for (let step = 0; step < 80 && bottomSamples < 4; step++) {
         const before = await page.evaluate(snapshot);
         expect(before?.wheelHitIsOwner, `the article owns the wheel hit at step ${step}`).toBe(true);
-        const start = await page.evaluate(() => performance.now());
-        await page.mouse.move(before!.x, before!.y);
-        await page.mouse.wheel(0, 600);
-        // Fixed observation cadence is part of the CLS traversal, not element readiness.
-        await page.waitForFunction(since => performance.now() - since >= 300, start);
+        await observeTravelMobileWheel(page, before!);
         const after = await page.evaluate(snapshot);
         const bottom = after!.top + after!.viewport >= after!.height - 2;
         const delta = after!.top - before!.top;

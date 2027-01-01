@@ -21,7 +21,7 @@ import { generatePrintableQuest } from './QuestPrintable';
 import QuestPrintOptionsSheet from './QuestPrintOptionsSheet';
 import type { QuestPrintFormat } from '@/utils/questPrintOptions';
 import QuestTrustBar from './QuestTrustBar';
-import { isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
+import { isLoopQuest } from '@/utils/questAudience';
 import {
     HEL_DRIVING_QUEST_ID,
     questMapRouteMode,
@@ -99,6 +99,7 @@ export type QuestWizardProps = {
     durationMin?: number;
     difficulty?: 'easy' | 'medium' | 'hard';
     summaryMetaLoading?: boolean;
+    admission?: import('@/utils/questTags').QuestAdmission;
     storageKey?: string; city?: QuestCity;
     coverUrl?: string;
     /** Теги квеста (meta.tags): `bike` выбирает веломаршрут, `loop` замыкает его к старту. */
@@ -185,15 +186,14 @@ const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     return { colors, styles };
 };
 // ===================== ОСНОВНОЙ КОМПОНЕНТ =====================
-export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, isQuestScreenFocused = true, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
+export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, admission, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, isQuestScreenFocused = true, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
     const { t } = useTranslation();
     const allSteps = useMemo(() => intro ? [intro, ...steps] : steps, [intro, steps]);
     const resolvedCountModel = useMemo(
         () => countModel ?? buildQuestCountModel(steps, intro),
         [countModel, intro, steps],
     );
-    // Detail API does not include tags; the list metadata enriches them shortly
-    // afterwards. Keep routing paused until that classification is known so a
+    // Wait for missing tags from the city list before routing so a
     // bike quest never flashes a pedestrian route, and a driving quest never
     // requests a walking line before its mode is known.
     const mapPresentation = useMemo(
@@ -432,15 +432,14 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     const localQuestId = React.useId();
     const questIdentity = questId || (questNumericId != null ? String(questNumericId)
         : storageKey === 'quest_progress' ? localQuestId : storageKey);
-    const { playSession, cooldown, isPlaySessionCurrent, resetSession, postpone } =
-        useQuestPlaySession(storageKey, questIdentity, progressResetEpoch, guestMode, remoteReset);
+    const { playSession, cooldown, isPlaySessionCurrent, canStartGuestIntro, resetSession, postpone } =
+        useQuestPlaySession(storageKey, questIdentity, progressResetEpoch, guestMode, remoteReset,
+            currentIndex === 0 && currentStep?.id === 'intro' && !!intro && !!steps[0] && stepCardVisible && !guestReachedLimit);
     const answerDrafts = playSession.answerDrafts;
     const postponedBySkipIds = playSession.postponedIds;
 
-    // #3720: переход между точками на одном экземпляре карточки уносит из DOM
-    // нажатый контрол, и фокус падает в body. Возвращаем его на заголовок новой
-    // точки, но только после перехода игрока: восстановление сессии, гидратация
-    // и смена языка тоже меняют шаг, а фокус там трогать нельзя.
+    // #3720: возвращаем потерянный фокус на заголовок только при переходе игрока.
+    // Восстановление сессии, гидратация и смена языка тоже меняют шаг.
     const stepTitleRef = useRef<TextInstance>(null);
     const focusStepIdAfterNavRef = useRef<string | null>(null);
     const currentStepId = currentStep?.id;
@@ -464,8 +463,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     }, [allSteps, setCurrentIndex]);
 
     const continueFromCurrentStep = useCallback(() => {
-        // Индекс из этого рендера, не из ref: карточка зовёт ответ через 200 мс
-        // анимации и за это время игрок может открыть другую точку.
+        // Индекс из этого рендера: за 200 мс анимации игрок может открыть другую точку.
         if (currentIndex >= allSteps.length - 1) {
             setShowFinaleOnly(true);
             return;
@@ -486,7 +484,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     const handleCurrentStepAnswer = useMemo(() => {
         let submitted = false;
         return (answer: string, confirmedByServer?: true) => {
-            if (submitted || !isPlaySessionCurrent() || !currentStep || !answer.trim() || Array.from(answer).length > 512) return;
+            if (submitted || !currentStep || !answer.trim() || Array.from(answer).length > 512) return;
+            if (!isPlaySessionCurrent() && !(answer === 'start' && !confirmedByServer && canStartGuestIntro())) return;
             // Rejection reopens existing answers for correction, not for another point.
             const correction = completionRejected && !!answers[currentStep.id];
             if (confirmedByServer) {
@@ -509,7 +508,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             }
             continueFromCurrentStep();
         };
-    }, [completionRejected, isPlaySessionCurrent, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestMode, questId, playSession, setAnswers, setAttempts, setHints]);
+    }, [canStartGuestIntro, completionRejected, isPlaySessionCurrent, answers, continueFromCurrentStep, currentHintKey, currentRealIndex, currentStep, guestMode, questId, playSession, setAnswers, setAttempts, setHints]);
 
     // Мягкий старт (#2905): первая обязательная точка — вход в игру. 55 % стартовавших
     // уходили, не ответив ни разу: строгий отказ на первой же загадке читался как
@@ -1015,6 +1014,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 answerDrafts={answerDrafts}
                                 cooldownController={cooldown}
                                 isPlaySessionCurrent={isPlaySessionCurrent}
+                                canStartGuestIntro={canStartGuestIntro}
                                 upgradeDraftScope={storageKey}
                                 upgradeQuestId={questId}
                                 titleFocusRef={stepTitleRef}
@@ -1024,7 +1024,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                         height={isMobile ? QUEST_INTRO_COVER_HEIGHT.mobile : undefined} />
                                 ) : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
-                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} tags={tags} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
+                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} tags={tags} {...admission} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
                                 ) : <QuestIntroAge tags={tags} />}
                                 introOfflineHintSlot={showHintInIntroCard ? webOfflineTabHint : undefined}
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}

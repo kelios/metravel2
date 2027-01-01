@@ -597,6 +597,10 @@ npx serve dist/prod -l 3000 -s
   указывать абсолютную дату, URL/build и form factor.
 - Числовые release budgets берутся из committed performance configs и guard
   defaults, а не из старого отчёта.
+- Превышение ориентира размера JS, числа файлов или запросов при достоверном
+  замере не останавливает сборку и выкат. Автоматическую задачу на оптимизацию
+  и блокирующие ошибки описывает `docs/WORKFLOW_OPERATIONS.md` →
+  «Управляемый накопительный бюджет web-релиза (#5279)».
 - Если порт занят, не убивать чужой процесс. Выбрать свободный порт либо
   дождаться владельца операции по operation-gate rule выше.
 - JSON reports сохранять только в ignored `.codex-temp/`/`.codex-debug/` или
@@ -857,6 +861,17 @@ Owner rule (2026-10-03): the project does not take "cheap paths". Every bug,
 defect report, review finding and external requirement (App Review, SEO,
 performance) is resolved by searching for the optimal architectural solution,
 not by the fastest patch that makes the symptom disappear.
+
+- Before coding, compare the cost of viable options for the affected user
+  action. Among options that preserve correctness and maintainability, choose
+  the one that avoids unnecessary work. Check what runs on every visit versus
+  only on demand. Reuse existing data and avoid duplicate requests, repeated
+  renders, unbounded allocations and database queries inside loops.
+- At review, trace the changed path and verify the relevant cost with the
+  smallest reliable check. For example, count calls in a focused test or
+  compare the modules loaded at startup. Record the observed difference.
+  Label estimates as such and defer device or browser measurements to testing.
+  Use the existing build triggers. This rule adds no full build per task.
 
 - Fix the mechanism and its family, not the instance: a shared component,
   contract, provider or guard that closes the whole class (examples already in

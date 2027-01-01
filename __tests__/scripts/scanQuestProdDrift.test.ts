@@ -511,6 +511,66 @@ describe('main — корпусный прогон, который ничего 
     process.exitCode = originalExitCode
   })
 
+  describe('--prepublish-sections', () => {
+    const argv = ['--source=scripts/pair-quest-data.js', '--json', '--prepublish-sections']
+    const first = { ...localQuest('first'), source_locale: 'ru', content_locale: 'ru' }
+    const other = {
+      ...first, quest_id: 'other', intro: { step_id: 'intro', story: 'Вступление', is_intro: true, id: 25 },
+      finale: { text: 'Финал' },
+    }
+    function pair(remote = {}, local = {}) {
+      questBundles.loadLocalBundles.mockReturnValueOnce([first, { ...other, ...local }])
+      questBundles.fetchQuestCatalog.mockResolvedValueOnce([first, other])
+      editorBundles.fetchEditorQuestBundles.mockResolvedValueOnce([first]).mockResolvedValueOnce([{ ...other, ...remote }])
+    }
+
+    it.each(['intro', 'finale'])('останавливается при потере %s у второго квеста без повторного чтения', async section => {
+      pair({ [section]: null })
+      await expect(run(argv)).rejects.toThrow(/other/)
+      expect(editorBundles.fetchEditorQuestBundles).toHaveBeenCalledTimes(2)
+      expect(logs).toEqual([])
+    })
+
+    it.each(['intro', 'finale'])('останавливается при лишней секции %s у второго квеста', async section => {
+      pair({}, { [section]: null })
+      await expect(run(argv)).rejects.toThrow(/other/)
+      expect(editorBundles.fetchEditorQuestBundles).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+      [{ hint: 'X' }, { hint: null }], [{ hint: null }, { hint: 'X' }],
+      [{ hint: 'X' }, {}], [{}, { hint: 'X' }],
+      [{ answer_pattern: { type: 'exact', value: 'A' } }, { answer_pattern: { type: 'exact', value: 'B' } }],
+    ])('сверяет содержимое intro второго квеста в обе стороны %#', async (remote, local) => {
+      pair({ intro: { ...other.intro, ...remote } }, { intro: { ...other.intro, ...local } })
+      await expect(run(argv)).rejects.toThrow(/other/)
+      expect(logs).toEqual([])
+    })
+
+    it('включает в отчёт проверенные секции обоих квестов', async () => {
+      pair()
+      await run(argv)
+      expect(JSON.parse(logs.join(''))).toMatchObject({ rows: [], compared: 2, checkedSections: ['first', 'other'] })
+      expect(editorBundles.fetchEditorQuestBundles).toHaveBeenCalledTimes(2)
+    })
+
+    it('без флага сохраняет прежний JSON и правила обычного скана', async () => {
+      pair({ intro: null, finale: null })
+      await run(argv.slice(0, 2))
+      const report = JSON.parse(logs.join(''))
+      expect(report).toMatchObject({ rows: [], compared: 2 })
+      expect(report).not.toHaveProperty('checkedSections')
+    })
+
+    it('запрещает корпусный запуск, текстовый отчёт и запись baseline', async () => {
+      for (const flags of [argv.slice(1), [argv[0], argv[2]], [...argv, '--prune-baseline']]) {
+        expect(() => parseArgs(flags)).toThrow(UsageError)
+        await expect(run(flags)).rejects.toThrow(UsageError)
+      }
+      expect(questBundles.fetchQuestCatalog).not.toHaveBeenCalled()
+    })
+  })
+
   it('падает, когда на проде не нашлось ни одного квеста корпуса', async () => {
     scanBaseline.localQuestDataFiles.mockReturnValue(['scripts/a-quest-data.js', 'scripts/b-quest-data.js'])
     questBundles.loadLocalBundles

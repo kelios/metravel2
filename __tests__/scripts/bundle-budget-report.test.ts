@@ -43,6 +43,39 @@ function fixture() {
 const reportFiles = (directory: string): string[] => fs.readdirSync(directory).filter((name) => name.endsWith('.json')).map((name) => path.join(directory, name))
 
 describe('exact bundle budget reports', () => {
+  it('reads the real dirty flag without disturbing a concurrent Git directory identity check', () => {
+    const f = fixture()
+    try {
+      const repo = path.dirname(f.config)
+      const git = (...args: string[]) => {
+        const res = runIsolatedGit(args, repo)
+        expect(res.status).toBe(0)
+        return res.stdout.trim()
+      }
+      git('init', '-q')
+      git('add', '.')
+      git('-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-qm', 'fixture')
+      const sha = git('rev-parse', 'HEAD')
+      const identity = () => {
+        const dir = fs.statSync(path.join(repo, '.git'), { bigint: true })
+        return [dir.ino, dir.mtimeNs, dir.ctimeNs]
+      }
+      for (const dirty of [false, true]) {
+        if (dirty) fs.appendFileSync(f.config, ' ')
+        const before = identity()
+        // Exercise the standalone CLI even when the parent disabled optional locks.
+        const result = runNodeCli(['-e', `
+          const {createReportContext} = require('./scripts/lib/bundleBudgetReport')
+          const { sha, dirty } = createReportContext({ root: process.argv[1], budgetPath: process.argv[2], persist: false })
+          console.log(JSON.stringify({ sha, dirty }))
+        `, repo, f.config], { GIT_OPTIONAL_LOCKS: '1' })
+        expect(result.status).toBe(0)
+        expect(JSON.parse(result.stdout)).toEqual({ sha, dirty })
+        expect(identity()).toEqual(before)
+      }
+    } finally { removeDir(f.dir) }
+  })
+
   it('supports legacy reports without a run link and rejects malformed optional run identities', () => {
     const f = fixture()
     try {
@@ -74,6 +107,13 @@ describe('exact bundle budget reports', () => {
       expect(()=>validateReport({...report,growth:{...growth,status:'unavailable'}})).toThrow('unavailable with pass')
       expect(()=>validateReport({...report,growth:{...growth,metrics:{...metrics,'all.files':{...metrics['all.files'],remaining:99}}}})).toThrow('growth all.files')
       expect(()=>validateReport({...report,growth:{...growth,pass:false}})).toThrow('growth verdict')
+      const actual = report.measurements.total.raw
+      const limit = actual - 1
+      const over = { baseline: limit, actual, delta: 1, reserve: 0, granted: 0, limit, remaining: -1, warning: 'exhausted' }
+      const advisory = { ...report, growth: { ...growth, pass: false, metrics: { ...metrics, 'total.raw': over } } }
+      expect(() => validateReport(advisory)).toThrow('growth verdict')
+      const warnings = [{ label: 'GROWTH total.raw', actual, limit, unit: 'bytes', policy: 'exact_bytes' }]
+      expect(validateReport({ ...advisory, warnings })).toMatchObject({ verdict: 'pass', growth: { pass: false } })
       expect(()=>validateReport(report)).not.toThrow()
     } finally {removeDir(f.dir)}
   })
@@ -137,18 +177,18 @@ describe('exact bundle budget reports', () => {
     } finally { removeDir(f.dir) }
   })
 
-  it('keeps fail exit and exact breaches through cleanup, without changing rounding boundaries', () => {
+  it('keeps a passing exit and exact warnings through cleanup, without changing rounding boundaries', () => {
     const f = fixture()
     try {
       f.budget.chunks.entry.maxRawKB = 0.1
       f.saveBudget()
       const result = f.run()
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(0)
       const report = JSON.parse(result.stdout).diagnostic_report
-      expect(report.verdict).toBe('fail')
-      expect(report.breaches).toContainEqual({ label: 'entry (raw)', actual: Buffer.byteLength(f.source), limit: roundedByteLimit(0.1), unit: 'bytes', policy: 'rounded_kib_0.1', configured_limit_kib: 0.1, checked_limit_kib: 0.1 })
+      expect(report).toMatchObject({ verdict: 'pass', breaches: [] })
+      expect(report.warnings).toContainEqual({ label: 'entry (raw)', actual: Buffer.byteLength(f.source), limit: roundedByteLimit(0.1), unit: 'bytes', policy: 'rounded_kib_0.1', configured_limit_kib: 0.1, checked_limit_kib: 0.1 })
       fs.rmSync(path.join(f.dir, 'worktree'), { recursive: true })
-      expect(readReport(reportFiles(f.archive)[0]).verdict).toBe('fail')
+      expect(readReport(reportFiles(f.archive)[0])).toEqual(report)
       for (const limit of [0, 0.1, 1.2, 800]) {
         const upper = roundedByteLimit(limit)
         const toKB = (bytes: number) => Math.round(bytes / 1024 * 10) / 10
@@ -158,7 +198,7 @@ describe('exact bundle budget reports', () => {
     } finally { removeDir(f.dir) }
   })
 
-  it('fails the whole export on bytes and file count above the all-files row', () => {
+  it('warns about bytes and file count above the all-files row', () => {
     const f = fixture()
     try {
       fs.writeFileSync(path.join(f.js, 'deferred-abcdef.js'), 'x'.repeat(2048))
@@ -167,13 +207,14 @@ describe('exact bundle budget reports', () => {
       ;(f.budget as Record<string, unknown>).all = { maxRawKB: 1, maxFiles: 1 }
       f.saveBudget()
       const result = f.run()
-      expect(result.status).toBe(1)
-      const report = JSON.parse(result.stdout).diagnostic_report
+      expect(result.status).toBe(0)
+      const { warnings, diagnostic_report: report } = JSON.parse(result.stdout)
+      expect(report).toMatchObject({ verdict: 'pass', breaches: [], warnings })
       expect(report.measurements.all.files).toBe(2)
       expect(report.measurements.all.raw).toBe(Buffer.byteLength(f.source) + 2048)
-      expect(report.breaches.map((breach: { label: string }) => breach.label)).toEqual(expect.arrayContaining(['ALL (raw)', 'ALL (files)']))
-      expect(report.breaches).toContainEqual({ label: 'ALL (files)', actual: 2, limit: 1, unit: 'count' })
-      expect(report.breaches.some((breach: { label: string }) => breach.label === 'TOTAL (raw)')).toBe(false)
+      expect(report.warnings.map((row: { label: string }) => row.label)).toEqual(expect.arrayContaining(['ALL (raw)', 'ALL (files)']))
+      expect(report.warnings).toContainEqual({ label: 'ALL (files)', actual: 2, limit: 1, unit: 'count' })
+      expect(report.warnings.some((row: { label: string }) => row.label === 'TOTAL (raw)')).toBe(false)
       expect(validateReport(report)).toBe(report)
     } finally { removeDir(f.dir) }
   })
@@ -188,10 +229,10 @@ describe('exact bundle budget reports', () => {
       const result = f.run()
       const legacy = JSON.parse(result.stdout)
       const report = legacy.diagnostic_report
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(0)
       expect(report.measurements.eager).toMatchObject({ status: 'complete', source: 'configured_chunks', raw: Buffer.byteLength(fullSource), route: null })
       expect(legacy.eagerRawKB).toBe(Math.round(Buffer.byteLength(namedSource) / 1024 * 10) / 10)
-      expect(report.breaches).toContainEqual(expect.objectContaining({ label: 'EAGER (raw)', actual: Buffer.byteLength(namedSource), basis: 'configured_chunks_without_loader_metadata' }))
+      expect(report.warnings).toContainEqual(expect.objectContaining({ label: 'EAGER (raw)', actual: Buffer.byteLength(namedSource), basis: 'configured_chunks_without_loader_metadata' }))
       const [file] = reportFiles(f.archive)
       expect(runNodeCli([compare, file, file]).stdout).toContain('eager.source: configured_chunks -> configured_chunks')
     } finally { removeDir(f.dir) }
@@ -243,6 +284,7 @@ describe('exact bundle budget reports', () => {
       const report = JSON.parse(result.stdout).diagnostic_report
       expect(result.status).toBe(1)
       expect(report).toMatchObject({ verdict: 'fail', measurement_status: 'incomplete' })
+      expect(report.warnings).toContainEqual({ label: 'EAGER (requests, search.html)', actual: 2, limit: 1, unit: 'count' })
       expect(report.measurements.eager).toMatchObject({ status: 'incomplete', raw: null, gzip: null, brotli: null })
       expect(report.measurements.eager.requests_by_route['search.html']).toEqual({ requests: 2, limit: 1, missing_files: ['missing.js'] })
       expect(report.breaches).toEqual(expect.arrayContaining([expect.objectContaining({ unit: 'unavailable', actual: null, limit: null })]))
@@ -293,6 +335,10 @@ describe('exact bundle budget reports', () => {
       expect(f.run()).toMatchObject({ status: 0, stderr: expect.stringContaining('Bundle budget diagnostics:') })
       f.budget.chunks.entry.maxRawKB = 0
       f.saveBudget()
+      const over = f.run()
+      expect(over).toMatchObject({ status: 0, stderr: expect.stringContaining('Bundle budget diagnostics:') })
+      expect(JSON.parse(over.stdout).warnings).toMatchObject([{ label: 'entry (raw)' }])
+      fs.rmSync(path.join(f.html, 'search.html'))
       expect(f.run()).toMatchObject({ status: 1, stderr: expect.stringContaining('Bundle budget diagnostics:') })
     } finally { removeDir(f.dir) }
   })
@@ -306,6 +352,7 @@ describe('exact bundle budget reports', () => {
       try { expect(() => persistReport(report, f.archive)).toThrow('rename denied') } finally { rename.mockRestore() }
       expect(reportFiles(f.archive)).toEqual(before)
       expect(fs.readdirSync(f.archive).some((name) => name.endsWith('.tmp'))).toBe(false)
+      report.verdict = 'error'
       report.errors.push('x'.repeat(MAX_REPORT_BYTES))
       expect(() => persistReport(report, f.archive)).toThrow('exceeds')
       expect(reportFiles(f.archive)).toEqual(before)
@@ -510,4 +557,10 @@ describe('immutable historical publication report retention', () => {
       expect(fs.existsSync(stale)).toBe(false)
     } finally { removeDir(f.dir) }
   })
+})
+
+it('rejects a passing budget report that still records a hard error', () => {
+  const prior = JSON.parse(fs.readFileSync(path.join(root, 'config/bundle-growth/assistant-off.json'), 'utf8'))
+  expect(validateReport(prior)).toBe(prior)
+  expect(() => validateReport({ ...prior, errors: ['incomplete provenance'] })).toThrow('pass without complete evidence')
 })

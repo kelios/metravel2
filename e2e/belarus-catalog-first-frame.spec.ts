@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { completeSearchFacets } from './helpers/searchFacetsFixture'
 import { mobileProfile } from './helpers/mobileProfile'
 import { preacceptCookies } from './helpers/navigation'
 
@@ -130,6 +131,8 @@ async function installDelayedFacets(page: Page) {
   const facetPayload = {
     total: 4,
     facets: {
+      // #5474: /travelsby also reserves the duration group above categories.
+      duration_range: completeSearchFacets(1).duration_range,
       categories: [{ id: 1, name: 'Food', count: 0 }, { id: 2, name: 'Природа', count: 4 }],
       categoryTravelAddress: [{ id: 10, name: 'Музей', count: 2 }],
       companions: [{ id: 20, name: 'С друзьями', count: 2 }],
@@ -193,6 +196,8 @@ for (const width of [1024, 1280]) {
         await page.evaluate(async () => {
           await document.fonts.ready
         })
+        const duration = sidebar.getByRole('button', { name: 'Развернуть Длительность маршрута', exact: true })
+        await expect(duration).toBeVisible()
         const header = sidebar.getByRole('button', { name: 'Свернуть Категории' })
         const before = await header.boundingBox()
         const headingBefore = await heading.boundingBox()
@@ -205,6 +210,7 @@ for (const width of [1024, 1280]) {
         releaseFacets()
         const nature = sidebar.getByRole('checkbox', { name: 'Природа', exact: true })
         await expect(nature).toBeVisible()
+        await expect(duration).toBeVisible()
         await expect(sidebar.getByRole('checkbox', { name: 'Food', exact: true })).toHaveCount(0)
         await page.evaluate(async () => {
           await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -248,7 +254,10 @@ async function installBelarusChromeCatalog(page: Page) {
     ],
     transports: [],
   }))
-  await page.route('**/countriesforsearch/**', route => fulfillJson(route, [{ country_id: 112, title_ru: 'Беларусь' }]))
+  await page.route('**/countriesforsearch/**', route => fulfillJson(route, [
+    { country_id: 112, title_ru: 'Беларусь', country_code: 'BY' },
+    { country_id: 739, title_ru: 'Польша', country_code: 'pl' },
+  ]))
   await page.route(url => url.pathname.endsWith('/api/travels/facets/'), route =>
     fulfillJson(route, { total: 26, facets: { categories: [{ id: 1, name: 'Поход', count: 26 }] } }),
   )
@@ -279,7 +288,7 @@ for (const { width, height, compact } of chromeViewports) {
       await expect(density).toBeVisible()
       await expect(count).toHaveText('26 маршрутов')
       await expect(page.getByTestId('belarus-travel-seo-hub').getByTestId('catalog-entry-poland'))
-        .toHaveAttribute('href', '/search?countries=25')
+        .toHaveAttribute('href', '/search?countries=739')
       await page.evaluate(() => document.fonts.ready)
 
       const [headerBox, densityBox, countBox] = await Promise.all([

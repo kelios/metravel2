@@ -200,7 +200,7 @@ function validateCalibrationReference(reference, budget) {
   }
 }
 
-function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode, startedAt }) {
+function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode, startedAt, onArchived }) {
   const archive = path.join(canonicalRoot, '.codex-temp/deploy/bundle-artifacts',
     `${sourceSha}-${new Date().toISOString().replace(/[^0-9TZ]/g, '')}-${process.pid}`)
   fs.mkdirSync(path.join(archive, 'client'), { recursive: true })
@@ -377,15 +377,71 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
     report_sha256: report ? hash(fs.readFileSync(path.join(archive, 'budget-report.json'))) : null }
   const target = path.join(archive, 'manifest.json')
   fs.writeFileSync(target, JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 })
+  if (onArchived) onArchived({ manifest, report, canonicalRoot, logPrefix, reportName })
   return target
 }
 
-module.exports = { CONTEXT_FILE, CONTRACT, browserInputFingerprint, captureContext, shapeContext, archiveEvidence, validateCalibrationReference, resolveCompilerEnvironment, verifyCompilerEnvironment }
+// The six-argument launcher defaults to DEPLOY=1 without exporting it.
+// Only a real release exports the owner check. Require publication proof too.
+function releaseArchive(args, env) {
+  const [worktree, canonicalRoot] = args
+  return args.length === 6 && Boolean(worktree && canonicalRoot) &&
+    env.MT_BUILD_LOCK_OWNED === '1' && env.MT_DEPLOY_WORKTREE_LOCK === worktree &&
+    env.METRAVEL_PROD_LANE === 'deploy' && env.MT_RELEASE_OWNER_CHECKED === '1' &&
+    (env.DEPLOY === undefined || env.DEPLOY === '1') &&
+    env.BUNDLE_BUDGET_REPORT_DIR === path.join(canonicalRoot, '.codex-temp', 'deploy')
+}
+
+// Only the release wrapper opts in, after live verification. Use the same
+// validated report as the archive without reopening a mutable loose report.
+function confirmedPublication(manifest, logPrefix, reportName) {
+  const proof = manifest.stable_numeric_publication
+  try {
+    const id = require('./granularNumericPublicationProof').inspectPublicationPrefix(
+      logPrefix, manifest.source_sha, reportName)
+    // Only the explicitly enabled variant can use its log without an OFF receipt.
+    if (manifest.context.flags?.EXPO_PUBLIC_AI_ASSISTANT === '1') return !proof && Boolean(id)
+    return proof?.schema === 'stable-numeric-accepted-publication-v1' &&
+      proof.variant === 'assistant-off' && proof.publicationId === id &&
+      proof.source_sha === manifest.source_sha && proof.run_id === manifest.context.run_id &&
+      proof.report_name === reportName && /^[a-f0-9]{64}$/.test(proof.reportSha256) &&
+      proof.reportSha256 === manifest.report_sha256 &&
+      proof.log_prefix?.bytes === logPrefix.length && proof.log_prefix.sha256 === hash(logPrefix)
+  } catch { return false }
+}
+
+async function notifyRelease({ deploy, manifest, report, canonicalRoot, logPrefix, reportName }, notify) {
+  if (deploy !== '1' || manifest.original_exit_code !== 0) return
+  const variant = manifest.context?.flags?.EXPO_PUBLIC_AI_ASSISTANT === '1' ? 'assistant-on' : 'assistant-off'
+  if (!manifest.reference_eligible || !manifest.context || !report || report.dirty !== false ||
+      report.sha !== manifest.source_sha || report.build_run_id !== manifest.context.run_id ||
+      report.measurement_status !== 'complete' || report.verdict !== 'pass' || report.errors.length ||
+      report.growth?.variant !== variant || !confirmedPublication(manifest, logPrefix, reportName)) {
+    console.warn('⚠️ [FE-BUNDLE-SIZE] Нет подтверждённого отчёта. Проверьте архив сборки.')
+    return
+  }
+  try {
+    const deliver = notify || require('./bundleBudgetBoard').notifyBudgetBoard
+    const result = await deliver({ mainRoot: canonicalRoot, report })
+    if (result.id) console.log(`📊 [FE-BUNDLE-SIZE] #${result.id} (${result.action})`)
+  } catch {
+    console.warn('⚠️ [FE-BUNDLE-SIZE] Сверьте доставку предупреждения по архиву сборки.')
+  }
+}
+
+module.exports = { releaseArchive, notifyRelease, CONTEXT_FILE, CONTRACT, browserInputFingerprint, captureContext, shapeContext, archiveEvidence, validateCalibrationReference, resolveCompilerEnvironment, verifyCompilerEnvironment }
 if (require.main === module) {
   try {
     const [command, ...args] = process.argv.slice(2)
     if (command === 'context') console.log(captureContext(process.cwd(), args[0]).run_id)
-    else if (command === 'archive') console.log(`📊 Public bundle evidence: ${archiveEvidence({ worktree: args[0], canonicalRoot: args[1], sourceSha: args[2], logFile: args[3], exitCode: args[4], startedAt: args[5] })}`)
+    else if (command === 'archive') {
+      const [worktree, canonicalRoot, sourceSha, logFile, exitCode, startedAt] = args
+      const lockedRelease = releaseArchive(args, process.env)
+      const target = archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode, startedAt,
+        onArchived: evidence => { if (lockedRelease) void notifyRelease({ ...evidence, deploy: '1' }) },
+      })
+      console.log(`📊 Public bundle evidence: ${target}`)
+    }
     else throw new Error('Expected context or archive')
   } catch (error) { console.error(`[bundle evidence] ${error.message}`); process.exitCode = 1 }
 }

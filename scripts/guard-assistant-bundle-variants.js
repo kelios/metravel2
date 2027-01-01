@@ -16,7 +16,7 @@ function checkVariant(report, sha, enabled, requireGrowth = false) {
   if (report.verdict !== 'pass' || report.measurement_status !== 'complete' || report.errors.length || report.breaches.length) {
     throw new Error(`${label}: bundle budget ${report.verdict} (${report.breaches.map((item) => item.label).join(', ')})`)
   }
-  if (requireGrowth && (report.growth?.pass !== true || report.growth.variant !== (enabled ? 'assistant-on' : 'assistant-off'))) {
+  if (requireGrowth && (!require('./lib/bundleBudgetReport').acceptsGrowth(report) || report.growth.variant !== (enabled ? 'assistant-on' : 'assistant-off'))) {
     throw new Error(`${label}: valid enrolled growth-policy verdict required`)
   }
   const eager = report.measurements?.eager

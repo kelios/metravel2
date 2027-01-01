@@ -88,6 +88,7 @@ const DELETE_SURFACES = {
   'components/UserPoints/PointsListBulkMapBar.tsx': ['bulk', 'удалить выбранные точки из «⋯» панели выбора, destructive и подтверждение'],
   'components/UserPoints/PointsListBulkModals.tsx': ['dialog', 'кнопки диалогов подтверждения массовых действий'],
   'components/UserPoints/UserPointPopupContent.web.tsx': ['sheet', 'действие попапа точки на карте — содержимое ленивого попапа кластерного слоя (#3131)'],
+  'components/books/MuseumPassportDetails.web.tsx': ['bulk', 'очистить локальные отметки посещённых музеев в этом паспорте после подтверждения в группе с отменой (#4619)'],
   'components/listTravel/RecommendationsTabs.tsx': ['row', 'очистить список вкладки; confirmAction на всех платформах (#1556, #2115)'],
   'components/listTravel/TravelListItem.tsx': ['row', 'админское удаление карточки в списке'],
   'components/listTravel/planning/CatalogPresetsPanel.tsx': ['row', 'удалить один локальный набор из его строки: подписанная кнопка, confirmAction и проверка владельца/ревизии'],

@@ -21,7 +21,7 @@ const ROOT = resolve(__dirname, '..', '..')
 const GUARD = ['scripts/guard-eager-web-bundle.js', '--from-analyze', '--fail']
 
 const runGuard = (dumpDir: string) =>
-  runCli(process.execPath, GUARD, { cwd: ROOT, env: { METRO_DUMP_DIR: dumpDir } })
+  runCli(process.execPath, GUARD, { cwd: ROOT, env: { METRO_DUMP_DIR: dumpDir, EAGER_BUDGET_KB: '3' } })
 
 describe('guard:eager-web:analyze — источник данных (#1178)', () => {
   let dumpDir = ''
@@ -58,7 +58,20 @@ describe('guard:eager-web:analyze — источник данных (#1178)', ()
     const result = runGuard(dumpDir)
 
     expect(result.status).toBe(0)
-    expect(`${result.stdout}${result.stderr}`).toContain('eager bundle')
+    expect(`${result.stdout}${result.stderr}`).toContain('eager bundle 3.0KB within budget 3KB')
+  })
+
+  it('предупреждает о превышении порога и возвращает успех даже с --fail', () => {
+    writeJsonFile(join(dumpDir, 'metro-analyze-1-1.json'), {
+      entry: '/repo/entry.js',
+      count: 1,
+      mods: [['/repo/entry.js', 4096, []]],
+    })
+
+    const result = runGuard(dumpDir)
+
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('warning: web eager bundle 4.0KB exceeds budget 3KB')
   })
 
   // Ровно то, ради чего гейт существует: запрещённый вендор в eager-графе.

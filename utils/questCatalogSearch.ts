@@ -4,9 +4,11 @@
 // Каталог выкачан целиком, поэтому поиск клиентский (#3239): запрос и текст
 // квеста сводятся к одному латинскому «скелету» (кириллица транслитерируется,
 // диакритика снимается), слово сравнивается по основе, а не по точной форме.
-// Опечатка допускается только вторым уровнем — когда точных совпадений нет
-// совсем: иначе «Пинск» приносил бы и Минск. Такая выдача помечается
-// `approximate`, и экран говорит, что показаны похожие квесты.
+// Опечатка допускается только когда точных совпадений нет совсем: иначе «Пинск»
+// приносил бы и Минск. До неё пробуется вопрос фразой («gdzie spotykają się
+// wigilie», «куда сходить с детьми»): слова, которых каталог не знает,
+// отбрасываются (#5535). Выдача обоих запасных уровней помечается `approximate`,
+// и экран говорит, что показаны похожие квесты.
 
 import type { QuestMeta } from '@/utils/questAdapters';
 import { getQuestAgeSearchTerms, isBikeQuest, isQuestForChildrenOrTeens, normalizeQuestTag } from '@/utils/questAudience';
@@ -44,8 +46,23 @@ const MAX_QUERY_ENDING = 3;
 // Служебные слова запроса не обязаны совпасть с текстом квеста.
 const STOP_WORDS = new Set([
     'dlya', 'dla', 'v', 'vo', 'na', 'po', 'i', 'u', 'iz', 's', 'so', 'z', 'ze', 'for', 'in',
-    'the', 'of', 'and', 'with', 'a', 'kvest', 'kvesty', 'kvestov', 'kvesti', 'quest', 'quests',
+    'the', 'of', 'and', 'vith', 'a', 'kvest', 'kvesty', 'kvestov', 'kvesti', 'quest', 'quests',
 ]);
+
+// «Новый год» и «Christmas Eve» в запросе сводятся к слову словаря `christmas`:
+// порознь «nowy» в словаре приносил бы праздничные квесты на «Nowy Sącz» (#5535).
+// Второе слово в конце запроса может быть недописано: «новый г»;
+// первое — только форма «новый», а не «Новогрудок г…» или «Nowa Ruda».
+const HOLIDAY_PHRASES = /\b(?:nov(?!a(?:ya)? )\p{L}{1,3} (?:god(?:a|u|om)?|rok(?:u|iem)?|rik|roci|(?:go?|ro?c?|ri)$)|nev (?:years?(?: eve)?|y(?:ea?)?$)|christmas ev?e?)\b/gu;
+
+// Вопросительные слова пяти языков (в скелете): с них начинается вопрос фразой.
+// Без такого слова неизвестное слово не отбрасывается: «замок Воронеж» обязан
+// ответить «не найдено», а не показать все замки каталога.
+const QUESTION_WORDS = new Set([
+    'gde', 'kuda', 'chto', 'kak', 'dze', 'kudy', 'shto', 'yak', 'de', 'kudi', 'scho',
+    'gdzie', 'dokad', 'co', 'jak', 'vhere', 'vhat', 'hov',
+]);
+const MIN_PHRASE_TOKEN = 4;
 
 // Признаки квеста, по которым его ищут словами (#3239). Теги в данных —
 // английские id (`castle`, `family`), а посетитель пишет «замок», «семейный»,
@@ -53,8 +70,8 @@ const STOP_WORDS = new Set([
 // Срезы «Для детей» и «Велоквесты» находятся теми же предикатами, что и
 // фильтры каталога, поэтому запрос и фильтр дают один набор.
 const KIDS_TERMS = [
-    'дети', 'детский', 'для детей', 'с детьми', 'школьники',
-    'дзеці', 'дзіцячы', 'для дзяцей', 'діти', 'дитячий', 'для дітей',
+    'дети', 'детский', 'для детей', 'с детьми', 'школьники', 'ребёнок', 'ребёнка', 'малыши',
+    'дзеці', 'дзіцячы', 'для дзяцей', 'з дзецьмі', 'діти', 'дитячий', 'для дітей', 'з дітьми',
     'dzieci', 'dziecięcy', 'kids', 'children', 'child',
 ];
 const BIKE_TERMS = ['велоквест', 'велосипед', 'вело', 'ровар', 'rower', 'rowerowy', 'bike', 'bicycle', 'cycling'];
@@ -69,8 +86,20 @@ const TAG_SEARCH_TERMS: Record<string, string[]> = {
     nature: ['природа', 'прырода', 'przyroda', 'nature'],
     food: ['еда', 'кухня', 'ежа', 'їжа', 'jedzenie', 'kuchnia', 'food'],
     halloween: ['хэллоуин', 'хеллоуин', 'гэлоўін', 'хелловін', 'halloween'],
-    christmas: ['рождество', 'новый год', 'каляды', 'різдво', 'новий рік', 'boże narodzenie', 'christmas'],
+    christmas: ['рождество', 'каляды', 'різдво', 'boże narodzenie', 'christmas'],
     unesco: ['юнеско', 'unesco'],
+};
+
+// Другие слова той же темы (#5535). Они сравниваются с целым словом запроса, а не
+// ложатся в текст квеста, где совпадает и подстрока: «Сочи» находил бы «сочельник»,
+// «Хель» — его середину, а «Чески-Крумлов» — «мистический».
+const TAG_QUERY_WORDS: Record<string, string> = {
+    mystic: 'мистический містычны містичний mistyczny',
+    fairytale: 'сказочный казачны казковий bajkowy baśniowy',
+    food: 'гастрономический гастранамічны гастрономічний gastronomiczny gastronomia',
+    christmas: 'рождественский новогодний сочельник коляда колядки ёлка ёлки навагодні калядны куцця '
+        + 'різдвяний новорічний святвечір святвечер ялинка wigilia święta świąteczny bożonarodzeniowy noworoczny '
+        + 'sylwester sylwestra kolęda choinka xmas',
 };
 
 const MAX_FUZZY_EDITS_SHORT = 1;
@@ -100,6 +129,24 @@ export function stemQuestSearchToken(token: string): string {
     return token;
 }
 
+// Корень слова темы: основа без хвоста окончания — «новогодняя» и «новогодний» → `novogodn`.
+const themeRoot = (token: string) => stemQuestSearchToken(token).replace(/(?:[iy]m|[aeiouyj]+)$/, '');
+// «Święta» узнаётся только целиком: корень у неё общий со «święty» (святой).
+const TAG_QUERY_ENTRIES = Object.entries(TAG_QUERY_WORDS).flatMap(([tag, words]) =>
+    normalizeQuestSearchText(words).split(' ').map((word) => ({ tag, word, root: word === 'svieta' ? word : themeRoot(word) })));
+
+/**
+ * Тема, которую называет слово запроса: «wigilie» и «рождественская» — `christmas`.
+ * Короткий корень требует точного слова: «Ełk» — город, а не «ёлка». Недописанное
+ * слово («сочел») узнаётся по началу — без снятия окончания: «казачий» не «казачны».
+ */
+function findQueryTag(token: string): string | undefined {
+    const root = themeRoot(token);
+    return TAG_QUERY_ENTRIES.find((entry) => entry.word === token
+        || (root.length >= MIN_STEM && entry.root === root)
+        || (token.length >= MIN_REVERSE_STEM && entry.word.startsWith(token) && entry.word.length - token.length <= MAX_QUERY_ENDING))?.tag;
+}
+
 /**
  * Расстояния Дамерау–Левенштейна (оптимальное выравнивание строк) от всей `a`
  * до каждого начала `b`: элемент `j` — расстояние до `b.slice(0, j)`.
@@ -126,7 +173,7 @@ function prefixEditDistances(a: string, b: string): number[] {
     return d[rows - 1];
 }
 
-type QueryToken = { token: string; stem: string };
+type QueryToken = { token: string; stem: string; /** Тема, которую называет слово (`TAG_QUERY_WORDS`). */ tag?: string };
 
 type SearchDocument = {
     text: string;
@@ -139,16 +186,17 @@ function buildDocument(parts: (string | undefined | null)[]): SearchDocument {
 }
 
 function parseQuery(searchTerm: string): { text: string; tokens: QueryToken[] } {
-    const text = normalizeQuestSearchText(searchTerm);
+    const text = normalizeQuestSearchText(searchTerm).replace(HOLIDAY_PHRASES, 'christmas');
     const tokens = text
         .split(' ')
         .filter((token) => token && !STOP_WORDS.has(token))
-        .map((token) => ({ token, stem: stemQuestSearchToken(token) }));
+        .map((token) => ({ token, stem: stemQuestSearchToken(token), tag: findQueryTag(token) }));
     return { text, tokens };
 }
 
 function tokenMatchesStrict(query: QueryToken, doc: SearchDocument): boolean {
-    if (doc.text.includes(query.token)) return true;
+    // Слово темы ищется в тексте с начала слова: «ёлка» не находит «тарелка».
+    if (query.tag ? doc.tokens.includes(query.tag) : doc.text.includes(query.token)) return true;
     return doc.tokens.some((token) => {
         if (token.startsWith(query.stem)) return true;
         const stem = stemQuestSearchToken(token);
@@ -215,9 +263,19 @@ function fuzzyScore(
     return total;
 }
 
+/**
+ * Вопрос фразой: слова, известные хотя бы одному квесту, остаются обязательными,
+ * остальные отбрасываются. `null` — запрос не вопрос или известных слов нет.
+ */
+function parseKnownPhrase(query: ReturnType<typeof parseQuery>, documents: SearchDocument[]): ReturnType<typeof parseQuery> | null {
+    if (!QUESTION_WORDS.has(query.tokens[0]?.token)) return null;
+    const tokens = query.tokens.slice(1).filter((word) => word.token.length >= MIN_PHRASE_TOKEN && documents.some((doc) => tokenMatchesStrict(word, doc)));
+    return tokens.length ? { text: query.text, tokens } : null;
+}
+
 export type QuestCatalogSearchResult<T extends QuestMeta> = {
     quests: T[];
-    /** Точных совпадений нет: выдача — ближайшие по написанию квесты. */
+    /** Точных совпадений нет: выдача — квесты, ближайшие по написанию или по известным словам вопроса. */
     approximate: boolean;
 };
 
@@ -259,6 +317,11 @@ export function createQuestCatalogSearch<T extends QuestMeta>(
         if (!query.text) return { quests: [], approximate: false };
         const strict = quests.filter((_, index) => matchesStrict(query, documents[index]));
         if (strict.length) return { quests: strict, approximate: false };
+        const phrase = parseKnownPhrase(query, documents);
+        if (phrase) {
+            const related = quests.filter((_, index) => matchesStrict(phrase, documents[index]));
+            if (related.length) return { quests: related, approximate: true };
+        }
         const scored: { quest: T; score: number }[] = [];
         const memos = query.tokens.map(() => new Map<string, number | null>());
         quests.forEach((quest, index) => {

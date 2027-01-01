@@ -1,5 +1,5 @@
 // src/screens/tabs/UserPointsScreen.tsx
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, StyleSheet, Modal, ActivityIndicator } from 'react-native';
 import { PointsList } from '@/components/UserPoints/PointsList';
 import { ImportWizard } from '@/components/UserPoints/ImportWizard';
@@ -14,7 +14,14 @@ import { translate as i18nT } from '@/i18n'
 
 
 export default function UserPointsScreen() {
-  const [showImportWizard, setShowImportWizard] = useState(false);
+  const importSerial = useRef(0);
+  const [importAttempt, setImportAttempt] = useState<number | null>(null);
+  const openImport = () => {
+    const next = ++importSerial.current;
+    setImportAttempt(active => active ?? next);
+  };
+  // A retained Done or Cancel callback belongs only to its own opening.
+  const closeImport = () => setImportAttempt(active => active === importAttempt ? null : active);
   const { isAuthenticated, authReady } = useAuth();
   const colors = useThemedColors();
   const isFocused = useIsFocused();
@@ -62,17 +69,16 @@ export default function UserPointsScreen() {
   return (
     <View style={styles.container} testID="userpoints-screen">
       {seoBlock}
-      <PointsList onImportPress={() => setShowImportWizard(true)} />
+      <PointsList onImportPress={openImport} />
 
       <Modal
-        visible={showImportWizard}
+        visible={importAttempt !== null}
         animationType="slide"
         presentationStyle="pageSheet"
       >
-        <ImportWizard
-          onComplete={() => setShowImportWizard(false)}
-          onCancel={() => setShowImportWizard(false)}
-        />
+        {importAttempt !== null && (
+          <ImportWizard key={importAttempt} onComplete={closeImport} onCancel={closeImport} />
+        )}
       </Modal>
     </View>
   );

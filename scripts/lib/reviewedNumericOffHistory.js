@@ -792,6 +792,22 @@ function steps(root, revision, binding, facts) {
       facts.baseSha === tip.sourceSha &&
       facts.baseTree === tip.tree,
   )
+  return linkedSteps(root, revision, binding, facts.acceptedAnchor, held)
+}
+
+// Archive replay needs historical markers only. This path cannot issue a
+// current context. Only an ordinary direct child may use it before admission.
+function archiveSteps(root, canonicalRoot, revision, binding) {
+  const accepted = verifyHistory({
+    root,
+    canonicalRoot,
+    currentSha: revision,
+    descriptor: json(binding.referenceBytes),
+  })
+  return linkedSteps(root, revision, binding, accepted, null)
+}
+
+function linkedSteps(root, revision, binding, accepted, held) {
   need(
     hash(binding.referenceBytes) === tip.reference &&
       git(root, ['rev-list', '--parents', '-n1', revision])
@@ -799,9 +815,8 @@ function steps(root, revision, binding, facts) {
         .trim() ===
         revision + ' ' + (held ? held.PARENT_SHA : tip.sourceSha),
   )
-  const gitPath = parents.map((parent) => parent.sourceSha)
+  const gitPath = held ? [held.PARENT_SHA] : []
   const links = []
-  let accepted = facts.acceptedAnchor
   for (const pin of [...roster].reverse()) {
     const descriptor = json(binding.referenceBytes)
     need(
@@ -822,7 +837,7 @@ function steps(root, revision, binding, facts) {
       hash(old.observedMarkerForAcceptedAnchor(accepted)) ===
         json(binding.referenceBytes).published_marker_sha256,
   )
-  need(same(gitPath, gitPathFor(roster, recovery, replaysRecovery(root))))
+  need(same(gitPath, gitPathFor(roster, Boolean(held), replaysRecovery(root))))
   return { links, gitPath, third: accepted, binding }
 }
 // The first normal commit stopped in lint after Git wrote the index tree.
@@ -843,7 +858,14 @@ function checkHeldRows(rows, ids, actualMap) {
   }
 }
 
-function heldAfterFirst(pin, baseline, read, reachable, actualMap) {
+function heldAfterFirst(pin, baseline, read, reachable, actualMap, context) {
+  // Replay both local stops once, after its published parent and before
+  // calculating the next publication's *new* objects. Never add a release link.
+  if (pin === roster[1]) {
+    return require('./reviewedOffNativeHold').verifyLocalStops({
+      pin, baseline, read, reachable, actualMap, roster, ...context,
+    })
+  }
   if (pin.sourceSha !== roster[0].sourceSha) return []
   need(pin.reference === pinnedFirst)
   const h = json(
@@ -900,6 +922,7 @@ function heldAfterFirst(pin, baseline, read, reachable, actualMap) {
 }
 
 module.exports = {
+  archiveSteps,
   checkHeldRows,
   heldAfterFirst,
   SCHEMA,

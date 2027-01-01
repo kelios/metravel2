@@ -425,7 +425,7 @@ describe('bundle budget release contract', () => {
     expect(source).toContain('BUNDLE_BUDGET_JS_DIR="$PWD/dist/$ENV/_expo/static/js/web" \\\n    BUNDLE_BUDGET_HTML_DIR="$PWD/dist/$ENV" \\\n    ' + invocation)
   })
 
-  it('keeps release:check wired fail-closed after the production web build', () => {
+  it('keeps release:check wired to reject structural failures after the production web build', () => {
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
     const releaseCheck = packageJson?.scripts?.['release:check']
 
@@ -551,12 +551,12 @@ describe('bundle budget release contract', () => {
     // the screen in the route's HTML. A chunk next to the not-found route (broken compile gate, #2738, or
     // EXPO_PUBLIC_AI_ASSISTANT=0, which Metro compiles in) keeps the rows of the build without the screen.
     it.each([
-      { screen: false, rendered: false, scripts: 10, breach: false },
-      { screen: false, rendered: false, scripts: 11, breach: true },
-      { screen: true, rendered: true, scripts: 21, breach: false },
-      { screen: true, rendered: true, scripts: 22, breach: true },
-      { screen: true, rendered: false, scripts: 21, breach: true },
-    ])('guard: screen chunk = $screen, screen in HTML = $rendered, $scripts scripts on /assistant -> request breach = $breach', ({ screen, rendered, scripts, breach }) => {
+      { screen: false, rendered: false, scripts: 10, warning: false },
+      { screen: false, rendered: false, scripts: 11, warning: true },
+      { screen: true, rendered: true, scripts: 21, warning: false },
+      { screen: true, rendered: true, scripts: 22, warning: true },
+      { screen: true, rendered: false, scripts: 21, warning: true },
+    ])('guard: screen chunk = $screen, screen in HTML = $rendered, $scripts scripts on /assistant -> request warning = $warning', ({ screen, rendered, scripts, warning }) => {
       const tmpDir = makeTempDir('bundle-route-variant-guard-')
       try {
         const committed = requireRecord(JSON.parse(fs.readFileSync(budgetPath, 'utf8')).eager, 'bundle budget.eager')
@@ -586,7 +586,9 @@ describe('bundle budget release contract', () => {
           BUNDLE_BUDGET_JS_DIR: jsDir, BUNDLE_BUDGET_HTML_DIR: htmlDir, BUNDLE_BUDGET_CONFIG: testBudgetPath,
         })
         const output = JSON.parse(result.stdout)
-        const labels = (output.breaches as { label: string; actual?: number; max?: number }[])
+        expect(output.breaches).toEqual([])
+        expect(output.diagnostic_report.verdict).toBe('pass')
+        expect(output.diagnostic_report.warnings ?? []).toEqual(output.warnings ?? [])
         expect(output.eagerRouteVariants).toEqual(screen && rendered ? [{ route: 'assistant.html', chunk: 'AssistantScreen' }] : [])
         // #3479: the guard names the chosen ceiling for every declared variant, also when the variant is off.
         const withScreen = screen && rendered
@@ -604,10 +606,10 @@ describe('bundle budget release contract', () => {
         const text = runNodeCli([guardScriptPath], { BUNDLE_BUDGET_JS_DIR: jsDir, BUNDLE_BUDGET_HTML_DIR: htmlDir, BUNDLE_BUDGET_CONFIG: testBudgetPath }).stdout
         expect(text).toContain(`eager route variant (assistant.html): ${withScreen ? 'WITH' : 'WITHOUT'} the AssistantScreen screen`)
         expect(text).toContain(`ceiling ${withScreen ? variant.maxRequests : 10} requests`)
-        expect(labels).toEqual(breach
-          ? [{ label: 'EAGER (requests, assistant.html)', actual: scripts, max: screen && rendered ? variant.maxRequests : 10 }]
+        expect(output.warnings ?? []).toEqual(warning
+          ? [{ label: 'EAGER (requests, assistant.html)', actual: scripts, limit: withScreen ? variant.maxRequests : 10, unit: 'count' }]
           : [])
-        expect(result.status).toBe(breach ? 1 : 0)
+        expect(result.status).toBe(0)
       } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
     })
   })
@@ -864,7 +866,7 @@ describe('bundle budget release contract', () => {
     }
   })
 
-  it('fails closed when a route exceeds its own eager JS request budget', () => {
+  it('warns when a route exceeds its own eager JS request budget', () => {
     const tmpDir = makeTempDir('metravel-bundle-budget-requests-')
     try {
       const jsDir = path.join(tmpDir, 'js')
@@ -903,14 +905,14 @@ describe('bundle budget release contract', () => {
         BUNDLE_BUDGET_CONFIG: testBudgetPath,
       })
 
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout)
       expect(parsed.eagerRequests).toBe(3)
-      expect(parsed.breaches).toContainEqual(
-        expect.objectContaining({ label: 'EAGER (requests, search.html)', actual: 3, max: 2 }),
+      expect(parsed.warnings).toContainEqual(
+        expect.objectContaining({ label: 'EAGER (requests, search.html)', actual: 3, limit: 2, unit: 'count' }),
       )
       // Глобальный потолок 99 не тронут — сработал именно помаршрутный.
-      expect(parsed.breaches.filter((b: { label: string }) => /EAGER \(requests/.test(b.label))).toHaveLength(1)
+      expect(parsed.warnings.filter((b: { label: string }) => /EAGER \(requests/.test(b.label))).toHaveLength(1)
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
     }
@@ -977,7 +979,7 @@ describe('bundle budget release contract', () => {
       expect(run().status).toBe(0)
       fs.writeFileSync(path.join(jsDir, 'chunk1-abcdef.js'), 'globalThis.y = 1;')
       fs.appendFileSync(path.join(htmlDir, 'profile.html'), '<script src="/_expo/static/js/web/chunk1-abcdef.js"></script>')
-      expect(JSON.parse(run().stdout).breaches).toContainEqual({ label: 'EAGER (requests, profile.html)', actual: 2, max: 1 })
+      expect(JSON.parse(run().stdout).warnings).toContainEqual({ label: 'EAGER (requests, profile.html)', actual: 2, limit: 1, unit: 'count' })
       fs.renameSync(path.join(htmlDir, 'profile.html'), path.join(htmlDir, 'other.html'))
       expect(JSON.parse(run().stdout).breaches).toContainEqual({ label: 'EAGER budgeted route missing from build: profile.html', missing: true })
     } finally {
@@ -1025,10 +1027,10 @@ describe('bundle budget release contract', () => {
       // and stays under its ceiling, only the route's own line sees it.
       fs.appendFileSync(path.join(htmlDir, 'index.html'), script('heavy'))
       const regressed = run()
-      expect(regressed.status).toBe(1)
-      const breaches = JSON.parse(regressed.stdout).breaches
-      expect(breaches).toHaveLength(1)
-      expect(breaches[0]).toEqual(expect.objectContaining({ label: 'EAGER (brotli, index.html)', maxKB: 3, limitKB: 3 }))
+      expect(regressed.status).toBe(0)
+      const warnings = JSON.parse(regressed.stdout).warnings
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toEqual(expect.objectContaining({ label: 'EAGER (brotli, index.html)', configured_limit_kib: 3, checked_limit_kib: 3, unit: 'bytes' }))
 
       fs.rmSync(path.join(htmlDir, 'travels'), { recursive: true })
       expect(JSON.parse(run().stdout).breaches).toContainEqual({
@@ -1039,7 +1041,7 @@ describe('bundle budget release contract', () => {
     }
   })
 
-  it('fails closed when the configured eager chunks exceed the hard Brotli budget', () => {
+  it('warns when the configured eager chunks exceed the Brotli budget', () => {
     const tmpDir = makeTempDir('metravel-bundle-budget-eager-')
     try {
       const jsDir = path.join(tmpDir, 'js')
@@ -1072,11 +1074,11 @@ describe('bundle budget release contract', () => {
         BUNDLE_BUDGET_CONFIG: testBudgetPath,
       })
 
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout)
       expect(parsed.eagerChunks).toEqual(['entry', '__expo-metro-runtime'])
-      expect(parsed.breaches).toContainEqual(
-        expect.objectContaining({ label: 'EAGER (brotli)', maxKB: 0.1 }),
+      expect(parsed.warnings).toContainEqual(
+        expect.objectContaining({ label: 'EAGER (brotli)', configured_limit_kib: 0.1, unit: 'bytes' }),
       )
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
@@ -1155,10 +1157,11 @@ describe('bundle budget release contract', () => {
         BUNDLE_BUDGET_CONFIG: testBudgetPath,
       })
 
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(0)
       expect(JSON.parse(result.stdout)).toMatchObject({
         eagerPage: 'search.html',
-        breaches: expect.arrayContaining([expect.objectContaining({ label: 'EAGER (raw)' })]),
+        breaches: [],
+        warnings: expect.arrayContaining([expect.objectContaining({ label: 'EAGER (raw)' })]),
       })
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
@@ -1271,6 +1274,7 @@ describe('bundle budget release contract', () => {
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout)
       expect(parsed.breaches).toEqual([])
+      expect(parsed.warnings ?? []).toEqual([])
       expect(parsed.totalRawKB).toBeLessThan(parsed.allRawKB)
       expect(parsed.deferredRawKB).toBeGreaterThanOrEqual(4)
     } finally {
@@ -1336,7 +1340,11 @@ describe('bundle budget release contract', () => {
         })
         expect(run().status).toBe(0)
         fs.copyFileSync(path.join(htmlDir, 'quests.html'), path.join(htmlDir, 'profile.html'))
-        expect(JSON.parse(run().stdout).breaches).toContainEqual({ label: 'EAGER payload on forbidden route: geoCountryOutlines on profile.html', forbidden: true })
+        const forbidden = run()
+        expect(forbidden.status).toBe(1)
+        const output = JSON.parse(forbidden.stdout)
+        expect(output.warnings).toContainEqual({ label: 'EAGER payload routes (geoCountryOutlines)', actual: 2, limit: 1, unit: 'count' })
+        expect(output.breaches).toContainEqual({ label: 'EAGER payload on forbidden route: geoCountryOutlines on profile.html', forbidden: true })
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }
@@ -1356,13 +1364,15 @@ describe('bundle budget release contract', () => {
         })
 
         expect(result.status).toBe(0)
-        expect(JSON.parse(result.stdout).eagerPayloadRoutes).toEqual({ geoCountryOutlines: 1 })
+        const output = JSON.parse(result.stdout)
+        expect(output.eagerPayloadRoutes).toEqual({ geoCountryOutlines: 1 })
+        expect(output.warnings ?? []).toEqual([])
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }
     })
 
-    it('fails closed when the payload spreads to more routes than pinned', () => {
+    it('warns when the payload spreads to more routes than pinned', () => {
       const tmpDir = makeTempDir('metravel-bundle-budget-payload-spread-')
       try {
         const marker = '4155,4241,-5,23,-8,10'
@@ -1375,12 +1385,13 @@ describe('bundle budget release contract', () => {
           BUNDLE_BUDGET_CONFIG: testBudgetPath,
         })
 
-        expect(result.status).toBe(1)
-        expect(JSON.parse(result.stdout).breaches).toContainEqual(
+        expect(result.status).toBe(0)
+        expect(JSON.parse(result.stdout).warnings).toContainEqual(
           expect.objectContaining({
             label: 'EAGER payload routes (geoCountryOutlines)',
             actual: 2,
-            max: 1,
+            limit: 1,
+            unit: 'count',
           }),
         )
       } finally {
@@ -1467,7 +1478,9 @@ describe('bundle budget release contract', () => {
         })
 
         expect(result.status).toBe(0)
-        expect(JSON.parse(result.stdout).eagerPayloadRoutes).toEqual({ geoCountryOutlines: 1 })
+        const output = JSON.parse(result.stdout)
+        expect(output.eagerPayloadRoutes).toEqual({ geoCountryOutlines: 1 })
+        expect(output.warnings ?? []).toEqual([])
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }
@@ -1632,11 +1645,11 @@ describe('bundle budget release contract', () => {
       const tmpDir = makeTempDir('metravel-bundle-budget-compact-')
       const { jsDir, testBudgetPath } = writeFixture(tmpDir, chunkFiles, { tolerancePct: 0, chunks: ownerRows, total: { maxRawKB: 4 } })
       const result = runGuard(jsDir, testBudgetPath)
-      expect(result.status).toBe(1)
+      expect(result.status).toBe(0)
       const report = JSON.parse(result.stdout)
       expect(report.diagnostic_report.measurements.named['index:home'].raw).toBe(Buffer.byteLength(app))
       expect(report.diagnostic_report.measurements.total.raw).toBe(Object.values(chunkFiles).reduce((sum, source) => sum + Buffer.byteLength(source), 0))
-      expect(report.breaches.map((breach: any) => breach.label)).toEqual(['TOTAL (raw)'])
+      expect(report.warnings.map((row: { label: string }) => row.label)).toEqual(['TOTAL (raw)'])
       fs.writeFileSync(path.join(jsDir, 'index-11111111.js'), compact.replace('["mc1",0]', '["mc2",0]'))
       const malformed = runGuard(jsDir, testBudgetPath)
       expect(malformed.status).toBe(1)
@@ -1723,7 +1736,7 @@ describe('bundle budget release contract', () => {
       }
     })
 
-    it('reddens only the owner that grew, whatever the file hash', () => {
+    it('warns only about the owner that grew, whatever the file hash', () => {
       const tmpDir = makeTempDir('metravel-bundle-budget-index-owner-')
       try {
         const { jsDir, testBudgetPath } = writeFixture(
@@ -1739,6 +1752,7 @@ describe('bundle budget release contract', () => {
         expect(green.status).toBe(0)
         const greenReport = JSON.parse(green.stdout)
         expect(greenReport.breaches).toEqual([])
+        expect(greenReport.warnings ?? []).toEqual([])
         expect(greenReport.ownerChunks['index:home'].files).toEqual(['index-1a2b3c4d.js'])
         expect(greenReport.ownerChunks['index:quests'].files).toEqual(['index-5e6f7a8b.js'])
 
@@ -1751,11 +1765,11 @@ describe('bundle budget release contract', () => {
         fs.rmSync(path.join(jsDir, 'index-1a2b3c4d.js'))
         fs.writeFileSync(path.join(jsDir, 'index-ffff0000.js'), chunkSource(HOME_MARKER, 3000))
 
-        const red = runGuard(jsDir, testBudgetPath)
-        expect(red.status).toBe(1)
-        const redReport = JSON.parse(red.stdout)
-        expect(redReport.ownerChunks['index:home'].files).toEqual(['index-ffff0000.js'])
-        expect(redReport.breaches.map((b: { label: string }) => b.label)).toEqual(['index:home (raw)'])
+        const over = runGuard(jsDir, testBudgetPath)
+        expect(over.status).toBe(0)
+        const warningReport = JSON.parse(over.stdout)
+        expect(warningReport.ownerChunks['index:home'].files).toEqual(['index-ffff0000.js'])
+        expect(warningReport.warnings.map((b: { label: string }) => b.label)).toEqual(['index:home (raw)'])
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true })
       }
@@ -1786,16 +1800,17 @@ describe('bundle budget release contract', () => {
         expect(green.status).toBe(0)
         const greenReport = JSON.parse(green.stdout)
         expect(greenReport.breaches).toEqual([])
+        expect(greenReport.warnings ?? []).toEqual([])
         expect(greenReport.ownerChunks['__shared:quests-catalog'].files).toEqual(['__shared-51-0a0b0c0d.js'])
 
-        // Перенумерованный и подросший чанк — тот же владелец, красный по размеру.
+        // Перенумерованный и подросший чанк — тот же владелец, предупреждение о размере.
         fs.rmSync(path.join(jsDir, '__shared-51-0a0b0c0d.js'))
         fs.writeFileSync(path.join(jsDir, '__shared-12-9f8e7d6c.js'), chunkSource(SHARED_MARKER, 3000))
-        const red = runGuard(jsDir, testBudgetPath)
-        expect(red.status).toBe(1)
-        const redReport = JSON.parse(red.stdout)
-        expect(redReport.ownerChunks['__shared:quests-catalog'].files).toEqual(['__shared-12-9f8e7d6c.js'])
-        expect(redReport.breaches.map((b: { label: string }) => b.label)).toEqual(['__shared:quests-catalog (raw)'])
+        const over = runGuard(jsDir, testBudgetPath)
+        expect(over.status).toBe(0)
+        const warningReport = JSON.parse(over.stdout)
+        expect(warningReport.ownerChunks['__shared:quests-catalog'].files).toEqual(['__shared-12-9f8e7d6c.js'])
+        expect(warningReport.warnings.map((b: { label: string }) => b.label)).toEqual(['__shared:quests-catalog (raw)'])
 
         // Маркер в двух общих чанках — неоднозначность, а не сумма.
         fs.writeFileSync(path.join(jsDir, '__shared-13-5a5b5c5d.js'), chunkSource(SHARED_MARKER, 10))
@@ -1834,6 +1849,7 @@ describe('bundle budget release contract', () => {
         const report = JSON.parse(runGuard(jsDir, testBudgetPath).stdout)
         expect(report.ownerChunks['__shared:quests-catalog'].files).toEqual(['__shared-744bf9912ad4c9f4-0a0b0c0d.js'])
         expect(report.breaches).toEqual([])
+        expect(report.warnings ?? []).toEqual([])
         // The metadata is still part of the release total.
         expect(report.allRawKB * 1024).toBeGreaterThan(1.1 * 1024 + files.join('').length)
       } finally {

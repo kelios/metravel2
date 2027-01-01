@@ -294,6 +294,8 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   let acceptedOffAnchor, secondAcceptedOffAnchor, thirdAcceptedOffAnchor, historicalPairTip, verifiedSecondCurrent, firstOffDescriptor=receipt, secondOffDescriptor=receipt
   let thirdOffDescriptor=receipt
   let publishedLinks=[]
+  let directReplay
+  const dependency = require('./reviewedNumericDependencyTransition')
   const extended=offOnly&&require('./reviewedNumericOffHistory').hasReference(hash(currentBinding.referenceBytes))
   const thirdAnchor=offOnly&&(extended||receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor693161'):null
   const secondAnchor=offOnly&&(thirdAnchor||receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor193e'):null
@@ -305,9 +307,14 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
       ancestor(root,thirdAnchor.ANCHOR_SHA,current.source_sha)
       const route=require('./reviewedNumericOffOnlyCurrentTransition693161')
       const verifier=extended?require('./reviewedNumericOffHistory').currentVerifier(root,current.source_sha):route
-      const verified=verifier.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:current.source_sha,currentBinding})
+      // Direct releases replay only archived evidence here. The single live
+      // admission is mandatory after replay, including a new history readback.
+      if(extended && verifier===route.chain){
+        directReplay=dependency.beginDirectReplay(root,canonicalRoot,current.source_sha,currentBinding)
+      }
+      const verified=directReplay?null:verifier.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:current.source_sha,currentBinding})
       if(extended){
-        const proof=require('./reviewedNumericOffHistory').steps(root,current.source_sha,currentBinding,verified)
+        const proof=directReplay?directReplay.archives:require('./reviewedNumericOffHistory').steps(root,current.source_sha,currentBinding,verified)
         publishedLinks=proof.links
         for(const sha of proof.gitPath)assert(history[++currentIndex]===sha)
         currentBinding=proof.binding
@@ -452,9 +459,9 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   if (offOnly) assert(variant==='assistant-off' && current.flags.EXPO_PUBLIC_AI_ASSISTANT==='<unset>')
   const selected = previous[variant]
   const budgetMigration = require('./reviewedPerformanceBudgetMigration')
-  const dependency = require('./reviewedNumericDependencyTransition')
   const binding = releasePolicy.validateCommittedPolicyAt(root,current.source_sha)
-  const dependencyTransition = dependency.readReviewedDependencyTransition(root,current.source_sha,binding)
+  const dependencyTransition = directReplay ? directReplay.verify(current.source_sha,binding)
+    : dependency.readReviewedDependencyTransition(root,current.source_sha,binding)
   const migration = budgetMigration.readReviewedMigration(root,current.source_sha,binding)
   assert(contextMatches(selected.context,current) && (!descriptorExperiment || selected.descriptorReference)
     && dependency.contextToolchainMatches(selected.context.toolchain_fingerprint,current.toolchain_fingerprint,dependencyTransition)

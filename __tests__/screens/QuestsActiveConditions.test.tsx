@@ -8,7 +8,7 @@ jest.mock('@expo/vector-icons/Feather', () => 'Feather')
 import QuestsActiveConditions from '@/screens/tabs/QuestsActiveConditions'
 import QuestsCatalogEmptyStates from '@/screens/tabs/QuestsCatalogEmptyStates'
 import type { QuestCatalogConditionsModel } from '@/screens/tabs/questCatalogResults'
-import { ALL_QUESTS_ID, KIDS_FILTER_ID } from '@/utils/questCatalogSelection'
+import { ALL_QUESTS_ID, COMPLETED_FILTER_ID, KIDS_FILTER_ID } from '@/utils/questCatalogSelection'
 
 const styles = new Proxy({}, { get: () => ({}) }) as Record<string, any>
 
@@ -68,5 +68,66 @@ describe('QuestsCatalogEmptyStates for combined conditions', () => {
   it('keeps «nothing found» for a search on its own', async () => {
     await render(<QuestsCatalogEmptyStates {...base} />)
     expect(screen.getByText('Ничего не найдено')).toBeTruthy()
+  })
+
+  // #5536 / #5537
+  const berlin = model({ placeId: ALL_QUESTS_ID, placeName: null, searchTerm: 'Berlin' })
+
+  it('names what the same search finds in the whole catalogue and keeps the search', async () => {
+    const onResetFilters = jest.fn()
+    const onClearSearch = jest.fn()
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions conditions={model({ searchTerm: 'минск' })} searchTotal={14}
+      onClearSearch={onClearSearch} onResetFilters={onResetFilters} />)
+    expect(screen.getByText('По запросу «минск» во всём каталоге: 14 квестов.')).toBeTruthy()
+    expect(screen.getByText('Попросить квест')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Показать 14 квестов'))
+    expect(onResetFilters).toHaveBeenCalledTimes(1)
+    expect(onClearSearch).not.toHaveBeenCalled()
+  })
+
+  it('uses the singular form for one quest outside a slice', async () => {
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions conditions={berlin} searchTotal={1} />)
+    expect(screen.getByText('Показать 1 квест')).toBeTruthy()
+  })
+
+  it('does not promise exact matches when the catalogue has only similar quests', async () => {
+    const searchTerm = 'очень длинный запрос про харьков'
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions conditions={model({ searchTerm })} searchTotal={3} searchApproximate />)
+    expect(screen.getByText('Точных совпадений с «очень длинный запрос про…» нет. Похожие во всём каталоге: 3 квеста.')).toBeTruthy()
+  })
+
+  it('offers a request instead of a number when nothing matches anywhere', async () => {
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions conditions={model({ searchTerm: 'абвгд' })} searchTotal={0} />)
+    expect(screen.queryByText(/Показать/)).toBeNull()
+    expect(screen.getByText('Попросить квест')).toBeTruthy()
+    expect(screen.getByText('Сбросить все условия')).toBeTruthy()
+  })
+
+  it('does not ask to request a quest for an empty personal slice', async () => {
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions searchActive={false} conditions={model({ sliceId: COMPLETED_FILTER_ID })} />)
+    expect(screen.getByText('Сбросить все условия')).toBeTruthy()
+    expect(screen.queryByText('Попросить квест')).toBeNull()
+  })
+
+  it('shows only the request row above similar quests', async () => {
+    await render(<QuestsCatalogEmptyStates {...base} empty={false} conditions={berlin} searchTotal={25} searchApproximate />)
+    expect(screen.getByTestId('quest-request-open')).toBeTruthy()
+    expect(screen.queryByText('Ничего не найдено')).toBeNull()
+  })
+
+  it('hides the request while the search itself is unavailable', async () => {
+    await render(<QuestsCatalogEmptyStates {...base} conditions={berlin} retrySearch={jest.fn()} />)
+    expect(screen.queryByText('Попросить квест')).toBeNull()
+  })
+
+  it('opens the form with the search and, without a search, with place and slice', async () => {
+    const view = await render(<QuestsCatalogEmptyStates {...base} conditions={berlin} />)
+    await fireEvent.press(screen.getByText('Попросить квест'))
+    expect((await screen.findByTestId('quest-request-message')).props.value).toBe('Berlin')
+    await view.unmount()
+
+    await render(<QuestsCatalogEmptyStates {...base} combinedConditions searchActive={false} conditions={model()} />)
+    await fireEvent.press(screen.getByText('Попросить квест'))
+    expect((await screen.findByTestId('quest-request-message')).props.value).toBe('Краков, Квесты для детей')
   })
 })

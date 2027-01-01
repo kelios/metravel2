@@ -57,7 +57,7 @@ describe('exact delivered Brotli byte ceilings', () => {
     } finally { removeDir(f.dir) }
   })
 
-  it('uses full exact bytes even when real normalized recompression is higher, while preserving legacy breaches', () => {
+  it('uses full exact bytes even when real normalized recompression is higher, while preserving legacy measurements in warnings', () => {
     const f = fixture()
     try {
       const body = 'globalThis.fixturePayload=' + JSON.stringify(Array.from({ length: 65 }, (_, i) => `k${(i * 17 + 15) % 31}:${(i * 11) % 19}`).join(',')) + ';'
@@ -80,34 +80,34 @@ describe('exact delivered Brotli byte ceilings', () => {
       f.budget.chunks.entry.maxBrotliKB = 0.1 // normalized measurement rounds to 0.2 KiB
       f.save()
       const legacyResult = f.run('--fail', '--json')
-      expect(legacyResult.status).toBe(1)
-      expect(JSON.parse(legacyResult.stdout).diagnostic_report.breaches).toEqual([
+      expect(legacyResult.status).toBe(0)
+      expect(JSON.parse(legacyResult.stdout).diagnostic_report.warnings).toEqual([
         expect.objectContaining({ label: 'entry (brotli)', actual: legacy, policy: 'rounded_kib_0.1' }),
       ])
     } finally { removeDir(f.dir) }
   })
 
-  it.each(['maxRawKB', 'maxGzipKB'])('keeps %s enforcement in exact Brotli mode', (field) => {
+  it.each(['maxRawKB', 'maxGzipKB'])('keeps %s warnings in exact Brotli mode', (field) => {
     const f = fixture()
     try {
       f.budget.chunks.entry[field] = 0
       f.save()
       const result = f.run('--fail', '--json')
-      expect(result.status).toBe(1)
-      expect(JSON.parse(result.stdout).diagnostic_report.breaches).toEqual([
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout).diagnostic_report.warnings).toEqual([
         expect.objectContaining({ label: `entry (${field === 'maxRawKB' ? 'raw' : 'gzip'})`, policy: 'rounded_kib_0.1' }),
       ])
     } finally { removeDir(f.dir) }
   })
 
-  it('keeps eager coarse Brotli enforcement alongside exact full-byte route pins', () => {
+  it('keeps eager coarse Brotli warnings alongside exact full-byte route pins', () => {
     const f = fixture()
     try {
       f.budget.eager.maxBrotliKB = 0
       f.save()
       const result = f.run('--fail', '--json')
-      expect(result.status).toBe(1)
-      expect(JSON.parse(result.stdout).diagnostic_report.breaches).toEqual([
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout).diagnostic_report.warnings).toEqual([
         expect.objectContaining({ label: 'EAGER (brotli)', actual: f.bytes, basis: 'html_scripts_with_loader_metadata' }),
       ])
     } finally { removeDir(f.dir) }
@@ -157,17 +157,20 @@ describe('exact delivered Brotli byte ceilings', () => {
       expect(result.stderr).toContain('Invalid canonical bundle calibration reference')
     } finally { removeDir(f.dir) }
   })
-  it('passes equality, then fails one-byte entry growth despite legacy tolerance, including loader metadata', () => {
+  it('passes equality, then warns on one-byte entry growth despite legacy tolerance, including loader metadata', () => {
     const f = fixture()
     try {
       expect(f.bytes).toBeGreaterThan(brotli(f.stripped))
-      expect(f.run('--fail', '--json').status).toBe(0)
+      const run = f.run('--fail', '--json')
+      expect(run.status).toBe(0)
+      expect(JSON.parse(run.stdout).warnings ?? []).toEqual([])
       f.budget.chunks.entry.maxBrotliBytes = f.bytes - 1
       f.save()
       const result = f.run('--fail', '--json', '--report')
-      expect(result.status).toBe(1)
-      const report = JSON.parse(result.stdout).diagnostic_report
-      expect(report.breaches).toEqual([{
+      expect(result.status).toBe(0)
+      const { warnings, diagnostic_report: report } = JSON.parse(result.stdout)
+      expect(report).toMatchObject({ verdict: 'pass', breaches: [], warnings })
+      expect(report.warnings).toEqual([{
         label: 'entry (brotli bytes)', actual: f.bytes, limit: f.bytes - 1,
         unit: 'bytes', policy: 'exact_bytes', basis: 'full_chunk_with_loader_metadata',
       }])
@@ -177,33 +180,40 @@ describe('exact delivered Brotli byte ceilings', () => {
       const [saved] = fs.readdirSync(path.join(f.dir, 'reports'))
       expect(readReport(path.join(f.dir, 'reports', saved))).toEqual(report)
       const text = f.run('--fail')
-      expect(text.status).toBe(1)
+      expect(text.status).toBe(0)
       expect(text.stdout).toContain(`entry (brotli bytes): ${f.bytes} B > ${f.bytes - 1} B`)
       delete f.budget.chunks.entry.maxBrotliBytes
       f.budget.chunks.entry.maxBrotliKB = 1
       f.save()
-      expect(f.run('--fail', '--json').status).toBe(0)
+      const legacy = f.run('--fail', '--json')
+      expect(legacy.status).toBe(0)
+      expect(JSON.parse(legacy.stdout).warnings ?? []).toEqual([])
     } finally { removeDir(f.dir) }
   })
 
-  it('applies an explicit headroom above the pin: passes within it, fails one byte beyond, prints both values (#3680)', () => {
+  it('applies an explicit headroom above the pin: passes within it, warns one byte beyond, prints both values (#3680)', () => {
     const f = fixture()
     try {
-      // The pin is two bytes below the delivered size; without a headroom this is a breach.
+      // The pin is two bytes below the delivered size; without a headroom this triggers a warning.
       f.budget.chunks.entry.maxBrotliBytes = f.bytes - 2
       f.save()
-      expect(f.run('--fail', '--json').status).toBe(1)
+      const run = f.run('--fail', '--json')
+      expect(run.status).toBe(0)
+      expect(JSON.parse(run.stdout).warnings).toEqual([
+        expect.objectContaining({ label: 'entry (brotli bytes)', actual: f.bytes, limit: f.bytes - 2 }),
+      ])
       f.budget.chunks.entry.brotliHeadroomBytes = 2
       f.save()
       const within = f.run('--fail')
       expect(within.status).toBe(0)
+      expect(within.stdout).not.toContain('budget warning')
       expect(within.stdout).toContain(`entry delivered: ${f.bytes} B brotli (budget ${f.bytes - 2} B + headroom 2 B)`)
       f.budget.chunks.entry.brotliHeadroomBytes = 1
       f.save()
       const beyond = f.run('--fail', '--json', '--report')
-      expect(beyond.status).toBe(1)
+      expect(beyond.status).toBe(0)
       const report = JSON.parse(beyond.stdout).diagnostic_report
-      expect(report.breaches).toEqual([{
+      expect(report.warnings).toEqual([{
         label: 'entry (brotli bytes)', actual: f.bytes, limit: f.bytes - 1,
         unit: 'bytes', policy: 'exact_bytes', basis: 'full_chunk_with_loader_metadata',
       }])
@@ -264,8 +274,8 @@ describe('exact delivered Brotli byte ceilings', () => {
       f.budget.eager.maxBrotliBytesByRoute['(tabs)/index.html'] = f.bytes - 1
       f.save()
       const result = f.run('--fail', '--json')
-      expect(result.status).toBe(1)
-      expect(JSON.parse(result.stdout).diagnostic_report.breaches).toEqual([{
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout).diagnostic_report.warnings).toEqual([{
         label: 'EAGER (brotli bytes, index.html)', actual: f.bytes, limit: f.bytes - 1,
         unit: 'bytes', policy: 'exact_bytes', basis: 'html_scripts_with_loader_metadata',
       }])
@@ -332,7 +342,12 @@ describe('exact delivered Brotli byte ceilings', () => {
       expect(updated.chunks.entry).not.toHaveProperty('maxBrotliKB')
       expect(updated.eager.maxBrotliBytesByRoute).toEqual({ '(tabs)/index.html': f.bytes - 2 })
       // Named-mode migration does not change the existing eager updater/pins.
-      expect(f.run('--fail', '--json').status).toBe(1)
+      const checked = f.run('--fail', '--json')
+      expect(checked.status).toBe(0)
+      expect(JSON.parse(checked.stdout).warnings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ label: 'entry (brotli bytes)', actual: f.bytes, limit: f.bytes - 1 }),
+        expect.objectContaining({ label: 'EAGER (brotli bytes, index.html)', actual: f.bytes, limit: f.bytes - 2 }),
+      ]))
       delete f.budget.chunks.entry.maxBrotliBytes
       f.budget.chunks.entry.maxBrotliKB = 1
       f.save()

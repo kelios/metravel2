@@ -177,7 +177,7 @@ function readSecondOffOnlyIdentityTransition(root,rev,binding,r){
 }
 // Third OFF identity: authenticate current proof independently, then consume
 // the two already verified historical brands without reattesting them as current.
-function readThirdOffOnlyIdentityTransition(root,rev,binding,r){
+function readThirdOffOnlyIdentityTransition(root,rev,binding,r,replay){
   const lineage=require('./granularNumericLineage')
   const first=require('./reviewedNumericAcceptedOffAnchor4830')
   const second=require('./reviewedNumericAcceptedOffAnchor193e')
@@ -198,7 +198,14 @@ function readThirdOffOnlyIdentityTransition(root,rev,binding,r){
     &&anchor.BASE_SHA===second.ANCHOR_SHA&&second.BASE_SHA===first.ANCHOR_SHA)
   const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
   const facts=current.assertVerifiedCurrentOffOnlyDependencyContext(current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:rev,currentBinding:committed}))
-  const third=extended?tip.steps(root,rev,committed,facts).third:facts.acceptedAnchor
+  const steps=extended?tip.steps(root,rev,committed,facts):null
+  if(replay){
+    requireThat(current===route.chain && replay.canonicalRoot===canonicalRoot &&
+      facts.sourceSha===rev && facts.sourceTree===replay.tree &&
+      committed.policyBytes.equals(replay.policy) && committed.referenceBytes.equals(replay.reference) &&
+      hash(JSON.stringify(steps))===replay.history)
+  }
+  const third=extended?steps.third:facts.acceptedAnchor
   if(!extended)releasePolicy.assertVerifiedThirdOffDirectParent(root,rev,committed,facts,[])
   requireThat(facts.canonicalRoot===canonicalRoot&&facts.acceptedAnchor.historicalAnchor===facts.historicalAnchor)
   const secondDescriptor=json(releasePolicy.validateCommittedPolicyAt(root,anchor.ANCHOR_SHA).referenceBytes)
@@ -218,6 +225,33 @@ function readThirdOffOnlyIdentityTransition(root,rev,binding,r){
   requireThat(hash(tracked(root,rev,'yarn.lock'))===dep.new_lock_sha256&&hash(tracked(root,rev,GROWTH))===dep.new_growth_sha256)
   const endpoints=Object.fromEntries(identity.flatMap(k=>[['old_'+k,dep['old_'+k]],['new_'+k,dep['new_'+k]]]))
   return Object.freeze({...endpoints,base_sha:tip.ANCHOR_SHA,versions:Object.freeze({...facts.versions}),inputs:Object.freeze({'yarn.lock':Object.freeze({old:dep.old_lock_sha256,new:dep.new_lock_sha256})})})
+}
+// One synchronous direct OFF replay. The initial result contains historical
+// markers only. Every completion must enter the regular live verifier with
+// fresh inputs, including a second, independent read of those same archives.
+function beginDirectReplay(root,canonicalRoot,rev,binding){
+  const tip=require('./reviewedNumericOffHistory')
+  const head=()=>git(root,['rev-parse','HEAD','HEAD^{tree}']).toString('utf8').trim().split('\n')
+  const [sha,tree]=head()
+  requireThat(hex(rev,40) && sha===rev && hex(tree,40) && fs.realpathSync(root)===root &&
+    fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))===canonicalRoot)
+  const committed=releasePolicy.validateCommittedPolicyAt(root,rev)
+  const policy=Buffer.from(committed.policyBytes),reference=Buffer.from(committed.referenceBytes)
+  const bytes=tracked(root,rev,FILE)
+  requireThat(binding.bound===true && policy.equals(binding.policyBytes) && reference.equals(binding.referenceBytes)
+    && bytes && bytes.length<=16384 && json(bytes).schema===tip.SCHEMA)
+  const archives=tip.archiveSteps(root,canonicalRoot,rev,committed)
+  const history=hash(JSON.stringify(archives))
+  let closed=false
+  return Object.freeze({archives,verify(source,bound){
+    requireThat(!closed)
+    closed=true
+    requireThat(source===rev && bound.bound===true && bound.policyBytes.equals(policy) &&
+      bound.referenceBytes.equals(reference) && equal(head(),[rev,tree]) && hash(JSON.stringify(archives))===history)
+    const actual=tracked(root,rev,FILE)
+    requireThat(actual && actual.equals(bytes))
+    return readThirdOffOnlyIdentityTransition(root,rev,bound,json(actual),{canonicalRoot,tree,policy,reference,history})
+  }})
 }
 function readReviewedDependencyTransition(root,rev,binding){
   if(!git(root,['ls-tree','-z',rev,'--',FILE]).length)return null
@@ -245,4 +279,4 @@ function reportToolchainMatches(old,current,r){
     &&old.lockfile.fingerprint===r.inputs['yarn.lock'].old&&current.lockfile.fingerprint===r.inputs['yarn.lock'].new&&old.fingerprint===r.old_report_toolchain&&current.fingerprint===r.new_report_toolchain
 }
 function growthPolicyMatches(base,current,r){return r?hash(base)===r.old_growth_sha256&&hash(current)===r.new_growth_sha256:base.equals(current)}
-module.exports={FILE,verifyShape,verifyGrowthTransition,contextToolchain,verifyInputs,readReviewedDependencyTransition,contextToolchainMatches,reportToolchainMatches,growthPolicyMatches}
+module.exports={FILE,verifyShape,verifyGrowthTransition,contextToolchain,verifyInputs,readReviewedDependencyTransition,beginDirectReplay,contextToolchainMatches,reportToolchainMatches,growthPolicyMatches}

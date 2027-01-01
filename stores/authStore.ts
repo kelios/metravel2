@@ -31,7 +31,7 @@ import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileNam
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { markSignedInBefore } from '@/utils/authNavigation'
-import { beginAuthPublication, getAuthPublicationRevision, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthPublicationInProgress, needsAuthIdentityProof, noteAuthOwnerLeft, resetAuthTransitionForTests, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
+import { beginAuthPublication, getAuthPublicationRevision, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthPublicationInProgress, isInitialAuthVerification, needsAuthIdentityProof, noteAuthOwnerLeft, resetAuthTransitionForTests, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
 import { unregisterNativePushBeforeLogout } from '@/services/nativeLogoutPush'
 import { createAuthRestore } from '@/stores/authRestore';
 import { createVerifiedAuthStore } from '@/stores/authVerifiedFacade';
@@ -674,6 +674,12 @@ const rawAuthStore = create<AuthStore>((set, get) => {
 });
 
 export const useAuthStore = createVerifiedAuthStore(rawAuthStore);
+
+// The public facade also looks anonymous during a returning owner's recheck.
+export function isInitialGuestVerification(): boolean {
+    const { authReady, isAuthenticated, userId } = rawAuthStore.getState();
+    return isInitialAuthVerification() && !sessionHadIdentity && !authReady && !isAuthenticated && !userId;
+}
 
 const resetAuthReminderRetirementForTests = installAuthReminderRetirement(useAuthStore);
 

@@ -55,26 +55,30 @@ describe('named Brotli allowance', () => {
       f.write(chunk(3440, 6, shuffled))
       const result = f.run('--fail', '--json')
       expect(result.status).toBe(0)
-      return JSON.parse(result.stdout).diagnostic_report.measurements.named[name]
+      const output = JSON.parse(result.stdout)
+      expect(output.warnings ?? []).toEqual([])
+      return output.diagnostic_report.measurements.named[name]
     })
     expect(measurements[0].raw).toBe(measurements[1].raw)
     expect(measurements.map(({ brotli }) => brotli)).toEqual([2694, 2714])
 
     delete f.rows[name].brotliJitterBytes
     const result = f.run('--fail', '--json')
-    expect(result.status).toBe(1)
-    expect(JSON.parse(result.stdout).diagnostic_report.breaches).toEqual([
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout).diagnostic_report.warnings).toEqual([
       expect.objectContaining({ label: `${name} (brotli)`, actual: 2714, limit: 2713, policy: 'rounded_kib_0.1' }),
     ])
   })
 
-  it('allows 2745 bytes and fails at 2746 with the exact measured bytes and limit', () => {
+  it('allows 2745 bytes and warns at 2746 with the exact measured bytes and limit', () => {
     f.write(chunk(3448, 24))
-    expect(f.run('--fail').status).toBe(0)
+    const atLimit = f.run('--fail', '--json')
+    expect(atLimit.status).toBe(0)
+    expect(JSON.parse(atLimit.stdout).warnings ?? []).toEqual([])
     f.write(chunk(3449, 24))
     const result = f.run('--fail', '--json')
-    expect(result.status).toBe(1)
-    expect(JSON.parse(result.stdout).diagnostic_report.breaches).toEqual([{
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout).diagnostic_report.warnings).toEqual([{
       label: `${name} (brotli)`, actual: 2746, limit: 2745, unit: 'bytes',
       policy: 'exact_bytes', basis: 'configured_chunks_without_loader_metadata',
     }])

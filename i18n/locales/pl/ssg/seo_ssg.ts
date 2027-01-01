@@ -13,7 +13,8 @@ export const seoSsgResources = {
   "questDetail.factRoute_other": "Trasa: {{count}} punktów",
   "questDetail.factDuration": "Czas: około {{value1}}",
   "questDetail.factStart": "Start: {{value1}}",
-  "questDetail.factFormat": "Format: samodzielnie, w dowolny dzień, bez zapisów",
+  "questDetail.factFormat": "Forma: samodzielnie, we własnym tempie",
+  "questDetail.factFormatHours": "Forma: samodzielnie, we własnym tempie. Przed wyjazdem sprawdź godziny otwarcia.",
   "questDetail.routeHeading": "Co jest na trasie",
   "questDetail.routeLead": "Punkty trasy po kolei — co to za miejsca i dlaczego są ciekawe. Zadania i odpowiedzi zostają w samym queście.",
   "questDetail.linksHeading": "Dokąd dalej",
@@ -28,6 +29,6 @@ export const seoSsgResources = {
   "questDetail.touristType": "Miejski quest, trasa piesza",
   "questDetail.touristTypeBike": "Miejski quest, trasa rowerowa",
   "questCity.helHubLead": "W Helu możesz wybrać pieszy quest po mieście albo całodniową trasę samochodową z pieszym finałem.",
-  "questCity.leadWalk": "{{value1}}: darmowe piesze questy-spacery z zadaniami i legendami w prawdziwych miejscach, prosto ze smartfona — jak samodzielna wycieczka bez przewodnika. Każdą trasę można wydrukować jako quest-book na prezent z mapą i dyplomem. Wybierz trasę i ruszaj dowolnego dnia: bez zapisu i bez czekania na grupę.",
-  "questCity.leadWithBike": "{{value1}}: darmowe piesze i rowerowe questy-spacery z zadaniami i legendami w prawdziwych miejscach, prosto ze smartfona — jak samodzielna wycieczka bez przewodnika. Każdą trasę można wydrukować jako quest-book na prezent z mapą i dyplomem. Wybierz trasę i ruszaj dowolnego dnia: bez zapisu i bez czekania na grupę.",
+  "questCity.leadWalk": "{{value1}}: darmowe piesze questy-spacery z zadaniami i legendami w prawdziwych miejscach, prosto ze smartfona — jak samodzielna wycieczka bez przewodnika. Każdą trasę można wydrukować jako quest-book na prezent z mapą i dyplomem. Wybierz trasę i idź we własnym tempie. Nie musisz czekać na grupę.",
+  "questCity.leadWithBike": "{{value1}}: darmowe piesze i rowerowe questy-spacery z zadaniami i legendami w prawdziwych miejscach, prosto ze smartfona — jak samodzielna wycieczka bez przewodnika. Każdą trasę można wydrukować jako quest-book na prezent z mapą i dyplomem. Wybierz trasę i idź we własnym tempie. Nie musisz czekać na grupę.",
 } as const

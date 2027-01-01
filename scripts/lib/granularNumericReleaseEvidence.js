@@ -66,10 +66,19 @@ function assertReport(report,context) {
     && report.config?.fingerprint === context.budget_fingerprint
     && Date.parse(report.generated_at) >= Date.parse(context.captured_at)
     && report.measurement_status === 'complete' && report.verdict === 'pass'
-    && equal(report.errors,[]) && equal(report.breaches,[]) && report.growth?.pass === true
+    && equal(report.errors,[]) && equal(report.breaches,[]) && require('./bundleBudgetReport').acceptsGrowth(report)
     && report.growth.variant === variant && report.measurements?.eager?.status === 'complete'
     && assistant?.emitted === on && assistant.documents?.length > 0
     && assistant.documents.every(doc => doc.rendered === on && doc.initial_script === on))
+  return variant
+}
+// Only the live canonical guard and prepublication readback have this worktree.
+// Historical reports may come from a different, independently pinned budget.
+function assertMeasuredReport(report,context) {
+  const variant = assertReport(report,context)
+  const budget = read(path.join(context.layout.project_root,'config/bundle-budget.json'),MAX_BYTES)
+  assert(hash(budget) === context.budget_fingerprint)
+  require('./reviewedPerformanceBudgetArchive').verifyMeasuredThresholds(report,json(budget))
   return variant
 }
 function assertStandaloneBytes(source, actual) {
@@ -110,7 +119,7 @@ function captureMeasuredBudget(root,policy,report,measured,htmlRows,htmlDir,jsDi
   root = fs.realpathSync(root)
   const context = contextOf(root)
   assertAssistantBuildMode(root,context)
-  const variant = assertReport(report,context)
+  const variant = assertMeasuredReport(report,context)
   require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(root,context.source_sha,report.growth)
   assert(htmlDir === path.join(root,'dist/prod') && jsDir === path.join(htmlDir,JS_PREFIX.slice(0,-1)))
   const files = Object.fromEntries(htmlRows)
@@ -140,7 +149,7 @@ function readBoundReport(context,expected) {
     const bytes = read(file,MAX_REPORT_BYTES)
     if (hash(bytes) !== expected) continue
     const report = validateReport(json(bytes))
-    assertReport(report,context)
+    assertMeasuredReport(report,context)
     matches.push(report)
   }
   assert(matches.length === 1)

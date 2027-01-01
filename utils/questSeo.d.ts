@@ -12,6 +12,7 @@ export type QuestSeoInput = {
   durationMin?: number | string | null;
   /** Велоквест (`bike` / `velo`). Без флага описание говорит о пешем маршруте. */
   bike?: boolean;
+  checkHours?: boolean;
   /** Публичный текст квеста (intro). В сниппет берётся первое предложение. */
   summary?: string | null;
   translate?: (key: QuestSeoTranslationKey, params?: TranslationParams) => string;

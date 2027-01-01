@@ -70,16 +70,18 @@ describe('bundle budget: предупреждение о строке у пор�
     expect(result.stdout).toContain('✓ all budgeted chunks within limits')
   })
 
-  it('строка с запасом от 32 Б и превышенная строка предупреждением не помечаются', () => {
+  it('различает достаточный запас и превышение порога', () => {
     f.write(lengthWithBytesLeft(40, 60))
     const roomy = f.run('--fail')
     expect(roomy.status).toBe(0)
     expect(roomy.stdout).not.toContain('near limit')
+    expect(roomy.stdout).not.toContain('budget warning')
 
     f.write(lengthWithBytesLeft(-30, -5))
     const over = f.run('--fail')
-    expect(over.status).toBe(1)
-    expect(over.stdout).toContain(`${name} (gzip)`)
+    expect(over.status).toBe(0)
+    expect(over.stdout).toContain(`budget warning — ${name} (gzip)`)
     expect(over.stdout).not.toContain('near limit')
+    expect(over.stdout).not.toContain('all budgeted chunks within limits')
   })
 })

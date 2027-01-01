@@ -131,6 +131,17 @@ describe('guard-screen-actions (#2101)', () => {
       expect(findings).toEqual([expect.stringContaining('components/new/NewScreen.tsx: корзина или variant="danger" / "danger-outline" без решения')])
     })
 
+    it('массовая очистка отметок паспорта не разрешает удаление в других книгах (#4619)', () => {
+      const passport = 'components/books/MuseumPassportDetails.web.tsx'
+      const other = 'components/books/OtherBook.web.tsx'
+      expect(DELETE_SURFACES[passport]?.[0]).toBe('bulk')
+      const root = makeRoot({
+        [passport]: fs.readFileSync(path.join(process.cwd(), passport), 'utf8'),
+        [other]: '<Button label="Удалить книгу" variant="danger" />',
+      })
+      expect(scanDeleteSurfaces(root)).toEqual([expect.stringContaining(other)])
+    })
+
     // #5313: корзину с кнопки группы снимают ради одного ряда — удаление узнаётся по варианту.
     it('кнопка variant="danger-outline" без корзины и без записи реестра — нарушение', () => {
       const root = makeRoot({ 'components/new/NewScreen.tsx': `<Button label="Удалить" variant="danger-outline" />\n` })

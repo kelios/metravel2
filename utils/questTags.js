@@ -46,7 +46,30 @@ function isTicketRequiredQuest(value) {
   return enabledQuestTags(value).some((tag) => TICKET_REQUIRED_QUEST_TAG_SLUGS.includes(tag.trim().toLowerCase()));
 }
 
+// An empty tag list is a classification. Missing tags and a pending city
+// lookup are not. A positive ticket flag from either source is conclusive.
+function resolveQuestAdmission({ tags, cityTags, classificationIncomplete = false, steps }) {
+  const ticket = isTicketRequiredQuest(tags) || isTicketRequiredQuest(cityTags);
+  if (!ticket) {
+    const known = !classificationIncomplete && [tags, cityTags].some((value) => value != null && normalizeQuestTags(value) !== null);
+    return { ticketRequired: known ? false : undefined, checkHours: false };
+  }
+
+  // Match adaptBundle's all-or-nothing role classification in the raw SSR
+  // snapshot too. Hours can describe a facade visible from a public street:
+  // suggest checking them, never infer an admission rule or a calendar.
+  let checkHours = false;
+  for (const step of steps) {
+    if (step.is_intro || String(step.step_id ?? step.id).trim().toLowerCase() === 'intro') continue;
+    const role = step.point_role ?? step.pointRole;
+    if (!['required', 'optional', 'final'].includes(role)) return { ticketRequired: true, checkHours: false };
+    const hours = step.poi_info?.opening_hours ?? step.poiInfo?.openingHours;
+    if (role === 'required' && typeof hours === 'string' && hours.trim()) checkHours = true;
+  }
+  return { ticketRequired: true, checkHours };
+}
+
 module.exports = {
   normalizeQuestTags, questTagNames, enabledQuestTags, BIKE_QUEST_TAG_SLUGS, hasBikeQuestTag,
-  TICKET_REQUIRED_QUEST_TAG_SLUGS, isTicketRequiredQuest,
+  TICKET_REQUIRED_QUEST_TAG_SLUGS, isTicketRequiredQuest, resolveQuestAdmission,
 };

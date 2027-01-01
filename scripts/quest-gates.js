@@ -57,6 +57,7 @@ const { createHash } = require('node:crypto')
 const { distanceRoutePoints, readRoutedDistance, checkRouteTextDistance, auditDistanceQuest } = require('./lib/questDistance')
 const { fetchQuestCatalog, fetchPublishedRouteCatalog, InvalidPublishedRouteData } = require('./lib/questBundles')
 require('./lib/prodLoadGate')
+const { validatePrepublish, preparePrepublish, verifyDrift, verifyPublishedIdentity } = require('./lib/questPrepublish')
 const { createQuestAuditTransport } = require('./lib/questAuditTransport')
 const {
   parseCliArgs, UsageError,
@@ -118,15 +119,24 @@ const PROD_ONLY_SCANS = new Map([
 ])
 
 /** Команды внешних гейтов в порядке прогона. */
-function buildCommands(source, { offline = false, routeArgs = [], scanFiles } = {}) {
+function buildCommands(source, { offline = false, routeArgs = [], scanFiles, prepublish } = {}) {
   const files = (scanFiles || fs.readdirSync(SCRIPTS_DIR).filter((f) => /^scan-quest-.+\.js$/.test(f)).sort())
     .filter((f) => !PROD_ONLY_SCANS.has(f))
+  if (prepublish && (offline || !files.includes('scan-quest-prod-drift.js'))) {
+    throw new UsageError('предпубликация требует сетевой scan-quest-prod-drift')
+  }
   const extra = scanExtraArgs()
   const commands = [
     { name: 'migrate --dry-run', args: ['scripts/migrate-quest-from-file.js', `--source-file=${source}`, '--dry-run'] },
   ]
   for (const file of files) {
     const name = file.replace(/\.js$/, '')
+    if (prepublish && file === 'scan-quest-prod-drift.js') {
+      commands.push({ name, parse: 'baseline-drift', args: [
+        'scripts/' + file, '--source=' + prepublish.baseline, '--api-url=' + prepublish.apiUrl, '--json', '--prepublish-sections',
+      ] })
+      continue
+    }
     if (offline && NETWORK_SCANS.has(file)) {
       commands.push({ name, skip: 'нужна сеть (--offline)' })
       continue
@@ -427,6 +437,13 @@ Options:
   --resume-routes <cursor>  продолжить с первой непрочитанной строки в том же режиме
   Серия — 15 мин, до 8 страниц по 200 строк и 800 карточек, 4 МиБ/GET и 64 МиБ GET суммарно
   --source <file>       data-файл квеста (scripts/ или .codex-temp/quests-plan/)
+  Предпубликация правок RU требует --source=<кандидат> и все пять флагов вместе
+  --prepublish-baseline <file>     опубликованный источник для scan-quest-prod-drift
+  --prepublish-plan <file>         JSON с source_sha256, proposed_sha256 и changes (old/new)
+  --prepublish-plan-sha256 <hex>   SHA-256 плана из рецензии
+  --prepublish-city-id <id>        подтверждённый ID города
+  --prepublish-alias <alias>       подтверждённый alias этого города
+  После публикации запустить обычный онлайн-гейт с --source без --prepublish-*.
   --offline             без сети: пропустить prod-drift и сверку alias с продом
   --max-route-m <m>     бюджет суммы перегонов (по умолчанию 4000; зима 3500, детские по сетке)
   --max-leg-m <m>       бюджет одного перегона (по умолчанию 1200)
@@ -448,6 +465,11 @@ const CLI_SPEC = {
     'route-check-limit': { type: 'int', min: 1 },
     'resume-routes': { type: 'string', requiresMode: 'audit-published-distance' },
     offline: { type: 'boolean', requiresMode: 'source' },
+    'prepublish-baseline': { type: 'string', requiresMode: 'source' },
+    'prepublish-plan': { type: 'string', requiresMode: 'source' },
+    'prepublish-plan-sha256': { type: 'string', requiresMode: 'source' },
+    'prepublish-city-id': { type: 'int', min: 1, requiresMode: 'source' },
+    'prepublish-alias': { type: 'string', requiresMode: 'source' },
     'max-route-m': { type: 'int', min: 1, requiresMode: 'source' },
     'max-leg-m': { type: 'int', min: 1, requiresMode: 'source' },
     'backtrack-m': { type: 'int', min: 1, requiresMode: 'source' },
@@ -465,6 +487,10 @@ function routeOrigin(url) {
 }
 
 function validateArgs(args) {
+  validatePrepublish(args)
+  if (args.prepublishPlan && args.apiUrl !== routeOrigin(args.apiUrl)) {
+    throw new UsageError('для предпубликации нужен адрес API без пути или параметров')
+  }
   if (!!args.verifyRoutes !== !!args.routeCheckLimit || args.routeCheckLimit > 50 || (args.verifyRoutes && args.offline)) {
     throw new UsageError('--verify-routes требует --route-check-limit 1..50 и несовместим с --offline')
   }
@@ -565,14 +591,21 @@ function tail(text, lines) {
   return String(text || '').split('\n').filter((l) => l.trim()).slice(-lines).join('\n')
 }
 
+// В предпубликации словарь может попасть и в детали проверки, и в вывод скана.
+function printGateResult(name, ok, detail, prepublish, childOutput) {
+  console.log(`${ok === null ? 'SKIP' : ok ? 'ok  ' : 'FAIL'} :: ${name}${!prepublish && detail ? ` :: ${detail}` : ''}`)
+  if (!prepublish && !ok && childOutput !== undefined) console.log(tail(childOutput, 40).replace(/^/gm, '      '))
+}
+
 async function main() {
   const args = validateArgs(parseCliArgs(process.argv, CLI_SPEC))
-  const transport = args.auditPublishedDistance || args.verifyRoutes ? createQuestAuditTransport(routeOrigin(args.apiUrl)) : null
+  const prepublish = args.prepublishPlan ? preparePrepublish(args) : null
+  const transport = args.auditPublishedDistance || args.verifyRoutes || prepublish ? createQuestAuditTransport(routeOrigin(args.apiUrl)) : null
   const router = args.verifyRoutes ? createDistanceRouter(args.apiUrl, { limit: args.routeCheckLimit, transport }) : null
   if (args.auditPublishedDistance) return publishedAudit(args, router, transport)
   const source = args.source
   if (!fs.existsSync(path.resolve(source))) throw new Error(`нет файла ${source}`)
-  const quests = requireNonEmptySelection(loadQuests(source), {
+  const quests = requireNonEmptySelection(prepublish?.quests ?? loadQuests(source), {
     what: 'квестов',
     source,
     hint: 'module.exports = [ { quest } ]',
@@ -584,22 +617,32 @@ async function main() {
   if (args.backtrackM) routeArgs.push(`--backtrack-m=${args.backtrackM}`)
 
   const results = []
-  const report = (name, ok, detail) => {
+  const report = (name, ok, detail, childOutput) => {
     results.push({ name, ok })
-    console.log(`${ok === null ? 'SKIP' : ok ? 'ok  ' : 'FAIL'} :: ${name}${detail ? ` :: ${detail}` : ''}`)
+    printGateResult(name, ok, detail, Boolean(prepublish), childOutput)
   }
 
-  for (const cmd of buildCommands(source, { offline: args.offline, routeArgs })) {
+  for (const cmd of buildCommands(source, { offline: args.offline, routeArgs, prepublish })) {
     if (cmd.skip) {
       report(cmd.name, null, cmd.skip)
       continue
     }
     const run = spawnSync(process.execPath, cmd.args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     const out = `${run.stdout || ''}${run.stderr || ''}`
+    if (cmd.parse === 'baseline-drift') {
+      verifyDrift(run, quests)
+      report(cmd.name, true, 'сверены все исходные квесты: ' + quests.length)
+      continue
+    }
     if (cmd.parse === 'route') {
       let problems
       try {
-        problems = evaluateRoute(JSON.parse(run.stdout), quests)
+        const data = JSON.parse(run.stdout)
+        problems = evaluateRoute(data, quests)
+        if (prepublish && (run.status !== 0 || data.reports?.length !== quests.length ||
+            !quests.every(q => data.reports.some(r => r.quest_id === q.quest_id && r.route?.length)))) {
+          problems.push('неполный geocheck кандидата')
+        }
       } catch (error) {
         problems = [`не разобран вывод geocheck: ${error.message}; ${tail(out, 3)}`]
       }
@@ -607,8 +650,7 @@ async function main() {
       continue
     }
     const ok = run.status === 0
-    report(cmd.name, ok, ok ? tail(out, 1).slice(0, 160) : `exit=${run.status}`)
-    if (!ok) console.log(tail(out, 40).replace(/^/gm, '      '))
+    report(cmd.name, ok, ok ? tail(out, 1).slice(0, 160) : `exit=${run.status}`, out)
   }
 
   let catalog = null
@@ -621,7 +663,9 @@ async function main() {
         ? await fetchQuestCatalog(routeOrigin(args.apiUrl), USER_AGENT, { strict: true, readJson: transport.readJson })
         : await fetchQuestCatalog(args.apiUrl, USER_AGENT)
       sitemapAliases = await fetchSitemapAliases(args.apiUrl)
+      if (prepublish) await verifyPublishedIdentity(prepublish, catalog, sitemapAliases, USER_AGENT, transport.readJson)
     } catch (error) {
+      if (prepublish) throw error
       networkError = `прод недоступен (${error.message}); повтори или запусти с --offline`
     }
   }
@@ -657,6 +701,7 @@ async function main() {
     report(`${quest.quest_id}: длина во вступлении`, incomplete ? false : result.ok, result.detail)
     if (result.stopAudit) routeDistance = null
   }
+  if (prepublish) prepublish.verify()
   const skipped = results.filter(r => r.ok === null).length
   const failed = results.filter((r) => r.ok === false).length
   console.log(`\nquest-gates: ${results.length - failed - skipped} из ${results.length} зелёные, пропущено ${skipped}${failed ? `, красных ${failed}` : ''}.`)
@@ -680,6 +725,7 @@ module.exports = {
   loadRouteAllow,
   loadShareAllow,
   parseArgs,
+  printGateResult,
   sitemapQuestAliases,
 }
 

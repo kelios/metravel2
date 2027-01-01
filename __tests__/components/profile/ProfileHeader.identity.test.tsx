@@ -1,6 +1,7 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
+import { i18n } from '@/i18n';
 import { ProfileHeader } from '@/components/profile/ProfileHeader';
 import type { UserProfileDto } from '@/api/user';
 
@@ -57,4 +58,22 @@ describe('ProfileHeader identity (#847)', () => {
     expect(hostsWithText(nameRow, 'Ур.5 · Эксперт')).toHaveLength(0);
     expect(hostsWithText(metaRow, 'Ур.5 · Эксперт').length).toBeGreaterThan(0);
   });
+  it('keeps the existing rank chip localized across five languages without changing rank data (#5302)', async () => {
+    const previous = i18n.language;
+    const rank = { level: 4, title: 'Проводник' };
+    const view = await render(<ProfileHeader {...baseProps} rank={rank} />);
+    try {
+      for (const [locale, title] of [
+        ['ru', 'Проводник'], ['be', 'Правадыр'], ['uk', 'Провідник'],
+        ['pl', 'Przewodnik'], ['en', 'Guide'],
+      ]) {
+        await act(async () => { await i18n.changeLanguage(locale); });
+        const chip = i18n.t('profile:components.profile.ProfileHeader.ur_value1_value2_735cc6bf', {
+          value1: rank.level, value2: title,
+        });
+        expect(view.getByTestId('profile-header-meta-row').queryAll((node) => node.props.children === chip).length).toBeGreaterThan(0);
+      }
+    } finally { await act(async () => { await i18n.changeLanguage(previous); }); }
+  });
+
 });

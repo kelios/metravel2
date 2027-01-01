@@ -183,14 +183,15 @@ function verifyHtmlRows(files,report,readHtml) {
   assert(docs.length && nonempty===Object.keys(eager.bytes_by_document).length && maxima.size===Object.keys(eager.requests_by_route).length)
   const routes=sorted(maxima.keys()).map(key=>{
     const value=eager.requests_by_route[key],requests=maxima.get(key)
-    assert(value?.requests===requests && equal(value.missing_files,[]) && (value.limit===null || Number.isSafeInteger(value.limit) && requests<=value.limit))
+    assert(value?.requests===requests && equal(value.missing_files,[]) && (value.limit===null || Number.isSafeInteger(value.limit) &&
+      (requests<=value.limit || require('./bundleBudgetWarnings').requestOverageRecorded(report,key,requests,value.limit))))
     return {key,requests,limit:value.limit}
   })
   return {documents:docs,routes}
 }
 function archiveSelected({worktree,archive,context,report,packingReference,stableNumericEvidence,files,exitCode}) {
   try {
-    if (!packingReference || !stableNumericEvidence || Number(exitCode)!==0 || report?.verdict!=='pass' || report?.measurement_status!=='complete' || !report.growth?.pass) return null
+    if (!packingReference || !stableNumericEvidence || Number(exitCode)!==0 || report?.verdict!=='pass' || report?.measurement_status!=='complete' || !require('./bundleBudgetReport').acceptsGrowth(report)) return null
     const target=sidecarPath(worktree,context.run_id)
     if (fs.existsSync(`${target}.invalid`)) return null
     const receipt=JSON.parse(read(target,LIMIT.bytes))

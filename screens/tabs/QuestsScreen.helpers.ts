@@ -127,6 +127,9 @@ export const getQuestCountryName = (
     return key ? translateCountry(key) : code;
 };
 
+/** Строка «Попросить квест» над похожими квестами (#5537); та же высота держит место, пока грузится код. */
+export const QUEST_REQUEST_ROW_STYLE = { minHeight: 56, alignItems: 'flex-start' } as const;
+
 /** Заголовок текущей выдачи. Применённый поиск и область карты имеют приоритет над подборкой и местом. */
 export function getQuestCatalogHeading(input: {
     selectedCityId: string | null;

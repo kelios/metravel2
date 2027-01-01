@@ -76,6 +76,12 @@ function measureJs(buffers,budget) {
   const all={...sum(files),files:Object.keys(files).length},deferred=sum(Object.entries(named).filter(([k])=>(budget.deferredChunks||[]).includes(k)).map(([,row])=>row)),total=subtract(all,deferred)
   return {files,named,all,deferred,total,sources}
 }
+function routePins(effective) {
+  const requestPins=new Map(),bytePins=new Map()
+  for(const [key,limit] of Object.entries(effective.maxRequestsByRoute||{}))requestPins.set(routeKey(key),Math.min(limit,requestPins.get(routeKey(key))??Infinity))
+  for(const [key,limit] of Object.entries(effective.maxBrotliKBByRoute||{}))bytePins.set(routeKey(key),Math.min(limit,bytePins.get(routeKey(key))??Infinity))
+  return {requestPins,bytePins}
+}
 function measureHtml(buffers,budget,js) {
   const documents=Object.create(null), routeRows=Object.create(null), delivery=Object.create(null)
   const variants=readRouteVariants(budget.eager)
@@ -84,9 +90,7 @@ function measureHtml(buffers,budget,js) {
   const effective=resolveEagerRoutePolicy(budget.eager,variant=>{
     const key=routeKey(variant.route);return delivery[key].emitted&&[variant.route,key].some(n=>html.get(n)?.includes(variant.whenHtml))
   }).policy
-  const requestPins=new Map(),bytePins=new Map()
-  for(const [key,limit] of Object.entries(effective.maxRequestsByRoute||{}))requestPins.set(routeKey(key),Math.min(limit,requestPins.get(routeKey(key))??Infinity))
-  for(const [key,limit] of Object.entries(effective.maxBrotliKBByRoute||{}))bytePins.set(routeKey(key),Math.min(limit,bytePins.get(routeKey(key))??Infinity))
+  const {requestPins,bytePins}=routePins(effective)
   for(const [name,body] of html) {
     const key=routeKey(name), scripts=new Set([...body.matchAll(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/gi)].map(m=>{try{return path.basename(new URL(m[1],'https://metravel.invalid').pathname)}catch{return null}}).filter(Boolean))
     if(delivery[key])delivery[key].documents.push({rendered:body.includes(delivery[key].marker),initial_script:[...scripts].some(f=>logical(f)===delivery[key].chunk)})
@@ -103,30 +107,85 @@ function measureHtml(buffers,budget,js) {
 }
 function assertHardBreaches(report,budget,js,html) {
   const rows=new Map(),tol=1+(budget.tolerancePct||0)/100,eagerTol=1+(html.effective.tolerancePct||0)/100
-  const bound=(kb,t,j=0)=>roundedByteLimit(Math.round(kb*t*10)/10)+j
-  const add=(label,actual,limit,unit,basis)=>{assert(Number.isSafeInteger(actual)&&actual>=0&&Number.isSafeInteger(limit)&&limit>=0);if(actual>limit)rows.set(label,{actual,limit,unit,basis})}
+  const add=(label,actual,limit,unit,basis,rounded)=>{
+    assert(Number.isSafeInteger(actual)&&actual>=0&&Number.isSafeInteger(limit)&&limit>=0)
+    if(actual>limit)rows.set(label,{actual,limit,unit,basis,policy:unit==='bytes'?'exact_bytes':undefined,...rounded})
+  }
+  const checkKiB=(label,actual,kb,tolerance,basis,jitter=0)=>{
+    const checked=Math.round(kb*tolerance*10)/10
+    // The guard charges jitter after rounding and reports that final limit in bytes.
+    add(label,actual,roundedByteLimit(checked)+jitter,'bytes',basis,jitter?undefined:
+      {policy:'rounded_kib_0.1',configured_limit_kib:kb,checked_limit_kib:checked})
+  }
+  const ceilings=[['maxRawKB','raw'],['maxGzipKB','gzip'],['maxBrotliKB','brotli']]
   for(const [name,chunk] of Object.entries(budget.chunks||{})) {
     const measured=js.named[name];if(!measured){assert(!Object.hasOwn(chunk,'maxBrotliBytes'));continue}
-    for(const [k,metric] of [['maxRawKB','raw'],['maxGzipKB','gzip'],['maxBrotliKB','brotli']])if(Object.hasOwn(chunk,k))add(`${name} (${metric})`,measured[metric],bound(chunk[k],tol,k==='maxBrotliKB'?(chunk.brotliJitterBytes||0):0),'bytes',chunk.brotliJitterBytes&&metric==='brotli'?'configured_chunks_without_loader_metadata':undefined)
+    for(const [k,metric] of ceilings)if(Object.hasOwn(chunk,k)){
+      const jitter=metric==='brotli'?chunk.brotliJitterBytes:0
+      checkKiB(`${name} (${metric})`,measured[metric],chunk[k],tol,jitter?'configured_chunks_without_loader_metadata':undefined,jitter)
+    }
     if(Object.hasOwn(chunk,'maxBrotliBytes'))add(`${name} (brotli bytes)`,sum(Object.keys(measured.files).map(f=>js.files[f])).brotli,chunk.maxBrotliBytes+(chunk.brotliHeadroomBytes||0),'bytes','full_chunk_with_loader_metadata')
   }
   const eager=html.effective
-  for(const [k,m] of [['maxRawKB','raw'],['maxGzipKB','gzip'],['maxBrotliKB','brotli']])if(Object.hasOwn(eager,k))add(`EAGER (${m})`,report.measurements.eager[m],bound(eager[k],eagerTol),'bytes','html_scripts_with_loader_metadata')
-  for(const [key,lim] of html.bytePins)add(`EAGER (brotli, ${key})`,html.routeBrotli[key],bound(lim,eagerTol),'bytes','html_scripts_with_loader_metadata')
+  for(const [k,m] of ceilings)if(Object.hasOwn(eager,k))checkKiB(`EAGER (${m})`,report.measurements.eager[m],eager[k],eagerTol,'html_scripts_with_loader_metadata')
+  for(const [key,lim] of html.bytePins)checkKiB(`EAGER (brotli, ${key})`,html.routeBrotli[key],lim,eagerTol,'html_scripts_with_loader_metadata')
   for(const [key,lim] of Object.entries(eager.maxBrotliBytesByRoute||{}))add(`EAGER (brotli bytes, ${routeKey(key)})`,html.routeBrotli[routeKey(key)],lim,'bytes','html_scripts_with_loader_metadata')
   for(const [key,lim] of html.requestPins)add(`EAGER (requests, ${key})`,html.routeRows[key]?.requests,lim,'count')
   const worstLabel=`EAGER (requests, worst HTML ${report.measurements.eager.requests_route})`
   if(eager.maxRequests!==undefined)add(worstLabel,html.worst,eager.maxRequests,'count')
-  const claimed=report.breaches.filter(b=>!b.label.startsWith('GROWTH '));assert(claimed.length===rows.size)
-  for(const row of claimed){const expected=rows.get(row.label);assert(expected&&row.actual===expected.actual&&row.limit===expected.limit&&row.unit===expected.unit&&row.basis===expected.basis);rows.delete(row.label)}
+  const claimed=[...report.breaches,...(report.warnings||[])].filter(b=>!b.label.startsWith('GROWTH '));assert(claimed.length===rows.size)
+  const warnings=new Set(report.warnings||[])
+  for(const row of claimed){
+    const expected=rows.get(row.label)
+    assert(expected&&row.actual===expected.actual&&row.limit===expected.limit&&row.unit===expected.unit&&row.basis===expected.basis)
+    // Historical failed probes may omit rounding metadata. New warnings must match it.
+    if(warnings.has(row))assert(row.policy===expected.policy&&row.checked_limit_kib===expected.checked_limit_kib
+      &&row.configured_limit_kib===expected.configured_limit_kib)
+    rows.delete(row.label)
+  }
   assert(rows.size===0)
 }
-function verifyArchiveMeasurements(dir,manifest,report,budget) {
+function assertSupportedPolicy(report,budget) {
   // The actual current policy has no payload-route or legacy TOTAL Brotli
   // ceiling; do not silently admit an unsupported older/newer policy shape.
   assert(budget.growthPolicy==='config/bundle-growth-policy.json'&&budget.eager?.htmlRoutes===true&&Array.isArray(budget.eager.chunks)&&budget.eager.chunks.length>0
     && Object.keys(budget.eager.payloadRoutes||{}).length===0&&Object.keys(report.measurements.eager.payload_routes||{}).length===0
     && !Object.hasOwn(budget.total||{},'maxBrotliKB'))
+}
+
+// Only for the current canonical build. Reuse its measured rows rather than
+// recompressing the entire export. Reconstruct the applicable limits without
+// trusting either the presence of warnings or the limits supplied in them.
+function verifyMeasuredThresholds(report,budget) {
+  assertSupportedPolicy(report,budget)
+  const m=report.measurements,e=m.eager
+  assert(e.source==='html_routes'&&e.status==='complete'&&report.verdict==='pass'&&report.breaches.length===0)
+  const effective=resolveEagerRoutePolicy(budget.eager,variant=>{
+    const delivery=e.route_variants[routeKey(variant.route)]
+    const emitted=Object.keys(m.files).some(file=>logical(file)===variant.chunk)
+    assert(delivery?.chunk===variant.chunk&&delivery.marker===variant.whenHtml&&delivery.emitted===emitted
+      &&delivery.documents.length&&delivery.documents.every(d=>d.rendered===emitted&&d.initial_script===emitted))
+    return emitted
+  }).policy
+  const {requestPins,bytePins}=routePins(effective)
+  const routeBrotli=Object.create(null),routeRows=Object.create(null)
+  let worst=0,worstBytes=0
+  for(const [file,row] of Object.entries(e.bytes_by_document)) {
+    const key=routeKey(file)
+    assert(row.missing_files.length===0)
+    routeBrotli[key]=Math.max(routeBrotli[key]||0,row.brotli)
+    routeRows[key]={requests:Math.max(routeRows[key]?.requests||0,row.requests),
+      limit:requestPins.get(key)??effective.maxRequests??null,missing_files:[]}
+    worst=Math.max(worst,row.requests)
+    worstBytes=Math.max(worstBytes,row.brotli)
+  }
+  const heaviest=e.bytes_by_document[e.route]
+  assert(heaviest?.brotli===worstBytes&&e.brotli===worstBytes&&e.raw===heaviest.raw&&e.gzip===heaviest.gzip)
+  assert(worst===e.requests&&routeRows[e.requests_route]?.requests===worst&&equal(routeRows,e.requests_by_route))
+  assertHardBreaches(report,budget,m,{effective,requestPins,bytePins,routeBrotli,routeRows,worst})
+}
+function verifyArchiveMeasurements(dir,manifest,report,budget) {
+  assertSupportedPolicy(report,budget)
   const buffers=readClient(dir,manifest),js=measureJs(buffers,budget),html=measureHtml(buffers,budget,js),m=report.measurements
   for(const key of ['files','named','all','deferred','total'])assert(equal(js[key],m[key]))
   assert((budget.forbiddenChunks||[]).every(key=>!Object.hasOwn(js.named,key)))
@@ -138,4 +197,4 @@ function verifyArchiveMeasurements(dir,manifest,report,budget) {
   assert(matched.length>0&&m.eager.brotli===html.worstBytes&&m.eager.requests===html.worst&&html.routeRows[m.eager.requests_route]?.requests===html.worst)
   assertHardBreaches(report,budget,js,html)
 }
-module.exports={readClient,measureJs,measureHtml,assertHardBreaches,verifyArchiveMeasurements}
+module.exports={readClient,measureJs,measureHtml,assertHardBreaches,verifyMeasuredThresholds,verifyArchiveMeasurements}

@@ -1,10 +1,10 @@
 {
-  "schema": "reviewed-numeric-dependency-transition-off-only-recovery-v1",
+  "schema": "reviewed-numeric-dependency-transition-off-only-chain-v1",
   "task": 5539,
-  "base_sha": "5a018a00a22368de5637029d6cb521212015ae38",
-  "base_tree": "4f44ad9b07e9a46d5fac3f1d203e2f4773fb7387",
-  "reference_sha256": "f638a1ea21a4ff76f13ec34cf0629c5094ce12e8403f4beb16aa1e7db6e81047",
-  "proof_base_sha": "3fac7b26e08f5c2a4385f2c61a5ada8559a36f8d",
-  "proof_base_tree": "49b0d4b89b2b7a97d67c5c25576876325c933f67",
-  "current_proof_sha256": "7a546db65c7fc24c7235c6e6ee78778bc9640ae141d8947a7261441558b4be0d"
+  "base_sha": "4034fa5cc59e74f59f87dcbaf95982adc737d30f",
+  "base_tree": "d9925843dfc8780e3738d9db1f3b083f6e73a0ce",
+  "reference_sha256": "3f80d17ada1b1234d5e0f328228af1bb95e729138a60ea4039ce4b3a0bea0ecd",
+  "proof_base_sha": "c2a6228e4dce46b60eda8c0dbca45782d21e1a52",
+  "proof_base_tree": "186972411b150f3b512ec2d2958810960809e3ed",
+  "current_proof_sha256": "edf06bc1bdd6c00911bf90746335ba2f3ed489b4393e68fec3f1261225c12e27"
 }

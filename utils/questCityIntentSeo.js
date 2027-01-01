@@ -15,7 +15,7 @@ function questCityIntentDescriptionParts(segment, cityName, countryName) {
   const place = !countryName && curated ? curated : `городу «${cityName}»${countryName ? ` (${countryName})` : ''}`;
   return [
     `Выберите маршрут с заданиями по ${place}.`,
-    'Прогулка на улице, без гида и бронирования, в любой день.',
+    'Проходите квест самостоятельно, в своём темпе.',
     'Начать можно бесплатно.',
     'Смотрите время и точки на карте.',
   ];

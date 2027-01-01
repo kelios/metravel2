@@ -3,13 +3,13 @@ import { viewportProfile } from './helpers/mobileProfile'
 import { preacceptCookies } from './helpers/navigation'
 
 const passportPath = '/books/krakow-museum-passport'
-const fileRoot = 'https://metravel.by/travel-books/krakow-museum-passport/2026-11-28-paper-theatre-v1'
+const fileRoot = 'https://metravel.by/travel-books/krakow-museum-passport/2026-12-30-sticker-envelope-v1'
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test.describe(`museum passport files at ${viewport.width}px (#3904)`, () => {
     test.use({ ...viewportProfile(viewport, viewport.width === 390), reducedMotion: 'reduce' })
 
-    test('opens the A4 choice directly and separates the three print files', async ({ page }) => {
+    test('opens the A4 choice directly and separates the four print files', async ({ page }) => {
       await preacceptCookies(page)
       await page.goto(passportPath, { waitUntil: 'domcontentloaded' })
       const read = page.getByRole('link', { name: 'Читать · A4', exact: true })
@@ -29,8 +29,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       if (!caveat || !choices) throw new Error('Expected the print disclosure and choices')
       expect(caveat.y + caveat.height).toBeLessThanOrEqual(choices.y)
       const printFiles = printing.locator('a[download]')
-      await expect(printFiles).toHaveCount(3)
-      for (const [index, filename] of ['booklet-a3.pdf', 'cover-a3.pdf', 'stickers-a4.pdf'].entries()) {
+      await expect(printFiles).toHaveCount(4)
+      for (const [index, filename] of ['booklet-a3.pdf', 'cover-a3.pdf', 'stickers-a4.pdf', 'envelope-a4.pdf'].entries()) {
         await expect(printFiles.nth(index)).toHaveAttribute('href', `${fileRoot}/${filename}`)
       }
       const reading = page.getByRole('region', { name: 'Для чтения' })

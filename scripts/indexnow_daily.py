@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare one public urlset per invocation. Install outside the app checkout."""
+"""Compare one complete public sitemap per invocation. Install outside the app checkout."""
 import argparse
 import datetime
 import fcntl
@@ -146,8 +146,8 @@ def remaining(deadline):
     return seconds
 
 
-def read_sitemap(limit, deadline):
-    request = Request(SITEMAP, headers={"Accept-Encoding": "identity"})
+def read_sitemap(url, limit, deadline):
+    request = Request(url, headers={"Accept-Encoding": "identity"})
     with build_opener(NoRedirect, HTTPSHandler(context=ssl.create_default_context())).open(request, timeout=remaining(deadline)) as response:
         if response.status != 200:
             raise ValueError("Bad sitemap status")
@@ -189,7 +189,7 @@ def read_snapshot(read, deadline):
         if limit <= 0:
             raise ValueError("Sitemap byte limit exceeded")
         remaining(deadline)
-        raw = read(url)
+        raw = read(url, limit, deadline)
         remaining(deadline)
         if isinstance(raw, str):
             raw = raw.encode()
@@ -222,18 +222,15 @@ def read_snapshot(read, deadline):
 
 def load_snapshot(read):
     """Validate a supplied snapshot. Never fall back to the scheduled transport."""
-    return with_deadline(lambda deadline: read_snapshot(read, deadline))
+    def supplied(url, _limit, _deadline):
+        return read(url)
+
+    return with_deadline(lambda deadline: read_snapshot(supplied, deadline))
 
 
 def load_scheduled_snapshot():
-    # Until the installed job and its budget are verified, init/check/run
-    # may fetch the root only. parse_sitemap rejects indexes before sync.
-    def load(deadline):
-        data = read_sitemap(MAX_FLAT_BYTES, deadline)
-        remaining(deadline)
-        return parse_sitemap(data.decode("utf-8"))
-
-    return with_deadline(load)
+    """Fetch one complete version before the caller can update any state."""
+    return with_deadline(lambda deadline: read_snapshot(read_sitemap, deadline))
 
 
 def with_deadline(load):

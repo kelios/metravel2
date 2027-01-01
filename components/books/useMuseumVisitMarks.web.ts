@@ -1,11 +1,15 @@
 import {useEffect,useState} from 'react';
 import type {MuseumPassport} from '@/data/travelBooks/schema/museumPassports';
+/** Marks store numbers, so they carry over only between revisions with the same numbered museum list. */
+export const sameMuseumNumbering:Readonly<Record<string,readonly string[]>>={
+  '2026-12-30-sticker-envelope-v1':['2026-11-28-paper-theatre-v1'],
+};
 const storageKey=(passport:MuseumPassport)=>`mt:museum-visits:v1:${encodeURIComponent(passport.id)}`;
 const scopeKey=(passport:MuseumPassport)=>`${passport.id}:${passport.revision}`;
 function read(passport:MuseumPassport):Set<number>|null{
   try{
     const value=JSON.parse(window.localStorage.getItem(storageKey(passport))??'null');
-    if(!value||value.revision!==passport.revision||!Array.isArray(value.visited))return new Set();
+    if(!value||![passport.revision,...sameMuseumNumbering[passport.revision]??[]].includes(value.revision)||!Array.isArray(value.visited))return new Set();
     const allowed=new Set(passport.museums.map(museum=>museum.number));
     return new Set(value.visited.filter((number:unknown):number is number=>typeof number==='number'&&Number.isInteger(number)&&allowed.has(number)));
   }catch{return null;}

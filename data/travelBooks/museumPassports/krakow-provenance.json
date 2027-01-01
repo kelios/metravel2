@@ -11,8 +11,8 @@
   },
   "logo": {
     "source": "assets/icons/logo_yellow_512x512.png",
-    "handling": "Original file embedded directly in PDF; no generative modification or redrawing.",
-    "sha256": "f621339b2cf4bb3185389a8bbb51086c92d3b3691574ac7cddeaf26538ac2ffd"
+    "handling": "Current brand master (scripts/instagram/brand-bird.png rendered by scripts/generate-web-brand-icons.py) embedded directly in PDF; no generative modification or redrawing.",
+    "sha256": "13c8c112859d4811c4c76e8b6642d10cf66d301631a05b50d64e75dac2c1d8b3"
   },
   "artwork": {
     "tool": "Built-in image_gen",

@@ -12,11 +12,11 @@ const SCRIPTS = path.join(ROOT, 'scripts')
 /** Разовые скрипты, не готовые к переключению: docs/features/quests.md → «Не готовы к переключению #4318». */
 const NOT_READY = [
   /^migrate-(?!quest-from-file).*\.js$/, /^add-quest-.*\.js$/, /^reorder-quest-.*\.js$/,
-  /^(fix-polotsk-quest-points|fix-warsaw-cafe-point|update-warsaw-steps|upload-quest-media-prod)\.js$/,
+  /^(fix-polotsk-quest-points|fix-warsaw-cafe-point|update-warsaw-steps)\.js$/,
   /^normalize_quest_covers_prod\.py$/,
 ]
 /** Только PATCH: запись сервер по протоколу не проверяет. */
-const WRITE_ONLY = new Set(['apply-quest-patches.js', 'upload-missing-quest-covers-prod.js'])
+const WRITE_ONLY = new Set(['apply-quest-patches.js'])
 
 /** Адрес деталей в коде: подстановка id сразу после `/quests/`, дальше конец адреса или параметры. */
 const DETAIL = /quests\/by-quest-id\/|(?:\/api|\bAPI\}|apiBase\}|apiOrigin\}|API_BASE\})\/quests\/(?:\$\{|\{)[^}\n]*\}\/(?=[?`'"])/

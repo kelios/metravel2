@@ -140,7 +140,7 @@ test.describe('User points import (mock API)', () => {
           expect(req.headers()['x-metravel-expected-owner']).toBe(owner);
           const postData = req.postData() || '';
           const isDryRun = /name="dry_run"\r\n\r\ntrue\r\n/.test(postData);
-          expect(postData).toMatch(/name="dedupe_policy"\r\n\r\nmerge\r\n/);
+          expect(postData).toMatch(/name="dedupe_policy"\r\n\r\nskip\r\n/);
           phases.push(isDryRun ? 'preview' : 'commit');
 
           if (isDryRun) {
@@ -155,7 +155,7 @@ test.describe('User points import (mock API)', () => {
                 expected_owner: owner,
                 dry_run: true,
                 source,
-                dedupe_policy: 'merge',
+                dedupe_policy: 'skip',
                 points_preview: [
                   {
                     name: 'Sample point',
@@ -189,7 +189,7 @@ test.describe('User points import (mock API)', () => {
             contentType: 'application/json',
             headers: privateHeaders,
             body: JSON.stringify({ importId: commitId, import_id: commitId, expected_owner: owner,
-              dry_run: false, source, dedupe_policy: 'merge', totalParsed: 1, total_parsed: 1,
+              dry_run: false, source, dedupe_policy: 'skip', totalParsed: 1, total_parsed: 1,
               created: 1, updated: 0, skipped: 0, errors: [], summary: { total_parsed: 1,
                 valid: 1, created: 1, updated: 0, skipped: 0, duplicates: 0, warnings: [], errors: [] } }),
           });
@@ -219,6 +219,15 @@ test.describe('User points import (mock API)', () => {
 
       await page.getByText('Готово', { exact: true }).click({ timeout: 30_000 });
       expect(phases).toEqual(['preview', 'commit']);
+      if (fmt.name === 'GPX') {
+        await openImportWizard(page);
+        await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+        await openImportWizard(page);
+        expect(phases).toEqual(['preview', 'commit']);
+        await uploadViaFileChooser(page, absolutePath);
+        await expect(page.getByText('Предпросмотр данных', { exact: true })).toBeVisible();
+        expect(phases).toEqual(['preview', 'commit', 'preview']);
+      }
       expect(legacyCalls).toBe(0);
 
       if (fmt.name === 'KMZ') {

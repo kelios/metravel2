@@ -52,7 +52,7 @@ jest.mock('@/utils/questAdapters', () => ({
     cover: m.cover_url ?? undefined,
     durationMin: m.duration_min ?? undefined,
     difficulty: m.difficulty || undefined,
-    tags: m.tags ? Object.keys(m.tags) : undefined,
+    tags: jest.requireActual<typeof import('@/utils/questTags')>('@/utils/questTags').questTagNames(m.tags),
     countryCode: m.country_code,
     isCompletedByMe: m.is_completed_by_me,
     completionsCount: m.completions_count,
@@ -330,6 +330,37 @@ describe('useQuestsApi hooks', () => {
       expect(result.current.bundle!.title).toBe('Тайна дракона');
       expect(result.current.failure).toBeNull();
       expect(typeof result.current.refetch).toBe('function');
+    });
+
+    it.each([
+      { tags: undefined, city: { 'ticket-required': true }, first: undefined, loaded: true },
+      { tags: [], city: { 'ticket-required': true }, first: undefined, loaded: true },
+      { tags: ['ticket-required'], city: {}, first: true, loaded: true },
+      { tags: undefined, city: {}, first: undefined, loaded: false },
+      { tags: undefined, city: null, first: undefined, loaded: undefined },
+      { tags: undefined, city: ['ticket-required'], first: undefined, loaded: true },
+      { tags: undefined, city: { 'ticket-required': false }, first: undefined, loaded: false },
+      { tags: undefined, city: ['ticket-required', 5], first: undefined, loaded: undefined },
+    ])('keeps the first Mir offer accurate while city tags load: %j', async ({ tags, city, first, loaded }) => {
+      const quest_id = 'mir-kids-castle-keys';
+      mockFetchQuestByQuestId.mockResolvedValueOnce({ ...API_BUNDLE, quest_id, tags, cover_url: null });
+      let resolveCity!: (value: unknown[]) => void;
+      mockFetchQuestsByCity.mockImplementationOnce(() => new Promise((resolve) => { resolveCity = resolve; }));
+      const { result } = await renderHook(() => useQuestBundle(quest_id), { wrapper });
+      await waitFor(() => expect(result.current.bundle?.summaryMetaLoading).toBe(true));
+      expect(result.current.bundle?.admission).toEqual({ ticketRequired: first, checkHours: false });
+      await act(async () => { resolveCity([{ ...API_META, quest_id, tags: city }]); });
+      await waitFor(() => expect(result.current.bundle?.summaryMetaLoading).toBe(false));
+      expect(result.current.bundle?.admission).toEqual({ ticketRequired: loaded, checkHours: false });
+    });
+
+    it.each([{ tags: undefined }, { tags: [] }])('keeps map fallback tags separate from an unknown price on classification failure %j', async ({ tags }) => {
+      mockFetchQuestByQuestId.mockResolvedValueOnce({ ...API_BUNDLE, tags, cover_url: null });
+      mockFetchQuestsByCity.mockRejectedValueOnce(new Error('offline'));
+      const { result } = await renderHook(() => useQuestBundle('krakow-dragon'), { wrapper });
+      await waitFor(() => expect(result.current.bundle?.summaryMetaLoading).toBe(false));
+      expect(result.current.bundle?.tags).toEqual([]);
+      expect(result.current.bundle?.admission).toEqual({ ticketRequired: undefined, checkHours: false });
     });
 
     it('loads intro metadata for a direct web entry even when cover and tags are already in the bundle', async () => {

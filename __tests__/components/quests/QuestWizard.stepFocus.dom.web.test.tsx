@@ -211,3 +211,49 @@ it.each([{ tags: [] }, { tags: ['ticket-required'] }])('optional preparation doe
     expect(titleOf(host, 'Punkt stolica')).not.toBeNull()
   } finally { await unmount() }
 })
+
+describe('local guest Start during the initial session check (#1484)', () => {
+  let auth: typeof import('@/stores/authStore')
+  let transition: typeof import('@/utils/authTransition')
+
+  beforeEach(() => {
+    auth = jest.requireActual('@/stores/authStore')
+    transition = jest.requireActual('@/utils/authTransition')
+    auth.resetAuthStoreForTests()
+    window.localStorage.clear()
+  })
+  afterEach(() => auth.resetAuthStoreForTests())
+
+  it('opens the first point and saves the guest handoff but keeps real commands blocked', async () => {
+    const onProgressChange = jest.fn()
+    const { host, unmount } = await mountWizard({ guestMode: true, storageKey: 'guest_cold', onProgressChange })
+    try {
+      // As on a fresh route, Start is already visible when idle verification begins.
+      await act(async () => { transition.beginAuthPublication('verification') })
+      await activate(byTestId(host, 'quest-intro-start')!)
+      expect(titleOf(host, 'Punkt stolica')).not.toBeNull()
+      expect(onProgressChange).toHaveBeenLastCalledWith(expect.objectContaining({
+        currentIndex: 1, unlockedIndex: 1, answers: { intro: 'start' }, completed: false,
+      }))
+      onProgressChange.mockClear()
+      await activate(byTestId(host, 'quest-step-optional-visit')!)
+      expect(titleOf(host, 'Punkt stolica')).not.toBeNull()
+      expect(onProgressChange).not.toHaveBeenCalled()
+    } finally { await unmount() }
+  })
+
+  it.each([
+    { storageKey: 'guest_private__u7', guestMode: true },
+    { storageKey: 'guest_pending__u:pending', guestMode: true },
+    { storageKey: 'guest_disabled', guestMode: false },
+    { storageKey: 'guest_limit', guestMode: true, guestFreeSteps: 0 },
+    { storageKey: 'guest_empty', guestMode: true, steps: [] },
+  ])('does not open a blocked route under $storageKey', async (props) => {
+    transition.beginAuthPublication('verification')
+    const { host, unmount } = await mountWizard(props)
+    try {
+      await activate(byTestId(host, 'quest-intro-start')!)
+      expect(byTestId(host, 'quest-intro-start')).not.toBeNull()
+    } finally { await unmount() }
+  })
+})

@@ -26,3 +26,11 @@ The wizard SHALL display local projected pins and coordinates without writing or
 #### Scenario: Large file
 - **WHEN** a user selects a row outside the bounded sample
 - **THEN** its location is highlighted within the full extent and all reported errors remain inspectable
+
+### Requirement: Independent import attempts
+Each opening SHALL start at file selection for the current owner and session.
+
+#### Scenario: Done or Cancel in a retained modal
+- **WHEN** the user finishes or cancels an attempt and opens the wizard again
+- **THEN** the new attempt has no previous file, options or result
+- **AND** prior responses and close handlers cannot affect it or start an import

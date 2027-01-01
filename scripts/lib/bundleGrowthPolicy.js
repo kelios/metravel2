@@ -112,7 +112,7 @@ function validateReceipt(receipt, report, variant, measurement, now) {
   if (receipt.kind === LEGACY_BRIDGE_KIND) {
     if (variant !== 'assistant-on' || receipt.reference_original_exit_code !== 1 || !receipt.bridge_reason?.trim()
         || fingerprint(receipt.legacy_aggregate_breaches) !== fingerprint(validateLegacyAggregateBridge(report,variant))) invalid('invalid reviewed legacy bridge receipt')
-  } else if (report.verdict !== 'pass' || report.breaches.length !== 0) invalid('reference did not pass its release guard')
+  } else if (report.verdict !== 'pass' || report.breaches.length !== 0 || report.warnings?.length) invalid('reference did not pass its release guard')
   return validateMeasurement(report)
 }
 function validatePolicy(policy) {
@@ -331,7 +331,7 @@ function loadReference(root, anchor, variant) {
     if (hash(fs.readFileSync(publishedFile)) !== anchor.published_report_sha256) invalid('published report digest mismatch')
     const published = readReport(publishedFile)
     if (published.sha !== reference.sha || published.build_run_id !== anchor.published_run_id || published.dirty !== false
-        || published.verdict !== 'pass' || published.measurement_status !== 'complete' || published.breaches.length || published.errors.length
+        || published.verdict !== 'pass' || published.measurement_status !== 'complete' || published.breaches.length || published.warnings?.length || published.errors.length
         || published.config.fingerprint !== reference.config.fingerprint || published.toolchain.fingerprint !== reference.toolchain.fingerprint
         || fingerprint(published.measurements) !== fingerprint(reference.measurements)) invalid('published report does not match canonical reference')
   }

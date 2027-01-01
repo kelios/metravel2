@@ -8,5 +8,15 @@
     "publication": "00bd9d7639e00cefa7f6d7677a33d32d",
     "objects": "62b2d94e4ae49387305f1759e82b927a8d591cdb9c72bad229352ec73d9bfc7b",
     "independent": "6baf9c3e654ee2007975ca1ccb267cd5c2189dba0eb8357f7f7e3deea364318c"
+  },
+  {
+    "sourceSha": "4034fa5cc59e74f59f87dcbaf95982adc737d30f",
+    "tree": "d9925843dfc8780e3738d9db1f3b083f6e73a0ce",
+    "priorSha": "3fac7b26e08f5c2a4385f2c61a5ada8559a36f8d",
+    "priorTree": "49b0d4b89b2b7a97d67c5c25576876325c933f67",
+    "reference": "3f80d17ada1b1234d5e0f328228af1bb95e729138a60ea4039ce4b3a0bea0ecd",
+    "publication": "107cec376a80b107d941f12d8c658bca",
+    "objects": "88930a4714b14691cbebb1c37b267bac56fcee826fb1440d71c725816dc5a959",
+    "independent": "261b27c95f57a226a50e6f0c59caa33ce0a51472d15d052498d8dead692293be"
   }
 ]

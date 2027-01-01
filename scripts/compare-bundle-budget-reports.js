@@ -35,6 +35,8 @@ function compareReports(before, after) {
     lines.push(`${key}: ${from ?? 'unavailable'} -> ${to ?? 'unavailable'}; delta ${delta} ${unit}`)
   }
   if (before.growth || after.growth) lines.push(`growth identity: ${before.growth?.epoch ?? 'unavailable'}/${before.growth?.variant ?? 'unavailable'} -> ${after.growth?.epoch ?? 'unavailable'}/${after.growth?.variant ?? 'unavailable'}`)
+  lines.push(`warnings before: ${JSON.stringify(before.warnings || [])}`)
+  lines.push(`warnings after: ${JSON.stringify(after.warnings || [])}`)
   lines.push(`breaches before: ${JSON.stringify(before.breaches)}`)
   lines.push(`breaches after: ${JSON.stringify(after.breaches)}`)
   return lines.join('\n')

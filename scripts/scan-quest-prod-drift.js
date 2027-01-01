@@ -73,6 +73,7 @@
  */
 
 const { DEFAULT_USER_AGENT, fetchQuestCatalog, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { verifySections } = require('./lib/questPrepublish')
 const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const path = require('path')
 
@@ -80,7 +81,7 @@ const { loadBaseline, localQuestDataFiles, splitByBaseline, writeBaseline } = re
 const { QUEST_DATA_FILE_PATTERN } = require('./scan-quest-answer-reachability')
 const { diffQuest, diffQuestMeta, formatMetaValue, comparableFields, QUEST_META_FIELDS, DEFAULT_API } = require('./lib/questProdDiff')
 const {
-  EmptySelectionError,
+  EmptySelectionError, UsageError,
   parseCliArgs,
   parseCliTokens,
   requireNoBatchFailures,
@@ -91,7 +92,7 @@ const {
 const USAGE = `Сверка локальных data-файлов квестов с продом — #1554
 
 Usage:
-  node scripts/scan-quest-prod-drift.js [--source <file>] [--api-url <url>] [--token <token>] [--baseline <file>] [--prune-baseline] [--json]
+  node scripts/scan-quest-prod-drift.js [--source <file>] [--api-url <url>] [--token <token>] [--baseline <file>] [--prune-baseline] [--json] [--prepublish-sections]
 
 Options:
   --source <file>       сверить один data-файл вместо всего корпуса
@@ -99,6 +100,7 @@ Options:
   --prune-baseline      убрать из baseline записи, которым расхождение больше не отвечает (только убирает)
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
 ${EDITOR_TOKEN_USAGE}
+  --prepublish-sections  сверить вступление и финал каждого квеста (--source и --json, без --prune-baseline)
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -116,6 +118,7 @@ const CLI_SPEC = {
     ...EDITOR_TOKEN_FLAG,
     source: { type: 'string' },
     baseline: { type: 'string', default: 'scripts/quest-meta-drift-baseline.json' },
+    'prepublish-sections': { type: 'boolean' },
     'prune-baseline': { type: 'boolean' },
     json: { type: 'boolean' },
   },
@@ -149,7 +152,7 @@ function isMissingOnProd(error) {
  * (сравнили всё, расхождений нет) от корпуса, который не сравнили вовсе: в
  * обоих случаях `rows` не содержит ни одного расхождения.
  */
-async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = [], access = {}) {
+async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = [], access = {}, checkedSections = null) {
   const quests = loadLocalBundles(file, null)
   const known = new Set(knownMetaKeys)
   const rows = []
@@ -171,7 +174,12 @@ async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = [], acc
       continue
     }
     compared += 1
-    const diff = diffQuest(quest, bundle, parseSteps(bundle))
+    const steps = parseSteps(bundle)
+    if (checkedSections) {
+      verifySections(quest, bundle, steps, { editor: true })
+      checkedSections.push(quest.quest_id)
+    }
+    const diff = diffQuest(quest, bundle, steps)
     // Без каталога (вызов без третьего аргумента) мету не сверяем вовсе; квест,
     // которого в каталоге нет при живом бандле, — отдельная пометка, а не «чисто».
     const prodMeta = prodMetaByQuestId ? prodMetaByQuestId.get(quest.quest_id) : undefined
@@ -208,7 +216,13 @@ async function scanFile(file, apiUrl, prodMetaByQuestId, knownMetaKeys = [], acc
  * которой пользуются тесты и ручная проба оператора. Именно она отвечает про
  * переданный флаг, а не срезает его молча (#1934).
  */
-const parseArgs = (tokens) => parseCliTokens(tokens, CLI_SPEC)
+function validateArgs(args) {
+  if (args.prepublishSections && (!args.source || !args.json || args.pruneBaseline)) {
+    throw new UsageError('--prepublish-sections требует --source и --json без --prune-baseline')
+  }
+  return args
+}
+const parseArgs = (tokens) => validateArgs(parseCliTokens(tokens, CLI_SPEC))
 
 /**
  * Мета квеста с прода по `quest_id` — из одного обхода каталога. Строки каталога
@@ -286,7 +300,8 @@ function reportText(rows, files, compared, staleBaseline = []) {
 }
 
 async function main() {
-  const args = parseCliArgs(process.argv, CLI_SPEC)
+  const args = validateArgs(parseCliArgs(process.argv, CLI_SPEC))
+  const checkedSections = args.prepublishSections ? [] : undefined
   const files = requireNonEmptySelection(
     args.source ? [args.source] : localQuestDataFiles(process.cwd(), QUEST_DATA_FILE_PATTERN),
     {
@@ -303,7 +318,7 @@ async function main() {
   let staleBaseline = []
   let compared = 0
   for (const file of files) {
-    const result = await scanFile(file, args.apiUrl, prodMeta, baseline.known?.[file], { token: args.token })
+    const result = await scanFile(file, args.apiUrl, prodMeta, baseline.known?.[file], { token: args.token }, checkedSections)
     rows.push(...result.rows)
     staleBaseline.push(...result.staleBaseline)
     compared += result.compared
@@ -341,7 +356,7 @@ async function main() {
 
   if (args.json) {
     const flat = (key) => rows.flatMap((r) => (r[key] || []).map((m) => ({ file: r.file, quest_id: r.quest_id, ...m })))
-    console.log(JSON.stringify({ files: files.length, compared, metaDrift: flat('meta'), metaKnown: flat('metaKnown'), staleBaseline, rows }, null, 2))
+    console.log(JSON.stringify({ files: files.length, compared, metaDrift: flat('meta'), metaKnown: flat('metaKnown'), staleBaseline, rows, checkedSections }, null, 2))
   } else reportText(rows, files.length, compared, staleBaseline)
 
   // После отчёта, а не вместо него: найденное расхождение — это результат

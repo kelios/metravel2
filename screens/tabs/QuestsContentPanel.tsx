@@ -18,7 +18,7 @@ import { useQuestPlayersCount } from '@/hooks/useQuestPlayersCount';
 
 import QuestCard from './QuestCard';
 import { QuestsCountPlaceholder, QuestsGridSkeleton } from './QuestsCatalogPlaceholders';
-import { ALL_QUESTS_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, countQuestCompletions, getQuestCatalogHeading, parseThemeSelectionId } from './QuestsScreen.helpers';
+import { ALL_QUESTS_ID, COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, countQuestCompletions, getQuestCatalogHeading, QUEST_REQUEST_ROW_STYLE, parseThemeSelectionId } from './QuestsScreen.helpers';
 import { getQuestLocationQuality, type QuestCatalogLocation } from './QuestsScreen.helpers';
 import { getQuestThemeById } from '@/utils/questThemes';
 import QuestsMobileToolbar, { QuestFilterToolbarActions } from './QuestsMobileToolbar';
@@ -128,6 +128,8 @@ type QuestsContentPanelProps = {
     appliedSearchTerm?: string;
     /** #3239: точных совпадений нет, в выдаче — ближайшие по написанию квесты. */
     searchApproximate?: boolean;
+    /** #5536: сколько квестов тот же запрос даёт по всему каталогу, без места и подборки. */
+    searchTotal?: number;
     /** #3228: клик по карточке — аналитика с признаком порядка выдачи. */
     onQuestOpen?: (questId: string, position: number) => void;
     onSearchChange: (text: string) => void;
@@ -270,6 +272,7 @@ function QuestsContentPanel({
     searchQuery = '',
     appliedSearchTerm,
     searchApproximate = false,
+    searchTotal,
     onQuestOpen,
     onSearchChange = () => {},
     questsAll,
@@ -594,8 +597,8 @@ function QuestsContentPanel({
     // На native они остаются в ListEmptyComponent: корень списка и поле поиска
     // не перемонтируются, когда поиск сужает выдачу до нуля.
     // Пустые состояния и сбой поиска — ленивый чанк (#3379): все они клиентские.
-    const emptyStates = routeProofUnavailable || retrySearch || (dataLoaded && (questsAll.length === 0 || (!searchActive && !selectedCityId))) ? (
-        <Suspense fallback={null}>
+    const emptyStates = routeProofUnavailable || retrySearch || (dataLoaded && (questsAll.length === 0 || searchApproximate || (!searchActive && !selectedCityId))) ? (
+        <Suspense fallback={searchApproximate ? <View style={QUEST_REQUEST_ROW_STYLE} /> : null}>
             <QuestsCatalogEmptyStates
                 styles={styles}
                 retrySearch={retrySearch}
@@ -607,6 +610,9 @@ function QuestsContentPanel({
                 nearbyWithLocation={placeId === nearbyId && !!userLoc}
                 citySelected={!!selectedCityId}
                 completedSlice={selectedCityId === COMPLETED_FILTER_ID}
+                conditions={conditions}
+                searchTotal={searchTotal}
+                searchApproximate={searchApproximate}
                 combinedConditions={(facetsActive || showConditions) && !(placeId === nearbyId && !userLoc)}
                 isMobile={isMobile}
                 onClearSearch={clearSearch}
@@ -733,6 +739,7 @@ function QuestsContentPanel({
                             {conditionsRow}
                             {geoMessageBlock}
                             {searchActive ? null : introSlot}
+                            {searchApproximate && questsAll.length > 0 ? emptyStates : null}
                         </>
                     }
                     footer={<>{seoIntroSlot}{seoFaqSlot}{searchActive ? null : footerSlot}</>}

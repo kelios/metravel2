@@ -20,7 +20,7 @@ const { projectQuestDiscoveryRow } = require('../../utils/questDiscovery');
 const { selectPopularQuests } = require('../../utils/questPopularity');
 const { buildTravelLinkGraphs } = require('../../utils/travelLinkGraph');
 const { safePublicImageUrl } = require('../../utils/questPublicPage');
-const { hasBikeQuestTag } = require('../../utils/questTags');
+const { hasBikeQuestTag, resolveQuestAdmission } = require('../../utils/questTags');
 const { buildQuestCityPicker, questCityPickerFacts, questCityPickerTitle, questCityTransportText } = require('../../utils/questCityPicker');
 const { formatQuestDurationMinutes } = require('../../utils/durationFormat');
 
@@ -54,8 +54,8 @@ function formatQuestDuration(duration, ssg) {
   return formatQuestDurationMinutes(duration, { t: ssg.t, formatInteger: (value) => integer.format(value) });
 }
 
-function introModel(quest, bundle, ssg) {
-  const steps = getQuestSteps(bundle), intro = getQuestIntro(bundle);
+function introModel(quest, bundle, ssg, steps, checkHours) {
+  const intro = getQuestIntro(bundle);
   const city = String(quest.city_name || quest.cityName || bundle.city?.name || '').trim();
   const points = Number(quest.points) || steps.length;
   const duration = formatQuestDuration(quest.duration_min ?? quest.durationMin ?? bundle.duration_min, ssg);
@@ -65,7 +65,7 @@ function introModel(quest, bundle, ssg) {
     points > 0 && ssg.tp('seoSsg:questDetail.factRoute', points),
     duration && ssg.t('seoSsg:questDetail.factDuration', { value1: duration }),
     start && ssg.t('seoSsg:questDetail.factStart', { value1: start }),
-    ssg.t('seoSsg:questDetail.factFormat'),
+    ssg.t(checkHours ? 'seoSsg:questDetail.factFormatHours' : 'seoSsg:questDetail.factFormat'),
   ].filter(Boolean) };
 }
 
@@ -107,13 +107,15 @@ function buildDetail(quest, bundle, route, record, locale, ssg, relatedSections)
   const heading = String(translated ? bundle.title : quest.title).trim();
   const cityName = translated ? bundle.city?.name || quest.city_name : quest.city_name;
   const introParagraphs = paragraphList(getQuestIntro(bundle)?.story);
-  const seo = buildQuestSeoMetadata({ title: heading, cityName, points: quest.points,
+  const steps = getQuestSteps(bundle);
+  const { checkHours } = resolveQuestAdmission({ tags: bundle.tags, cityTags: quest.tags, steps });
+  const seo = buildQuestSeoMetadata({ title: heading, cityName, points: quest.points, checkHours,
     durationMin: quest.duration_min ?? quest.durationMin,
     bike: hasBikeQuestTag(quest.tags),
     summary: introParagraphs[0],
     ...(translated ? { translate: ssg.t, translatePlural: ssg.tp, locale: ssg.languageTag } : {}) });
   const path = buildQuestLocalePath(Number(route.cityId), route.questId, locale);
-  const intro = introModel({ ...quest, city_name: cityName }, bundle, ssg);
+  const intro = introModel({ ...quest, city_name: cityName }, bundle, ssg, steps, checkHours);
   const digest = buildQuestRouteDigest(bundle, (kind, value) => ssg.t(QUEST_POINT_FACT_KEYS[kind], { value1: value }));
   const sections = [];
   if (digest.length) sections.push(detailSection('route', ssg.t('seoSsg:questDetail.routeHeading'), [ssg.t('seoSsg:questDetail.routeLead')],

@@ -165,6 +165,7 @@ type StepCardProps = {
   answerDrafts?: Map<string, string>
   cooldownController?: QuestCooldownController
   isPlaySessionCurrent?: () => boolean
+  canStartGuestIntro?: () => boolean
   upgradeDraftScope?: string
   upgradeQuestId?: string
   /** Заголовок точки — web-ориентир фокуса после перехода между точками (#3720). */
@@ -590,12 +591,10 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     : null
 
   const handleCheck = async () => {
-    if (server.upgradeRequired || (isPlaySessionCurrent && !isPlaySessionCurrent())) return
+    if (server.upgradeRequired) return
+    if (isPlaySessionCurrent && !isPlaySessionCurrent() && !(step.id === 'intro' && props.canStartGuestIntro?.())) return
+    if (step.id === 'intro') return onSubmit('start')
     const trimmed = isPause ? 'ok' : value.trim()
-    if (step.id === 'intro') {
-      onSubmit('start')
-      return
-    }
     if (answerDescription.isAutoPass) {
       submitLegacyPause()
       return

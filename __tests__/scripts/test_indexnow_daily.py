@@ -161,21 +161,58 @@ class SitemapReaderTest(unittest.TestCase):
         with patch.object(job, "MAX_FLAT_ROWS", 0):
             self.reject(self.part)
 
-    def test_scheduled_modes_never_follow_parts_or_publish_an_incomplete_snapshot(self):
+    def test_scheduled_modes_sync_only_after_complete_version(self):
         for mode in ("init", "check", "run"):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp, \
-                    patch.object(job, "STATE", Path(tmp)), patch.object(job.sys, "argv", ["job", mode]), \
-                    patch.object(job, "build_opener") as opener, patch.object(job, "sync") as sync:
-                (Path(tmp) / "key").write_text("fixture-key")
-                response = opener.return_value.open.return_value.__enter__.return_value
-                response.status, response.headers = 200, {}
-                response.read.return_value = self.index.encode()
-                with self.assertRaisesRegex(ValueError, "urlset"):
-                    job.main()
-                opener.return_value.open.assert_called_once()
-                self.assertEqual(opener.return_value.open.call_args.args[0].full_url, job.SITEMAP)
-                sync.assert_not_called()
-                self.assertFalse((Path(tmp) / "snapshot.json").exists())
+            for last in (self.other, self.other.replace(DAY, TODAY), TimeoutError()):
+                with self.subTest(mode=mode, last=last), tempfile.TemporaryDirectory() as tmp, \
+                        patch.object(job, "STATE", Path(tmp)), patch.object(job.sys, "argv", ["job", mode]), \
+                        patch.object(job, "build_opener") as opener, patch.object(job, "sync") as sync:
+                    (Path(tmp) / "key").write_text("fixture-key")
+                    response = opener.return_value.open.return_value.__enter__.return_value
+                    response.status, response.headers = 200, {}
+                    response.read.side_effect = [self.index.encode(), self.part.encode(),
+                                                 last.encode() if isinstance(last, str) else last]
+                    if last == self.other:
+                        job.main()
+                        sync.assert_called_once()
+                        self.assertEqual(sync.call_args.args[:3],
+                                         (Path(tmp) / "snapshot.json", {A: DAY, B: DAY}, mode))
+                    else:
+                        with self.assertRaises((ValueError, TimeoutError)):
+                            job.main()
+                        sync.assert_not_called()
+                    requests = opener.return_value.open.call_args_list
+                    self.assertEqual([r.args[0].full_url for r in requests], [job.SITEMAP, self.one, self.two])
+                    self.assertTrue(all(r.args[0].get_header("Accept-encoding") == "identity" for r in requests))
+                    self.assertFalse((Path(tmp) / "snapshot.json").exists())
+
+    def test_scheduled_parts_use_remaining_wire_budget_and_deadline(self):
+        clock = [0]
+
+        def fetch(_limit):
+            clock[0] += 10
+            return [self.index, self.part, self.other][clock[0] // 10 - 1].encode()
+
+        total = len((self.index + self.part + self.other).encode())
+        with patch.object(job, "build_opener") as opener, patch.object(job, "MAX_TOTAL_BYTES", total), \
+                patch.object(job.time, "monotonic", lambda: clock[0]):
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status, response.headers = 200, {}
+            response.read.side_effect = fetch
+            with self.assertRaises(TimeoutError):
+                job.load_scheduled_snapshot()
+            self.assertEqual([r.kwargs["timeout"] for r in opener.return_value.open.call_args_list], [30, 20, 10])
+            self.assertEqual([r.args[0] for r in response.read.call_args_list],
+                             [total + 1, total - len(self.index) + 1, len(self.other) + 1])
+
+    def test_scheduled_rejects_bad_part_before_request(self):
+        with patch.object(job, "build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status, response.headers = 200, {}
+            response.read.return_value = self.make_index(self.one, self.two.replace("part=2", "part=3")).encode()
+            with self.assertRaisesRegex(ValueError, "Unexpected sitemap part"):
+                job.load_scheduled_snapshot()
+            opener.return_value.open.assert_called_once()
 
     def test_scheduled_transport_bounds_the_flat_response_and_rejects_non_identity(self):
         with patch.object(job, "build_opener") as opener:

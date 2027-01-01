@@ -2,7 +2,8 @@ import { projectImport } from '@/components/UserPoints/ImportLocationMap';
 import { act, render, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ImportWizard } from '@/components/UserPoints/ImportWizard';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
+import UserPointsScreen from '@/screens/tabs/UserPointsScreen';
 import { PointStatus, type DedupePolicy } from '@/types/userPoints';
 import { beginAuthPublication } from '@/utils/authTransition';
 import { downloadBlobOnWeb } from '@/utils/downloadUrlOnWeb';
@@ -12,6 +13,14 @@ import { decodeScopedImportCommit, InvalidScopedImportReceipt, type ScopedImport
 import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
 
+jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ authReady: true, isAuthenticated: true }) }));
+jest.mock('expo-router', () => ({ useIsFocused: () => false }));
+jest.mock('@/components/UserPoints/PointsList', () => {
+  const { Text } = require('react-native');
+  return {
+    PointsList: ({ onImportPress }: { onImportPress: () => void }) => <Text onPress={onImportPress}>Открыть</Text>,
+  };
+});
 jest.mock('@/utils/downloadUrlOnWeb', () => ({ downloadBlobOnWeb: jest.fn() }));
 jest.mock('@/utils/fileTransfer', () => ({
   resolveCacheDirectory: () => 'file://fixture/',
@@ -117,7 +126,7 @@ describe('ImportWizard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: OWNER });
-    mockGetDocumentAsync.mockResolvedValue({ canceled: false, assets: [mockAsset] });
+    mockGetDocumentAsync.mockReset().mockResolvedValue({ canceled: false, assets: [mockAsset] });
     mockPreviewImport.mockResolvedValue(previewResult);
     mockImportPoints.mockResolvedValue({
       importId: 'commit-1', source: 'geojson', dedupePolicy: 'skip', totalParsed: 1, created: 1, updated: 0, skipped: 0, errors: [], skippedDuplicates: null, receiptConfirmed: true,
@@ -583,6 +592,76 @@ describe('ImportWizard', () => {
     ...previewResult, points: Array(5).fill(previewResult.points[0]),
     summary: { ...previewResult.summary, totalParsed: 5, valid: 5, duplicates: 2, skipped: 2 },
   };
+
+  describe('UserPointsScreen reopening', () => {
+    const rn = require('react-native') as typeof import('react-native');
+    const originalModal = rn.Modal;
+    const open = () => fireEvent.press(screen.getByText('Открыть'));
+    afterEach(() => { Object.assign(rn, { Modal: originalModal }); });
+
+    const mount = async (retain: boolean) => {
+      // The suite's Modal drops its children on hide. Also simulate a platform retaining them.
+      if (retain) Object.assign(rn, { Modal: View });
+      await render(<QueryClientProvider client={new QueryClient()}><UserPointsScreen /></QueryClientProvider>);
+      await open();
+    };
+
+    it.each([true, false])('retires the completed attempt and its callbacks (retained=%s)', async retain => {
+      mockPreviewImport.mockResolvedValue(matches);
+      mockImportPoints.mockResolvedValueOnce(committed(3, 0, 2, 5, [], 'skip', 2));
+      await mount(retain);
+      await openPreview();
+      await fireEvent.press(screen.getByText('Пропустить совпадения'));
+      await open(); // Another request to show an already open wizard must not reset it.
+      const submit = screen.getByRole('button', { name: 'Импортировать' }).props.onPress;
+      await act(async () => { await Promise.all([submit(), submit()]); });
+      expect(await screen.findByText('Импорт завершен!')).toBeTruthy();
+      expect(screen.getByText(/Создано:.*3 точки/)).toBeTruthy();
+      const done = screen.getByRole('button', { name: 'Готово' }).props.onPress;
+      await act(async () => { done(); });
+      await open();
+      await act(async () => { done(); await submit(); });
+      expect(screen.queryByText('Импорт завершен!')).toBeNull();
+      expect(mockPreviewImport).toHaveBeenCalledTimes(2);
+      const next = { ...mockAsset, name: 'next.geojson' };
+      mockGetDocumentAsync.mockResolvedValueOnce({ canceled: false, assets: [next] });
+      await openPreview();
+      expect(mockPreviewImport).toHaveBeenLastCalledWith(next, expect.objectContaining({ owner: OWNER }));
+      expect(screen.getByRole('button', { name: 'Импортировать' })).toBeDisabled();
+      expect(mockImportPoints).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects close callbacks from a previous owner within the same opening', async () => {
+      await mount(true);
+      const cancel = screen.getByRole('button', { name: 'Отмена' }).props.onPress;
+      await openPreview();
+      await fireEvent.press(screen.getByText('Импортировать'));
+      const done = (await screen.findByRole('button', { name: 'Готово' })).props.onPress;
+      await act(async () => { useAuthStore.setState({ userId: '8' }); });
+      await openPreview();
+      expect(mockPreviewImport).toHaveBeenLastCalledWith(mockAsset, expect.objectContaining({ owner: '8' }));
+      await act(async () => { cancel(); done(); });
+      expect(screen.getByText('Предпросмотр данных')).toBeTruthy();
+    });
+
+    it('retires a pending picker and its cancel button before a new file is picked', async () => {
+      let finish!: (value: unknown) => void;
+      mockGetDocumentAsync.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+      await mount(true);
+      await act(async () => { void screen.getByRole('button', { name: 'Импорт точек' }).props.onPress(); });
+      const cancel = screen.getByRole('button', { name: 'Отмена' }).props.onPress;
+      await act(async () => { cancel(); });
+      await open();
+      await act(async () => { cancel(); finish({ canceled: false, assets: [mockAsset] }); });
+      expect(mockPreviewImport).not.toHaveBeenCalled();
+      const next = { ...mockAsset, name: 'second.geojson' };
+      mockGetDocumentAsync.mockResolvedValueOnce({ canceled: false, assets: [next] });
+      await openPreview();
+      expect(mockPreviewImport).toHaveBeenCalledTimes(1);
+      expect(mockPreviewImport.mock.calls[0][0]).toBe(next);
+      expect(mockImportPoints).not.toHaveBeenCalled();
+    });
+  });
 
   it.each([
     ['skip', 'Пропустить совпадения', 2],

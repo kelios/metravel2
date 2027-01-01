@@ -215,7 +215,8 @@ function verifyPublishedObjects(read,live,baselineIds,declined,actualMap,current
   const replay=pin===profile.roster[0]&&(recover||profile.replaysRecovery(OWNER_ROOT))
   const transport=replay?require('./reviewedOffHeldDeployment'):null
   const historicalMap=replay?transport.beforeLocalAttempt(read):actualMap
-  for(const id of profile.heldAfterFirst(pin,h,read,reachable,historicalMap)){retained.add(id);additions.push(id)}
+  const context={currentSha,priorSha,git:args=>live.call(OWNER_ROOT,args,120000),packMatches:immutableKnownPackFreshnessMatches}
+  for(const id of profile.heldAfterFirst(pin,h,read,reachable,historicalMap,context)){need(!retained.has(id));retained.add(id);additions.push(id)}
   parent=pin.sourceSha
   if(replay){
    const inputs={

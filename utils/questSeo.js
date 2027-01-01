@@ -138,7 +138,7 @@ function joinWholeSentences(parts, maxEncodedLength = SEO_DESCRIPTION_MAX_ENCODE
 // Первое предложение несёт название квеста, второе — формат (#3284). Формат
 // обязателен: если вместе они не влезают, укорачивается название внутри первого
 // предложения (с «…»), а не теряется второе. Без этого 65 из 282 квестов каталога
-// (названия длиннее ~52 знаков) оставались в сниппете без «в любой день, без записи».
+// (названия длиннее ~52 знаков) оставались в сниппете без объяснения формата.
 const MIN_CLIPPED_TITLE_LENGTH = 12;
 
 function fitLeadBeforeFormat(renderLead, title, format, maxEncodedLength = SEO_DESCRIPTION_MAX_ENCODED_LENGTH) {
@@ -193,6 +193,7 @@ function buildQuestSeoMetadata({
   points,
   durationMin,
   bike = false,
+  checkHours = false,
   summary,
   translate = defaultTranslate,
   translatePlural,
@@ -225,7 +226,7 @@ function buildQuestSeoMetadata({
 
   // Сниппет называет реальный вид маршрута и населённый пункт, а не шаблон
   // «Город X: бесплатный пеший маршрут» на все квесты. Если есть публичный
-  // текст квеста, он идёт следом; формат «сами, в любой день» (#3284) остаётся,
+  // текст квеста, он идёт следом; самостоятельный формат (#3284) остаётся,
   // пока влезает в бюджет целиком.
   const place = questPlaceLabel(city, translate);
   const route = translate(bike ? 'seo:utils.questSeo.routeBike' : 'seo:utils.questSeo.routeFoot');
@@ -242,7 +243,7 @@ function buildQuestSeoMetadata({
       ? translate('seo:utils.questSeo.placeRouteTitle', { value1: place, value2: route, value3: body })
       : translate('seo:utils.questSeo.routeTitle', { value1: route, value2: body });
   };
-  const format = translate('seo:utils.questSeo.selfGuidedAnyDay');
+  const format = translate(checkHours ? 'seo:utils.questSeo.selfGuidedHours' : 'seo:utils.questSeo.selfGuided');
   const descriptionParts = [fitLeadBeforeFormat(renderLead, own || quotedTitle, format), format];
   const pointsCount = Number(points) || 0;
   if (pointsCount > 0) {
@@ -389,7 +390,7 @@ function buildQuestCityLandingMeta({
       value3: shown < quoted.length ? translate('seo:utils.questSeo.cityLandingMoreQuests', { value1: list }) : list,
     });
   };
-  const format = translate('seo:utils.questSeo.selfGuidedAnyDay');
+  const format = translate('seo:utils.questSeo.selfGuided');
   const fits = (parts) => encodedAttributeLength(parts.map((part) => normalizeText(part)).join(' ')) <= SEO_DESCRIPTION_MAX_ENCODED_LENGTH;
 
   let lead = renderLead(0);

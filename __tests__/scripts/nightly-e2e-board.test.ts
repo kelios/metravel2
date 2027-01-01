@@ -168,6 +168,35 @@ describe('nightly e2e board card', () => {
     expect(note).toMatch(/… и ещё \d+ спеков — в отчёте/);
   });
 
+  it('keeps all ten red specs and failure counts when their titles overflow the night note (#4304)', () => {
+    const red = Array.from({ length: 10 }, (_, index) => ({
+      file: 'e2e/travel-night-' + index + '.spec.ts',
+      failedTests: Array.from({ length: index < 6 ? 2 : 1 }, () => 'chromium › ' + 'long title '.repeat(16)),
+    }));
+    const report = redReport({ red, redCount: 10, failed: 16, newRed: [red[9].file], errors: ['private raw error'] });
+    const note = board.nightNote({ outcome: 'red', report, reportPath: 'r.txt', at: AT });
+    for (const spec of red) {
+      const row = note.split('\n').find((line: string) => line.includes(spec.file));
+      expect(row).toContain('×' + spec.failedTests.length);
+    }
+    expect(note).toContain('travel-night-9.spec.ts` — НОВЫЙ');
+    expect(note).not.toContain('private raw error');
+    expect(note).not.toContain('спеков — в отчёте');
+    expect(note.split('\n').slice(1).join('\n').length).toBeLessThanOrEqual(1500);
+  });
+
+  it('keeps a short final file when all the headers fit exactly (#4304)', () => {
+    const red = Array.from({ length: 10 }, (_, index) => ({
+      file: 'e2e/' + String(index).padEnd(index === 9 ? 3 : 142, 'x') + '.spec.ts',
+      failedTests: ['chromium › a long title'],
+    }));
+    const headers = red.map(({ file }) => '  - `' + file + '` ×1').join('\n');
+    expect(headers).toHaveLength(1500);
+    const report = redReport({ red, redCount: 10, failed: 10, newRed: [] });
+    const note = board.nightNote({ outcome: 'red', report, reportPath: 'r.txt', at: AT });
+    expect(note.split('\n').slice(1).join('\n')).toBe(headers);
+  });
+
   it('classifies the night: a planner warning alone is not red', () => {
     expect(board.outcomeOf(null)).toBe('not-run');
     expect(board.outcomeOf(redReport())).toBe('red');

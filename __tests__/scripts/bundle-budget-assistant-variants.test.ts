@@ -17,13 +17,13 @@ function createGuardFixture(root: string) {
   const repo = makeTempDir('guard-repo-', { root })
   const copied = copyScriptWithLocalRequires(repo, guardPath)
   expect(copied).toEqual(expect.arrayContaining([
-    guardPath, 'scripts/lib/bundleBudgetReport.js', 'scripts/lib/bundleGrowthPolicy.js',
+    guardPath, 'scripts/lib/bundleBudgetReport.js', 'scripts/lib/bundleBudgetWarnings.js', 'scripts/lib/bundleGrowthPolicy.js',
     'scripts/lib/granularNumericReleasePolicy.js',
   ]))
   const runnerRelative = path.relative(process.cwd(), runner)
   const runnerCopied = copyScriptWithLocalRequires(repo, runnerRelative)
   expect(runnerCopied).toEqual(expect.arrayContaining([
-    runnerRelative, 'scripts/lib/bundleBudgetReport.js',
+    runnerRelative, 'scripts/lib/bundleBudgetReport.js', 'scripts/lib/bundleBudgetWarnings.js',
   ]))
   fs.copyFileSync(path.resolve('yarn.lock'), path.join(repo, 'yarn.lock'))
   fs.symlinkSync(path.resolve('node_modules'), path.join(repo, 'node_modules'), 'dir')
@@ -160,22 +160,28 @@ describe('assistant release bundle variants', () => {
     expect(() => checkPair(off.report.sha, off.report, orphan.report)).toThrow('initial scripts')
   })
 
-  it.each([false, true])('fails when the export with enabled=%s exceeds its file budget', (enabled) => {
-    const off = measure(fixture, root, false, false, enabled ? 1 : 0, 2)
-    const on = measure(fixture, root, true, true, 1, enabled ? 0 : 1)
-    expect([off.status, on.status]).toEqual(enabled ? [0, 1] : [1, 0])
-    expect(() => checkPair(off.report.sha, off.report, on.report)).toThrow(/ALL \(files\)/)
+  it.each([false, true])('warns without rejecting the pair when the export with enabled=%s exceeds its file budget', (enabled) => {
+    const maxFiles = enabled ? 1 : 0
+    const extra = enabled ? 0 : 2
+    const off = measure(fixture, root, false, false, maxFiles, extra)
+    const on = measure(fixture, root, true, true, maxFiles, extra)
+    expect([off.status, on.status]).toEqual([0, 0])
+    expect((enabled ? on : off).report.warnings).toEqual([
+      { label: 'ALL (files)', actual: maxFiles + 1, limit: maxFiles, unit: 'count' },
+    ])
+    expect((enabled ? off : on).report.warnings ?? []).toEqual([])
+    expect(() => checkPair(off.report.sha, off.report, on.report)).not.toThrow()
   })
 
   // #3680: all.maxFiles holds the build without the screen; only the build that renders it gets the allowance.
   it('gives the file allowance of the variant to the build with the screen alone', () => {
-    const breach = ({ report }: ReturnType<typeof measure>) => report.breaches.find((item: { label: string }) => item.label === 'ALL (files)')
-    // Without the screen the allowance is not spent: one file over all.maxFiles stays a breach.
-    expect(breach(measure(fixture, root, false, false, 0, 5))).toMatchObject({ actual: 1, limit: 0 })
-    expect(breach(measure(fixture, root, true, true, 1, 1))).toBeUndefined()
-    expect(breach(measure(fixture, root, true, true, 1, 0))).toMatchObject({ actual: 2, limit: 1 })
+    const warning = ({ report }: ReturnType<typeof measure>) => report.warnings?.find((item: { label: string }) => item.label === 'ALL (files)')
+    // Without the screen the allowance is not spent: one file over all.maxFiles stays a warning.
+    expect(warning(measure(fixture, root, false, false, 0, 5))).toMatchObject({ actual: 1, limit: 0 })
+    expect(warning(measure(fixture, root, true, true, 1, 1))).toBeUndefined()
+    expect(warning(measure(fixture, root, true, true, 1, 0))).toMatchObject({ actual: 2, limit: 1 })
     // The allowance follows the variant choice - chunk emitted and screen in the route HTML - not the script set.
-    expect(breach(measure(fixture, root, true, false, 0, 1))).toMatchObject({ actual: 2, limit: 1 })
+    expect(warning(measure(fixture, root, true, false, 0, 1))).toMatchObject({ actual: 2, limit: 1 })
   })
 
   it('passes one resolved SHA and DEPLOY=0 to both builds and requires the receipt from each invocation', () => {

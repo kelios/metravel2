@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test'
 
 import { test, expect } from './fixtures'
-import { acceptAuthTerms } from './helpers/auth'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
 const PLACE_ID = 'c8df6a13-bd0c-4cda-a4bc-7d065ead040b'
@@ -90,8 +89,13 @@ test.describe('header login keeps the create-travel return (#3623)', () => {
     const form = page.getByRole('heading', { level: 1, name: 'Расскажите о своей поездке', exact: true }).locator('..')
     await form.locator('input[type="email"]').fill(email)
     await form.locator('input[type="password"]').fill(password)
-    await acceptAuthTerms(page)
-    await form.getByRole('button', { name: 'Войти', exact: true }).click()
+    const terms = form.getByTestId('auth-terms-gate-notice')
+    await expect(terms.getByRole('link', { name: 'Пользовательское соглашение' })).toHaveAttribute('href', '/terms')
+    const [loginResponse] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/user/login/'),
+      form.getByRole('button', { name: 'Войти', exact: true }).click(),
+    ])
+    expect(loginResponse.ok(), 'Login returned HTTP ' + loginResponse.status()).toBe(true)
 
     await expect(page).toHaveURL((url) => (
       url.pathname === '/travel/new'

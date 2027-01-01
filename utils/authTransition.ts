@@ -3,6 +3,9 @@
 let revision = 0;
 let publicationRevision = 0;
 let credentialRevision = 0;
+// Only the first publication can be the cold-start probe. Any owner change
+// or credential write, even one already completed, invalidates that window.
+let startupCredentials: number | null = credentialRevision;
 // Anonymous public reads survive failed re-verification of precisely the same
 // session, not a successful proof or actual change of credentials/owner.
 let publicReadRevision = 0;
@@ -29,6 +32,8 @@ export const subscribeAuthTransition = (listener: () => void): (() => void) => {
 };
 export const isAuthTransitionBlocked = (): boolean => activeAuth !== null || heldWrites > 0 || uncertain;
 export const isAuthPublicationInProgress = (): boolean => activeAuth !== null;
+export const isInitialAuthVerification = (): boolean =>
+    activeAuth !== null && startupCredentials === credentialRevision && heldWrites === 0 && !uncertain;
 export const needsAuthIdentityProof = (): boolean => uncertain;
 /** Only a failed identity probe opens the strictly anonymous public catalogue path. */
 export const canReadPublicAsGuest = (): boolean => activeAuth === null && heldWrites === 0 && uncertain && verificationUnavailable;
@@ -72,6 +77,7 @@ export const captureOrdinaryAuthTransport = () => {
  * intentional logout may wait for the bounded in-flight issuance to settle. */
 export function beginAuthPublication(kind: AuthPublicationKind = 'issuance') {
     if (activeAuth !== null) return null;
+    if (kind !== 'verification') startupCredentials = null;
     if (kind === 'issuance') { credentialRevision++; publicReadRevision++; }
     let probeUnavailable = false;
     const token = Symbol('auth-publication');
@@ -81,7 +87,10 @@ export function beginAuthPublication(kind: AuthPublicationKind = 'issuance') {
     return {
         isCurrent: () => activeAuth === token,
         markVerificationUnavailable: () => {
-            if (kind === 'verification' && activeAuth === token) probeUnavailable = true;
+            if (kind === 'verification' && activeAuth === token) {
+                startupCredentials = null;
+                probeUnavailable = true;
+            }
         },
         maskUnavailableOwner: (mask: () => void) => {
             // Exactly the synchronous raw-store masking following a failed proof.
@@ -98,6 +107,7 @@ export function beginAuthPublication(kind: AuthPublicationKind = 'issuance') {
             if (kind === 'issuance') { credentialRevision++; publicReadRevision++; }
             else if (proven || !probeUnavailable) publicReadRevision++;
             activeAuth = null;
+            startupCredentials = null;
             publicationRevision++;
             uncertain = !proven;
             verificationUnavailable = !proven && probeUnavailable && kind === 'verification';
@@ -187,6 +197,7 @@ export function holdAuthCredentialWrite() {
 
 export const resetAuthTransitionForTests = () => {
     activeAuth = null;
+    startupCredentials = credentialRevision;
     heldWrites = 0;
     uncertain = false;
     verificationUnavailable = false;

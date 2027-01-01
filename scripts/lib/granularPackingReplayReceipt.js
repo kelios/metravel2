@@ -165,7 +165,7 @@ function loadReviewedReplay(root, numeric, required = false) {
     assert(report.sha === row.source_sha && report.build_run_id === row.build_run_id && report.dirty === false
       && report.measurement_status === 'complete' && report.verdict === 'pass'
       && equal(report.errors, []) && equal(report.breaches, [])
-      && report.growth?.pass === true && report.growth.variant === variant
+      && require('./bundleBudgetReport').acceptsGrowth(report) && report.growth.variant === variant
       && report.config?.fingerprint === before.budget_fingerprint)
     const assistant = report.measurements?.eager?.route_variants?.['assistant.html']
     assert(assistant?.emitted === on && assistant.documents?.length > 0

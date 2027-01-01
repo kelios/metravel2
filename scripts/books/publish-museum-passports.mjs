@@ -37,7 +37,7 @@ async function main([action,sourcePath='.codex-temp/books-krakow-museums/stage',
   for(const passport of passports){
     const proofs=report.passports.filter(proof=>proof.id===passport.id&&proof.revision===passport.revision);
     const proof=proofs[0];
-    if(proofs.length!==1||proof.digitalPass!==true||['logicalPageCount','bookletPageCount','stickersPageCount'].some(key=>proof[key]!==passport[key])||Object.keys(museumPassportFiles).some(key=>proof.assets?.[key]!==passport[key].sha256))throw new Error('Museum passport validation differs from the exact files: '+passport.slug);
+    if(proofs.length!==1||proof.digitalPass!==true||['logicalPageCount','bookletPageCount','stickersPageCount','envelopePageCount'].some(key=>proof[key]!==passport[key])||Object.keys(museumPassportFiles).some(key=>proof.assets?.[key]!==passport[key]?.sha256))throw new Error('Museum passport validation differs from the exact files: '+passport.slug);
   }
   const ids=new Set(passports.map(passport=>passport.id));
   const manifest={...current,museumPassports:[...(current.museumPassports??[]).filter(passport=>!ids.has(passport.id)),...passports]};

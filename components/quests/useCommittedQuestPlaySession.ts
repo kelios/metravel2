@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Platform } from 'react-native'
 import { questPlayerGeneration, useQuestPlayerGeneration } from '@/hooks/useQuestSessionGeneration'
 import { canReadPublicAsGuest, isAuthTransitionBlocked } from '@/utils/authTransition'
+import { isInitialGuestVerification } from '@/stores/authStore'
+import { buildQuestProgressStorageKey, questKeyFromProgressStorageKey } from '@/utils/questProgressStorage'
 import { clearQuestUpgradeDrafts } from '@/utils/questUpgradeDraft'
 import { QuestPlaySession, type QuestPlayIdentity } from './questPlaySession'
 import { questCooldownRegistry, type QuestCooldownController } from './questCooldownRegistry'
@@ -66,7 +68,7 @@ export function useCommittedQuestPlaySession(identity: QuestPlayIdentity, revisi
   return { playSession, playSessionRef, mountedPlayRef, resetIntentRef, cooldown, refreshPlaySession }
 }
 
-export function useQuestPlaySession(storageKey: string, questId: string, epoch: number, guestMode: boolean, remoteReset?: RemoteReset) {
+export function useQuestPlaySession(storageKey: string, questId: string, epoch: number, guestMode: boolean, remoteReset?: RemoteReset, introAvailable = false) {
   const generation = useQuestPlayerGeneration()
   const [revision, renew] = useState(0)
   const { playSession, playSessionRef, mountedPlayRef, resetIntentRef, cooldown, refreshPlaySession } =
@@ -82,6 +84,15 @@ export function useQuestPlaySession(storageKey: string, questId: string, epoch: 
     () => currentOwner() && playSessionRef.current === playSession && playSession.active &&
       (!isAuthTransitionBlocked() || (guestMode && canReadPublicAsGuest())),
     [currentOwner, guestMode, playSession, playSessionRef],
+  )
+
+  // #1484: a local Start can precede the initial owner proof. All other
+  // commands, including the first answer and reset, still use the barrier.
+  const canStartGuestIntro = useCallback(
+    () => Platform.OS === 'web' && guestMode && introAvailable && currentOwner() &&
+      playSessionRef.current === playSession && playSession.active && isInitialGuestVerification() &&
+      storageKey === buildQuestProgressStorageKey(questKeyFromProgressStorageKey(storageKey), { isAuthenticated: false }),
+    [currentOwner, guestMode, introAvailable, playSession, playSessionRef, storageKey],
   )
 
   const resetSession = useCallback(
@@ -142,5 +153,5 @@ export function useQuestPlaySession(storageKey: string, questId: string, epoch: 
     [isPlaySessionCurrent, playSession, refreshPlaySession],
   )
 
-  return { playSession, cooldown, isPlaySessionCurrent, resetSession, postpone }
+  return { playSession, cooldown, isPlaySessionCurrent, canStartGuestIntro, resetSession, postpone }
 }

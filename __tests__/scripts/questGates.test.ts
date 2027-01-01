@@ -333,6 +333,7 @@ describe('#5335 server route length vs explicit whole-walk claim', () => {
     ['Маршрут около трёх километров.', 3000, 3000], ['Путь — около двух километров.', 2000, 2000],
     ['Маршрут 2,5–3 км.', 2500, 3000], ['Маршрут от двух до трех километров.', 2000, 3000],
     ['Пройдём около двух с половиной километров.', 2500, 2500], ['Маршрут ~1.5 км.', 1500, 1500],
+    ['Маршрут — около полутора километров пешком по Старому городу, без транспорта; с чтением и остановками он займёт около двух часов.', 1500, 1500],
     ['Маршрут менее 2 км.', null, 2000], ['Идти около полутора километров.', 1500, 1500],
     ['Это около километра с остановками.', 1000, 1000], ['Идти чуть больше километра.', 1000, 1000],
     ['Около 1,7 километра с севера на юг.', 1700, 1700], ['Идти почти три километра.', 3000, 3000],
@@ -346,7 +347,7 @@ describe('#5335 server route length vs explicit whole-walk claim', () => {
   ('ignores non-total distance: %s', (text) => expect(extractRouteDistanceClaims(text)).toEqual([]));
 
   it.each([
-    ['sandomierz', [1500]], ['visegrad', []], ['krakow-kazimierz', [2300]], ['krakow-black-ladies', [3400]],
+    ['sandomierz', []], ['visegrad', []], ['krakow-kazimierz', [2300]], ['krakow-black-ladies', [3400]],
     ['kaliningrad-kant-bridges', [1500]], ['almaty-verny-shadows', [3000]], ['krakow-nowahuta', [3500]],
     ['vlora', [4000]], ['szklarska-poreba', [4300]],
   ] as const)('reads only explicit walking totals from the %s introduction', (file, totals) => {

@@ -166,7 +166,7 @@ import QuestsByCityScreen from '@/app/(tabs)/quests/[city]/index'
 
 const GENERIC_DESCRIPTION = 'Generic description'
 const CITY_WALK_INTENT_TITLE = 'Рим: городские квесты-прогулки с заданиями | MeTravel'
-const CITY_WALK_INTENT_DESCRIPTION = 'Выберите маршрут с заданиями по городу «Рим». Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно. Смотрите время и точки на карте.'
+const CITY_WALK_INTENT_DESCRIPTION = 'Выберите маршрут с заданиями по городу «Рим». Проходите квест самостоятельно, в своём темпе. Начать можно бесплатно. Смотрите время и точки на карте.'
 const PROJECTION_META = {
   title: 'Опубликованный заголовок Рима | MeTravel',
   description: 'Опубликованное описание Рима из проекции.',

@@ -59,7 +59,7 @@ const EXEMPT = {
   'scripts/fetch-ga4-stats.js': THIRD_PARTY,
   'scripts/fetch-gsc-stats.js': THIRD_PARTY,
   'scripts/fetch-lasy-wfs-data.js': THIRD_PARTY,
-  'scripts/indexnow_daily.py': 'ставится на хост одним файлом; один запрос sitemap в сутки',
+  'scripts/indexnow_daily.py': 'автономное задание на хосте под flock, до 9 последовательных GET и 48 МиБ за 30 с на обход, проверка нагрузки до установки (#5506)',
   'scripts/instagram-media.js': THIRD_PARTY,
   'scripts/ios-eas-artifact-download.js': THIRD_PARTY,
   'scripts/ios-release-guard-lib.js': 'одно чтение файла AASA с прода за проверку релиза iOS',

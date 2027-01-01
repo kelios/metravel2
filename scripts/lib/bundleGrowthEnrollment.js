@@ -79,7 +79,7 @@ function prepareReference({ root, archive, variant, liveMarkerFile, publishedRep
     const publishedContextBytes = fs.readFileSync(publishedContextFile)
     const publishedContext = shapeContext(JSON.parse(publishedContextBytes))
     if (published.verdict !== 'pass' || published.measurement_status !== 'complete' || published.dirty !== false
-        || published.errors.length || published.breaches.length || published.sha !== report.sha
+        || published.errors.length || published.breaches.length || published.warnings?.length || published.sha !== report.sha
         || published.build_run_id !== publishedContext.run_id || publishedContext.source_dirty
         || publishedContext.source_sha !== report.sha || !publishedContext.layout.canonical
         || published.config.fingerprint !== report.config.fingerprint || published.toolchain.fingerprint !== report.toolchain.fingerprint

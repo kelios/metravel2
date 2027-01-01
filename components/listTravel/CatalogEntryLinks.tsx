@@ -2,18 +2,22 @@ import { Platform, StyleSheet, Text, View } from 'react-native'
 
 import LinkPressable from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { useHydrationReady } from '@/hooks/useHydrationReady'
+import type { FilterCountryOption } from '@/types/types'
 import { useBreakpoints } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { webAccessibilityProps } from '@/utils/webProps'
+import { useCatalogCountryDictionary } from './useCatalogCountryDictionary'
+import { useCountryDictionary } from './useCountryDictionary'
 import { CATALOG_ENTRY_LINKS_LAYOUT } from './catalogEntryLinksLayout'
 
 const entries = [
   { id: 'routes', href: '/search', label: 'navigationStatic:catalogEntry.routes' },
   { id: 'places', href: '/places', label: 'navigationStatic:breadcrumb.places' },
   { id: 'map', href: '/map', label: 'navigationStatic:breadcrumb.map' },
-  { id: 'poland', href: '/search?countries=25', label: 'navigationStatic:catalogEntry.polandRoutes' },
+  { id: 'poland', href: undefined, label: 'navigationStatic:catalogEntry.polandRoutes' },
 ] as const
 
 type CatalogSurface = Exclude<(typeof entries)[number]['id'], 'poland'> | 'belarus'
@@ -50,9 +54,25 @@ type EntryLinksProps = Pick<CatalogEntryLinksProps, 'current'> & {
   adaptiveWide?: boolean
 }
 
+function polandRoute(countries: FilterCountryOption[] | undefined) {
+  const matches = countries?.filter(country => country.country_code === 'PL')
+  if (matches?.length !== 1) return
+  const id = matches[0].country_id
+  if (!Number.isSafeInteger(id) || id <= 0 || countries?.some(row => row.country_id === id && row.country_code !== 'PL')) return
+  return `/search?countries=${id}` as const
+}
+
 function EntryLinks({ current, inline, adaptiveWide }: EntryLinksProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
+  // Both route catalogs own the full filter query. Only the other surfaces
+  // need the country-only request, including in Russian.
+  const hydrated = useHydrationReady()
+  const { countries: catalog } = useCatalogCountryDictionary('catalog')
+  const external = current === 'places' || current === 'map'
+  const { countries: lookup } = useCountryDictionary(external && !catalog, 'identity')
+  const countries = catalog ?? (external && hydrated ? lookup : undefined)
+  const poland = polandRoute(countries)
   const adaptive = adaptiveWide !== undefined
   const layoutStyle = (key: keyof typeof CATALOG_ENTRY_LINKS_LAYOUT.blocks) =>
     adaptive ? breakpointStyle(CATALOG_ENTRY_LINKS_LAYOUT, key, adaptiveWide) : null
@@ -67,27 +87,37 @@ function EntryLinks({ current, inline, adaptiveWide }: EntryLinksProps) {
       {...layoutProps('group')}
       {...webAccessibilityProps({ role: 'navigation', 'aria-label': t('navigationStatic:bottomDock.moreSection.catalogs') })}
     >
-      {entries.filter(({ id }) => id !== current).map(({ id, href, label }) => (
-        <LinkPressable
-          key={id}
-          href={href}
-          style={inline ? styles.linkInline : [styles.link, pillColors, layoutStyle('link')]}
-          testID={`catalog-entry-${id}`}
-          {...layoutProps('link')}
-        >
+      {entries.filter(({ id }) => id !== current).map(({ id, href, label }) => {
+        const destination = href ?? poland
+        const style = inline ? styles.linkInline : [styles.link, pillColors, layoutStyle('link')]
+        const text = (
           <Text
             style={[inline && styles.linkInlineText, { color: colors.primaryText }, layoutStyle('linkText')]}
             {...layoutProps('linkText')}
           >
             {t(label)}
           </Text>
-        </LinkPressable>
-      ))}
+        )
+        if (!destination) {
+          // Keep the first frame stable without publishing an unverified URL.
+          return countries ? null : (
+            <View key={id} aria-hidden pointerEvents="none" style={[style, styles.placeholder]} {...layoutProps('link')}>
+              {text}
+            </View>
+          )
+        }
+        return (
+          <LinkPressable key={id} href={destination} style={style} testID={`catalog-entry-${id}`} {...layoutProps('link')}>
+            {text}
+          </LinkPressable>
+        )
+      })}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  placeholder: { opacity: 0 },
   group: {
     flexDirection: 'row',
     flexWrap: 'wrap',

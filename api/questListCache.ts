@@ -2,6 +2,7 @@
 // затем легаси `quest-list:v1` (это `ru`, не мигрируется; первая запись v2 его
 // удаляет).
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import questListStorage from './questListStorage';
 import { SUPPORTED_LOCALES } from '@/i18n/config';
 import type { ApiQuestMeta } from '@/api/questTypes';
 
@@ -39,12 +40,18 @@ function stripPersonalQuestFields(list: ApiQuestMeta[]): ApiQuestMeta[] {
     }));
 }
 
-async function readQuestsListEnvelope(key: string, version: number): Promise<ApiQuestMeta[] | null> {
+async function readQuestsListEnvelope(
+    key: string,
+    version: number,
+    storage: Pick<typeof AsyncStorage, 'getItem'> = AsyncStorage,
+): Promise<ApiQuestMeta[] | null> {
     try {
-        const raw = await AsyncStorage.getItem(key);
+        const raw = await storage.getItem(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Partial<CachedQuestsListEnvelope>;
         if (!parsed || parsed.version !== version || !Array.isArray(parsed.list)) return null;
+        // A malformed row invalidates the snapshot. Try the next complete copy.
+        if (parsed.list.some(row => !row || typeof row !== 'object' || Array.isArray(row))) return null;
         return parsed.list;
     } catch {
         // Приватный режим / повреждённый JSON — ведём себя как без кэша.
@@ -61,7 +68,10 @@ async function readQuestsListEnvelope(key: string, version: number): Promise<Api
 export async function readCachedQuestsList(locale: string): Promise<ApiQuestMeta[] | null> {
     const fallbacks = SUPPORTED_LOCALES.filter((item) => item !== locale);
     for (const candidate of [locale, ...fallbacks]) {
-        const list = await readQuestsListEnvelope(questListCacheKey(candidate), QUEST_LIST_CACHE_VERSION);
+        const key = questListCacheKey(candidate);
+        // Try the pre-upgrade copy in this language before other languages.
+        const list = await readQuestsListEnvelope(key, QUEST_LIST_CACHE_VERSION, questListStorage)
+            ?? (questListStorage !== AsyncStorage ? await readQuestsListEnvelope(key, QUEST_LIST_CACHE_VERSION) : null);
         if (list) return stripPersonalQuestFields(list);
     }
     const legacy = await readQuestsListEnvelope(LEGACY_QUEST_LIST_CACHE_KEY, LEGACY_QUEST_LIST_CACHE_VERSION);
@@ -85,7 +95,10 @@ export async function writeCachedQuestsList(
         list: stripPersonalQuestFields(list),
     };
     try {
-        await AsyncStorage.setItem(questListCacheKey(locale), JSON.stringify(envelope));
+        const key = questListCacheKey(locale);
+        await questListStorage.setItem(key, JSON.stringify(envelope));
+        // Retire only this locale's old copy after the replacement commits.
+        if (questListStorage !== AsyncStorage) await AsyncStorage.removeItem(key);
         await AsyncStorage.removeItem(LEGACY_QUEST_LIST_CACHE_KEY);
     } catch (err) {
         console.warn('Failed to cache quests list for offline:', err);

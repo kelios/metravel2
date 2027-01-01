@@ -34,6 +34,71 @@ function fixture(){
   write(root,transition.FILE,receipt);commit(root,'reviewed transition');write(root,policy.POLICY,{schema:'reviewed-stable-numeric-release-v1',task:5353,mode:'stable',release_tree_sha256:policy.fingerprintReleaseTree(root),reference_sha256:hash(reference)});const candidate=commit(root,'bind exact tree')
   return {root,base,interim,candidate,receipt,oldGrowth,newGrowth,oldReport,newReport}
 }
+it('replays direct archives before a single fresh admission and rejects drift during replay',()=>{
+  jest.isolateModules(()=>{
+    const root=fs.realpathSync(process.cwd()), rev='a'.repeat(40), tree='b'.repeat(40)
+    const history=require('../../scripts/lib/reviewedNumericOffHistory')
+    const current=require('../../scripts/lib/reviewedNumericOffOnlyCurrentTransition693161')
+    const release=require('../../scripts/lib/granularNumericReleasePolicy')
+    const binding={bound:true,policyBytes:Buffer.from('initial policy'),referenceBytes:fs.readFileSync(path.join(root,release.REFERENCE))}
+    const archive=()=>({links:[],gitPath:[history.ANCHOR_SHA]})
+    const live=jest.fn(()=>({sourceSha:rev,sourceTree:tree,canonicalRoot:root,acceptedAnchor:{}}))
+    current.chain={...current.chain,verifyCurrentOffOnlyDependencyContext:live,assertVerifiedCurrentOffOnlyDependencyContext:(value:unknown)=>value}
+    history.archiveSteps=archive
+    history.steps=jest.fn(archive)
+    release.validateCommittedPolicyAt=(_root:string,sha:string)=>{
+      if(sha!==rev)throw Error('reached independent historical checks')
+      return binding
+    }
+    let headTree=tree, receipt=JSON.stringify({schema:history.SCHEMA})
+    const child=require('node:child_process')
+    const spy=jest.spyOn(child,'execFileSync').mockImplementation((...params:unknown[])=>{
+      const args=params[1] as string[]
+      if(args[0]==='ls-tree')return Buffer.from('100644 blob '+tree+'\t'+transition.FILE+'\0')
+      if(args[0]==='show')return Buffer.from(receipt)
+      if(args[0]==='rev-parse'){
+        if(args[1]==='--git-common-dir')return Buffer.from('.git')
+        if(args[1]===rev+'^')return Buffer.from(history.ANCHOR_SHA)
+        if(args[1]==='HEAD')return Buffer.from(args.length===2?rev:rev+'\n'+headTree)
+      }
+      throw Error('unanticipated Git read')
+    })
+    try{
+      const dep=require('../../scripts/lib/reviewedNumericDependencyTransition')
+      const start=()=>dep.beginDirectReplay(root,root,rev,binding)
+      const replay=start()
+      expect(live).not.toHaveBeenCalled()
+      expect(()=>replay.verify(rev,binding)).toThrow('reached independent historical checks')
+      expect(()=>replay.verify(rev,binding)).toThrow('Unverified')
+      expect(live).toHaveBeenCalledTimes(1)
+      expect(()=>start().verify('c'.repeat(40),binding)).toThrow('Unverified')
+      for(const field of ['policyBytes','referenceBytes']){
+        expect(()=>start().verify(rev,{...binding,[field]:Buffer.from('changed')})).toThrow('Unverified')
+      }
+      const treeDrift=start()
+      headTree='d'.repeat(40)
+      expect(()=>treeDrift.verify(rev,binding)).toThrow('Unverified')
+      headTree=tree
+      const receiptDrift=start()
+      receipt+=' '
+      expect(()=>receiptDrift.verify(rev,binding)).toThrow('Unverified')
+      const mutated=start()
+      mutated.archives.gitPath.push(rev)
+      expect(()=>mutated.verify(rev,binding)).toThrow('Unverified')
+      expect(live).toHaveBeenCalledTimes(1)
+      history.steps.mockReturnValueOnce({...archive(),gitPath:[rev]})
+      expect(()=>start().verify(rev,binding)).toThrow('Unverified')
+      expect(live).toHaveBeenCalledTimes(2)
+      expect(()=>dep.readReviewedDependencyTransition(root,rev,binding)).toThrow('reached independent historical checks')
+      expect(live).toHaveBeenCalledTimes(3)
+      const late=start()
+      live.mockImplementationOnce(()=>{throw Error('expired live proof')})
+      expect(()=>late.verify(rev,binding)).toThrow('expired live proof')
+      expect(()=>late.verify(rev,binding)).toThrow('Unverified')
+      expect(live).toHaveBeenCalledTimes(4)
+    }finally{spy.mockRestore()}
+  })
+})
 describe('reviewed dependency transition preserves exact stable lineage context',()=>{
   it('binds exact installed integrity and audited logs, never changes the ordinary growth envelope',()=>{
     const f=fixture();try{

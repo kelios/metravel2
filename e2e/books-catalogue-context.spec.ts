@@ -62,7 +62,9 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
     await section.selectOption('cover');
     await expect(section).toHaveValue('cover');
     await section.selectOption('body');
-    await expect(preview.locator('summary')).toHaveText('Spis treści');
+    // The preview also has disclosures for page extraction and the text layer.
+    const contents=preview.locator('details').filter({has:page.locator('summary',{hasText:/^Spis treści$/})});
+    await expect(contents.locator('summary')).toHaveText('Spis treści');
     const input=preview.getByRole('spinbutton');
     await input.fill('103');
     await input.press('Enter');
@@ -71,8 +73,8 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
     await expect(input).toHaveValue('104');
     await expect(next).toBeDisabled();
     await expect(input).toBeFocused();
-    await preview.locator('summary').click();
-    const malbork=preview.getByRole('button',{name:/Мальборк|Malbork/i}).first();
+    await contents.locator('summary').click();
+    const malbork=contents.getByRole('button',{name:/Мальборк|Malbork/i}).first();
     await expect(malbork).toBeVisible();
     const pageNumber=(await malbork.innerText()).match(/^\d+/)?.[0];
     expect(pageNumber).toBeTruthy();

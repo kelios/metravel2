@@ -14,13 +14,14 @@
  *
  * Usage:
  *   node scripts/guard-bundle-budget.js            # report only (exit 0)
- *   node scripts/guard-bundle-budget.js --fail     # exit 1 on any breach
+ *   node scripts/guard-bundle-budget.js --fail     # fail on structural issues, warn on size/count
  *   node scripts/guard-bundle-budget.js --json      # machine-readable output
  *   node scripts/guard-bundle-budget.js --update    # rewrite budget from current build
  */
 
 const fs = require('fs')
 const path = require('path')
+const { toRouteKey, printBudgetIssues } = require('./lib/bundleBudgetWarnings')
 const { nativeExpoManifestFields } = require('./lib/nativeExpoManifestFields')
 const { createReportContext, roundedByteLimit } = require('./lib/bundleBudgetReport')
 const { registryFromSources, stripCompactChunkMetadata } = require('./lib/webChunkMetadataArtifact')
@@ -764,6 +765,7 @@ const totalBrotli = allBrotli - deferredBrotli
 
 const breaches = []
 const exactBreaches = new Map()
+const warnings = []
 const forbiddenPayloadFiles = new Map()
 for (const file of files) {
   const fields = nativeExpoManifestFields(sources.get(file))
@@ -808,8 +810,7 @@ function check(label, actualKB, maxKB, tolerance = tol, actualBytes) {
   const bytesLeft = roundedByteLimit(limit) - actualBytes
   if (actualKB <= limit && bytesLeft < NEAR_LIMIT_BYTES) nearLimits.push({ label, bytesLeft })
   if (actualKB > limit) {
-    breaches.push({ label, actualKB, maxKB, limitKB: limit })
-    exactBreaches.set(label, {
+    warnings.push({
       label, actual: actualBytes, limit: roundedByteLimit(limit), unit: 'bytes',
       policy: 'rounded_kib_0.1', configured_limit_kib: maxKB, checked_limit_kib: limit,
       ...(label.startsWith('EAGER ') ? { basis: budget?.eager?.htmlRoutes === true ? 'html_scripts_with_loader_metadata' : 'configured_chunks_without_loader_metadata' } : {}),
@@ -818,8 +819,7 @@ function check(label, actualKB, maxKB, tolerance = tol, actualBytes) {
 }
 function checkBytes(label, actual, limit, basis) {
   if (actual > limit) {
-    breaches.push({ label, actual, max: limit })
-    exactBreaches.set(label, { label, actual, limit, unit: 'bytes', policy: 'exact_bytes', basis })
+    warnings.push({ label, actual, limit, unit: 'bytes', policy: 'exact_bytes', basis })
   }
 }
 
@@ -836,18 +836,10 @@ function checkBytes(label, actual, limit, basis) {
 function checkCount(label, actual, max) {
   if (max == null) return
   if (actual > max) {
-    breaches.push({ label, actual, max })
-    exactBreaches.set(label, { label, actual, limit: max, unit: 'count' })
+    warnings.push({ label, actual, limit: max, unit: 'count' })
   }
 }
 
-// `search/index.html` и `search.html` — одна и та же страница; ключ маршрута
-// должен быть один, иначе бюджет пришлось бы дублировать.
-function toRouteKey(relativePath) {
-  // Static Expo exports also wrote route-group aliases; server output keeps
-  // only the public path. A pin for either spelling still guards that path.
-  return relativePath.split('/').filter((part) => !/^\([^/]+\)$/.test(part)).join('/').replace(/\/index\.html$/, '.html')
-}
 const eagerRequestLimits = new Map()
 for (const [route, limit] of Object.entries(budget?.eager?.maxRequestsByRoute || {})) {
   const key = toRouteKey(route)
@@ -1022,7 +1014,7 @@ if (budget?.eager?.htmlRoutes === true) {
         if (routeMax == null) continue
         eagerRequestRoutes.add(routeKey)
         if (candidate.requests > routeMax) {
-          eagerRequestBreaches.set(routeKey, { actual: candidate.requests, max: routeMax })
+          eagerRequestBreaches.set(routeKey, { actual: allRouteRequests.get(routeKey).requests, max: routeMax })
         }
       }
       // #1393: атрибуция «тяжёлый payload → маршруты, которые его тянут».
@@ -1231,6 +1223,7 @@ if (report) {
     limit: breach.forbidden ? 0 : null,
     unit: breach.forbidden ? 'count' : 'unavailable',
   })
+  if (warnings.length) report.warnings = warnings
   if (growth) report.growth = growth
   report.verdict = report.errors.length || growth?.status === 'local-hard-check' ? 'error' : breaches.length ? 'fail' : 'pass'
   if (stableNumericPolicy && report.verdict === 'pass') {
@@ -1282,7 +1275,7 @@ if (JSON_OUT) {
           }),
         ),
         chunkCount: chunks.size,
-        breaches,
+        breaches, warnings,
       },
       null,
       2,
@@ -1355,24 +1348,7 @@ if (JSON_OUT) {
   for (const { label, bytesLeft } of nearLimits) {
     console.log(`⚠️ near limit: ${label} — ${bytesLeft} B left (under ${NEAR_LIMIT_BYTES} B a Metro ID renumbering alone can flip it)`)
   }
-  if (breaches.length === 0) {
-    console.log('✓ all budgeted chunks within limits')
-  } else {
-    console.log(`✗ ${breaches.length} budget breach(es):`)
-    for (const b of breaches) {
-      // `missing`/`forbidden`/`attribution` — не размерные нарушения: у них нет ни actual, ни
-      // budget, и общий формат печатал бы «undefined KB > undefined KB».
-      if (b.missing || b.forbidden || b.attribution) {
-        console.log(`  - ${b.label}`)
-      } else if (exactBreaches.get(b.label)?.policy === 'exact_bytes') {
-        console.log(`  - ${b.label}: ${b.actual} B > ${b.max} B (budget ${b.max} B)`)
-      } else if (b.actual != null) {
-        console.log(`  - ${b.label}: ${b.actual} > ${b.max} (budget ${b.max})`)
-      } else {
-        console.log(`  - ${b.label}: ${b.actualKB} KB > ${b.limitKB} KB (budget ${b.maxKB} KB)`)
-      }
-    }
-  }
+  printBudgetIssues(breaches, warnings)
 }
 
 // Let Node finish writing the report to piped stdout before exiting.

@@ -107,27 +107,43 @@ const stamp = (iso) => `${String(iso || new Date().toISOString()).slice(0, 16).r
 const short = (sha) => String(sha || '').slice(0, 9)
 
 /** Красные спеки с упавшими тестами в пределах `budget` символов; остаток — одной строкой со ссылкой на отчёт. */
-const redLines = (report, budget = DESCRIPTION_RED_BUDGET) => {
+const redLines = (report, budget = DESCRIPTION_RED_BUDGET, indent = '') => {
   const red = Array.isArray(report?.red) ? report.red : []
   const fresh = new Set(report?.newRed || [])
-  const lines = []
-  let used = 0
-  let listed = 0
-  for (const item of red.slice(0, LISTED_SPECS)) {
+  // #4304: сначала резервируем строки файлов. Длинные заголовки тестов
+  // из начала списка иначе скрывают целые спеки от второй машины.
+  const groups = red.slice(0, LISTED_SPECS).map(item => {
     const failed = item.failedTests || []
-    const block = [`- \`${item.file}\`${fresh.has(item.file) ? ' — НОВЫЙ' : ''}`]
-    // Имя теста — код, а не проза: в кавычках его не считает «английским абзацем» гейт карточек
-    // (`findEnglishProse` в `boardTaskContract.mjs`), иначе каждая ночная карточка шла бы с предупреждением.
-    for (const name of failed.slice(0, LISTED_TESTS_PER_SPEC)) block.push(`  - ✕ \`${String(name).replace(/`/g, "'")}\``)
-    if (failed.length > LISTED_TESTS_PER_SPEC) block.push(`  - … и ещё ${failed.length - LISTED_TESTS_PER_SPEC}`)
-    const size = block.join('\n').length + 1
-    if (listed > 0 && used + size > budget) break
-    lines.push(...block)
-    used += size
-    listed += 1
+    const header = `- \`${item.file}\`${fresh.has(item.file) ? ' — НОВЫЙ' : ''} ×${failed.length}`
+    return { header, failed }
+  })
+  // Последняя строка не требует перевода строки. Хвост нужен только при
+  // сокращении списка, а короткое имя файла может занимать меньше места.
+  const cost = line => indent.length + line.length + 1
+  let remaining = budget + 1 - groups.reduce((sum, group) => sum + cost(group.header), 0)
+  let tail = ''
+  while (remaining < 0 || groups.length < red.length) {
+    tail = `- … и ещё ${red.length - groups.length} спеков — в отчёте`
+    if (cost(tail) <= remaining) {
+      remaining -= cost(tail)
+      break
+    }
+    if (!groups.length) return []
+    remaining += cost(groups.pop().header)
   }
-  if (red.length > listed) lines.push(`- … и ещё ${red.length - listed} спеков — в отчёте`)
-  return lines
+  const lines = []
+  for (const { header, failed } of groups) {
+    lines.push(header)
+    // Имена тестов — код для findEnglishProse в boardTaskContract.mjs.
+    for (const name of failed.slice(0, LISTED_TESTS_PER_SPEC)) {
+      const line = `  - ✕ \`${String(name).replace(/`/g, "'")}\``
+      if (cost(line) > remaining) break
+      lines.push(line)
+      remaining -= cost(line)
+    }
+  }
+  if (tail) lines.push(tail)
+  return lines.map(line => indent + line)
 }
 
 const countsLine = (report) => `тестов ${report.tests}: прошло ${report.passed}, упало ${report.failed}, нестабильных ${report.flakyTests}, пропущено ${report.skipped}; красных спеков ${report.redCount} (новых ${(report.newRed || []).length}, починено ${(report.fixed || []).length})`
@@ -142,7 +158,7 @@ const nightNote = ({ outcome, report, reason, reportPath, at }) => {
   if (outcome === 'green') return `- ${stamp(at)}: ночной e2e ЗЕЛЁНЫЙ на \`${short(report.sha)}\` (набор ${report.suite}, ${report.tests} тестов). Отчёт: \`${reportPath}\`.`
   return [
     `- ${stamp(at)}: ночной e2e по-прежнему красный на \`${short(report.sha)}\`: ${countsLine(report)}${report.distBuilt ? '' : '; e2e-dist НЕ СОБРАН'}. Отчёт: \`${reportPath}\`.`,
-    ...redLines(report, NOTE_RED_BUDGET).map((line) => `  ${line}`),
+    ...redLines(report, NOTE_RED_BUDGET, '  '),
   ].join('\n')
 }
 

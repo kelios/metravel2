@@ -8,6 +8,11 @@ The public web route catalog, Belarus hub, places and map SHALL expose links to 
 - **THEN** the existing route catalog opens with Poland selected
 - **AND** browser back and refresh follow the existing catalog history contract
 
+#### Scenario: Search country identity changes
+- **WHEN** the search dictionary assigns a different numeric ID to PL
+- **THEN** each entry uses the same country ID in the URL and travel query as the manual Poland filter
+- **AND** no Poland destination is offered without an unambiguous PL identity
+
 #### Scenario: A guest chooses a place
 - **WHEN** a guest opens the places catalog or its country menu
 - **THEN** the first results appear ahead of the contribution prompt

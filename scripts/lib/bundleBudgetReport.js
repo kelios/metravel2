@@ -77,7 +77,8 @@ function reportIdentity(root, budgetPath) {
   try {
     const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
     sha = git(['rev-parse', 'HEAD'])
-    dirty = Boolean(git(['status', '--porcelain']))
+    // Parallel reports must not create index.lock while the release guard checks Git directory metadata.
+    dirty = Boolean(git(['--no-optional-locks', 'status', '--porcelain']))
   } catch {
     errors.push('Source identity unavailable')
   }
@@ -131,7 +132,7 @@ function validateReport(value) {
     if (breach.unit !== 'unavailable' && (breach.actual === null || breach.limit === null)) invalid('breach measurement')
     if (breach.basis !== undefined && !['html_scripts_with_loader_metadata', 'configured_chunks_without_loader_metadata', 'full_chunk_with_loader_metadata'].includes(breach.basis)) invalid('breach basis')
   }
-  if (value.verdict === 'pass' && (value.breaches.length || value.measurement_status !== 'complete' || value.sha === null || value.dirty === null)) invalid('pass without complete evidence')
+  if (value.verdict === 'pass' && (value.errors.length || value.breaches.length || value.measurement_status !== 'complete' || value.sha === null || value.dirty === null)) invalid('pass without complete evidence')
   // #5279: additive, separately versioned growth evidence; historical reports
   // have no growth section and remain readable with their original verdicts.
   if (value.growth !== undefined) {
@@ -159,10 +160,11 @@ function validateReport(value) {
         if (row.actual !== value.measurements?.[group]?.[metric]) invalid(`growth ${key} measurement`)
       }
       if (growth.pass !== keys.every(key => growth.metrics[key].remaining >= 0)
-          || (value.verdict === 'pass' && !growth.pass)) invalid('growth verdict')
+          || (value.verdict === 'pass' && !growth.pass && !value.warnings?.length)) invalid('growth verdict')
     }
   }
   if (value.measurements === null) {
+    if (value.warnings !== undefined) invalid('warnings without measurements')
     if (value.measurement_status !== 'unavailable' || value.verdict !== 'error') invalid('unavailable measurements')
     return value
   }
@@ -208,6 +210,7 @@ function validateReport(value) {
   for (const item of Object.values(eager.payload_routes)) {
     if (!record(item) || !(item.routes === null || integer(item.routes)) || !(item.total === null || integer(item.total))) invalid('payload routes')
   }
+  require('./bundleBudgetWarnings').validateWarnings(value)
   return value
 }
 
@@ -312,9 +315,18 @@ function createReportContext({ root, budgetPath, persist }) {
   return report
 }
 
-// check() compares rounded 0.1 KiB. This is its largest passing integer byte count.
-function roundedByteLimit(limitKB) {
-  return Math.ceil((Math.round(limitKB * 10) + 0.5) * 102.4) - 1
+const { roundedByteLimit } = require('./bundleBudgetWarnings')
+
+// Historical reports have no warnings field. A measured overage is acceptable
+// only after checking the entire report, including each recorded warning.
+function acceptsGrowth(report) {
+  if (report?.verdict !== 'pass' || report.errors?.length || report.breaches?.length) return false
+  if (report.warnings === undefined) return report.growth?.pass === true
+  if (!report.warnings?.length || typeof report.growth?.pass !== 'boolean') return false
+  try {
+    validateReport(report)
+    return true
+  } catch { return false }
 }
 
-module.exports = { MAX_REPORT_BYTES, MAX_REPORTS, MAX_AGE_MS, HISTORICAL_REPORT_PINS, MAX_HISTORICAL_REPORT_PINS, createReportContext, roundedByteLimit, validateReport, readReport, persistReport, pruneReports, pruneReportsWithPinnedHistory }
+module.exports = { acceptsGrowth, MAX_REPORT_BYTES, MAX_REPORTS, MAX_AGE_MS, HISTORICAL_REPORT_PINS, MAX_HISTORICAL_REPORT_PINS, createReportContext, roundedByteLimit, validateReport, readReport, persistReport, pruneReports, pruneReportsWithPinnedHistory }

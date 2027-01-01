@@ -2,9 +2,8 @@
 /**
  * Upload only missing quest covers to production.
  *
- * Safety rule: before every PATCH, fetch the quest catalog and skip the quest
- * when a non-default cover_url is already present. This script never updates
- * existing real covers.
+ * Перед каждым PATCH проверяем каталог и детали. Это не защищает от другой
+ * записи между GET и PATCH. Не запускать одновременно с другим редактором.
  *
  * Usage:
  *   node scripts/upload-missing-quest-covers-prod.js --dry-run --api-url=https://metravel.by
@@ -19,6 +18,8 @@ const fs = require('fs');
 const path = require('path');
 
 const { assertQuestCoverAspect } = require('./lib/questCoverAspect');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
+const { describeMediaObservation, hasRealCover, observeMediaWrite } = require('./lib/questMediaWriteOutcome');
 
 const args = process.argv.slice(2);
 const { isDryRun } = require('./lib/one-off-write-mode').resolveOneOffWriteMode(args, { script: __filename, valueFlags: ['api-url', 'token', 'quest-id'] });
@@ -191,12 +192,8 @@ function authHeaders() {
   return TOKEN ? { Authorization: `Token ${TOKEN}` } : {};
 }
 
-function isDefaultCoverUrl(url) {
-  return typeof url === 'string' && /\/quest-default-cover\.svg(?:$|[?#])/i.test(url);
-}
-
 function hasExistingCover(quest) {
-  return Boolean(quest?.cover_url) && !isDefaultCoverUrl(quest.cover_url);
+  return hasRealCover(quest?.cover_url);
 }
 
 async function fetchQuestCatalog() {
@@ -205,6 +202,7 @@ async function fetchQuestCatalog() {
   for (let guard = 0; guard < 50 && url; guard += 1) {
     const response = await fetch(url, {
       headers: authHeaders(),
+      signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
       const text = await response.text();
@@ -228,19 +226,30 @@ async function uploadCover(questDbId, coverPath) {
   form.append('cover_image', new File([buf], path.basename(coverPath), { type: getMime(coverPath) }));
 
   const response = await fetch(`${API_BASE}/api/quests/${questDbId}/`, {
-    method: 'PATCH',
+    method: 'PATCH', redirect: 'error',
     headers: authHeaders(),
     body: form,
-  });
+    signal: AbortSignal.timeout(120000),
+  }).catch((error) => { throw Object.assign(new Error('PATCH failed', { cause: error }), { reason: 'network' }); });
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`PATCH quest ${questDbId}: HTTP ${response.status}: ${text.substring(0, 200)}`);
-  }
-  return response.json();
+  if (!response.ok) throw Object.assign(new Error(`PATCH quest ${questDbId}: HTTP ${response.status}`), { status: response.status });
+  return response.status;
+}
+
+async function fetchExactCoverState(questId, questDbId) {
+  const response = await fetch(`${API_BASE}/api/quests/by-quest-id/${encodeURIComponent(questId)}/`, {
+    headers: { ...authHeaders(), ...QUEST_PROTOCOL_HEADERS, 'X-MeTravel-Render': 'quest-media' },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`GET quest ${questId}: HTTP ${response.status}`);
+  const bundle = await response.json();
+  if (!Number.isSafeInteger(questDbId) || questDbId <= 0 || bundle.id !== questDbId || bundle.quest_id !== questId) throw new Error(`GET quest ${questId}: identity changed`);
+  if (!Object.hasOwn(bundle, 'cover_url') || (bundle.cover_url != null && typeof bundle.cover_url !== 'string')) throw new Error(`GET quest ${questId}: missing exact cover state`);
+  return { cover_url: bundle.cover_url };
 }
 
 async function main() {
+  if (ONLY_QUEST_ID === '') throw new Error('Empty quest id');
   const selected = ONLY_QUEST_ID
     ? QUEST_COVERS.filter((quest) => quest.quest_id === ONLY_QUEST_ID)
     : QUEST_COVERS;
@@ -254,18 +263,21 @@ async function main() {
 
   const questCatalog = await fetchQuestCatalog();
 
+  let failures = 0;
   for (const quest of selected) {
     const coverPath = path.join(ASSETS_DIR, quest.assetsDir, quest.cover);
     console.log(`\n${quest.quest_id}`);
 
     if (!fs.existsSync(coverPath)) {
-      console.log(`  skip: local file is missing (${coverPath})`);
+      failures++;
+      console.error(`  local file is missing (${coverPath})`);
       continue;
     }
 
     const productionQuest = questCatalog.get(quest.quest_id);
     if (!productionQuest?.id) {
-      console.log('  skip: production quest is missing from /api/quests/');
+      failures++;
+      console.error('  production quest is missing from /api/quests/');
       continue;
     }
     if (hasExistingCover(productionQuest)) {
@@ -280,7 +292,13 @@ async function main() {
 
     const freshQuest = (await fetchQuestCatalog()).get(quest.quest_id);
     if (!freshQuest?.id) {
-      console.log('  skip: production quest disappeared before upload');
+      failures++;
+      console.error('  production quest disappeared before upload');
+      continue;
+    }
+    if (freshQuest.id !== productionQuest.id) {
+      failures++;
+      console.error('  Quest identity changed in catalog');
       continue;
     }
     if (hasExistingCover(freshQuest)) {
@@ -288,11 +306,32 @@ async function main() {
       continue;
     }
 
-    await uploadCover(freshQuest.id, coverPath);
-    console.log(`  uploaded cover (${sizeMB(coverPath)} MB)`);
+    try {
+      // The exact detail read is also the before snapshot; repeat the
+      // no-overwrite check because the catalog may be stale.
+      const before = await fetchExactCoverState(quest.quest_id, freshQuest.id);
+      if (hasExistingCover(before)) {
+        console.log('  skip: production cover_url appeared before upload');
+        continue;
+      }
+      const outcome = await observeMediaWrite({
+        before,
+        readState: () => fetchExactCoverState(quest.quest_id, freshQuest.id),
+        write: () => uploadCover(freshQuest.id, coverPath),
+        fields: ['cover_url'],
+      });
+      failures++;
+      console.error(`  cover upload not confirmed: ${describeMediaObservation(outcome)}`);
+    } catch (error) {
+      failures++;
+      console.error(`  cover upload not confirmed: ${error.message}`);
+    }
   }
 
-  console.log('\nDone');
+  if (failures) {
+    process.exitCode = 1;
+    console.error(`\nНе подтверждено загрузок: ${failures}`);
+  } else console.log('\nDone');
 }
 
 main().catch((error) => {

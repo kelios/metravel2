@@ -208,11 +208,11 @@ async function mockAskEcho(page: Page, text = 'Загляните в катал�
 }
 
 /** Поездки: POST создаёт поездку (в ответе уже стартовая точка формы, как у бэкенда), PUT …/route/ сохраняет точки. */
-async function mockTrips(page: Page, options: { putStatuses?: number[] } = {}) {
+async function mockTrips(page: Page, options: { failRouteSave?: boolean } = {}) {
   const posts: Array<Record<string, unknown>> = [];
   const puts: Array<{ points: Array<Record<string, unknown>> }> = [];
-  const statuses = [...(options.putStatuses ?? [])];
-  let startPoint: Record<string, unknown> | null = null;
+  let failRouteSave = options.failRouteSave ?? false;
+  let savedPoints: Array<Record<string, unknown>> = [];
   const trip = (points: unknown[]) => ({
     id: TRIP_ID,
     title: 'Краков',
@@ -230,24 +230,26 @@ async function mockTrips(page: Page, options: { putStatuses?: number[] } = {}) {
     if (route.request().method() !== 'POST') return route.fallback();
     const body = route.request().postDataJSON() as Record<string, unknown>;
     posts.push(body);
-    startPoint = body.start_point_name
+    const startPoint = body.start_point_name
       ? { id: 1, point_type: 'place', order: 1, title: body.start_point_name, description: '', lat: body.start_lat, lng: body.start_lng }
       : null;
-    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(trip(startPoint ? [startPoint] : [])) });
+    savedPoints = startPoint ? [startPoint] : [];
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(trip(savedPoints)) });
   });
   await page.route(`**/api/trips/planned/${TRIP_ID}/route/`, async (route) => {
     if (route.request().method() !== 'PUT') return route.fallback();
     const body = route.request().postDataJSON() as { points: Array<Record<string, unknown>> };
     puts.push(body);
-    const status = statuses.shift() ?? 200;
-    if (status !== 200) return route.fulfill({ status, contentType: 'application/json', body: '{"detail":"route failed"}' });
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(trip(body.points)) });
+    if (failRouteSave) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"route failed"}' });
+    // assertRouteReceipt checks the count, order and type of every saved point.
+    savedPoints = body.points;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(trip(savedPoints)) });
   });
   await page.route(`**/api/trips/planned/${TRIP_ID}/`, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(trip([])) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(trip(savedPoints)) });
   });
-  return { posts, puts };
+  return { posts, puts, allowRouteSave: () => { failRouteSave = false; } };
 }
 
 async function askAndWaitPlan(page: Page, question = QUESTION): Promise<void> {
@@ -384,7 +386,7 @@ test.describe('Assistant plan: days, planner hand-off, failures (#3298)', () => 
     test(`route save fails ${width}px: retry and skip are offered, no second trip, retry succeeds → trip opens, draft removed`, async ({ page }) => {
       await signIn(page);
       await mockPlan(page);
-      const { posts, puts } = await mockTrips(page, { putStatuses: [500, 500, 500, 500] });
+      const { posts, puts, allowRouteSave } = await mockTrips(page, { failRouteSave: true });
       await openAssistant(page, sizeOf(width));
       await askAndWaitPlan(page);
       await openPlanner(page);
@@ -402,25 +404,21 @@ test.describe('Assistant plan: days, planner hand-off, failures (#3298)', () => 
 
       // Следующий PUT проходит: повтор не создаёт вторую поездку и открывает созданную.
       const failedPuts = puts.length;
-      await page.unroute(`**/api/trips/planned/${TRIP_ID}/route/`);
-      await page.route(`**/api/trips/planned/${TRIP_ID}/route/`, async (route) => {
-        if (route.request().method() !== 'PUT') return route.fallback();
-        const body = route.request().postDataJSON() as { points: unknown[] };
-        puts.push(body as { points: Array<Record<string, unknown>> });
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: TRIP_ID, title: 'Краков', status: 'planned', owner: { id: Number(USER_ID), username: 'E2E', avatar: null }, participants: [], route: { points: [] }, is_public: true, max_participants: 4 }) });
-      });
+      expect(failedPuts).toBeGreaterThan(0);
+      allowRouteSave();
       await page.getByTestId('trip-create-route-draft-retry').click();
       await expect(page).toHaveURL(new RegExp(`/trips/plan/${TRIP_ID}$`), { timeout: SCREEN_TIMEOUT_MS });
       expect(posts).toHaveLength(1);
       expect(puts.length).toBe(failedPuts + 1);
       expect(puts[puts.length - 1].points).toHaveLength(3);
+      expect(puts[puts.length - 1].points).toEqual(puts[0].points);
       expect(await readDraft(page)).toBeNull();
     });
 
     test(`route save fails ${width}px: «open trip without points» opens the trip and keeps the draft`, async ({ page }) => {
       await signIn(page);
       await mockPlan(page);
-      const { posts } = await mockTrips(page, { putStatuses: [500, 500, 500, 500] });
+      const { posts } = await mockTrips(page, { failRouteSave: true });
       await openAssistant(page, sizeOf(width));
       await askAndWaitPlan(page);
       await openPlanner(page);

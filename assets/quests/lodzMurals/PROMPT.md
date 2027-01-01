@@ -1,0 +1,7 @@
+# Лодзь · обложка квеста
+
+```text
+Use case: MeTravel walking quest lodz-murals
+Asset type: landscape catalog cover
+Create an original landscape 3:2 travel illustration, 1536 by 1024, for a story walk on the murals of Łódź in Poland, 'how do you open a wall without doors'. View from street level in an old Polish red brick textile factory courtyard lit by honey-gold evening sun. On the left and center a broad, solid windowless red brick wall with an extraordinary enormous original mural of a vivid turquoise and ultramarine kingfisher bursting out of a splash of apricot and indigo paint. Its long beak, jewel-like feathers and outstretched wings show the texture of the bricks underneath. The edge of the painted wing seems almost to rise off the wall. The right edge recedes toward a tall textile chimney far back in the middle distance, a little wild grass, beautiful raking shadows on old cobbled stone, empty courtyard. Richly detailed hand-painted gouache, artful composition, vivid warm and cool contrasts, quiet sky in upper right, important details center-left and within the central 70 percent of the height for safe crops. Clean, no typography. Constraints: Do not show any text, lettering, numerals, people or human figures, ears, windows between faces, portraits, fantasy characters, dancers, vehicles, trams, rail tracks, monuments, graffiti lettering, signage, logos, or watermarks.
+```

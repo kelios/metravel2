@@ -116,10 +116,11 @@ export default function Login() {
 
     /* ---------- helpers ---------- */
     const router = useRouter();
-    const { login, loginWithGoogle, loginWithApple, sendPassword, isAuthenticated } = useAuth();
+    const { login, loginWithGoogle, loginWithApple, sendPassword, isAuthenticated, authReady } = useAuth();
     // #2898: на web согласие даётся действием входа (уведомление рядом с кнопками),
     // native оставляет явную галку #2132 до решения по App Review.
-    const terms = useAuthTermsAcceptance({ consentByAction: Platform.OS === 'web' });
+    const terms = useAuthTermsAcceptance({ consentByAction: web });
+    const signInBlocked = !terms.accepted || (web && authReady === false);
     const { redirect: routerRedirect, intent, subject, choose, mode } = useLocalSearchParams<{
         redirect?: string;
         intent?: string;
@@ -237,8 +238,7 @@ export default function Login() {
         values: LoginFormValues,
         { setSubmitting }: { setSubmitting: (v: boolean) => void }
     ) => {
-        // #2132: Enter в поле пароля тоже ведёт сюда — без согласия не отправляем.
-        if (!terms.accepted) {
+        if (signInBlocked) {
             setSubmitting(false);
             return;
         }
@@ -269,7 +269,7 @@ export default function Login() {
     };
 
     const handleGoogleSignIn = async (credential: string) => {
-        if (googleBusy || facebookBusy || appleBusy || submitted || !terms.accepted) return;
+        if (googleBusy || facebookBusy || appleBusy || submitted || signInBlocked) return;
         setGoogleBusy(true);
         let navigating = false;
         try {
@@ -301,7 +301,7 @@ export default function Login() {
 
     // IOS-05: Apple отдаёт credential, серверную проверку делает #1412.
     const handleAppleSignIn = async (credential: AppleCredentialPayload) => {
-        if (googleBusy || facebookBusy || appleBusy || submitted || !terms.accepted) return;
+        if (googleBusy || facebookBusy || appleBusy || submitted || signInBlocked) return;
         setAppleBusy(true);
         let navigating = false;
         try {
@@ -364,7 +364,7 @@ export default function Login() {
         : i18nT('auth:components.auth.LoginForm.voydite_v_akkaunt_metravel_chtoby_sohranyat__2df803f3');
     const busy = isSubmitting || submitted || googleBusy || facebookBusy || appleBusy;
     // #2132: без согласия с условиями все способы входа видимы, но неактивны.
-    const authLocked = busy || !terms.accepted;
+    const authLocked = busy || signInBlocked;
     const authChoiceParams = { redirect, intent, subject };
 
     /* ---------- render ---------- */
@@ -495,7 +495,7 @@ export default function Login() {
                                         onAuthenticated={handleFacebookAuthenticated}
                                         onBusyChange={setFacebookBusy}
                                         termsVersion={terms.termsVersion}
-                                        disabled={isSubmitting || submitted || googleBusy || appleBusy || !terms.accepted}
+                                        disabled={isSubmitting || submitted || googleBusy || appleBusy || signInBlocked}
                                     />
                                 </View>
                                 {terms.consentByAction ? (
@@ -578,7 +578,7 @@ export default function Login() {
                                             textContentType="password"
                                             placeholderTextColor={colors.textMuted}
                                             returnKeyType="done"
-                                            onSubmitEditing={() => { if (terms.accepted) handleSubmit(); }}
+                                            onSubmitEditing={() => { if (!signInBlocked) handleSubmit(); }}
                                         />
                                         <Pressable
                                             onPress={() => setShowPassword((v) => !v)}

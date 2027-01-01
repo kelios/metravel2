@@ -516,8 +516,18 @@ describe('tests of a changed extensionless executable (githooks)', () => {
     const prePush = selectRelatedTests({ changedFiles: ['githooks/pre-push'], root: repoRoot });
     const recoveryLoader = 'scripts/lib/reviewedNumericC67UaRecovery.js';
     const successorLoader = 'scripts/lib/reviewedNumericV29NativeContext.js';
-    const expectedLoaders = ['scripts/install-git-hooks.js', recoveryLoader, successorLoader];
-    const recoveryGraph = listGraphTests([recoveryLoader, successorLoader], repoRoot);
+    // Each OFF transition verifies the checked-in hook files during release.
+    const transitionLoaders = [
+      'scripts/lib/reviewedNumericOffOnlyCurrentTransition193e.js',
+      'scripts/lib/reviewedNumericOffOnlyCurrentTransition4830.js',
+      'scripts/lib/reviewedNumericOffOnlyCurrentTransition693161.js',
+    ];
+    const releaseLoaders = [recoveryLoader, ...transitionLoaders, successorLoader];
+    const expectedLoaders = ['scripts/install-git-hooks.js', ...releaseLoaders];
+    const recoveryGraph = listGraphTests(releaseLoaders, repoRoot);
+    for (const loader of transitionLoaders) {
+      expect(recoveryGraph).toContain('__tests__/' + loader.replace('/lib/', '/').replace(/\.js$/, '.test.ts'));
+    }
     expect(recoveryGraph).toContain('__tests__/scripts/reviewedNumericC67UaRecovery.test.ts');
     expect(recoveryGraph).toContain('__tests__/scripts/reviewedNumericV29NativeContext.test.ts');
     expect(prePush.scriptLoaders).toEqual(expectedLoaders);
