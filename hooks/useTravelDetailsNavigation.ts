@@ -7,6 +7,7 @@ import { useScrollNavigation } from '@/hooks/useScrollNavigation'
 import { listenForSectionNavigation } from '@/utils/webSectionScrollAdapter'
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { hasArticleAtFallbackFocus } from '@/components/travel/details/quickJumpFocus'
+import { bindArticleTabFocusVisibility } from '@/components/travel/details/articleTabFocusVisibility'
 import { hasRelatedTravelReturn, isArticleFragmentReturn } from '@/components/travel/details/relatedTravelReturn'
 import type { AnchorsMap } from '@/components/travel/details/TravelDetailsTypes'
 
@@ -382,6 +383,13 @@ export function useTravelDetailsNavigation({
       .catch(() => undefined)
     return stop
   }, [cancelPendingWebScroll, findScrollableContainer, readBoundKeyboardOwner, readScrollNode])
+
+  // Ordinary Tab follows browser focus order. Reveal a newly focused control
+  // only if the current article's pinned rail covers its top edge.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return
+    return bindArticleTabFocusVisibility(readBoundKeyboardOwner)
+  }, [readBoundKeyboardOwner, slug])
 
   // Exactly one mounted route with an actual native ref may claim the
   // keyboard request. Retained/hidden adapters cannot use a global fallback

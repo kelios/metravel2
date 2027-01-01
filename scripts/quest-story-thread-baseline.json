@@ -2,10 +2,6 @@
   "contractVersion": 1,
   "note": "Находки скана сквозной нити (дубль объекта подряд, story без нити, шаблонная «вода»), лежавшие в репозитории до появления гейта #2963. Их исправление — редакционная работа своих карточек; новая находка baseline не покрыта. Ключ quest_id|step_id|kind. Снимается по файлам данных в РАБОЧЕМ ДЕРЕВЕ. Обновлять: npm run quest:scan-story-thread:baseline",
   "known": {
-    "scripts/baku-quest-data.js": [
-      "baku-icheri-sheher|1a-gate-guardians|filler",
-      "baku-icheri-sheher|1a-gate-guardians|same-object"
-    ],
     "scripts/barkovshchina-spirits-quest-data.js": [
       "barkovshchina-spirits|point-1-2|same-object",
       "barkovshchina-spirits|point-2-2|same-object",

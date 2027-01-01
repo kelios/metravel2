@@ -5,7 +5,11 @@ const anchor=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor193e')
 const oldAnchor=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor4830')
 const lineage=require('../../scripts/lib/granularNumericLineage')
 const {createHash}=require('node:crypto')
-const descriptor=require('../../config/granular-numeric-reference.json')
+const {runIsolatedGit}=require('./cli-test-utils')
+const thirdReferenceSourceSha='6931612282bc7d6172f61e6cfa26a0859614bda7'
+const historical=runIsolatedGit(['show',`${thirdReferenceSourceSha}:config/granular-numeric-reference.json`],process.cwd())
+if(historical.status!==0)throw new Error('Second OFF historical descriptor unavailable')
+const descriptor=JSON.parse(historical.stdout)
 const fake='a'.repeat(40),tree='b'.repeat(40),digest='c'.repeat(64)
 const hold={schema:current.SCHEMA,task:5539,base_sha:anchor.ANCHOR_SHA,base_tree:anchor.ANCHOR_TREE,reference_sha256:anchor.REFERENCE_SHA256,proof_base_sha:null,proof_base_tree:null,current_proof_sha256:null}
 describe('exact second accepted OFF anchor source boundary',()=>{

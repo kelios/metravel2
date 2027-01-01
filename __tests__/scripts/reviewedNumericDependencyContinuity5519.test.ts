@@ -61,3 +61,66 @@ describe('#5519 accepted publication continuity prerequisites',()=>{
     }
   })
 })
+
+describe('third exact OFF historical continuation dispatch (adapter fixtures only)',()=>{
+  const thirdSchema='reviewed-numeric-dependency-transition-off-only-693161-v1'
+  it('recognizes exactly three explicit OFF schemas, no generic successor',()=>{
+    for(const schema of ['reviewed-numeric-dependency-transition-off-only-4830-v1','reviewed-numeric-dependency-transition-off-only-193e-v1',thirdSchema])
+      expect(continuity.isCurrentOffOnlyHistoricalPerformanceSchema(schema)).toBe(true)
+    for(const schema of [undefined,null,'reviewed-numeric-dependency-transition-off-only-other-v1','reviewed-numeric-dependency-transition-off-only-693161-v2','reviewed-stable-numeric-lineage-off-only-v3'])
+      expect(continuity.isCurrentOffOnlyHistoricalPerformanceSchema(schema)).toBe(false)
+  })
+  it('requires current verification and the ordered exact three branded historical marker readers',()=>{
+    jest.isolateModules(()=>{
+      const cp=require('node:child_process')
+      const head='a'.repeat(40),root='/fixture/current',canonical='/fixture/canonical'
+      const git=jest.spyOn(cp,'execFileSync').mockImplementation((_file:string,args:string[])=>{
+        if(args.join(' ')==='rev-parse HEAD')return Buffer.from(head+'\n')
+        if(args[0]==='ls-tree'&&args[1]==='-z'&&args[2]===head)return Buffer.from('100644 blob '+'b'.repeat(40)+'\tconfig/reviewed-numeric-dependency-transition.json\0')
+        if(args.join(' ')==='show '+head+':config/reviewed-numeric-dependency-transition.json')return Buffer.from(JSON.stringify({schema:thirdSchema}))
+        throw new Error('unexpected fixture git read')
+      })
+      try{
+        const adapter=require('../../scripts/lib/reviewedNumericDependencyContinuity5519')
+        const policy=require('../../scripts/lib/granularNumericReleasePolicy')
+        const current=require('../../scripts/lib/reviewedNumericOffOnlyCurrentTransition693161')
+        const third=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor693161')
+        const second=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor193e')
+        const first=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor4830')
+        const firstFact=Object.freeze({sourceSha:first.ANCHOR_SHA,sourceTree:first.ANCHOR_TREE,previousSha:first.BASE_SHA,historyOnly:true})
+        const secondFact=Object.freeze({sourceSha:second.ANCHOR_SHA,sourceTree:second.ANCHOR_TREE,previousSha:first.ANCHOR_SHA,historyOnly:true,historicalAnchor:firstFact})
+        const thirdFact=Object.freeze({sourceSha:third.ANCHOR_SHA,sourceTree:third.ANCHOR_TREE,previousSha:second.ANCHOR_SHA,historyOnly:true,historicalAnchor:secondFact})
+        const facts=Object.freeze({sourceSha:head,canonicalRoot:canonical,baseSha:third.ANCHOR_SHA,baseTree:third.ANCHOR_TREE,acceptedAnchor:thirdFact,historicalAnchor:secondFact})
+        // Real brands reject invented facts. The following adapter-only mocks
+        // exercise ordered calls and never assert a synthetic proof is valid.
+        expect(()=>current.assertVerifiedCurrentOffOnlyDependencyContext(facts)).toThrow()
+        for(const [mod,fact] of [[third,thirdFact],[second,secondFact],[first,firstFact]])
+          expect(()=>mod.observedMarkerForAcceptedAnchor(fact)).toThrow()
+        const binding={bound:true,referenceBytes:Buffer.from('fixture-only')}
+        const committed=jest.spyOn(policy,'validateCommittedPolicyAt').mockReturnValue(binding)
+        const verify=jest.spyOn(current,'verifyCurrentOffOnlyDependencyContext').mockReturnValue(facts)
+        const assertCurrent=jest.spyOn(current,'assertVerifiedCurrentOffOnlyDependencyContext').mockImplementation((value:unknown)=>{if(value!==facts)throw new Error('wrong current fixture');return value})
+        const reads:string[]=[]
+        const marker=(mod:typeof third,want:object,name:string)=>jest.spyOn(mod,'observedMarkerForAcceptedAnchor').mockImplementation((value:unknown)=>{if(value!==want)throw new Error('wrong historical fixture');reads.push(name);return Buffer.from(name)})
+        const thirdRead=marker(third,thirdFact,'third')
+        const secondRead=marker(second,secondFact,'second')
+        const firstRead=marker(first,firstFact,'first')
+        expect(adapter.verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,head)).toBe(facts)
+        expect(committed).toHaveBeenCalledWith(root,head)
+        expect(verify).toHaveBeenCalledWith({root,canonicalRoot:canonical,currentSha:head,currentBinding:binding})
+        expect(assertCurrent).toHaveBeenCalledWith(facts)
+        expect(reads).toEqual(['third','second','first'])
+        // A current brand is still required even if every historical object
+        // would otherwise be exact.
+        verify.mockReturnValueOnce({...facts})
+        expect(()=>adapter.verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,head)).toThrow('wrong current fixture')
+        expect(reads).toEqual(['third','second','first'])
+        // Failure of the innermost historical reader remains fatal.
+        firstRead.mockImplementationOnce(()=>{throw new Error('retired historical fixture')})
+        expect(()=>adapter.verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,head)).toThrow('retired historical fixture')
+        thirdRead.mockRestore();secondRead.mockRestore();firstRead.mockRestore()
+        assertCurrent.mockRestore();verify.mockRestore();committed.mockRestore()
+      }finally{git.mockRestore()}
+    })
+  })
+})

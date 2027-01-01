@@ -110,11 +110,6 @@
       "warsaw-syrenka|lat",
       "warsaw-syrenka|lng"
     ],
-    "scripts/yerevan-quest-data.js": [
-      "yerevan-ararat|lat",
-      "yerevan-ararat|lng",
-      "yerevan-ararat|tags"
-    ],
     "scripts/zheludok-quest-data.js": [
       "zheludok-palace|lat",
       "zheludok-palace|lng",

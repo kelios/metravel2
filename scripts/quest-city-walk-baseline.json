@@ -2,9 +2,6 @@
   "contractVersion": 1,
   "note": "Квесты, лежавшие в репозитории тоньше порога глубины историй (посадочная города из одного квеста или детальная < 300 слов прозы) до появления гейта #1998. Их истории — редакционная работа своих карточек; новый тонкий квест baseline не покрывает. Снимается по файлам данных в РАБОЧЕМ ДЕРЕВЕ, поэтому обновлять надо на дереве без чужих незавершённых правок. Обновлять: npm run quest:scan-city-walk:baseline",
   "known": {
-    "scripts/minsk-kids-zvezdochka-quest-data.js": [
-      "minsk-kids-zvezdochka"
-    ],
     "scripts/vitebsk-kids-living-drawing-quest-data.js": [
       "vitebsk-kids-living-drawing"
     ],

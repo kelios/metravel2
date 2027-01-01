@@ -184,6 +184,12 @@ describe('reviewed dry stable packing replay receipt', () => {
     expect(log).toHaveBeenCalledWith('[granular-chunks] required stable numeric reference failed: phase=full-numeric-lineage; source=reviewedNumericV29RuntimeBinding.js:417')
     expect(JSON.stringify(log.mock.calls)).not.toContain('private diagnostic sample')
     expect(JSON.stringify(log.mock.calls)).not.toContain('/private/')
+    const successorError = new Error('private third anchor detail')
+    successorError.stack = `Error: private third anchor detail\n    at current (${root}/scripts/lib/reviewedNumericOffOnlyCurrentTransition693161.js:161:9)\n    at accepted (${root}/scripts/lib/reviewedNumericAcceptedOffAnchor693161.js:11:2)`
+    verify.mockImplementationOnce(() => { throw successorError })
+    expect(()=>preflightStableNumericReplay(root)).toThrow('phase=full-numeric-lineage; source=reviewedNumericOffOnlyCurrentTransition693161.js:161')
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private third anchor detail')
+    expect(JSON.stringify(log.mock.calls)).not.toContain(root)
     log.mockRestore()
     verify.mockReturnValueOnce({referenceSource:sha,packingReference:{ ...packingReference,graph:null }})
     expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference (phase=selected-graph;')
