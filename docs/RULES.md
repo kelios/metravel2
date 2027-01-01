@@ -357,8 +357,10 @@ npm run test:run
     itself — never an incomplete Done gate, a pending reviewer, or missing access;
   - `testing` is never a parking outcome after an attempted acceptance: pass → `done`;
     the ticket's own unfinished work → `todo` with a comment; a separate confirmed defect →
-    a linked ticket after the Problem Memory preflight. Missing access, device or gate
-    result stops the turn with a concrete unblock request and the same pass resumes;
+    a linked ticket after the Problem Memory preflight. Request another session's
+    evidence directly via `docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов».
+    Ask the owner only for an action or authorization only they can provide.
+    Resume the same pass when the missing prerequisite is available.
   - do not create new local `tasks/*.md` files as the normal workflow; they are only a
     temporary fallback when the board is unavailable and must be synced before handoff.
     Do not create ad-hoc backend task notes outside the board workflow.

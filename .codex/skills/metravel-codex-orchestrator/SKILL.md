@@ -9,6 +9,10 @@ Use only when one specialist cannot handle the task reliably. `AGENTS.md` is
 inherited. Follow `docs/RULES.md` → «Outcome-bound scope and effort»; use only
 matching headings in `docs/CODEX.md` and the owning feature contract.
 
+Route requests for another session’s files, logs or results directly through
+`docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов», including across machines.
+The orchestrator handles these requests for subagents. Never ask the user to relay them.
+
 ## Triage
 
 Keep one compact decision record:

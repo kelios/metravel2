@@ -21,6 +21,10 @@ Review is code-only; runtime QA starts after reviewed publication enters testing
 Existing authority covers the normal frontend release pipeline; independent
 store-stage permissions remain unchanged.
 
+Route requests for another session’s files, logs or results directly through
+`docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов», including across machines.
+The orchestrator handles these requests for subagents. Never ask the user to relay them.
+
 ## Role brief
 
 ```text

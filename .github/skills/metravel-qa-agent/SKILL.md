@@ -73,8 +73,9 @@ Residual risk:
 - Do not fix code during QA exploration.
 - Do not create duplicate reports for the same root cause.
 - Do not expose tokens, credentials, private user data, or `.env.e2e` values in logs or final output.
-- If a required check needs server access, a secret/login, unlock/connect, or an
-  unavailable target, stop and request the exact unblock action, then continue
+- Obtain other agents’ evidence through `docs/WORKFLOW_OPERATIONS.md` →
+  «3.4.2 Канал агентов». Ask the user only for a necessary action only they
+  can perform, such as signing in or unlocking a device. Then continue
   the same QA pass. Do not turn inability to test into a final report or parked
   `testing` status.
 - After a completed pass, return QA Pass. For a confirmed separate defect, run

@@ -58,7 +58,9 @@ contract, and only the acceptance/status/evidence headings from
    - a test that mocks the very primitive under investigation offered as contract evidence
    - a consolidation closed without naming the CI guard that fails when the new single
      contract is bypassed
-   - when the required automated gate is already owned by another live session, apply the coordination contract from `AGENTS.md`: do not duplicate it; request the result/unblock action and resume this acceptance pass
+   - when another session owns a check or its report, request the result via
+     `docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов». Do not duplicate the run
+     or ask the user to retrieve the report. Resume the same acceptance pass.
    Then collect every applicable positive check required by the contract:
    targeted tests or governance checks, browser/API probes against the target
    environment, `npm run test:i18n` plus affected locale evidence, and

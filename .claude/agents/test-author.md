@@ -10,6 +10,11 @@ model: sonnet
 `AGENTS.md` унаследован. Канонический workflow и команды — `docs/TESTING.md`,
 для native — `Native scenario automation and recording readiness`.
 
+Если отчёт обрезан или остался на другой машине, передай оркестратору номер
+задачи, ревизию и запрос обезличенных ошибок для агента, проводившего проверку.
+Для самостоятельной сессии действует `docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов».
+Не проси владельца пересылать журналы других агентов.
+
 Выбери уровень по наблюдаемому дефекту: Jest для pure/component/integration,
 Playwright для web user-flow, Maestro для Android/iOS simulator UI, XCTest helper
 для physical Apple-device requirement. Новый дефект получает regression с
