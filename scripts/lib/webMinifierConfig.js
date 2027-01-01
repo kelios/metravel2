@@ -21,6 +21,9 @@ function applyWebBuildMinifier(transformer, env = process.env) {
       output: {
         ...(minifierConfig.output || {}),
         ascii_only: false,
+        // One spelling for identical literals across independently minified modules.
+        // Preserve the actual text and let Terser escape embedded double quotes.
+        ...(stockTerser && production ? { quote_style: 2 } : {}),
       },
     },
   }

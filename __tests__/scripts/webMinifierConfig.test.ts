@@ -44,6 +44,36 @@ describe('web production module names', () => {
     expect(applyWebBuildMinifier(custom, env).minifierConfig.compress).toBe(compress)
   })
 
+  it('uses one double-quoted spelling only for stock production web', () => {
+    const output = Object.freeze({ ascii_only: true, quote_style: 3, wrap_iife: true })
+    const source = { ...defaults, minifierConfig: { output } }
+    expect(applyWebBuildMinifier(source, env).minifierConfig.output).toEqual({
+      ascii_only: false, quote_style: 2, wrap_iife: true,
+    })
+    expect(applyWebBuildMinifier(source, { ...env, EXPO_ENV: 'dev' }).minifierConfig.output.quote_style).toBe(3)
+    expect(applyWebBuildMinifier({ ...source, minifierPath: 'custom' }, env).minifierConfig.output.quote_style).toBe(3)
+    expect(applyWebBuildMinifier(source, {}).minifierConfig.output).toBe(output)
+    expect(output.quote_style).toBe(3)
+  })
+
+  it('preserves actual string values, escapes and source maps in the stock Terser output', async () => {
+    const minify = require('../../scripts/lib/webStableMinifier')
+    const { parse } = require('@babel/parser')
+    const code = String.raw`function sample() { return ['double "quote"', "apostrophe's", 'slash\\', '\n', '\u2028', '\0', '</script>', 'текст']; }`
+    const strings = (input: string) => parse(input).program.body[0].body.body[0].argument.elements
+    const values = (input: string) => strings(input).map((element: { value: string }) => element.value)
+    const result = await minify({
+      filename: 'module.js', code,
+      config: { ...web.minifierConfig, compress: false, mangle: false },
+      map: { version: 3, sources: ['input.js'], names: [], mappings: 'AAAA' },
+      reserved: [],
+    })
+    expect(values(result.code)).toEqual(values(code))
+    expect(strings(result.code).every((element: { extra: { raw: string } }) =>
+      element.extra.raw.startsWith('"'))).toBe(true)
+    expect(result.map.sources).toEqual(['module.js'])
+  })
+
   it.each(['dev', 'production'])('preserves dev export compression when NODE_ENV=%s', NODE_ENV => {
     const compress = { reduce_funcs: false }
     const source = { ...defaults, minifierConfig: { compress } }

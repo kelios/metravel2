@@ -32,9 +32,12 @@ describe('exact second accepted OFF anchor source boundary',()=>{
   const ownerRoot='/Users/juliasavran/PhpstormProjects/.s49-fe-v29-prior-proof-20261231/release-owner'
   const nativeEnv={GIT_EXEC_PATH:'/Applications/Xcode.app/Contents/Developer/usr/libexec/git-core',MT_PRE_PUSH_REQUIRED:'1',MT_PRE_PUSH_RANGES:`\n${current.TRANSPORT_PARENT_SHA} ${current.TRANSPORT_PARENT_SHA} ${fake}`}
   expect(current.TRANSPORT_PARENT_SHA).not.toBe(anchor.ANCHOR_SHA)
-  expect(current.TRANSPORT_PARENT_CHAIN).toHaveLength(2)
+  expect(current.TRANSPORT_PARENT_CHAIN).toHaveLength(3)
   expect(current.TRANSPORT_PARENT_CHAIN[0].sourceSha).toBe(current.TRANSPORT_PARENT_SHA)
   expect(current.TRANSPORT_PARENT_CHAIN[1].sourceSha).not.toBe(anchor.ANCHOR_SHA)
+  expect(current.TRANSPORT_PARENT_CHAIN[2].sourceSha).not.toBe(anchor.ANCHOR_SHA)
+  expect(()=>current.validateCurrentNativePhaseShape(nativeEnv,ownerRoot,current.TRANSPORT_PARENT_CHAIN[2].sourceSha)).toThrow()
+  expect(()=>current.validateCurrentNativePhaseShape({...nativeEnv,MT_PRE_PUSH_RANGES:`\n${current.TRANSPORT_PARENT_CHAIN[2].sourceSha} ${current.TRANSPORT_PARENT_CHAIN[2].sourceSha} ${fake}`},ownerRoot,fake)).toThrow()
   expect(()=>current.validateCurrentNativePhaseShape(nativeEnv,ownerRoot,current.TRANSPORT_PARENT_CHAIN[1].sourceSha)).toThrow()
   expect(()=>current.validateCurrentNativePhaseShape({...nativeEnv,MT_PRE_PUSH_RANGES:`\n${current.TRANSPORT_PARENT_CHAIN[1].sourceSha} ${current.TRANSPORT_PARENT_CHAIN[1].sourceSha} ${fake}`},ownerRoot,fake)).toThrow()
   expect(current.validateCurrentNativePhaseShape(nativeEnv,ownerRoot,fake)).toBe(true)
