@@ -32,6 +32,8 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => colors, useTheme: () => ({ isDark: false }) }))
   // SSR: ширина 0 → isMobile true; после гидратации на широком экране — false.
+  jest.doMock('@/components/listTravel/useCatalogCountryDictionary', () => ({ useCatalogCountryDictionary: () => ({}) }))
+  jest.doMock('@/components/listTravel/useCountryDictionary', () => ({ useCountryDictionary: () => ({}) }))
   jest.doMock('@/hooks/useResponsive', () => ({ useBreakpoints: () => ({ isMobile: !mockWide }) }))
   jest.doMock('@/i18n/LocaleProvider', () => ({ useTranslation: () => ({ t: ru }) }))
   jest.doMock('@expo/vector-icons/Feather', () => {
@@ -161,7 +163,11 @@ describe('BelarusTravelHub: шапка в один ряд с 768 px, первы�
     // Правило первого кадра хаб выводит вместе со своим, а не через общий critical CSS.
     expect(ssr.querySelector('style')?.textContent).toContain(CATALOG_ENTRY_LINKS_FIRST_FRAME_CSS)
     const pills = [...ssr.querySelectorAll('[data-bp-layout="catalogEntryLinks-link"]')]
-    expect(pills.map((node) => node.getAttribute('href'))).toEqual(['/search', '/places', '/map', '/search?countries=25'])
+    expect(pills.map((node) => node.getAttribute('href'))).toEqual(['/search', '/places', '/map', null])
+    expect(pills[3].getAttribute('aria-hidden')).toBe('true')
+    expect(pills[3].getAttribute('role')).toBeNull()
+    expect(pills[3].getAttribute('tabindex')).toBeNull()
+    expect(declarationsOf(pills[3])).toContain('opacity:0')
     for (const pill of pills) {
       expect(declarationsOf(pill)).toContain('border-top-width:1px')
       expect(declarationsOf(pill)).toContain('padding-left:12px')

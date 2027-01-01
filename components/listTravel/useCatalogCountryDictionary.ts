@@ -18,7 +18,7 @@ function sameQueryKey(left: readonly unknown[] | undefined, right: readonly unkn
  * while home owns a lightweight country-only query.
  * The server snapshot also covers the first hydration render, keeping the SSR text stable.
  */
-export function useCatalogCountryDictionary() {
+export function useCatalogCountryDictionary(source: 'labels' | 'catalog' = 'labels') {
   const locale = useLocaleRevision()
   const queryClient = useQueryClient()
   const subscribe = useCallback((onStoreChange: () => void) => {
@@ -37,6 +37,9 @@ export function useCatalogCountryDictionary() {
     () => {
       if (typeof queryClient.getQueryData !== 'function') return undefined
       const catalog = queryClient.getQueryData<Filters>(queryKeys.filterOptions(locale))?.countries
+      // An empty filter dictionary is authoritative for navigation, even when
+      // the country-only cache still contains labels for a previous response.
+      if (source === 'catalog') return catalog
       return catalog?.length ? catalog : queryClient.getQueryData<FilterCountryOption[]>(queryKeys.countriesForSearch())
     },
     () => undefined,

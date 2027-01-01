@@ -9,6 +9,9 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { translate as i18nT } from '@/i18n'
 import { formatMapPoints } from '@/utils/mapPointCount'
+import { bindLeafletMarkerKeyboard } from '@/utils/leafletMarkerKeyboard'
+
+export { bindLeafletMarkerKeyboard }
 
 /**
  * Cluster bubbles built by `MarkerClusterGroup` are entirely leaflet.markercluster's
@@ -94,34 +97,6 @@ export function useApplyClusterAccessibleName(
 type PoiMarker = {
   options?: { alt?: string }
   getElement?: () => HTMLElement | null
-}
-
-const keyboardEnabled = new WeakSet<HTMLElement>()
-
-/** Add keyboard parity to a Leaflet div icon without changing pointer handling. */
-export function bindLeafletMarkerKeyboard(
-  element: HTMLElement,
-  { allowShift = false }: { allowShift?: boolean } = {},
-): (() => void) | undefined {
-  if (keyboardEnabled.has(element)) return
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (
-      (event.key !== 'Enter' && event.key !== ' ') ||
-      event.defaultPrevented || event.isComposing ||
-      event.ctrlKey || event.metaKey || event.altKey || (!allowShift && event.shiftKey)
-    ) return
-    // Suppress Leaflet's default keypress so the normal click path is the
-    // only activation, including when a marker has a bound desktop popup.
-    event.preventDefault()
-    event.stopPropagation()
-    if (!event.repeat) element.click()
-  }
-  element.addEventListener('keydown', onKeyDown)
-  keyboardEnabled.add(element)
-  return () => {
-    element.removeEventListener('keydown', onKeyDown)
-    keyboardEnabled.delete(element)
-  }
 }
 
 /** MarkerCluster detaches and recreates divIcons as the viewport changes. */

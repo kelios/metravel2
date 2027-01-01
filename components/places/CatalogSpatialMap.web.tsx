@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { fetchCatalogSpatial, fetchCatalogSpatialLeaf } from '@/api/placesSpatial'
 import { useCatalogSpatialScope } from '@/hooks/useCatalogSpatialScope'
+import { bindLeafletMarkerKeyboard } from '@/utils/leafletMarkerKeyboard'
 import { loadLeafletRuntime } from '@/utils/loadLeafletRuntime'
 import { getThemedBaseAttribution, getThemedBaseMaxZoom, getThemedBaseTileUrl, getOsmTileCrossOrigin } from '@/config/mapWebLayers'
 import { attachTileRetry } from '@/utils/mapWebLayers'
@@ -116,18 +117,30 @@ export default function CatalogSpatialMap({filters,locale,height,active}:Catalog
     group.clearLayers()
     if(!mapReady||!data||!currentLease||data.status!=='complete')return
     let layerCurrent=true
+    const keyboardBindings:Array<()=>void>=[]
     const add=(coord:{lat:number;lng:number},label:string,action:()=>void,count?:number)=>{
       const node=document.createElement('span');node.textContent=count===undefined?'•':String(count)
       node.style.cssText='display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:2px solid white;color:white;background:#225c9b;font:bold 16px sans-serif;'
       const marker=L.marker([coord.lat,coord.lng],{icon:L.divIcon({html:node,className:'catalog-spatial-marker',iconSize:[34,34],iconAnchor:[17,17]}),title:label,alt:label,keyboard:true})
-      marker.on('click',()=>{if(layerCurrent&&currentLease.isCurrent())action()});group.addLayer(marker)
+      const activate=()=>{if(layerCurrent&&currentLease.isCurrent())action()}
+      marker.on('click',activate)
+      group.addLayer(marker)
+      const icon=marker.getElement()
+      if(!icon)return
+      icon.setAttribute('aria-label',label)
+      const unbind=bindLeafletMarkerKeyboard(icon,{onActivate:activate})
+      if(unbind)keyboardBindings.push(unbind)
     }
     for(const c of data.clusters)add(c.center,t('map:screens.tabs.PlacesCatalogMap.clusterAction',{count:c.count}),()=>zoom(c,currentLease),c.count)
     for(const m of data.markers)add(m,t('map:screens.tabs.PlacesCatalogMap.placeAction',{id:m.id}),()=>select(m,currentLease))
     // Retire callbacks even if the same request lease survives a redraw, before
     // removing its layers. Locale/receipt/owner changes rebuild exact labels
     // and callbacks; unrelated selection state does not.
-    return ()=>{layerCurrent=false;group.clearLayers()}
+    return ()=>{
+      layerCurrent=false
+      for(const unbind of keyboardBindings)unbind()
+      group.clearLayers()
+    }
   },[mapReady,data,currentLease,requestKey,locale,t,select,zoom])
   useEffect(()=>{retireSelection();setSelection(null)},[locale,retireSelection])
   const link=selected?.place?toPlacesCatalogMapMarker(selected.place).articleUrl:undefined

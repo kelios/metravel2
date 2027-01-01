@@ -73,6 +73,12 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
     preview,
   ) : null, [importResult, preview]);
   const current = (token: number) => mounted.current && scope.isCurrent() && tokenRef.current === token;
+  const close = (notify: () => void) => {
+    // The session can change while the screen keeps the same modal opening.
+    if (!mounted.current || !scope.isCurrent()) return;
+    tokenRef.current++;
+    notify();
+  };
   const assertCurrent = (token: number) => () => {
     if (!current(token)) throw Object.assign(new Error(), { name: 'AbortError' });
   };
@@ -222,7 +228,7 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
         {i18nT('map:components.UserPoints.ImportWizard.podderzhivaemye_formaty_eec72024', { value1: 'KML, KMZ, GPX, GeoJSON, JSON (Google Takeout)' })}</Text>
 
       <ButtonGroup>
-        <Button label={i18nT('common:action.cancel')} onPress={() => { tokenRef.current++; onCancel(); }} variant="ghost" />
+        <Button label={i18nT('common:action.cancel')} onPress={() => close(onCancel)} variant="ghost" />
         <Button
           label={isLoading ? i18nT('map:components.UserPoints.ImportWizard.otkryvaem_3cd3b931') : i18nT('map:components.UserPoints.ImportWizard.import_tochek_0a76b9d2')}
           onPress={pickDocument}
@@ -325,7 +331,7 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
               variant="secondary" loading={isLoading} onPress={() => saveReport(lines, true)} />
           )}
           <Button label={i18nT('map:components.UserPoints.ImportWizard.gotovo_4585c81e')}
-            onPress={() => { tokenRef.current++; onComplete(); }} />
+            onPress={() => close(onComplete)} />
         </ButtonGroup>
       </View>
     );

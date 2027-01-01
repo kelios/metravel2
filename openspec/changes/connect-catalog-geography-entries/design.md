@@ -14,7 +14,7 @@
 
 ## Decisions
 
-- Use the existing routes in one accessible navigation group. Polish routes resolve to `/search?countries=25`, the existing catalog URL and backend country ID recorded in the catalog integration fixture.
+- Use the existing routes in one accessible navigation group. Polish routes resolve to `/search?countries=<country_id>` from the normalized PL row of the search country dictionary, as in the manual filter. The first frame reserves the link geometry without a focusable destination. Missing or conflicting identity cannot produce a link.
 - Mount the group in existing content so fixed toolbar geometry remains independent. On the map it is available in the existing filter panel.
 - Promote the existing Poland option in the place country menu. Leave the other countries in API order. Move the contribution prompt below the results so the first place row has priority.
 

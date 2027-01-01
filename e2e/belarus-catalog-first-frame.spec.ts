@@ -248,7 +248,10 @@ async function installBelarusChromeCatalog(page: Page) {
     ],
     transports: [],
   }))
-  await page.route('**/countriesforsearch/**', route => fulfillJson(route, [{ country_id: 112, title_ru: 'Беларусь' }]))
+  await page.route('**/countriesforsearch/**', route => fulfillJson(route, [
+    { country_id: 112, title_ru: 'Беларусь', country_code: 'BY' },
+    { country_id: 739, title_ru: 'Польша', country_code: 'pl' },
+  ]))
   await page.route(url => url.pathname.endsWith('/api/travels/facets/'), route =>
     fulfillJson(route, { total: 26, facets: { categories: [{ id: 1, name: 'Поход', count: 26 }] } }),
   )
@@ -279,7 +282,7 @@ for (const { width, height, compact } of chromeViewports) {
       await expect(density).toBeVisible()
       await expect(count).toHaveText('26 маршрутов')
       await expect(page.getByTestId('belarus-travel-seo-hub').getByTestId('catalog-entry-poland'))
-        .toHaveAttribute('href', '/search?countries=25')
+        .toHaveAttribute('href', '/search?countries=739')
       await page.evaluate(() => document.fonts.ready)
 
       const [headerBox, densityBox, countBox] = await Promise.all([

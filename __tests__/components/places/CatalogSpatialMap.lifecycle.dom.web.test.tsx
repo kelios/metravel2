@@ -7,7 +7,8 @@ import {CATALOG_WORLD_VIEWPORT, type CatalogSpatialResponse} from '@/utils/place
 import type {CatalogSpatialScope} from '@/hooks/useCatalogSpatialScope'
 const marker={id:7,placeId:null,lat:50,lng:20}
 const other={id:8,placeId:null,lat:49,lng:21}
-const mockClear=jest.fn(),mockAdd=jest.fn()
+const mockClear=jest.fn(),mockAdd=jest.fn(),mockFitBounds=jest.fn()
+let mockIcons:HTMLDivElement[]=[]
 let mockScope:CatalogSpatialScope
 let mockCamera:()=>void
 let mockFailMapRegistration=false
@@ -23,9 +24,17 @@ jest.mock('@/utils/mapWebLayers',()=>({attachTileRetry:(layer:unknown)=>layer}))
 jest.mock('@/config/mapWebLayers',()=>({getThemedBaseAttribution:()=>'',getThemedBaseMaxZoom:()=>19,getThemedBaseTileUrl:()=>'/tiles',getOsmTileCrossOrigin:()=>false}))
 jest.mock('@/utils/placesCatalogMapMarker',()=>({toPlacesCatalogMapMarker:()=>({articleUrl:'/travels/piwo'})}))
 jest.mock('@/utils/loadLeafletRuntime',()=>({loadLeafletRuntime:async()=>{
-  const map={setView:()=>map,getZoom:()=>mockZoom,getBounds:()=>({getWest:()=>mockBounds[0],getSouth:()=>mockBounds[1],getEast:()=>mockBounds[2],getNorth:()=>mockBounds[3]}),on:(_events:string,cb:()=>void)=>{mockCamera=cb;if(mockFailMapRegistration){cb();throw new Error('fixture map registration failed')}},remove:jest.fn(),fitBounds:jest.fn()}
+  const map={setView:()=>map,getZoom:()=>mockZoom,getBounds:()=>({getWest:()=>mockBounds[0],getSouth:()=>mockBounds[1],getEast:()=>mockBounds[2],getNorth:()=>mockBounds[3]}),on:(_events:string,cb:()=>void)=>{mockCamera=cb;if(mockFailMapRegistration){cb();throw new Error('fixture map registration failed')}},remove:jest.fn(),fitBounds:mockFitBounds}
   const group={addTo:()=>group,clearLayers:mockClear,addLayer:mockAdd}
-  return {L:{map:()=>map,tileLayer:()=>({addTo:jest.fn()}),layerGroup:()=>group,divIcon:()=>({}),marker:(_coord:unknown,options:{title:string})=>{mockLabels.push(options.title);return {on:(_event:string,cb:()=>void)=>mockActions.push(cb)}}}}
+  return {L:{map:()=>map,tileLayer:()=>({addTo:jest.fn()}),layerGroup:()=>group,divIcon:()=>({}),marker:(_coord:unknown,options:{title:string;keyboard:boolean})=>{
+    const icon=globalThis.document.createElement('div')
+    if(options.keyboard)icon.tabIndex=0
+    mockLabels.push(options.title)
+    mockIcons.push(icon)
+    return {getElement:()=>icon,on:(event:string,cb:()=>void)=>{
+      if(event==='click'){mockActions.push(cb);icon.addEventListener(event,cb)}
+    }}
+  }}}
 }}))
 const result=(viewport=CATALOG_WORLD_VIEWPORT,markers=[marker],total=463):CatalogSpatialResponse=>({viewport,status:'complete',total,valid:total,unknown:0,visible:markers.length,bucketCount:markers.length,clusters:[],markers})
 const deferred=<T,>()=>{let resolve!:(value:T)=>void;const promise=new Promise<T>(res=>{resolve=res});return{promise,resolve}}
@@ -33,7 +42,7 @@ const firstFilters:CatalogSpatialFilters={categories:[],country:null}
 const nextFilters:CatalogSpatialFilters={q:'piwo',country:'PL',categories:[]}
 const advance=async()=>{await act(async()=>{jest.advanceTimersByTime(200);await Promise.resolve()})}
 let box:HTMLDivElement,root:ReturnType<typeof createRoot>,current=true
-beforeEach(()=>{jest.useFakeTimers();jest.clearAllMocks();mockActions=[];mockLabels=[];mockTranslate=defaultTranslate;mockFailMapRegistration=false;mockBounds=[-180,-90,180,90];mockZoom=0;current=true;mockScope={owner:null,key:'A',isCurrent:()=>current};box=document.createElement('div');document.body.appendChild(box);root=createRoot(box)})
+beforeEach(()=>{jest.useFakeTimers();jest.clearAllMocks();mockActions=[];mockLabels=[];mockIcons=[];mockTranslate=defaultTranslate;mockFailMapRegistration=false;mockBounds=[-180,-90,180,90];mockZoom=0;current=true;mockScope={owner:null,key:'A',isCurrent:()=>current};box=document.createElement('div');document.body.appendChild(box);root=createRoot(box)})
 afterEach(async()=>{await act(async()=>root.unmount());box.remove();jest.useRealTimers()})
 it('debounces filtered viewport, retires old data and old leaf selection',async()=>{
   const old=deferred<CatalogSpatialResponse>(),latest=deferred<CatalogSpatialResponse>()
@@ -124,4 +133,41 @@ it('map runtime retry retires previous camera receipt and restarts world scope',
   await act(async()=>button.click());await advance()
   expect(fetchCatalogSpatial).toHaveBeenLastCalledWith(firstFilters,CATALOG_WORLD_VIEWPORT,expect.anything(),expect.anything())
   expect(box.querySelector('[data-testid="places-map-count"]')?.textContent).toContain('"total":463')
+})
+
+it.each(['Enter',' '])('activates only current clusters and leaves once via %j or click',async key=>{
+  const cluster={id:'area',count:2,center:{lat:50,lng:20},bounds:[19,49,21,51] as const}
+  jest.mocked(fetchCatalogSpatial).mockResolvedValue({...result(),clusters:[cluster],visible:3,bucketCount:2})
+  jest.mocked(fetchCatalogSpatialLeaf).mockResolvedValue({title:'Current'} as Awaited<ReturnType<typeof fetchCatalogSpatialLeaf>>)
+  const render=async(filters:CatalogSpatialFilters)=>act(async()=>root.render(
+    <CatalogSpatialMap active filters={filters} locale="en" height={400}/>,
+  ))
+  const press=(icon:HTMLElement,repeat=false)=>{
+    const event=new KeyboardEvent('keydown',{key,repeat,bubbles:true,cancelable:true})
+    icon.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  await render(nextFilters);await advance()
+  const [area,point]=mockIcons
+  for(const icon of [area,point]){
+    box.appendChild(icon)
+    icon.focus()
+    expect(document.activeElement).toBe(icon)
+    await act(async()=>{expect(press(icon)).toBe(true);expect(press(icon,true)).toBe(true)})
+  }
+  expect(area.getAttribute('aria-label')).toContain('clusterAction')
+  expect(point.getAttribute('aria-label')).toContain('placeAction')
+  expect(mockFitBounds).toHaveBeenCalledTimes(1)
+  expect(mockFitBounds).toHaveBeenCalledWith([[49,19],[51,21]],expect.anything())
+  expect(fetchCatalogSpatialLeaf).toHaveBeenCalledTimes(1)
+  expect(fetchCatalogSpatialLeaf).toHaveBeenCalledWith(marker,'en',expect.objectContaining({key:'A'}),expect.any(AbortSignal))
+  await act(async()=>{area.click();point.click()})
+  expect(mockFitBounds).toHaveBeenCalledTimes(2)
+  expect(fetchCatalogSpatialLeaf).toHaveBeenCalledTimes(2)
+  current=false
+  await act(async()=>{press(area);press(point)})
+  await render(firstFilters)
+  await act(async()=>{expect(press(area)).toBe(false);expect(press(point)).toBe(false);area.click();point.click()})
+  expect(mockFitBounds).toHaveBeenCalledTimes(2)
+  expect(fetchCatalogSpatialLeaf).toHaveBeenCalledTimes(2)
 })
