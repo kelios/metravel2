@@ -221,6 +221,7 @@ export type FrontendQuestBundle = {
     durationMin?: number;
     difficulty?: 'easy' | 'medium' | 'hard';
     summaryMetaLoading?: boolean;
+    admission?: import('./questTags').QuestAdmission;
     ratingAvg: number | null;
     ratingCount: number;
     userRating: number | null;

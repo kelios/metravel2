@@ -135,7 +135,7 @@ describe('QuestWizard guest gate', () => {
 
   it.each([2, 3])('offers the quest as free above the start and names the guest limit %i softly below it (#3219)', async (limit) => {
     jest.replaceProperty(Platform, 'OS', 'web')
-    const view = await render(<QuestWizard title="Тест" steps={steps} finale={finale} intro={intro} questId="guest-intro" guestMode guestFreeSteps={limit} />)
+    const view = await render(<QuestWizard title="Тест" steps={steps} finale={finale} intro={intro} questId="guest-intro" admission={{ ticketRequired: false, checkHours: false }} guestMode guestFreeSteps={limit} />)
     const condition = view.getByTestId('quest-intro-guest-limit')
     expect(condition).toHaveTextContent(`Без аккаунта можно ответить на ${limit} любых задания. Дальше понадобится бесплатный аккаунт — он сохранит ваш прогресс.`)
     expect(condition).not.toHaveTextContent(/перв/i)

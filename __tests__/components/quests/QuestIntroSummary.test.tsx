@@ -1,6 +1,7 @@
 import React from 'react'
 import { render } from '@testing-library/react-native'
 import QuestIntroSummary, { QuestIntroAge } from '@/components/quests/QuestIntroSummary'
+import { resolveQuestAdmission } from '@/utils/questTags'
 import { getQuestAgeBadgeLabel, getQuestAgeCategory } from '@/utils/questAudience'
 import type { QuestRouteGeometryState } from '@/components/quests/useQuestRouteGeometry'
 
@@ -11,14 +12,14 @@ const route = (patch: Partial<QuestRouteGeometryState> = {}): QuestRouteGeometry
 
 describe('quest introduction summary (#3065)', () => {
   it('shows real catalog values and the routed distance before start', async () => {
-    const view = await render(<QuestIntroSummary durationMin={90} difficulty="medium" pointsCount={5} routeComplete route={route()} />)
+    const view = await render(<QuestIntroSummary ticketRequired={false} durationMin={90} difficulty="medium" pointsCount={5} routeComplete route={route()} />)
     expect(view.getByTestId('quest-intro-offer').props.children).toBe('Бесплатно · без гида · 5 точек · 1 ч 30 мин')
     expect(view.getByText('Средне')).toBeTruthy()
     expect(view.getByText('4,5 км')).toBeTruthy()
   })
 
   it('names the points once and leaves out an unknown duration instead of guessing it (#3219)', async () => {
-    const view = await render(<QuestIntroSummary pointsCount={9} routeComplete route={route()} />)
+    const view = await render(<QuestIntroSummary ticketRequired={false} pointsCount={9} routeComplete route={route()} />)
     expect(view.getByTestId('quest-intro-offer').props.children).toBe('Бесплатно · без гида · 9 точек')
     expect(view.queryByText('Точки')).toBeNull()
     expect(view.queryByText('9')).toBeNull()
@@ -32,9 +33,29 @@ describe('quest introduction summary (#3065)', () => {
     expect(view.getByTestId('quest-intro-offer').props.children).toBe('Вход по билету · без гида · 5 точек')
   })
 
-  it('says under the offer that the quest is self-guided, any day, no booking (#3284)', async () => {
-    const view = await render(<QuestIntroSummary durationMin={120} pointsCount={7} routeComplete route={route()} />)
-    expect(view.getByTestId('quest-intro-self-guided').props.children).toBe('Проходите сами в любой день — без записи и без группы.')
+  it('shows no price on a cold entry until the ticket requirement is known (#3916)', async () => {
+    const props = { pointsCount: 5, routeComplete: true, route: route() }
+    const view = await render(<QuestIntroSummary {...props} metaLoading />)
+    const offer = () => view.getByTestId('quest-intro-offer').props.children
+    expect(offer()).toBe('Без гида · 5 точек')
+    await view.rerender(<QuestIntroSummary {...props} durationMin={90} />)
+    expect(offer()).toBe('Без гида · 5 точек · 1 ч 30 мин')
+    await view.rerender(<QuestIntroSummary {...props} durationMin={90} ticketRequired />)
+    expect(offer()).toBe('Вход по билету · без гида · 5 точек · 1 ч 30 мин')
+  })
+
+  it.each([
+    { tags: ['ticket-required'], pointRole: 'required', openingHours: 'Вт–вс. Пн выходной.', remind: true },
+    { tags: ['ticket-required'], pointRole: 'optional', openingHours: 'Вт–вс. Пн выходной.', remind: false },
+    { tags: [], pointRole: 'required', openingHours: 'Задание выполняется с тротуара.', remind: false },
+    { tags: [], pointRole: 'required', openingHours: '', remind: false },
+    { tags: ['ticket-required'], pointRole: 'required', openingHours: ' ', remind: false },
+  ])('keeps the format independent of the schedule (#3916) %j', async ({ tags, pointRole, openingHours, remind }) => {
+    const admission = resolveQuestAdmission({ tags, steps: [{ pointRole, poiInfo: { openingHours } }] })
+    const view = await render(<QuestIntroSummary {...admission} pointsCount={7} routeComplete route={route()} />)
+    expect(view.getByTestId('quest-intro-self-guided').props.children).toBe(remind
+      ? 'Проходите квест самостоятельно, в своём темпе. Перед поездкой уточните часы работы.'
+      : 'Проходите квест самостоятельно, в своём темпе.')
   })
 
   it('distinguishes loading, absent metadata and an unrouted fallback', async () => {

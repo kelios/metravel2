@@ -99,6 +99,33 @@ describe('immutable public quest projection', () => {
     expect(page.source_revision).toBe(source.source_snapshot.quests[0].source_revision);
   });
 
+  it.each([
+    { tags: ['ticket-required'], role: 'required', hours: 'Вт–вс. Пн выходной.', partial: false, remind: true },
+    { tags: ['ticket-required'], role: 'optional', hours: 'Вт–вс. Пн выходной.', remind: false },
+    { tags: [], role: 'required', hours: 'Задание выполняется с тротуара.', remind: false },
+    { tags: [], role: 'required', hours: '', remind: false },
+    { tags: ['ticket-required'], role: 'required', hours: '  ', remind: false },
+    { tags: ['ticket-required'], role: 'required', hours: 'Вт–вс.', partial: true, remind: false },
+  ])('matches detail facts and search copy across locales (#3916) %j', ({ tags, role, hours, partial, remind }) => {
+    const source = questPrivateSnapshot();
+    Object.assign(source.catalog[0], { tags });
+    for (const locale of questPublicLocales) {
+      const steps = source.bundles[locale]['7/fixture-city-walk'].steps;
+      steps[0].point_role = role;
+      Object.assign(steps[0].poi_info, { is_museum: true, opening_hours: hours });
+      if (partial) steps[1].point_role = '';
+    }
+    const details = buildQuestWebProjection(source, catalogs).pages.filter((row: { kind: string }) => row.kind === 'detail');
+    expect(details).toHaveLength(5);
+    for (const { page, locale } of details) {
+      const catalog = catalogs.get(locale);
+      expect(page.meta.description).toContain(catalog.get(remind ? 'seo:utils.questSeo.selfGuidedHours' : 'seo:utils.questSeo.selfGuided'));
+      expect(page.facts).toContain(catalog.get(remind ? 'seoSsg:questDetail.factFormatHours' : 'seoSsg:questDetail.factFormat'));
+      expect(page.lead).toBe(page.meta.description);
+      expect([...page.facts, page.lead].join(' ')).not.toMatch(/в любой день|у любы дзень|будь-якого дня|dowolny dzień|any day|Пн выходной/iu);
+    }
+  });
+
   // #3356: `touristType` of the quest node follows the way the route is travelled.
   // The catalogue row's enabled tags decide; both stored shapes of Quest.tags are read.
   it.each([
@@ -337,7 +364,7 @@ describe('immutable public quest projection', () => {
   it('builds the city landing head from the shared landing builder', () => {
     const city = buildQuestWebProjection(questPrivateSnapshot(), catalogs).pages.find((page: { kind: string }) => page.kind === 'city');
     expect(city.page.meta.title).toBe('Город: городские квесты-прогулки с заданиями | MeTravel');
-    expect(city.page.meta.description).toBe('Выберите маршрут с заданиями по городу «Город». Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно.');
+    expect(city.page.meta.description).toBe('Выберите маршрут с заданиями по городу «Город». Проходите квест самостоятельно, в своём темпе. Начать можно бесплатно. Смотрите время и точки на карте.');
   });
 
   it('uses the walking city lead unless a quest in the city is cycled (#3375)', () => {
@@ -370,11 +397,11 @@ describe('immutable public quest projection', () => {
       expect.arrayContaining([
         {
           title: 'Город, Беларусь: городские квесты-прогулки с заданиями',
-          description: 'Выберите маршрут с заданиями по городу «Город» (Беларусь). Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно.',
+          description: 'Выберите маршрут с заданиями по городу «Город» (Беларусь). Проходите квест самостоятельно, в своём темпе. Начать можно бесплатно.',
         },
         {
           title: 'Город, Польша: городские квесты-прогулки с заданиями',
-          description: 'Выберите маршрут с заданиями по городу «Город» (Польша). Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно.',
+          description: 'Выберите маршрут с заданиями по городу «Город» (Польша). Проходите квест самостоятельно, в своём темпе. Начать можно бесплатно. Смотрите время и точки на карте.',
         },
       ]),
     );

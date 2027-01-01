@@ -21,7 +21,7 @@ import { generatePrintableQuest } from './QuestPrintable';
 import QuestPrintOptionsSheet from './QuestPrintOptionsSheet';
 import type { QuestPrintFormat } from '@/utils/questPrintOptions';
 import QuestTrustBar from './QuestTrustBar';
-import { isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
+import { isLoopQuest } from '@/utils/questAudience';
 import {
     HEL_DRIVING_QUEST_ID,
     questMapRouteMode,
@@ -99,6 +99,7 @@ export type QuestWizardProps = {
     durationMin?: number;
     difficulty?: 'easy' | 'medium' | 'hard';
     summaryMetaLoading?: boolean;
+    admission?: import('@/utils/questTags').QuestAdmission;
     storageKey?: string; city?: QuestCity;
     coverUrl?: string;
     /** Теги квеста (meta.tags): `bike` выбирает веломаршрут, `loop` замыкает его к старту. */
@@ -185,15 +186,14 @@ const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
     return { colors, styles };
 };
 // ===================== ОСНОВНОЙ КОМПОНЕНТ =====================
-export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, isQuestScreenFocused = true, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
+export function QuestWizard({ title, steps, finale, intro, countModel, durationMin, difficulty, summaryMetaLoading, admission, storageKey = 'quest_progress', city, coverUrl, tags, onProgressChange, onProgressReset, initialProgress, onFinaleVideoRetry, relatedTravelsSlot, showIntroPrint, subscribeSlot, ratingSlot, completionSlot, screenMeta, statusSlot, contentLocaleSlot, questId, isQuestScreenFocused = true, cityId, publicQuestUrl, printQuestUrl, reportResumeEnabled = false, questNumericId, guestMode = false, guestFreeSteps = GUEST_QUEST_FREE_STEPS, onGuestGate, onGuestLogin, onGuestRegister }: QuestWizardProps) {
     const { t } = useTranslation();
     const allSteps = useMemo(() => intro ? [intro, ...steps] : steps, [intro, steps]);
     const resolvedCountModel = useMemo(
         () => countModel ?? buildQuestCountModel(steps, intro),
         [countModel, intro, steps],
     );
-    // Detail API does not include tags; the list metadata enriches them shortly
-    // afterwards. Keep routing paused until that classification is known so a
+    // Wait for missing tags from the city list before routing so a
     // bike quest never flashes a pedestrian route, and a driving quest never
     // requests a walking line before its mode is known.
     const mapPresentation = useMemo(
@@ -1024,7 +1024,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                         height={isMobile ? QUEST_INTRO_COVER_HEIGHT.mobile : undefined} />
                                 ) : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
-                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} tags={tags} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
+                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} tags={tags} {...admission} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
                                 ) : <QuestIntroAge tags={tags} />}
                                 introOfflineHintSlot={showHintInIntroCard ? webOfflineTabHint : undefined}
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}

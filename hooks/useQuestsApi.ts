@@ -49,7 +49,7 @@ import {
     syncCatalogCompletion,
 } from '@/utils/questProgressQueue';
 import { devWarn } from '@/utils/logger';
-import { questTagNames } from '@/utils/questTags';
+import { normalizeQuestTags, questTagNames, resolveQuestAdmission } from '@/utils/questTags';
 import type { QuestMeta, FrontendQuestBundle } from '@/utils/questAdapters';
 import { useQuestDiscovery } from '@/components/quests/runtime/QuestDiscoveryContext';
 import { classifyQuestLoadFailure, type QuestLoadFailure } from '@/utils/questAddressState';
@@ -220,7 +220,9 @@ export function useQuestBundle(questId: string | undefined, routeLocale?: string
         queryKey: queryKeys.questCityClassification(cityId, locale),
         queryFn: async () => (await fetchQuestsByCity(cityId!, locale)).map((meta) => {
             const adapted = adaptMeta(meta);
-            return { questId: meta.quest_id, tags: adapted.tags ?? [], cover: adapted.cover, durationMin: adapted.durationMin, difficulty: adapted.difficulty };
+            // adaptMeta also returns [] for malformed tags. That fallback cannot confirm free admission.
+            const tags = adapted.tags?.length === 0 && normalizeQuestTags(meta.tags) === null ? undefined : adapted.tags;
+            return { questId: meta.quest_id, tags, cover: adapted.cover, durationMin: adapted.durationMin, difficulty: adapted.difficulty };
         }),
         enabled: Boolean(data && cityId && (Platform.OS === 'web' || data.tags === undefined || !data.cover_url)),
         networkMode: 'always',
@@ -246,6 +248,10 @@ export function useQuestBundle(questId: string | undefined, routeLocale?: string
         adapted.durationMin = meta?.durationMin;
         adapted.difficulty = meta?.difficulty;
         adapted.summaryMetaLoading = Boolean(cityId && classificationPending && !classificationFailed);
+        adapted.admission = resolveQuestAdmission({
+            tags: data.tags, cityTags: meta?.tags, steps: adapted.steps,
+            classificationIncomplete: adapted.summaryMetaLoading || classificationFailed,
+        });
         return adapted;
     }, [data, questId, classification, classificationPending, classificationFailed, cityId, authoritativeDenial]);
 

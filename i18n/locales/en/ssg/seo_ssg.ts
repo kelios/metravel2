@@ -13,7 +13,8 @@ export const seoSsgResources = {
   "questDetail.factRoute_other": "Route: {{count}} points",
   "questDetail.factDuration": "Time: about {{value1}}",
   "questDetail.factStart": "Start: {{value1}}",
-  "questDetail.factFormat": "Format: self-guided, any day, no booking",
+  "questDetail.factFormat": "Format: self-guided, at your own pace",
+  "questDetail.factFormatHours": "Format: self-guided, at your own pace. Check opening hours before you go.",
   "questDetail.routeHeading": "What is on the route",
   "questDetail.routeLead": "The route points in order — what these places are and why they are interesting. Tasks and answers stay inside the quest.",
   "questDetail.linksHeading": "Where to go next",
@@ -28,6 +29,6 @@ export const seoSsgResources = {
   "questDetail.touristType": "City quest, walking route",
   "questDetail.touristTypeBike": "City quest, cycling route",
   "questCity.helHubLead": "In Hel, choose a walking quest in town or a full-day driving quest that ends on foot.",
-  "questCity.leadWalk": "{{value1}}: free walking quests with tasks and legends at real places, on your phone — a self-guided tour without a guide. Any route can be printed as a gift quest book with a map and a diploma. Pick a route and go any day: no booking and no group to wait for.",
-  "questCity.leadWithBike": "{{value1}}: free walking and cycling quests with tasks and legends at real places, on your phone — a self-guided tour without a guide. Any route can be printed as a gift quest book with a map and a diploma. Pick a route and go any day: no booking and no group to wait for.",
+  "questCity.leadWalk": "{{value1}}: free walking quests with tasks and legends at real places, on your phone — a self-guided tour without a guide. Any route can be printed as a gift quest book with a map and a diploma. Pick a route and go at your own pace. No need to wait for a group.",
+  "questCity.leadWithBike": "{{value1}}: free walking and cycling quests with tasks and legends at real places, on your phone — a self-guided tour without a guide. Any route can be printed as a gift quest book with a map and a diploma. Pick a route and go at your own pace. No need to wait for a group.",
 } as const

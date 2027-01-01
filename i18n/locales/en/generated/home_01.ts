@@ -45,7 +45,7 @@ export const homeGenerated1 = {
   "components.about.ContactForm.email_9d826bfd": "Email",
   "components.about.ContactForm.est_voprosy_ili_predlozheniya_napishite_nam_9548fc8e": "Have questions or suggestions? Write to us!",
   "components.about.ContactForm.questHintTitle": "Question about a quest?",
-  "components.about.ContactForm.questHintText": "MeTravel quests are self-guided: free, any day, no booking and no group to join. We do not run tours or sell tickets.",
+  "components.about.ContactForm.questHintText": "MeTravel quests are self-guided: free, no booking and no group to join. We do not run tours or sell tickets.",
   "components.about.ContactForm.questHintLink": "How quests work",
   "components.about.ContactForm.imya_8ff1243b": "Name",
   "components.about.ContactForm.napishite_soobschenie_6a0a05bf": "Write a message",

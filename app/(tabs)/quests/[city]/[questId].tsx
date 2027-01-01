@@ -575,6 +575,16 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
       : notFoundScreen;
   }
 
+  const introProps = {
+    tags: bundle.tags,
+    admission: bundle.admission,
+    intro: bundle.intro,
+    countModel: countModel ?? undefined,
+    durationMin: bundle.durationMin,
+    difficulty: bundle.difficulty,
+    summaryMetaLoading: bundle.summaryMetaLoading,
+  } satisfies Partial<QuestWizardProps>;
+
   if (!isAuthenticated) {
     const guestStorageKey = buildQuestProgressStorageKey(bundle.storageKey ?? questId, { isAuthenticated: false });
     return (
@@ -596,13 +606,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
               isQuestScreenFocused={isFocused}
               title={bundle.title}
               steps={bundle.steps}
-              tags={bundle.tags}
               finale={bundle.finale}
-              intro={bundle.intro}
-              countModel={countModel ?? undefined}
-              durationMin={bundle.durationMin}
-              difficulty={bundle.difficulty}
-              summaryMetaLoading={bundle.summaryMetaLoading}
+              {...introProps}
               storageKey={guestStorageKey}
               city={bundle.city}
               coverUrl={bundle.coverUrl}
@@ -633,13 +638,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
           <QuestWizardComponent
             title={bundle.title}
             steps={bundle.steps}
-            tags={bundle.tags}
             finale={bundle.finale}
-            intro={bundle.intro}
-            countModel={countModel ?? undefined}
-              durationMin={bundle.durationMin}
-              difficulty={bundle.difficulty}
-              summaryMetaLoading={bundle.summaryMetaLoading}
+            {...introProps}
             storageKey={guestStorageKey}
             city={bundle.city}
             coverUrl={bundle.coverUrl}
@@ -721,13 +721,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             isQuestScreenFocused={isFocused}
             title={bundle.title}
             steps={bundle.steps}
-            tags={bundle.tags}
             finale={bundle.finale}
-            intro={bundle.intro}
-            countModel={countModel ?? undefined}
-              durationMin={bundle.durationMin}
-              difficulty={bundle.difficulty}
-              summaryMetaLoading={bundle.summaryMetaLoading}
+            {...introProps}
             storageKey={progressStorageKey}
             city={bundle.city}
             coverUrl={bundle.coverUrl}
@@ -755,13 +750,8 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
         <QuestWizardComponent
           title={bundle.title}
           steps={bundle.steps}
-          tags={bundle.tags}
           finale={bundle.finale}
-          intro={bundle.intro}
-          countModel={countModel ?? undefined}
-              durationMin={bundle.durationMin}
-              difficulty={bundle.difficulty}
-              summaryMetaLoading={bundle.summaryMetaLoading}
+          {...introProps}
           storageKey={progressStorageKey}
           city={bundle.city}
           coverUrl={bundle.coverUrl}

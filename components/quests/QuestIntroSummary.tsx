@@ -20,6 +20,7 @@ export type QuestIntroSummaryProps = {
   tags?: string[]
   /** #3822: территория по билету — оффер не обещает «Бесплатно», сам квест остаётся бесплатным. */
   ticketRequired?: boolean
+  checkHours?: boolean
   /**
    * #4188: a driving quest must not print the routed walking length.
    * `points` — markers only. `split` — the verified walking tail, not the drive.
@@ -28,7 +29,7 @@ export type QuestIntroSummaryProps = {
   walkMeters?: number | null
 }
 
-export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, tags, ticketRequired = false, distanceMode = 'routed', walkMeters = null }: QuestIntroSummaryProps) {
+export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, tags, ticketRequired, checkHours, distanceMode = 'routed', walkMeters = null }: QuestIntroSummaryProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const styles = useMemo(() => StyleSheet.create({
@@ -68,9 +69,16 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
   // An unknown duration is left out, never guessed.
   const points = t('quests:components.quests.QuestTrustBar.pointsCount', { count: pointsCount })
   const hasDuration = typeof durationMin === 'number' && Number.isFinite(durationMin) && durationMin > 0
-  const offer = hasDuration
-    ? t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicket' : 'quests:components.quests.QuestIntroSummary.offer', { points, duration: formatTravelTime(durationMin) })
-    : t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicketNoDuration' : 'quests:components.quests.QuestIntroSummary.offerNoDuration', { points })
+  const offer = ticketRequired === undefined
+    ? (hasDuration
+      ? t('quests:components.quests.QuestIntroSummary.offerUnknown', { points, duration: formatTravelTime(durationMin) })
+      : t('quests:components.quests.QuestIntroSummary.offerUnknownNoDuration', { points }))
+    : hasDuration
+      ? t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicket' : 'quests:components.quests.QuestIntroSummary.offer', { points, duration: formatTravelTime(durationMin) })
+      : t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicketNoDuration' : 'quests:components.quests.QuestIntroSummary.offerNoDuration', { points })
+  const format = checkHours
+    ? t('quests:components.quests.QuestIntroSummary.selfGuidedHours')
+    : t('quests:components.quests.QuestIntroSummary.selfGuided')
   const age = getQuestAgeBadgeLabel(getQuestAgeCategory(tags))
   const fields = [
     { label: t('quests:components.quests.QuestIntroSummary.difficulty'), value: difficultyText ?? (metaLoading ? loading : unavailable) },
@@ -81,7 +89,7 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
     <View style={styles.lead}>
       <Text style={styles.offer} testID="quest-intro-offer">{offer}</Text>
       {/* #3284: «без гида» читали как свойство мероприятия и спрашивали дату, запись и цену. */}
-      <Text style={styles.selfGuided} testID="quest-intro-self-guided">{t('quests:components.quests.QuestIntroSummary.selfGuided')}</Text>
+      <Text style={styles.selfGuided} testID="quest-intro-self-guided">{format}</Text>
     </View>
     {fields.map(({ label, value }) => <View key={label} style={styles.item}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
   </View>

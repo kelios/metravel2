@@ -531,7 +531,7 @@ describe('Quest screen title sync', () => {
     // у фикстуры нет intro.story и точек, поэтому за лидом идёт только формат.
     const description = document.querySelector('meta[name="description"]')?.getAttribute('content')
     expect(description).toBe(
-      'Минск: пеший маршрут «Тайна Свислочского Цмока: Легенда оживает». Проходите сами в любой день, без записи.',
+      'Минск: пеший маршрут «Тайна Свислочского Цмока: Легенда оживает». Проходите сами, в своём темпе.',
     )
     expect(
       document.querySelector('meta[property="og:description"]')?.getAttribute('content')

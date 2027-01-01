@@ -89,25 +89,35 @@ describe('quest SEO metadata', () => {
     })
 
     expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
-    expect(seo.description).toMatch(/^Санкт-Петербург: пеший маршрут «Очень длинный [^»]*…»\. Проходите сами в любой день, без записи\.$/u)
+    expect(seo.description).toMatch(/^Санкт-Петербург: пеший маршрут «Очень длинный [^»]*…»\. Проходите сами, в своём темпе\.$/u)
+  })
+
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('keeps the %s hours reminder intact even after a long title (#3916)', (locale) => {
+    const ssg = createSsgTranslator(loadSsgCatalogs(path.resolve(__dirname, '../..')).catalogs, locale)
+    const seo = buildQuestSeoMetadata({
+      title: 'The museum & the castle '.repeat(12), cityName: 'Grodno', checkHours: true,
+      translate: ssg.t, translatePlural: ssg.tp, locale: ssg.languageTag,
+    })
+    expect(seo.description).toContain(ssg.t('seo:utils.questSeo.selfGuidedHours'))
+    expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
   })
 
   it('keeps the format sentence for a catalog title that alone overflows with it (#3284)', () => {
     const seo = buildQuestSeoMetadata({ title: 'Квест по Дубровнику: республика одного слова — Libertas', cityName: 'Дубровник', points: 9, durationMin: 150 })
 
-    expect(seo.description).toContain('Дубровник: пеший маршрут «Квест по Дубровнику: республика одного слова — Libertas». Проходите сами в любой день, без записи.')
+    expect(seo.description).toContain('Дубровник: пеший маршрут «Квест по Дубровнику: республика одного слова — Libertas». Проходите сами, в своём темпе.')
     expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
   })
 
   it('says the quest is self-guided right after the title and never cuts a sentence (#3284)', () => {
     const fits = buildQuestSeoMetadata({ title: 'Витебск: столица авангарда', cityName: 'Витебск', points: 8, durationMin: 120 })
     expect(fits.description).toBe(
-      'Витебск: пеший маршрут «Столица авангарда». Проходите сами в любой день, без записи. 8 точек. Примерно 2 ч.',
+      'Витебск: пеший маршрут «Столица авангарда». Проходите сами, в своём темпе. 8 точек. Примерно 2 ч.',
     )
 
     // Длинное название: формат помещается, а число точек и время опускаются целиком.
     const tight = buildQuestSeoMetadata({ title: 'Квест по Несвижу: дворец Радзивиллов', cityName: 'Несвиж', points: 7, durationMin: 120 })
-    expect(tight.description).toContain('Проходите сами в любой день, без записи.')
+    expect(tight.description).toContain('Проходите сами, в своём темпе.')
     expect(tight.description).toMatch(/\.$/u)
     expect(encodedAttributeLength(tight.description)).toBeLessThanOrEqual(160)
   })
@@ -118,7 +128,7 @@ describe('quest SEO metadata', () => {
   it.each([
     ['be', 'Grodno: пешы маршрут «The Royal City on the Neman».'],
     ['uk', 'Grodno: піший маршрут «The Royal City on the Neman».'],
-    ['en', 'Grodno: walking route “The Royal City on the Neman”. Self-guided, any day, no booking.'],
+    ['en', 'Grodno: walking route “The Royal City on the Neman”. Explore on your own at your own pace.'],
     ['pl', 'Grodno: trasa piesza „The Royal City on the Neman”.'],
   ])('builds the %s detail lead from its own catalog', (locale, lead) => {
     const ssg = createSsgTranslator(loadSsgCatalogs(path.resolve(__dirname, '../..')).catalogs, locale)
@@ -216,7 +226,7 @@ describe('quest city landing meta', () => {
     expect(seo.title).toBe('Минск: квесты-прогулки — Свято-Духов собор | MeTravel')
     expect(seo.title.length).toBeLessThanOrEqual(60)
     expect(seo.description).toBe(
-      'Минск: 3 квеста с заданиями — «Детский квест по Минску: бронзовые друзья города», «Звезда над батлейкой» и другие. Проходите сами в любой день, без записи.',
+      'Минск: 3 квеста с заданиями — «Детский квест по Минску: бронзовые друзья города», «Звезда над батлейкой», «Предания пана Бохана». Проходите сами, в своём темпе.',
     )
     expect(`${seo.title} ${seo.description}`).not.toContain('что посмотреть')
   })
@@ -227,7 +237,7 @@ describe('quest city landing meta', () => {
 
     expect(grodno.title).toBe('Гродно: квесты-прогулки — Форт №4 | MeTravel')
     expect(grodno.description).toBe(
-      'Гродно: 2 квеста с заданиями — «Две звезды над Неманом», «Оркестр, который потерял дирижёра». Проходите сами в любой день, без записи. Рядом: Друскининкай.',
+      'Гродно: 2 квеста с заданиями — «Две звезды над Неманом», «Оркестр, который потерял дирижёра». Проходите сами, в своём темпе. Рядом: Друскининкай.',
     )
     expect(grodno.title).not.toBe(minsk.title)
     expect(grodno.description).not.toBe(minsk.description)
@@ -263,7 +273,7 @@ describe('quest city landing meta', () => {
     const seo = buildQuestCityLandingMeta({ cityName: 'д.Вашково (Ушачского района)', questTitles: ['Огонёк и семь знаков Аллеи фонарей'] })
 
     expect(seo.title).toBe('Вашково: квесты-прогулки с заданиями | MeTravel')
-    expect(seo.description).toBe('Вашково: 1 квест с заданиями — «Огонёк и семь знаков Аллеи фонарей». Проходите сами в любой день, без записи.')
+    expect(seo.description).toBe('Вашково: 1 квест с заданиями — «Огонёк и семь знаков Аллеи фонарей». Проходите сами, в своём темпе.')
   })
 
   it('keeps the format sentence and whole sentences within 160 encoded characters', () => {
@@ -274,7 +284,7 @@ describe('quest city landing meta', () => {
     })
 
     expect(encodedAttributeLength(seo.description)).toBeLessThanOrEqual(160)
-    expect(seo.description).toContain('Проходите сами в любой день, без записи.')
+    expect(seo.description).toContain('Проходите сами, в своём темпе.')
     expect(seo.description).toMatch(/\.$/u)
   })
 

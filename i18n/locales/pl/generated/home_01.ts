@@ -45,7 +45,7 @@ export const homeGenerated1 = {
   "components.about.ContactForm.email_9d826bfd": "Email",
   "components.about.ContactForm.est_voprosy_ili_predlozheniya_napishite_nam_9548fc8e": "Masz pytania lub sugestie? Napisz do nas!",
   "components.about.ContactForm.questHintTitle": "Pytanie o quest?",
-  "components.about.ContactForm.questHintText": "Questy MeTravel przechodzi się samodzielnie: bezpłatnie, w dowolny dzień, bez zapisów i bez grupy. Nie organizujemy wycieczek i nie sprzedajemy biletów.",
+  "components.about.ContactForm.questHintText": "Questy MeTravel przechodzi się samodzielnie: bezpłatnie, bez zapisów i bez grupy. Nie organizujemy wycieczek i nie sprzedajemy biletów.",
   "components.about.ContactForm.questHintLink": "Jak działają questy",
   "components.about.ContactForm.imya_8ff1243b": "Imię",
   "components.about.ContactForm.napishite_soobschenie_6a0a05bf": "Napisz wiadomość",

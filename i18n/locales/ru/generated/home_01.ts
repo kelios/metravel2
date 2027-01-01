@@ -45,7 +45,7 @@ export const homeGenerated1 = {
   "components.about.ContactForm.email_9d826bfd": "Email",
   "components.about.ContactForm.est_voprosy_ili_predlozheniya_napishite_nam_9548fc8e": "Есть вопросы или предложения? Напишите нам!",
   "components.about.ContactForm.questHintTitle": "Вопрос про квест?",
-  "components.about.ContactForm.questHintText": "Квесты MeTravel проходят самостоятельно: бесплатно, в любой день, без записи и без группы. Экскурсии мы не проводим и билеты не продаём.",
+  "components.about.ContactForm.questHintText": "Квесты MeTravel проходят самостоятельно: бесплатно, без записи и без группы. Экскурсии мы не проводим и билеты не продаём.",
   "components.about.ContactForm.questHintLink": "Как устроены квесты",
   "components.about.ContactForm.imya_8ff1243b": "Имя",
   "components.about.ContactForm.napishite_soobschenie_6a0a05bf": "Напишите сообщение",

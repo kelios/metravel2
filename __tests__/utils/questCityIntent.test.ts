@@ -19,7 +19,7 @@ describe('approved RU city walk intent and pilot recommendations', () => {
   ])('keeps the approved title and date-independent lead for %s', (cityName, walkIntentSegment, dative) => {
     const meta = buildQuestCityLandingMeta({ cityName, walkIntentSegment })
     expect(meta.title).toBe(`${cityName}: городские квесты-прогулки с заданиями | MeTravel`)
-    expect(meta.description).toBe(`Выберите маршрут с заданиями по ${dative}. Прогулка на улице, без гида и бронирования, в любой день. Начать можно бесплатно. Смотрите время и точки на карте.`)
+    expect(meta.description).toBe(`Выберите маршрут с заданиями по ${dative}. Проходите квест самостоятельно, в своём темпе. Начать можно бесплатно. Смотрите время и точки на карте.`)
     expect(encodedAttributeLength(meta.description)).toBeLessThanOrEqual(160)
   })
 

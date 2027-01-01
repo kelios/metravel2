@@ -8,7 +8,7 @@ const PENDING = new Set(['selection_pending', 'publication_unavailable', 'refres
 const DATA_ERRORS = new Set(['refresh_failed', 'refresh_stale', 'publication_corrupt']);
 const FAILURE_FIELDS = new Set(['schema_version', 'state', 'kind', 'locale', 'publication_id',
   'corpus_revision', 'source_revision', 'content_revision', 'canonical_path', 'ru_source_path',
-  'versions', 'quality', 'page', 'error_code', 'source_checked_at', 'source_age_seconds']);
+  'versions', 'quality', 'page', 'trip_facts', 'error_code', 'source_checked_at', 'source_age_seconds']);
 
 function assertReadinessMode(mode) {
   if (!['strict', 'deployment'].includes(mode)) throw new Error('Expected strict or deployment readiness mode');
@@ -116,6 +116,9 @@ function classifySelectedContent(response, payload, { kind, locale }) {
       || Object.keys(payload).some((key) => !FAILURE_FIELDS.has(key)) || payload.page !== null
       || !Array.isArray(payload.versions) || payload.versions.length !== 0) {
     throw new Error('Unavailable content does not match the selected public API contract');
+  }
+  if (Object.hasOwn(payload, 'trip_facts') && payload.trip_facts !== null) {
+    throw new Error('Unavailable content must omit trip_facts or set it to null');
   }
   if (['publication_id', 'corpus_revision', 'source_revision', 'content_revision', 'canonical_path', 'ru_source_path']
     .some((key) => payload[key] != null)) throw new Error('Unavailable content carries an unexpected selected publication');

@@ -101,6 +101,49 @@ it('does not call a withdrawn control a broken renderer after checking the activ
     codeHealth: async () => codeProof, fetchImpl })).resolves.toMatchObject({ content_status: 'unavailable' });
 });
 
+describe.each([404, 503])('quest readiness HTTP %i (#3922)', (status) => {
+  const { classifySelectedContent } = require('@/scripts/lib/ssrDeploymentReadiness');
+  const route = { kind: 'detail', locale: 'ru' };
+  const payload = {
+    ...route, schema_version: 2, page: null, versions: [], publication_id: null,
+    corpus_revision: null, source_revision: null, content_revision: null, canonical_path: null, ru_source_path: null,
+    quality: { indexable: false, word_count: 0, own_fivegram_ratio: null },
+    state: status === 404 ? 'unavailable' : 'temporary_failure',
+    error_code: status === 404 ? null : 'refresh_pending',
+    source_checked_at: 1000, source_age_seconds: 3,
+  };
+  const headers: Record<string, string> = { 'Cache-Control': 'no-store', ...(status === 503 ? { 'Retry-After': '5' } : {}) };
+  const classify = (extra: object, overrides: Record<string, string> = {}) => {
+    const body = { ...payload, ...extra };
+    return classifySelectedContent(Response.json(body, { status, headers: { ...headers, ...overrides } }), body, route);
+  };
+
+  it('classifies null trip facts exactly like an absent field', () => {
+    const expected = status === 404 ? { content_status: 'unavailable' }
+      : { content_status: 'pending', error_code: 'refresh_pending', source_age_seconds: 3, retry_after_seconds: 5 };
+    expect(classify({})).toEqual(expected);
+    expect(classify({ trip_facts: null })).toEqual(expected);
+  });
+
+  it.each([{}, [], false, 0, '', { duration_min: 90 }].map((facts) => ({ facts })))('refuses non-null trip facts $facts', ({ facts }) => {
+    expect(() => classify({ trip_facts: facts })).toThrow('trip_facts');
+  });
+
+  it('keeps strict schema and cache checks with null facts', () => {
+    for (const extra of [{ extra: null }, { page: {} }, { versions: [{}] }, { locale: 'pl' },
+      { kind: 'city' }, { schema_version: 1 }]) {
+      expect(() => classify({ trip_facts: null, ...extra })).toThrow('public API contract');
+    }
+    expect(() => classify({ trip_facts: null, state: 'available' })).toThrow('readiness state');
+    expect(() => classify({ trip_facts: null }, { 'Cache-Control': 'public' })).toThrow('guest cache');
+    if (status === 503) {
+      expect(() => classify({ trip_facts: null, source_age_seconds: 509 })).toThrow('source-age proof');
+      expect(() => classify({ trip_facts: null, error_code: 'unknown' })).toThrow('readiness reason');
+      expect(() => classify({ trip_facts: null }, { 'Retry-After': '31' })).toThrow('Retry-After');
+    }
+  });
+});
+
 it('requires an eligible control in strict mode but reports its absence separately after a deployment health proof', async () => {
   const { getQuestControlPath } = require('@/scripts/lib/webOutput');
   const capability = { schema_version: 2, available: true, enabled: true,
