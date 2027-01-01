@@ -18,7 +18,7 @@ function canonical(value: unknown): unknown {
 }
 
 async function project(input: string, limits?: { header: number; locale: number; stream: number },
-  output: { format?: string; outputLimits?: { locale: number; discovery: number; pages: number } } = {}) {
+  output: { format?: string; inputLifecycle?: boolean; outputLimits?: { locale: number; discovery: number; pages: number } } = {}) {
   let stdout = '', stderr = '';
   const sink = (write: (text: string) => void) => new Writable({ write(chunk: Buffer, _encoding: string, done: () => void) { write(chunk.toString()); done(); } });
   const ok = await runProjectionCli(catalogs, { input: Readable.from([Buffer.from(input)]), ...(limits ? { limits } : {}), ...output,
@@ -53,8 +53,37 @@ describe('quest web builder CLI', () => {
     }
   });
 
-  // #5294: 501 and 700 actual valid identities are allowed. The byte and
-  // page controls remain independent; overflow is named before a page emits.
+  it('only emits exact consumed locale byte ranges for opt-in regular-file NDJSON stdin', async () => {
+    const source = questPrivateSnapshot();
+    const text = JSON.stringify(canonical(source));
+    const regular = makeTempDir('quest-web-input-lifecycle-');
+    try {
+      const input = path.join(regular, 'input.json');
+      writeTextFile(input, text);
+      const pipe = await project(text, undefined, { format: 'ndjson-v1', inputLifecycle: true });
+      expect(pipe.ok).toBe(true);
+      expect(pipe.stderr).toBe('');
+      const result = runCli('/bin/sh', ['-c', `export QUEST_WEB_OUTPUT=ndjson-v1 QUEST_WEB_INPUT_LIFECYCLE=1; exec "$0" scripts/build-quest-web-projection.js < "$1"`, process.execPath, input]);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(pipe.stdout);
+      const ranges = result.stderr.trim().split('\n').map((line: string) => {
+        const match = /^Quest projection consumed locale=(ru|be|uk|pl|en) start=(\d+) end=(\d+)$/.exec(line);
+        expect(match).not.toBeNull();
+        return match!;
+      });
+      expect(ranges.map((r: string[]) => r[1])).toEqual(['ru', 'be', 'uk', 'pl', 'en']);
+      const bytes = Buffer.from(text);
+      for (const [, locale, start, end] of ranges) {
+        expect(Number(start)).toBeLessThan(Number(end));
+        expect(JSON.parse(bytes.subarray(Number(start), Number(end)).toString())).toEqual(source.bundles[locale as keyof typeof source.bundles]);
+      }
+    } finally {
+      removeDir(regular);
+    }
+  });
+
+  // #5430: the number of quests is not limited, so 501 and 701 distinct
+  // identities both build. The byte and page controls remain independent.
   function capacityProse(seed: number) {
     let state = seed;
     return Array.from({ length: 5 }, () => Array.from({ length: 18 }, () => {
@@ -96,20 +125,13 @@ describe('quest web builder CLI', () => {
     return snapshot;
   }
 
-  it.each([501, 700])('accepts %i distinct quests under unchanged page and byte bounds', async (count) => {
+  it.each([501, 701])('accepts %i distinct quests under unchanged page and byte bounds', async (count) => {
     const result = await project(JSON.stringify(canonical(boundedCorpus(count))), undefined, { format: 'ndjson-v1' });
     expect(result.ok).toBe(true);
     const records = result.stdout.trim().split('\n').map((line) => JSON.parse(line));
     expect(records.at(-1).discovery.catalog).toHaveLength(count);
     expect(records.filter((row) => row.kind === 'detail')).toHaveLength(count);
   }, 120_000);
-
-  it('fails closed at quest 701, naming the bound and emitting no pages', async () => {
-    const result = await project(JSON.stringify(canonical(boundedCorpus(701))), undefined, { format: 'ndjson-v1' });
-    expect(result.ok).toBe(false);
-    expect(result.stderr).toBe('Quest public projection bound exceeded: quests\nQuest public projection rejected the private snapshot\n');
-    expect(result.stdout.trim().split('\n')).toHaveLength(1);
-  });
 
   // #4199: the header and each locale's bundles section are bounded on their own,
   // measured as the backend writer measures them.

@@ -7,7 +7,7 @@ const { PREFLIGHT_SELECTIVE_TESTS_ENV } = require('./pre-push-guards')
 const { PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV, exactPushScope, exactIdentity } = require('./lib/mandatoryRelatedGate')
 
 const { verifyInstalledPatches } = require('./lib/installedPatches')
-const { prepareReviewedGuardChildEnvironment } = require('./lib/reviewedNumericOffOnlyCurrentTransition693161')
+const { prepareReviewedGuardChildEnvironment } = require('./lib/reviewedNumericOffOnlyCurrentTransition693161').chain
 
 const CHECKS = [
   {

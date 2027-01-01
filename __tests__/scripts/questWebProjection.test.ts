@@ -65,6 +65,8 @@ describe('immutable public quest projection', () => {
         else expect(count).toBe(key === baseKey ? 1 : 2); // warmed sibling still gets its own full detail read
       }
     }
+    // #5430: a city landing parses the bundles its model shows, not every quest of the city.
+    expect(Object.keys(source.bundles.ru).map((key) => reads.get(`ru:${key}`)).sort()).toEqual([1, 1, 1, 2, 2, 2]);
     const links = (locale: string) => expected.pages.find((entry: { kind: string; locale: string; quest_slug: string }) =>
       entry.kind === 'detail' && entry.locale === locale && entry.quest_slug === 'fixture-city-walk').page.sections.find((part: { kind: string }) => part.kind === 'quest-links').items.slice(1);
     expect(links('pl').map((entry: { title: string; lang: string | null }) => [entry.title, entry.lang])).toEqual([
@@ -395,9 +397,9 @@ describe('immutable public quest projection', () => {
     expect(() => assertDistinctCityLandingMeta(cities, inputs)).toThrow('Quest city landing title is not unique: "Город, Беларусь: квесты-прогулки с заданиями | MeTravel" at /quests/a, /quests/b');
   });
 
-  // #3379 (в): бэкенд меряет UTF-8 компактного JSON страницы против MAX_PAGE_BYTES = 256 КБ.
-  it('stops a public page above the 256 KiB publication bound before upload, counting UTF-8 bytes', () => {
-    expect(MAX_PUBLIC_PAGE_BYTES).toBe(256 * 1024);
+  // #3379 (в): бэкенд меряет UTF-8 компактного JSON страницы против MAX_PAGE_BYTES = 2 МБ.
+  it('stops a public page above the 2 MiB publication bound before upload, counting UTF-8 bytes', () => {
+    expect(MAX_PUBLIC_PAGE_BYTES).toBe(2 * 1024 * 1024);
     const sized = (bytes: number) => {
       const page = { heading: 'Ж', lead: '' };
       const base = Buffer.byteLength(JSON.stringify(page), 'utf8');
@@ -406,6 +408,8 @@ describe('immutable public quest projection', () => {
       return { locale: 'be', canonical_path: '/be/quests/7/big', page };
     };
     expect(() => assertPublicPageWithinBound(sized(MAX_PUBLIC_PAGE_BYTES))).not.toThrow();
+    // The worker records the refused bound in capacity.json by this unit.
+    expect(() => assertPublicPageWithinBound(sized(MAX_PUBLIC_PAGE_BYTES + 1))).toThrow(expect.objectContaining({ unit: 'page' }));
     expect(() => assertPublicPageWithinBound(sized(MAX_PUBLIC_PAGE_BYTES + 1)))
       .toThrow(`Quest public page be:/be/quests/7/big is ${MAX_PUBLIC_PAGE_BYTES + 1} bytes, above the ${MAX_PUBLIC_PAGE_BYTES}-byte publication bound`);
   });
@@ -413,7 +417,7 @@ describe('immutable public quest projection', () => {
   it('rejects the whole projection when one emitted page outgrows the bound', () => {
     const source = questPrivateSnapshot();
     const bundle = source.bundles.ru['7/fixture-city-walk'];
-    bundle.intro.story = `${bundle.intro.story}\n\n${'Длинный абзац легенды о старом городе. '.repeat(4000)}`;
-    expect(() => buildQuestWebProjection(source, catalogs)).toThrow('above the 262144-byte publication bound');
+    bundle.intro.story = `${bundle.intro.story}\n\n${'Длинный абзац легенды о старом городе. '.repeat(32000)}`;
+    expect(() => buildQuestWebProjection(source, catalogs)).toThrow('above the 2097152-byte publication bound');
   });
 });

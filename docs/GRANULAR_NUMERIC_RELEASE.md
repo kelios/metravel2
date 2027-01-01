@@ -398,3 +398,22 @@ floor) remains mandatory. No test is skipped, split out of the selected
 scope, or accepted from a partial report. Ordinary diagnostic mode retains
 its existing Jest configuration. Explicit run-in-band invocations do not
 use worker recycling.
+
+## Reviewed direct OFF publications after 693161228
+
+`config/reviewed-off-history.json` lists the reviewed direct publications starting
+at 5a018a00a. Append one entry per accepted OFF release. The previous prefix
+must already exist in its original committed form. The referenced independent
+capture covers all objects, physical rows, successful busy commit and known
+pack metadata. Keep the archive, log, observed marker, receipts and private
+raw evidence. A failed or partial build cannot supply an entry.
+
+Update the descriptor, both reference consumers, the exact probe inputs and
+the held transition for the immediate child. The probe must match the approved
+registry, predecessor and backend helper. The ordinary source fingerprint
+still covers all other files. The reviewed final bridge changes only the
+transition and policy. Old live proofs expire and cannot issue a new admission.
+
+The preflight and Metro consumers use the same authenticated steps. Replay
+runs from the historic paired tip through every OFF artifact. The historical
+ON tip stays dormant. No budget or test selection is reset by advancement.

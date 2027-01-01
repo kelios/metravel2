@@ -10,6 +10,7 @@
 //   node scripts/seo-ctr-report.js --offline             # skip API lead/meta fetch (answer unknown)
 //   node scripts/seo-ctr-report.js --min-impressions 800 --include-answered
 const fs = require('fs')
+const { monthlyPeriod, selectMonthly, finalPeriod } = require('./lib/seo-ctr-monthly')
 const { parseCliArgs, runCli } = require('./lib/cli-contract')
 const { query } = require('./fetch-gsc-stats')
 const { getAccessToken } = require('./lib/google-token')
@@ -26,9 +27,10 @@ const MIN_IMPRESSIONS = 800
 const COVERAGE_MIN = 0.67 // share of query words (by stem) that must appear
 const CLI_SPEC = {
   name: 'seo-ctr-report',
-  usage: 'npm run seo:ctr -- [--days 60] [--min-impressions 800] [--input gsc.json] [--offline] [--include-answered] [--json]',
+  usage: 'npm run seo:ctr -- [--monthly | --days 60 --min-impressions 800] [--input gsc.json] [--offline] [--include-answered] [--json]',
   selection: 'none', // One report over the whole property; an empty list is a valid "nothing to fix".
   flags: {
+    monthly: { type: 'boolean' },
     days: { type: 'int', valueName: 'N' },
     'min-impressions': { type: 'int', valueName: 'N' },
     input: { type: 'string', valueName: 'gsc.json' },
@@ -105,6 +107,14 @@ async function fetchTravel(slug) {
   }
 }
 
+async function monthlyRow(row, offline, fetch = fetchTravel) {
+  if (offline) return { ...row, authorVerified: false }
+  const travel = await fetch(row.slug)
+  if (!travel || travel.userIds == null || !hasOwnAuthor(travel.userIds)) return null
+  const answer = row.mainQuery ? judgeAnswer(row.mainQuery, travel.meta_description, travel.description) : {}
+  return { ...row, ...answer, userIds: travel.userIds, authorVerified: true }
+}
+
 async function loadGsc(args) {
   if (args.input) {
     const d = JSON.parse(fs.readFileSync(args.input, 'utf8'))
@@ -114,7 +124,9 @@ async function loadGsc(args) {
   const start = new Date(end.getTime() - (args.days - 1) * 86400000)
   const f = (d) => d.toISOString().slice(0, 10)
   const { accessToken } = await getAccessToken(SCOPE)
-  const base = { startDate: f(start), endDate: f(end), dataState: 'all' }
+  const base = args.monthly
+    ? await monthlyPeriod(body => query(accessToken, SITE, body))
+    : { startDate: f(start), endDate: f(end), dataState: 'all' }
   const pages = await query(accessToken, SITE, { ...base, dimensions: ['page'], rowLimit: 5000 })
   const pq = await query(accessToken, SITE, { ...base, dimensions: ['page', 'query'], rowLimit: 25000 })
   return { pages: pages.rows || [], pageQuery: pq.rows || [], window: `${base.startDate}..${base.endDate}` }
@@ -122,19 +134,42 @@ async function loadGsc(args) {
 
 async function main() {
   const v = parseCliArgs(process.argv, CLI_SPEC)
-  const args = { days: v.days ?? 60, json: !!v.json, input: v.input || null, offline: !!v.offline, all: !!v.includeAnswered, minImpressions: v.minImpressions ?? MIN_IMPRESSIONS }
+  if (v.monthly && (v.days != null || v.minImpressions != null)) {
+    throw new Error('--monthly задаёт период 28 дней и порог 150 показов')
+  }
+  const args = { monthly: !!v.monthly, days: v.days ?? 60, json: !!v.json, input: v.input || null, offline: !!v.offline, all: !!v.includeAnswered, minImpressions: v.minImpressions ?? MIN_IMPRESSIONS }
   const gsc = await loadGsc(args)
   const mainQ = mainQueryByPage(gsc.pageQuery)
   const out = []
-  for (const c of selectCtrCandidates(gsc.pages, { minImpressions: args.minImpressions })) {
+  const candidates = args.monthly ? selectMonthly(gsc.pages) : selectCtrCandidates(gsc.pages, { minImpressions: args.minImpressions })
+  for (const c of candidates) {
     const mq = mainQ.get(c.page)
     const row = { ...c, mainQuery: mq ? mq.query : null, mainQueryImpressions: mq ? mq.impressions : 0, mainQueryClicks: mq ? mq.clicks : 0 }
+    if (args.monthly) {
+      const result = await monthlyRow(row, args.offline)
+      if (result) out.push(result)
+      continue
+    }
     if (mq && !args.offline) {
       const t = await fetchTravel(c.slug)
       if (t) Object.assign(row, judgeAnswer(mq.query, t.meta_description, t.description), { userIds: t.userIds || null })
       else row.fetchError = true
     }
     out.push(row)
+  }
+  if (args.monthly) {
+    const report = { window: gsc.window, finalDatesVerified: !args.input, authorVerified: !args.offline,
+      excludedByAuthorOrMissingData: candidates.length - out.length, rows: out }
+    if (args.json) return process.stdout.write(JSON.stringify(report, null, 2) + '\n')
+    console.log(`CTR ${gsc.window} · 4–10 · ≥150 · выбрано ${out.length} из ${candidates.length}`)
+    if (args.input) console.log('Даты и полнота данных из файла не проверены')
+    if (args.offline) console.log('Предварительно, авторство не проверено')
+    for (const row of out) {
+      const rate = (row.ctr * 100).toFixed(2)
+      const reference = (row.expectedCtr * 100).toFixed(2)
+      console.log(`${row.clicks}/${row.impressions} · ${rate}% против ${reference}% (${row.peerImpressions} показов) · ${row.position.toFixed(2)} · ${row.mainQuery || '—'} · ${row.page}`)
+    }
+    return
   }
   const list = args.all ? out : out.filter((r) => r.needsFix !== false)
   if (args.json) return process.stdout.write(JSON.stringify({ window: gsc.window, rows: list }, null, 2) + '\n')
@@ -149,4 +184,4 @@ if (require.main === module) {
   runCli(main, CLI_SPEC)
 }
 
-module.exports = { slugOf, hasOwnAuthor, queryWords, queryCoverage, selectCtrCandidates, mainQueryByPage, judgeAnswer, POS_MIN, POS_MAX, CTR_MAX, MIN_IMPRESSIONS }
+module.exports = { selectMonthly, monthlyRow, finalPeriod, slugOf, hasOwnAuthor, queryWords, queryCoverage, selectCtrCandidates, mainQueryByPage, judgeAnswer, POS_MIN, POS_MAX, CTR_MAX, MIN_IMPRESSIONS }

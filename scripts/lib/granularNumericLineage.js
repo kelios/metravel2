@@ -104,7 +104,10 @@ function verifyAcceptedFactories(actual, jsNames, ledger, emission, graph, descr
 // exact accepted OFF publication evidence protocol; unknown v3 is HOLD.
 function offOnlyDescriptorShape(receipt) {
   assert(receipt && receipt.schema === OFF_ONLY_SCHEMA
-    && [FIRST_OFF_ONLY_REFERENCE_SHA256,SECOND_OFF_ONLY_REFERENCE_SHA256,THIRD_OFF_ONLY_REFERENCE_SHA256].includes(hash(Buffer.from(JSON.stringify(receipt,null,2)+'\n'))))
+    && typeof receipt.release_sha==='string')
+  const digest=hash(Buffer.from(JSON.stringify(receipt,null,2)+'\n'))
+  assert([FIRST_OFF_ONLY_REFERENCE_SHA256,SECOND_OFF_ONLY_REFERENCE_SHA256,THIRD_OFF_ONLY_REFERENCE_SHA256].includes(digest)
+    || require('./reviewedNumericOffHistory').hasReference(digest))
   return true
 }
 function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descriptor,descriptorExperiment = false, reviewedDryLoss = false, acceptedOffAnchor = undefined) {
@@ -228,7 +231,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   assert(manifest.files['.build-source.json'] && marker.sha === row.source_sha && marker.dirty === false)
   if (replay && variant === 'assistant-off' && !reviewedDryLoss) {
     const observedMarker = acceptedOffAnchor === undefined ? read(path.join(dir,'published-marker.json'),4096)
-      : (row.source_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor693161'):row.source_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor193e'):require('./reviewedNumericAcceptedOffAnchor4830')).observedMarkerForAcceptedAnchor(acceptedOffAnchor)
+      : (require('./reviewedNumericOffHistory').roster.some(x=>x.sourceSha===row.source_sha)?require('./reviewedNumericOffHistory'):row.source_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor693161'):row.source_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor193e'):require('./reviewedNumericAcceptedOffAnchor4830')).observedMarkerForAcceptedAnchor(acceptedOffAnchor)
     const archivedMarker = read(path.join(dir,'client/.build-source.json'),4096)
     const historicalSource = childProcess.execFileSync('git',['show',
       `${row.source_sha}:scripts/lib/productionBundleEvidence.js`],{
@@ -289,21 +292,35 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   const offOnly = receipt.schema === OFF_ONLY_SCHEMA
   const anchor = offOnly ? require('./reviewedNumericAcceptedOffAnchor4830') : null
   let acceptedOffAnchor, secondAcceptedOffAnchor, thirdAcceptedOffAnchor, historicalPairTip, verifiedSecondCurrent, firstOffDescriptor=receipt, secondOffDescriptor=receipt
-  const thirdAnchor=offOnly&&receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor693161'):null
+  let thirdOffDescriptor=receipt
+  let publishedLinks=[]
+  const extended=offOnly&&require('./reviewedNumericOffHistory').hasReference(hash(currentBinding.referenceBytes))
+  const thirdAnchor=offOnly&&(extended||receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor693161'):null
   const secondAnchor=offOnly&&(thirdAnchor||receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor193e'):null
   if (offOnly) {
     offOnlyDescriptorShape(receipt)
     assert(current.flags.EXPO_PUBLIC_AI_ASSISTANT === '<unset>'
       && releasePolicy.readCommittedAssistantReleaseMode(root,current.source_sha,currentBinding)==='disabled')
     if(thirdAnchor){
-      const thirdIndex=history.indexOf(thirdAnchor.ANCHOR_SHA,1);assert(thirdIndex===1)
       ancestor(root,thirdAnchor.ANCHOR_SHA,current.source_sha)
-      const verifier=require('./reviewedNumericOffOnlyCurrentTransition693161')
+      const route=require('./reviewedNumericOffOnlyCurrentTransition693161')
+      const verifier=extended?route.chain:route
       const verified=verifier.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:current.source_sha,currentBinding})
-      releasePolicy.assertVerifiedThirdOffDirectParent(root,current.source_sha,currentBinding,verified,history.slice(1,thirdIndex))
-      thirdAcceptedOffAnchor=verifier.assertVerifiedCurrentOffOnlyDependencyContext(verified).acceptedAnchor
-      assert(thirdAcceptedOffAnchor.sourceSha===thirdAnchor.ANCHOR_SHA&&hash(thirdAnchor.observedMarkerForAcceptedAnchor(thirdAcceptedOffAnchor))===receipt.published_marker_sha256)
-      currentBinding=releasePolicy.validateCommittedPolicyAt(root,thirdAnchor.ANCHOR_SHA);assert(hash(currentBinding.referenceBytes)===receipt.previous_reference_sha256)
+      if(extended){
+        const proof=require('./reviewedNumericOffHistory').steps(root,current.source_sha,currentBinding,verified)
+        publishedLinks=proof.links
+        for(const link of publishedLinks)assert(history[++currentIndex]===link.descriptor.release_sha)
+        currentBinding=proof.binding
+        thirdOffDescriptor=json(currentBinding.referenceBytes)
+        thirdAcceptedOffAnchor=proof.third
+      }else{
+        releasePolicy.assertVerifiedThirdOffDirectParent(root,current.source_sha,currentBinding,verified,[])
+        thirdAcceptedOffAnchor=verifier.assertVerifiedCurrentOffOnlyDependencyContext(verified).acceptedAnchor
+      }
+      const thirdIndex=currentIndex+1
+      assert(history[thirdIndex]===thirdAnchor.ANCHOR_SHA&&thirdAcceptedOffAnchor.sourceSha===thirdAnchor.ANCHOR_SHA&&hash(thirdAnchor.observedMarkerForAcceptedAnchor(thirdAcceptedOffAnchor))===thirdOffDescriptor.published_marker_sha256)
+      currentBinding=releasePolicy.validateCommittedPolicyAt(root,thirdAnchor.ANCHOR_SHA)
+      assert(hash(currentBinding.referenceBytes)===thirdOffDescriptor.previous_reference_sha256)
       secondOffDescriptor=json(currentBinding.referenceBytes);offOnlyDescriptorShape(secondOffDescriptor);currentIndex=thirdIndex
     }
     if(secondAnchor){
@@ -424,7 +441,10 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     // treated as present in current build or used for current context.
     previous={'assistant-off':artifact(root,canonicalRoot,firstOffDescriptor.assistant_off,'assistant-off',previous['assistant-off'],true,true,firstOffDescriptor,descriptorExperiment,false,acceptedOffAnchor)}
     if(secondAcceptedOffAnchor)previous={'assistant-off':artifact(root,canonicalRoot,secondOffDescriptor.assistant_off,'assistant-off',previous['assistant-off'],true,true,secondOffDescriptor,descriptorExperiment,false,secondAcceptedOffAnchor)}
-    if(thirdAcceptedOffAnchor)previous={'assistant-off':artifact(root,canonicalRoot,receipt.assistant_off,'assistant-off',previous['assistant-off'],true,true,receipt,descriptorExperiment,false,thirdAcceptedOffAnchor)}
+    if(thirdAcceptedOffAnchor)previous={'assistant-off':artifact(root,canonicalRoot,thirdOffDescriptor.assistant_off,'assistant-off',previous['assistant-off'],true,true,thirdOffDescriptor,descriptorExperiment,false,thirdAcceptedOffAnchor)}
+    for(const {descriptor,accepted} of [...publishedLinks].reverse()){
+      previous={'assistant-off':artifact(root,canonicalRoot,descriptor.assistant_off,'assistant-off',previous['assistant-off'],true,true,descriptor,descriptorExperiment,false,accepted)}
+    }
   }
   const recoveredCurrent = recovered.get(current.source_sha)
   const expectedCurrent = recoveredCurrent ? recoveryAssignments(recoveredCurrent,previous) : null
@@ -449,7 +469,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   return { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha,
     // These sources are members of the fully verified published archive chain,
     // not merely Git ancestors. Producer-only preferences may cite them.
-    acceptedReleaseShas: [...chain.map(link => link.release_sha),...(offOnly ? [receipt.release_sha] : [])],
+    acceptedReleaseShas: [...chain.map(link => link.release_sha),...(extended ? [thirdOffDescriptor.release_sha,...publishedLinks.map(x=>x.descriptor.release_sha).reverse()] : offOnly ? [receipt.release_sha] : [])],
     ...(expectedCurrent ? {reviewedPublishedLossAssignments:expectedCurrent[variant]} : {}),
     ...(migration ? { verifiedPerformanceMigrationSha256:migration.sha256 } : {}),
     ...(migration?.renewal ? { verifiedGrowthOnlyMigrationSha256:migration.sha256 } : {}),

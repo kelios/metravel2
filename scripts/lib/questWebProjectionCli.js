@@ -1,17 +1,21 @@
 'use strict';
 
 const fs = require('node:fs');
+const { createHash } = require('node:crypto');
 const { projectQuestWeb, LOCALES: LOCALE_KEYS } = require('./questWebProjection');
+const { pageSpool } = require('./questPageSpool');
+const { projectionCache } = require('./questWebProjectionCache');
 const { streamProjection, STREAM_FORMAT } = require('./questWebProjectionOutput');
 
 // Input bounds are per unit (#4199): the builder holds one locale at a time, so
 // the header (everything outside `bundles`) and each locale's bundles section
 // (its `{…}` value) are bounded on their own and the file by their sum. The
 // backend writer measures the same sections. A non-file stream is resident and
-// keeps the single 64 MiB bound.
+// keeps the single 64 MiB bound. They stop a corrupt snapshot, not a growing
+// catalog (#5294): 474 quests use 3 MiB of the header and 13 MiB of a locale.
 const DEFAULT_LIMITS = Object.freeze({
-  header: 16 * 1024 * 1024,
-  locale: 64 * 1024 * 1024,
+  header: 64 * 1024 * 1024,
+  locale: 256 * 1024 * 1024,
   stream: 64 * 1024 * 1024,
 });
 const MAX_INPUT_BYTES = DEFAULT_LIMITS.header + LOCALE_KEYS.length * DEFAULT_LIMITS.locale;
@@ -25,7 +29,7 @@ const bound = (message, unit) => Object.assign(new Error(message), { unit });
 // A regular-file stdin (the backend refresher) is read by position, so the raw
 // snapshot is never resident; a stream falls back to one buffer.
 function fileSource(fd, size) {
-  return { size, read(start, end) {
+  return { size, regularFile: true, read(start, end) {
     const bytes = Buffer.allocUnsafe(end - start);
     for (let offset = 0; offset < bytes.length;) {
       const count = fs.readSync(fd, bytes, offset, bytes.length - offset, start + offset);
@@ -129,7 +133,7 @@ function objectMembers(source, at, start) {
   }
 }
 
-function indexSnapshot(source, limits) {
+function indexSnapshot(source, limits, incremental = false, onLocaleComplete) {
   const at = byteReader(source);
   const parse = ([start, end]) => JSON.parse(source.read(start, end).toString('utf8'));
   const top = objectMembers(source, at, 0);
@@ -156,17 +160,49 @@ function indexSnapshot(source, limits) {
   // locale's JSON text nor all of its parsed bundles are resident while its
   // pages are built; the corpus grows, this peak does not. Every bundle is still
   // parsed once up front and dropped: a bundle no page reads must fail closed too.
+  const bundleProofs = new WeakMap();
+  const narrow = (value, maximum = 1024) => typeof value === 'string' && value.length <= maximum
+    ? Buffer.from(value, 'utf16le').toString('utf16le') : null;
+  const bundleSummary = (parsed) => {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+      || (parsed.quest_id != null && narrow(parsed.quest_id, 100) === null)
+      || (parsed.content_locale != null && narrow(parsed.content_locale, 8) === null)
+      || narrow(parsed.title) === null
+      || (parsed.city?.name_localized != null && narrow(parsed.city.name_localized) === null)) return null;
+    return { quest_id: parsed.quest_id == null ? parsed.quest_id : narrow(parsed.quest_id, 100),
+      content_locale: parsed.content_locale == null ? parsed.content_locale : narrow(parsed.content_locale, 8),
+      title: narrow(parsed.title),
+      city: { name_localized: narrow(parsed.city?.name_localized) }, hasSteps: Array.isArray(parsed.steps) };
+  };
   const lazyBundles = ([start, end]) => {
     const locale = objectMembers(source, at, start);
     if (locale.end !== end) throw invalid();
-    const result = {};
+    const result = {}, proofs = new Map();
     for (const [key, range] of locale.members) {
-      parse(range);
+      if (incremental) {
+        const raw = source.read(...range);
+        const parsed = JSON.parse(raw.toString('utf8'));
+        // Even a bundle requiring a full read must be keyed by its original bytes.
+        proofs.set(key, { digest: createHash('sha256').update(raw).digest('hex'), summary: bundleSummary(parsed) });
+      } else parse(range);
       Object.defineProperty(result, key, { get: () => parse(range), enumerable: true, configurable: true });
     }
+    if (incremental) bundleProofs.set(result, proofs);
     return result;
   };
-  return { header, bundles: (locale) => (bundles.has(locale) ? lazyBundles(bundles.get(locale)) : undefined) };
+  const completed = new Set();
+  return { header, bundles: (locale) => (bundles.has(locale) ? lazyBundles(bundles.get(locale)) : undefined),
+    bundleProof: (localeBundles, key) => bundleProofs.get(localeBundles)?.get(key),
+    completeLocale(locale) {
+      // Only actual positioned regular-file stdin can emit a reclaimable range.
+      // Keep the scanner's exact byte offsets; no content, rounded range or early marker.
+      if (!source.regularFile || !onLocaleComplete || !LOCALE_KEYS.includes(locale) || !bundles.has(locale)) return;
+      if (completed.has(locale)) throw invalid();
+      const [start, end] = bundles.get(locale);
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end || end > source.size) throw invalid();
+      completed.add(locale);
+      onLocaleComplete(locale, start, end);
+    } };
 }
 
 // The whole-corpus document under one output bound: the default, for a worker
@@ -193,13 +229,31 @@ function writeDocument(output, project) {
 async function runProjectionCli(catalogs, {
   input = process.stdin, output = process.stdout, error = process.stderr, limits = DEFAULT_LIMITS,
   format = process.env.QUEST_WEB_OUTPUT, outputLimits,
+  inputLifecycle = process.env.QUEST_WEB_INPUT_LIFECYCLE === '1',
 } = {}) {
+  let cache = null;
+  let success = false;
   try {
     if (format !== undefined && format !== STREAM_FORMAT) throw new Error('Unsupported quest projection output');
-    const source = indexSnapshot(await readSource(input, limits), limits);
-    const project = (emitPage) => projectQuestWeb(source, catalogs, emitPage);
-    if (format === STREAM_FORMAT) streamProjection(output, project, outputLimits);
-    else writeDocument(output, project);
+    // Only the worker's bounded, private NDJSON path opts in. A legacy worker
+    // or caller never supplies these; full output and admission remain exact.
+    if (format === STREAM_FORMAT && process.env.QUEST_WEB_CACHE_WRITE) {
+      cache = projectionCache(process.env.QUEST_WEB_CACHE_READ, process.env.QUEST_WEB_CACHE_WRITE);
+    }
+    const onLocaleComplete = inputLifecycle && format === STREAM_FORMAT
+      ? (locale, start, end) => error.write(`Quest projection consumed locale=${locale} start=${start} end=${end}\n`)
+      : undefined;
+    const source = indexSnapshot(await readSource(input, limits), limits, Boolean(cache), onLocaleComplete);
+    const spool = pageSpool();
+    try {
+      const project = (emitPage) => projectQuestWeb(source, catalogs, emitPage, spool, cache);
+      if (format === STREAM_FORMAT) streamProjection(output, project, outputLimits,
+        cache ? (page, modelKey, line) => cache.putProof(modelKey, page.canonical_path, line) : undefined);
+      else writeDocument(output, project);
+    } finally {
+      spool.close();
+    }
+    success = true;
     return true;
   } catch (failure) {
     // Do not echo a malformed private snapshot or JSON parser excerpts; a
@@ -208,6 +262,11 @@ async function runProjectionCli(catalogs, {
     error.write('Quest public projection rejected the private snapshot\n');
     process.exitCode = 1;
     return false;
+  } finally {
+    if (cache) {
+      const stats = cache.close(success);
+      if (success) error.write(`Quest projection reuse models=${stats.modelHits} rebuilt=${stats.modelMisses} scored=${stats.recomputed} cache_bytes=${stats.bytesWritten}\n`);
+    }
   }
 }
 

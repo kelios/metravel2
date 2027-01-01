@@ -90,3 +90,18 @@ describe('language hub discovery (#3360)', () => {
   });
 });
 
+// #5294: the number of published quests is not limited; the page used to answer 503 on the 501st.
+it('accepts a catalogue, cities and countries past the former limit of 500', () => {
+  const quest = questPrivateSnapshot().catalog[0];
+  const link = (_: unknown, index: number) => ({ title: `Город ${index}`, path: `/quests/city-${index}` });
+  const raw = { schema_version: 2, state: 'available', locale: 'ru', view: 'catalog',
+    quests: Array.from({ length: 1200 }, (_, index) => ({ ...quest, id: index + 1, quest_id: `quest-${index}` })),
+    cities: Array.from({ length: 700 }, link), countries: Array.from({ length: 501 }, link),
+    publication_id: 'a'.repeat(64), corpus_revision: 'b'.repeat(64), source_revision: 'c'.repeat(64), content_revision: 'd'.repeat(64) };
+  const result = validateQuestDiscovery(raw, 'catalog');
+  expect(result?.quests).toHaveLength(1200);
+  expect(result?.cities).toHaveLength(700);
+  expect(result?.countries).toHaveLength(501);
+  // Every row is still checked, whatever its position.
+  expect(validateQuestDiscovery({ ...raw, quests: [...raw.quests, { ...quest, id: 0 }] }, 'catalog')).toBeNull();
+});

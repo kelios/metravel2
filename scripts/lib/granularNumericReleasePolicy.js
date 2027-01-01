@@ -120,7 +120,8 @@ function readCommittedAssistantReleaseMode(root, revision, binding) {
   const value = JSON.parse(bytes)
   assert(exact(value,['schema','task','mode','reference_sha256']) && value.task===5353 && value.mode==='disabled')
   if(value.schema==='reviewed-assistant-release-mode-v2'){
-    assert([FIRST_OFF_ONLY_REFERENCE_SHA256,SECOND_OFF_ONLY_REFERENCE_SHA256,THIRD_OFF_ONLY_REFERENCE_SHA256].includes(value.reference_sha256) && hash(binding.referenceBytes)===value.reference_sha256)
+    assert(([FIRST_OFF_ONLY_REFERENCE_SHA256,SECOND_OFF_ONLY_REFERENCE_SHA256,THIRD_OFF_ONLY_REFERENCE_SHA256].includes(value.reference_sha256)
+      || require('./reviewedNumericOffHistory').hasReference(value.reference_sha256)) && hash(binding.referenceBytes)===value.reference_sha256)
     require('./granularNumericLineage').offOnlyDescriptorShape(JSON.parse(binding.referenceBytes))
     return value.mode
   }
@@ -257,18 +258,37 @@ function validateCommittedReleasePreflight(root, revision) {
     }
     let offDescriptor=offOnly ? descriptor : null
     const anchor=offOnly ? require('./reviewedNumericAcceptedOffAnchor4830') : null
-    const thirdAnchor=offOnly&&descriptor.release_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor693161'):null
+    const extended=offOnly&&require('./reviewedNumericOffHistory').hasReference(hash(binding.referenceBytes))
+    const thirdAnchor=offOnly&&(extended||descriptor.release_sha===require('./reviewedNumericAcceptedOffAnchor693161').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor693161'):null
     const secondAnchor=offOnly&&(thirdAnchor||descriptor.release_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA)?require('./reviewedNumericAcceptedOffAnchor193e'):null
-    const currentVerifier=offOnly?(thirdAnchor?require('./reviewedNumericOffOnlyCurrentTransition693161'):secondAnchor?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')):null
+    const currentVerifier=extended?require('./reviewedNumericOffOnlyCurrentTransition693161').chain:offOnly?(thirdAnchor?require('./reviewedNumericOffOnlyCurrentTransition693161'):secondAnchor?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')):null
     // Fail before Metro on the new current source/owner/install/closure proof.
     // The historical anchor brand returned by that genuine current verifier
     // is reused only for this exact old link; no second historical readback.
     const offCurrent=offOnly ? currentVerifier.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:revision,currentBinding:binding}) : null
+    let thirdFacts
     if(offOnly){
       require('./granularNumericLineage').offOnlyDescriptorShape(descriptor)
       if(thirdAnchor){
-        const thirdIndex=history.indexOf(thirdAnchor.ANCHOR_SHA,1);assert(thirdIndex===1)
-        assertVerifiedThirdOffDirectParent(root,revision,binding,offCurrent,history.slice(1,thirdIndex))
+        if(extended){
+          const proof=require('./reviewedNumericOffHistory').steps(root,revision,binding,offCurrent)
+          for(const link of proof.links){
+            const d=link.descriptor
+            assert(history[++index]===d.release_sha)
+            const archive=path.join(artifactRoot,'bundle-artifacts',d.assistant_off.archive)
+            need(path.join(archive,'manifest.json'),d.release_sha,'assistant-off')
+            need(path.join(archive,'client/.build-source.json'),d.release_sha,'assistant-off')
+            need(path.join(artifactRoot,d.published_log_name),d.release_sha)
+          }
+          binding=proof.binding
+          descriptor=JSON.parse(binding.referenceBytes)
+          thirdFacts=proof.third
+        }else{
+          assertVerifiedThirdOffDirectParent(root,revision,binding,offCurrent,[])
+          thirdFacts=offCurrent.acceptedAnchor
+        }
+        const thirdIndex=index+1
+        assert(history[thirdIndex]===thirdAnchor.ANCHOR_SHA&&descriptor.release_sha===thirdAnchor.ANCHOR_SHA)
         const archive=path.join(artifactRoot,'bundle-artifacts',descriptor.assistant_off.archive)
         need(path.join(archive,'manifest.json'),thirdAnchor.ANCHOR_SHA,'assistant-off');need(path.join(archive,'client/.build-source.json'),thirdAnchor.ANCHOR_SHA,'assistant-off');need(path.join(artifactRoot,descriptor.published_log_name),thirdAnchor.ANCHOR_SHA)
         binding=validateCommittedPolicyAt(root,thirdAnchor.ANCHOR_SHA);assert(hash(binding.referenceBytes)===descriptor.previous_reference_sha256);descriptor=JSON.parse(binding.referenceBytes);index=thirdIndex
@@ -279,7 +299,7 @@ function validateCommittedReleasePreflight(root, revision) {
           assert(JSON.stringify(history.slice(index+1,secondIndex))===JSON.stringify(thirdAnchor.TRANSPORT_CHAIN))
         }else assertVerifiedSecondOffTransportParent(root,revision,binding,offCurrent,history.slice(1,secondIndex))
         currentVerifier.assertVerifiedCurrentOffOnlyDependencyContext(offCurrent)
-        const acceptedSecond=thirdAnchor?offCurrent.historicalAnchor:offCurrent.acceptedAnchor
+        const acceptedSecond=thirdAnchor?thirdFacts.historicalAnchor:offCurrent.acceptedAnchor
         assert(acceptedSecond.sourceSha===secondAnchor.ANCHOR_SHA&&hash(secondAnchor.observedMarkerForAcceptedAnchor(acceptedSecond))===descriptor.published_marker_sha256)
         const archive=path.join(artifactRoot,'bundle-artifacts',descriptor.assistant_off.archive)
         need(path.join(archive,'manifest.json'),secondAnchor.ANCHOR_SHA,'assistant-off');need(path.join(archive,'client/.build-source.json'),secondAnchor.ANCHOR_SHA,'assistant-off');need(path.join(artifactRoot,descriptor.published_log_name),secondAnchor.ANCHOR_SHA)
@@ -318,7 +338,7 @@ function validateCommittedReleasePreflight(root, revision) {
       if (recoveryV29.isRecoverySegment(skipped)) {
         if(offOnly && history[index]===anchor.ANCHOR_SHA){
           currentVerifier.assertVerifiedCurrentOffOnlyDependencyContext(offCurrent)
-          const historical=thirdAnchor?offCurrent.historicalAnchor.historicalAnchor:secondAnchor?offCurrent.historicalAnchor:offCurrent.acceptedAnchor
+          const historical=thirdAnchor?thirdFacts.historicalAnchor.historicalAnchor:secondAnchor?offCurrent.historicalAnchor:offCurrent.acceptedAnchor
           assert(previous===anchor.BASE_SHA && historical.sourceSha===anchor.ANCHOR_SHA && historical.previousSha===previous
             && hash(anchor.observedMarkerForAcceptedAnchor(historical))===offDescriptor.published_marker_sha256)
         }

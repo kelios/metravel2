@@ -6,7 +6,11 @@ const second=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor193e')
 const first=require('../../scripts/lib/reviewedNumericAcceptedOffAnchor4830')
 const lineage=require('../../scripts/lib/granularNumericLineage')
 const policy=require('../../scripts/lib/granularNumericReleasePolicy')
-const descriptor=require('../../config/granular-numeric-reference.json')
+const {runIsolatedGit}=require('./cli-test-utils')
+const fourthSourceSha='5a018a00a22368de5637029d6cb521212015ae38'
+const historical=runIsolatedGit(['show',fourthSourceSha+':config/granular-numeric-reference.json'],process.cwd())
+if(historical.status!==0)throw new Error('Third OFF historical descriptor unavailable')
+const descriptor=JSON.parse(historical.stdout)
 const {createHash}=require('node:crypto')
 const candidate='a'.repeat(40),tree='b'.repeat(40),digest='c'.repeat(64)
 const hold={schema:current.SCHEMA,task:5539,base_sha:anchor.ANCHOR_SHA,base_tree:anchor.ANCHOR_TREE,reference_sha256:anchor.REFERENCE_SHA256,proof_base_sha:null,proof_base_tree:null,current_proof_sha256:null}

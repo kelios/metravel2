@@ -192,18 +192,19 @@ function verifyV29SuccessorContinuation(root,canonical,actualHead){
 // paired history. Keep every historical pair and retained install check exact;
 // neither an old v2 source nor a bare descriptor can substitute for live v3.
 function isCurrentOffOnlyHistoricalPerformanceSchema(schema){
-  return schema==='reviewed-numeric-dependency-transition-off-only-4830-v1'||schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'||schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'
+  return schema==='reviewed-numeric-dependency-transition-off-only-chain-v1'||schema==='reviewed-numeric-dependency-transition-off-only-4830-v1'||schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'||schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'
 }
 function verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualHead){
   requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
   const raw=tracked(root,actualHead,TRANSITION)
   const schema=raw&&json(raw).schema
   requireThat(isCurrentOffOnlyHistoricalPerformanceSchema(schema))
+  const extended=schema==='reviewed-numeric-dependency-transition-off-only-chain-v1'
   const third=schema==='reviewed-numeric-dependency-transition-off-only-693161-v1'
   const second=schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'
-  const current=third?require('./reviewedNumericOffOnlyCurrentTransition693161')
+  const current=extended?require('./reviewedNumericOffOnlyCurrentTransition693161').chain:third?require('./reviewedNumericOffOnlyCurrentTransition693161')
     :second?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')
-  const accepted=third?require('./reviewedNumericAcceptedOffAnchor693161')
+  const accepted=extended?require('./reviewedNumericOffHistory'):third?require('./reviewedNumericAcceptedOffAnchor693161')
     :second?require('./reviewedNumericAcceptedOffAnchor193e'):require('./reviewedNumericAcceptedOffAnchor4830')
   requireThat(schema===current.SCHEMA)
   const binding=policy.validateCommittedPolicyAt(root,actualHead)
@@ -214,11 +215,12 @@ function verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualH
     &&facts.acceptedAnchor.sourceTree===accepted.ANCHOR_TREE&&facts.acceptedAnchor.historyOnly===true)
   // Access to the actual historically observed marker is itself brand-gated.
   requireThat(Buffer.isBuffer(accepted.observedMarkerForAcceptedAnchor(facts.acceptedAnchor)))
-  if(third){
+  if(third||extended){
+    const tip=extended?accepted.steps(root,actualHead,binding,facts).third:facts.acceptedAnchor
     const secondAnchor=require('./reviewedNumericAcceptedOffAnchor193e')
     const first=require('./reviewedNumericAcceptedOffAnchor4830')
-    const historical=facts.historicalAnchor
-    requireThat(facts.acceptedAnchor.previousSha===secondAnchor.ANCHOR_SHA&&historical===facts.acceptedAnchor.historicalAnchor
+    const historical=tip.historicalAnchor
+    requireThat(tip.previousSha===secondAnchor.ANCHOR_SHA&&facts.historicalAnchor===facts.acceptedAnchor.historicalAnchor
       &&historical.sourceSha===secondAnchor.ANCHOR_SHA&&historical.sourceTree===secondAnchor.ANCHOR_TREE&&historical.historyOnly===true
       &&historical.previousSha===first.ANCHOR_SHA&&Buffer.isBuffer(secondAnchor.observedMarkerForAcceptedAnchor(historical)))
     const firstHistorical=historical.historicalAnchor
@@ -241,9 +243,11 @@ function verifyAcceptedOffAnchorContinuation(root,canonical,actualHead){
   // The new independently branded live context also carries the immutable
   // first-OFF anchor. Only that exact historical chain reaches the C65 pair.
   const first=require('./reviewedNumericAcceptedOffAnchor4830')
-  const third=require('./reviewedNumericAcceptedOffAnchor693161')
-  const historical=facts.baseSha===first.ANCHOR_SHA?facts.acceptedAnchor
-    :facts.baseSha===third.ANCHOR_SHA?facts.historicalAnchor.historicalAnchor:facts.historicalAnchor
+  let historical=facts.acceptedAnchor
+  for(let n=0;historical.sourceSha!==first.ANCHOR_SHA;n++){
+    requireThat(n<policy.MAX_LINEAGE_RELEASES&&historical.historyOnly===true&&historical.previousSha===historical.historicalAnchor?.sourceSha)
+    historical=historical.historicalAnchor
+  }
   requireThat(historical.sourceSha===first.ANCHOR_SHA&&historical.sourceTree===first.ANCHOR_TREE
     &&historical.historyOnly===true&&historical.previousSha===successor.ACCEPTED
     &&Buffer.isBuffer(first.observedMarkerForAcceptedAnchor(historical)))

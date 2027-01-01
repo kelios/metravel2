@@ -218,15 +218,33 @@ function formatPercent(ratio) {
  * быть шаблоном самого себя.
  */
 function distinctShingleRatio(page, kindPageCount, levelShingles) {
-  if (kindPageCount < 2 || page.shingles.length === 0) return null
+  if (kindPageCount < 2 || page.shingleCount === 0) return null
+  const { shingles } = page
   // `levelShingles` — отсортированные наборы всех страниц уровня подряд: формулировка
   // своя, когда в уровне она встречается один раз (у каждой страницы без повторов).
   let distinct = 0
-  for (const shingle of page.shingles) {
+  for (const shingle of shingles) {
     const at = lowerBound(levelShingles, shingle)
     if (levelShingles[at + 1] !== shingle) distinct += 1
   }
-  return distinct / page.shingles.length
+  return distinct / shingles.length
+}
+
+/**
+ * Всё, что вердикту уровня нужно от одной страницы. Текст после этого можно
+ * отпустить, а набор формулировок — отложить на диск: вердикт читает `shingles`
+ * по одной странице, поэтому память не растёт с числом страниц (#5430).
+ */
+function measureQuestPage(page) {
+  const text = String(page?.text || '')
+  const shingles = textShingles(templateSkeleton(text))
+  return {
+    path: String(page?.path || '').trim() || '(unknown quest page)',
+    kind: String(page?.kind || '').trim().toLowerCase(),
+    words: countWords(text),
+    shingleCount: shingles.length,
+    shingles,
+  }
 }
 
 /**
@@ -237,43 +255,41 @@ function distinctShingleRatio(page, kindPageCount, levelShingles) {
  * восемнадцати даёт разный ответ, и это не дефект, а смысл правила.
  */
 function scoreQuestPageLevel(pages, options = {}) {
-  const minWords = Number.isFinite(options.minWords) ? options.minWords : MIN_QUEST_PAGE_WORDS
-  const minDistinctRatio = Number.isFinite(options.minDistinctRatio)
-    ? options.minDistinctRatio
-    : MIN_QUEST_PAGE_DISTINCT_RATIO
+  return scoreMeasuredQuestPages((Array.isArray(pages) ? pages : []).map(measureQuestPage), options)
+}
 
-  const prepared = (Array.isArray(pages) ? pages : []).map((page) => {
-    const text = String(page?.text || '')
-    return {
-      path: String(page?.path || '').trim() || '(unknown quest page)',
-      kind: String(page?.kind || '').trim().toLowerCase(),
-      words: countWords(text),
-      shingles: textShingles(templateSkeleton(text)),
-    }
-  })
+function questPageScoreThresholds(options = {}) {
+  return {
+    minWords: Number.isFinite(options.minWords) ? options.minWords : MIN_QUEST_PAGE_WORDS,
+    minDistinctRatio: Number.isFinite(options.minDistinctRatio) ? options.minDistinctRatio : MIN_QUEST_PAGE_DISTINCT_RATIO,
+  }
+}
 
-  const levelShingles = new Float64Array(prepared.reduce((total, page) => total + page.shingles.length, 0))
+function scoreQuestPageFeatures(page, ratio, options = {}) {
+  const { minWords, minDistinctRatio } = questPageScoreThresholds(options)
+  const issues = []
+  if (page.words < minWords) issues.push(`${page.words} words of crawlable text, minimum ${minWords}`)
+  if (ratio !== null && ratio < minDistinctRatio) {
+    issues.push(
+      `only ${formatPercent(ratio)} of its wording is its own, minimum ${formatPercent(minDistinctRatio)}` +
+      ' — reads as a shared template',
+    )
+  }
+  return { path: page.path, kind: page.kind, words: page.words, ratio, issues }
+}
+
+/** Тот же вердикт для страниц, которые уже прошли `measureQuestPage`. */
+function scoreMeasuredQuestPages(prepared, options = {}) {
+  const levelShingles = new Float64Array(prepared.reduce((total, page) => total + page.shingleCount, 0))
   let offset = 0
   for (const page of prepared) {
     levelShingles.set(page.shingles, offset)
-    offset += page.shingles.length
+    offset += page.shingleCount
   }
   levelShingles.sort()
 
-  return prepared.map((page) => {
-    const ratio = distinctShingleRatio(page, prepared.length, levelShingles)
-    const issues = []
-    if (page.words < minWords) {
-      issues.push(`${page.words} words of crawlable text, minimum ${minWords}`)
-    }
-    if (ratio !== null && ratio < minDistinctRatio) {
-      issues.push(
-        `only ${formatPercent(ratio)} of its wording is its own, minimum ${formatPercent(minDistinctRatio)}` +
-          ' — reads as a shared template',
-      )
-    }
-    return { path: page.path, kind: page.kind, words: page.words, ratio, issues }
-  })
+  return prepared.map((page) => scoreQuestPageFeatures(page,
+    distinctShingleRatio(page, prepared.length, levelShingles), options))
 }
 
 /** Страницы по уровням — уникальность меряется внутри уровня, а не по всему сайту. */
@@ -329,9 +345,14 @@ module.exports = {
   extractQuestSsgSections,
   formatPercent,
   groupQuestPagesByKind,
+  lowerBound,
+  measureQuestPage,
   questPageFromHtml,
   questPageIsNoindex,
+  questPageScoreThresholds,
+  scoreQuestPageFeatures,
   scoreIndexableQuestPages,
+  scoreMeasuredQuestPages,
   scoreQuestPageLevel,
   sectionProseText,
   selectIndexableQuestPages,

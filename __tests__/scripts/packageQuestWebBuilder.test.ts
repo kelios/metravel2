@@ -5,6 +5,26 @@ const { createHash } = require('node:crypto');
 const { makeTempDir, runNodeCli } = require('./cli-test-utils');
 import { questPrivateSnapshot } from '../fixtures/questPublicProjection';
 
+it('keeps exact per-locale rows and only one decoded catalogue memo', () => {
+  const { createLazySsgCatalogs, serializeSsgCatalogs } = require('../../scripts/package-quest-web-builder.js');
+  const originals = new Map(['ru', 'be', 'uk', 'pl', 'en'].map(locale => [locale, new Map([
+    ['seo:label', locale + ' текст "quoted"'], ['seo:plural_one', 'one {{count}}'],
+    ['seo:plural_other', 'other {{count}}'], ['seo:empty', ''],
+  ])]));
+  const serialized = JSON.parse(serializeSsgCatalogs(originals));
+  expect(serialized.every(([, rows]: [string, unknown]) => typeof rows === 'string')).toBe(true);
+  const lazy = createLazySsgCatalogs(serialized);
+  expect(lazy.get('missing')).toBeUndefined();
+  const first = lazy.get('ru');
+  expect(first).toEqual(originals.get('ru'));
+  expect(lazy.get('ru')).toBe(first);
+  for (const locale of ['be', 'uk', 'pl', 'en']) {
+    expect(lazy.get(locale)).toEqual(originals.get(locale));
+  }
+  expect(lazy.get('ru')).toEqual(first);
+  expect(lazy.get('ru')).not.toBe(first);
+});
+
 it('packages a standalone pinned builder with its catalogue and bounded stdin/stdout receipt', async () => {
   const directory = makeTempDir('quest-web-builder-', { root: path.resolve(__dirname, '../../.codex-temp/jest') });
   try {
@@ -14,8 +34,8 @@ it('packages a standalone pinned builder with its catalogue and bounded stdin/st
     const file = path.join(directory, 'quest-web-builder.cjs');
     expect(receipt).toEqual({ schema_version: 2,
       sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-      // #4199: a 16 MiB header plus five 64 MiB locale sections.
-      max_input_bytes: 352321536, max_output_bytes: 33554432 });
+      // #4199, #5294: a 64 MiB header plus five 256 MiB locale sections.
+      max_input_bytes: 1409286144, max_output_bytes: 33554432 });
     expect(JSON.parse(fs.readFileSync(path.join(directory, '.quest-web-builder.json'), 'utf8'))).toEqual(receipt);
     const result = runNodeCli([file], {}, { cwd: directory, input: JSON.stringify(questPrivateSnapshot()), timeoutMs: 20000 });
     expect(result.status).toBe(0);

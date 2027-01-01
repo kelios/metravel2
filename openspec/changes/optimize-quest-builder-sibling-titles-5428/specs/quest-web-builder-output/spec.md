@@ -2,7 +2,7 @@
 
 ### Requirement: Bounded locale-local sibling presentation reuse
 
-The builder SHALL reuse only short standalone title copies for eligible sibling links, at most 500 entries of at most 1024 UTF-16 code units within each locale. No private bundle SHALL be retained by this memo; title reuse SHALL NOT bypass complete eligible detail reads or mandatory JSON validation of unused members. City and receipt lookup reuse SHALL preserve the exact existing order, eligibility, fallback, spoiler checks, cohort quality, and output payload bytes. Existing input/output, memory and CPU gates SHALL remain unchanged.
+The builder SHALL reuse only short standalone title copies for eligible sibling links, one per quest and at most 1024 UTF-16 code units each, within each locale. No private bundle SHALL be retained by this memo; title reuse SHALL NOT bypass complete eligible detail reads or mandatory JSON validation of unused members. City and receipt lookup reuse SHALL preserve the exact existing order, eligibility, fallback, spoiler checks, cohort quality, and output payload bytes. Existing input/output, memory and CPU gates SHALL remain unchanged.
 
 #### Scenario: Dense city with complete localized siblings
 - **WHEN** many localized details share a city
