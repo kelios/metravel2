@@ -141,13 +141,14 @@ function readSecondOffOnlyIdentityTransition(root,rev,binding,r){
   lineage.offOnlyDescriptorShape(descriptor)
   requireThat(descriptor.schema===lineage.OFF_ONLY_SCHEMA&&descriptor.release_sha===anchor.ANCHOR_SHA
     &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===rev
-    &&git(root,['rev-parse',rev+'^']).toString('utf8').trim()===anchor.ANCHOR_SHA
+    &&git(root,['rev-parse',rev+'^']).toString('utf8').trim()===current.TRANSPORT_PARENT_SHA
     &&anchor.BASE_SHA===first.ANCHOR_SHA&&git(root,['rev-parse',anchor.ANCHOR_SHA+'^']).toString('utf8').trim()===first.ANCHOR_SHA)
   const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
   const facts=current.assertVerifiedCurrentOffOnlyDependencyContext(
     current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:rev,currentBinding:committed}))
   requireThat(facts.sourceSha===rev&&facts.sourceTree===git(root,['rev-parse',rev+'^{tree}']).toString('utf8').trim()
     &&facts.baseSha===anchor.ANCHOR_SHA&&facts.baseTree===anchor.ANCHOR_TREE&&facts.canonicalRoot===canonicalRoot)
+  releasePolicy.assertVerifiedSecondOffTransportParent(root,rev,committed,facts,[current.TRANSPORT_PARENT_SHA])
   // Both opaque anchor proofs must be genuine, even though neither grants
   // current authority. The new current brand above is independently mandatory.
   requireThat(facts.acceptedAnchor.historicalAnchor===facts.historicalAnchor

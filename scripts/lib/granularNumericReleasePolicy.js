@@ -179,6 +179,26 @@ class ReleasePrerequisiteError extends Error {
     super(`Unverified stable numeric release policy [${code} ${revision.slice(0,9)}${variant ? ` ${variant}` : ""}]`)
   }
 }
+// Only the exact independently proven unpublished transport parent can be
+// crossed by the current OFF candidate. It is not a published archive anchor.
+function assertVerifiedSecondOffTransportParent(root,revision,binding,facts,skipped) {
+  const verifier=require('./reviewedNumericOffOnlyCurrentTransition193e')
+  const anchor=require('./reviewedNumericAcceptedOffAnchor193e')
+  verifier.assertVerifiedCurrentOffOnlyDependencyContext(facts)
+  const transport=verifier.assertVerifiedUnpublishedTransportParent(facts)
+  const sha=verifier.TRANSPORT_PARENT_SHA,tree=verifier.TRANSPORT_PARENT_TREE
+  assert(transport.historyOnly===true&&transport.sourceSha===sha&&transport.sourceTree===tree
+    &&transport.acceptedAnchorSha===anchor.ANCHOR_SHA&&facts.sourceSha===revision&&facts.baseSha===anchor.ANCHOR_SHA
+    &&facts.sourceTree===git(root,['rev-parse',`${revision}^{tree}`]).toString().trim()
+    &&Array.isArray(skipped)&&skipped.length===1&&skipped[0]===sha
+    &&git(root,['rev-list','--parents','-n1',revision]).toString().trim()===`${revision} ${sha}`
+    &&git(root,['rev-list','--parents','-n1',sha]).toString().trim()===`${sha} ${anchor.ANCHOR_SHA}`
+    &&git(root,['rev-parse',`${sha}^{tree}`]).toString().trim()===tree)
+  const candidate=validateCommittedPolicyAt(root,sha)
+  assert(binding.bound===true&&candidate.referenceBytes.equals(binding.referenceBytes)
+    &&hash(candidate.referenceBytes)===SECOND_OFF_ONLY_REFERENCE_SHA256)
+  return true
+}
 function validateCommittedReleasePreflight(root, revision) {
   const policy = validateCommittedReleasePolicy(root, revision)
   if (!policy) return null
@@ -215,7 +235,7 @@ function validateCommittedReleasePreflight(root, revision) {
       require('./granularNumericLineage').offOnlyDescriptorShape(descriptor)
       if(secondAnchor){
         const secondIndex=history.indexOf(secondAnchor.ANCHOR_SHA,1);assert(secondIndex>0&&descriptor.release_sha===secondAnchor.ANCHOR_SHA)
-        for(const skippedSha of history.slice(1,secondIndex)){const candidate=readCommittedPolicyAt(root,skippedSha);if(candidate.bound)throw new ReleasePrerequisiteError('SKIPPED_BOUND',skippedSha);assert(candidate.referenceBytes.equals(binding.referenceBytes))}
+        assertVerifiedSecondOffTransportParent(root,revision,binding,offCurrent,history.slice(1,secondIndex))
         currentVerifier.assertVerifiedCurrentOffOnlyDependencyContext(offCurrent);assert(offCurrent.acceptedAnchor.sourceSha===secondAnchor.ANCHOR_SHA&&hash(secondAnchor.observedMarkerForAcceptedAnchor(offCurrent.acceptedAnchor))===descriptor.published_marker_sha256)
         const archive=path.join(artifactRoot,'bundle-artifacts',descriptor.assistant_off.archive)
         need(path.join(archive,'manifest.json'),secondAnchor.ANCHOR_SHA,'assistant-off');need(path.join(archive,'client/.build-source.json'),secondAnchor.ANCHOR_SHA,'assistant-off');need(path.join(artifactRoot,descriptor.published_log_name),secondAnchor.ANCHOR_SHA)
@@ -364,4 +384,4 @@ function resolveNumericReplayMode(root) {
   return { mode: 'legacy' }
 }
 
-module.exports = { POLICY, REFERENCE, ASSISTANT_RELEASE_MODE, FIRST_DISABLED_HISTORICAL_REFERENCE, readCommittedAssistantReleaseMode, assertAssistantBuildMode, assertAssistantCompilerActual, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, validateCommittedReleasePolicy, validateCommittedReleasePreflight, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
+module.exports = { assertVerifiedSecondOffTransportParent, POLICY, REFERENCE, ASSISTANT_RELEASE_MODE, FIRST_DISABLED_HISTORICAL_REFERENCE, readCommittedAssistantReleaseMode, assertAssistantBuildMode, assertAssistantCompilerActual, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, validateCommittedReleasePolicy, validateCommittedReleasePreflight, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }

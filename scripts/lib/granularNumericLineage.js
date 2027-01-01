@@ -287,7 +287,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   const descriptorExperiment = releasePolicy.readCommittedAsyncDescriptorExperiment(root,current.source_sha,currentBinding)
   const offOnly = receipt.schema === OFF_ONLY_SCHEMA
   const anchor = offOnly ? require('./reviewedNumericAcceptedOffAnchor4830') : null
-  let acceptedOffAnchor, secondAcceptedOffAnchor, historicalPairTip, firstOffDescriptor=receipt;const secondAnchor=offOnly&&receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor193e'):null
+  let acceptedOffAnchor, secondAcceptedOffAnchor, historicalPairTip, verifiedSecondCurrent, firstOffDescriptor=receipt;const secondAnchor=offOnly&&receipt.release_sha===require('./reviewedNumericAcceptedOffAnchor193e').ANCHOR_SHA?require('./reviewedNumericAcceptedOffAnchor193e'):null
   if (offOnly) {
     offOnlyDescriptorShape(receipt)
     assert(current.flags.EXPO_PUBLIC_AI_ASSISTANT === '<unset>'
@@ -296,12 +296,16 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
       const secondIndex=history.indexOf(secondAnchor.ANCHOR_SHA,1)
       assert(secondIndex>0&&receipt.release_sha===secondAnchor.ANCHOR_SHA)
       ancestor(root,secondAnchor.ANCHOR_SHA,current.source_sha)
-      verifySkippedUnbound(root,history.slice(1,secondIndex),currentBinding.referenceBytes,secondAnchor.ANCHOR_SHA,current.source_sha)
+      const verifier=require('./reviewedNumericOffOnlyCurrentTransition193e')
+      verifiedSecondCurrent=verifier.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:current.source_sha,currentBinding})
+      releasePolicy.assertVerifiedSecondOffTransportParent(root,current.source_sha,currentBinding,verifiedSecondCurrent,history.slice(1,secondIndex))
       currentBinding=releasePolicy.validateCommittedPolicyAt(root,secondAnchor.ANCHOR_SHA)
       assert(hash(currentBinding.referenceBytes)===receipt.previous_reference_sha256)
       firstOffDescriptor=json(currentBinding.referenceBytes);offOnlyDescriptorShape(firstOffDescriptor);currentIndex=secondIndex
       const firstIndex=history.indexOf(anchor.ANCHOR_SHA,currentIndex+1);assert(firstIndex===currentIndex+1)
-      secondAcceptedOffAnchor=secondAnchor.verifyAcceptedOffAnchor193e({root,canonicalRoot,history:[],previousSha:anchor.ANCHOR_SHA,currentSha:secondAnchor.ANCHOR_SHA,currentBinding,descriptor:receipt})
+      secondAcceptedOffAnchor=verifier.assertVerifiedCurrentOffOnlyDependencyContext(verifiedSecondCurrent).acceptedAnchor
+      assert(secondAcceptedOffAnchor.sourceSha===secondAnchor.ANCHOR_SHA
+        &&hash(secondAnchor.observedMarkerForAcceptedAnchor(secondAcceptedOffAnchor))===receipt.published_marker_sha256)
     }
     const anchorIndex=history.indexOf(anchor.ANCHOR_SHA,currentIndex+1)
     assert(anchorIndex>currentIndex && firstOffDescriptor.release_sha===anchor.ANCHOR_SHA)
