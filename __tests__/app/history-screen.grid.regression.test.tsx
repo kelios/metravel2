@@ -6,6 +6,7 @@ import HistoryScreen from '@/app/(tabs)/history';
 const mockFlashList = jest.spyOn(require('@shopify/flash-list'), 'FlashList');
 const latestListProps = () => mockFlashList.mock.calls.at(-1)![0] as Record<string, any>;
 
+let mockResponsive: { width: number; height?: number };
 const mockUseAuth = jest.fn();
 const mockUseFavorites = jest.fn();
 const mockFetchHistoryPage = jest.fn();
@@ -23,12 +24,11 @@ jest.mock('@/context/FavoritesContext', () => ({
 // мобильную ветку HeaderContextBar выбирает isPhone/isLargePhone (#1726).
 jest.mock('@/hooks/useResponsive', () => ({
   useResponsive: () => {
-    const override = (global as any).__mockResponsive ?? { width: 390 };
-    const width = override.width ?? 390;
+    const { width } = mockResponsive;
     return {
       isPhone: width >= 360 && width < 480,
       isLargePhone: width >= 480 && width < 768,
-      ...override,
+      ...mockResponsive,
     };
   },
 }));
@@ -53,6 +53,7 @@ describe('HistoryScreen grid regression', () => {
     jest.useFakeTimers();
     tabTravelCardProps.length = 0;
     mockFetchHistoryPage.mockReset();
+    mockResponsive = { width: 390 };
 
     mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true, userId: '42' });
     mockUseFavorites.mockReturnValue({
@@ -75,7 +76,6 @@ describe('HistoryScreen grid regression', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.clearAllMocks();
-    delete (global as any).__mockResponsive;
   });
 
   const renderLoaded = async () => {
@@ -102,7 +102,7 @@ describe('HistoryScreen grid regression', () => {
   });
 
   it('uses 1 column on narrow widths', async () => {
-    (global as any).__mockResponsive = { width: 500 };
+    mockResponsive = { width: 500 };
 
     await renderLoaded();
     const list = latestListProps();
@@ -111,7 +111,7 @@ describe('HistoryScreen grid regression', () => {
   });
 
   it('uses 2 columns on medium widths', async () => {
-    (global as any).__mockResponsive = { width: 700 };
+    mockResponsive = { width: 700 };
 
     await renderLoaded();
     const list = latestListProps();
@@ -120,7 +120,7 @@ describe('HistoryScreen grid regression', () => {
   });
 
   it('uses up to 3 columns on wide widths and renders TabTravelCard with layout="grid"', async () => {
-    (global as any).__mockResponsive = { width: 1100 };
+    mockResponsive = { width: 1100 };
 
     await renderLoaded();
     const list = latestListProps();
@@ -131,8 +131,40 @@ describe('HistoryScreen grid regression', () => {
     expect(tabTravelCardProps[0]?.layout).toBe('grid');
   });
 
+  it.each([[320, 640], [360, 640], [390, 720]])('keeps quick actions available in a collapsed summary at %i × %i', async (width, height) => {
+    mockResponsive = { width, height };
+    const { router } = require('expo-router');
+    const ui = await renderLoaded();
+    const toggle = (expanded: boolean) => ui.getByRole('button', { name: /Быстрый возврат/, expanded });
+
+    expect(ui.queryByText('Последнее: T1')).toBeNull();
+    expect(ui.getByTestId('tab-travel-card-1')).toBeTruthy();
+    await fireEvent.press(ui.getByLabelText('Продолжить с последнего'));
+    expect(router.push).toHaveBeenCalledWith('/travels/1');
+    await fireEvent.press(ui.getByLabelText('Случайный маршрут'));
+    expect(router.push).toHaveBeenCalledWith('/roulette');
+    await fireEvent.press(toggle(false));
+    expect(ui.getByText('Последнее: T1')).toBeTruthy();
+    expect(ui.getByText('1 элемент в истории')).toBeTruthy();
+    expect(ui.getByLabelText('Продолжить с последнего')).toBeTruthy();
+    expect(ui.queryByLabelText('Название маршрута')).toBeNull();
+    await fireEvent.press(toggle(true));
+    expect(ui.queryByText('Последнее: T1')).toBeNull();
+    await fireEvent.press(toggle(false));
+    mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true, userId: '43' });
+    await ui.rerender(<HistoryScreen />);
+    expect(toggle(false)).toBeTruthy();
+  });
+
+  it.each([[390, 844], [390, 721], [768, 640], [390, 0]])('retains the full history summary at %i × %i', async (width, height) => {
+    mockResponsive = { width, height };
+    const ui = await renderLoaded();
+    expect(ui.getByText('Последнее: T1')).toBeTruthy();
+    expect(ui.queryByRole('button', { name: /Быстрый возврат/ })).toBeNull();
+  });
+
   it('renders the dynamic history subtitle for populated state', async () => {
-    (global as any).__mockResponsive = { width: 900 };
+    mockResponsive = { width: 900 };
 
     const utils = await renderLoaded();
 
@@ -142,7 +174,7 @@ describe('HistoryScreen grid regression', () => {
 
   it('opens the latest viewed item from the summary CTA', async () => {
     const { router } = require('expo-router');
-    (global as any).__mockResponsive = { width: 900 };
+    mockResponsive = { width: 900 };
 
     const utils = await renderLoaded();
 
@@ -195,7 +227,7 @@ describe('HistoryScreen grid regression', () => {
   });
 
   it('keeps desktop filters visible and does not add a mobile disclosure', async () => {
-    (global as any).__mockResponsive = { width: 900 };
+    mockResponsive = { width: 900 };
     const ui = await renderLoaded();
     expect(ui.getByLabelText('Название маршрута')).toBeTruthy();
     expect(ui.queryByTestId('history-filter-toggle')).toBeNull();

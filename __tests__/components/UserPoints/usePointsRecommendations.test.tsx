@@ -113,6 +113,20 @@ describe('usePointsRecommendations (PERM-3)', () => {
     await waitFor(() => expect(Object.keys(result.current.recommendedRoutes)).toEqual(['1', '2']));
   });
 
+  it('reports the button result only on success, also for identical coordinates', async () => {
+    getCurrentPosition
+      .mockImplementationOnce((_resolve, reject) => reject(new Error('denied')))
+      .mockImplementation(resolve => resolve({ coords: { latitude: 50, longitude: 19 } }));
+    const { result } = await renderHook(() => usePointsRecommendations({ setActivePointId: jest.fn() }));
+    const onLocated = jest.fn();
+    await act(() => result.current.handleLocateMe(onLocated));
+    expect(onLocated).not.toHaveBeenCalled();
+    await act(() => result.current.handleLocateMe(onLocated));
+    await act(() => result.current.handleLocateMe(onLocated));
+    expect(onLocated.mock.calls).toEqual([[{ lat: 50, lng: 19 }], [{ lat: 50, lng: 19 }]]);
+    expect(onLocated.mock.calls[0][0]).not.toBe(onLocated.mock.calls[1][0]);
+  });
+
   it('native: asks for the foreground permission on the user action, not on mount', async () => {
     Platform.OS = 'android';
     const requestForegroundPermissionsAsync = jest.fn().mockResolvedValue({ granted: true });

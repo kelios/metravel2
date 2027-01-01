@@ -30,7 +30,8 @@ export const SkipToContentLink: React.FC<SkipToContentLinkProps> = ({
     () => ({
       position: 'absolute',
       top: 0,
-      left: initiallyVisible ? '0' : '-9999px',
+      // A delayed link must wait for onFocus when another control already owns focus.
+      left: initiallyVisible && !autoFocusOnMount ? '0' : '-9999px',
       background: colors.text,
       color: colors.textOnDark,
       padding: `${DESIGN_TOKENS.spacing.xs}px ${DESIGN_TOKENS.spacing.sm}px`,
@@ -41,7 +42,7 @@ export const SkipToContentLink: React.FC<SkipToContentLinkProps> = ({
       fontWeight: DESIGN_TOKENS.typography.weights.semibold,
       transition: `left ${DESIGN_TOKENS.animations.duration.normal}ms ${DESIGN_TOKENS.animations.easing.default}`,
     }),
-    [colors.text, colors.textOnDark, initiallyVisible]
+    [colors.text, colors.textOnDark, initiallyVisible, autoFocusOnMount]
   );
 
   useEffect(() => {
@@ -51,7 +52,6 @@ export const SkipToContentLink: React.FC<SkipToContentLinkProps> = ({
     if (!link) return;
 
     const rafId = requestAnimationFrame(() => {
-      link.style.left = '0';
       recoverWebFocus(link);
     });
 

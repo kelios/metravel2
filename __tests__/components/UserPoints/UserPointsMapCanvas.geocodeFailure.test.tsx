@@ -44,6 +44,7 @@ const props = (geocode?: UserPointsGeocodeState) => ({
   routeLines: [],
   pendingMarker: null,
   pendingMarkerColor: '#000',
+  isLoading: false,
   isLocating: false,
   onLocateMe: jest.fn(),
   onMapUiApiReady: jest.fn(),

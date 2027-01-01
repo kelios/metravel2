@@ -513,6 +513,8 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.pending.title_many": "Залишилося {{count}} точок",
   "components.quests.questWizardStepCard.pending.title_other": "Залишилося {{count}} точок",
   "components.quests.questWizardStepCard.pending.explain": "Ці точки ви відклали посиланням «Пропустити» — вони й досі потрібні для фіналу. Поверніться до будь-якої з них або завершіть квест тут: прогрес збережеться, але проходження буде частковим.",
+  "components.quests.questWizardStepCard.pending.explainCredited": "Частину маршруту ви відклали посиланням «Пропустити». Поверніться до неї або завершіть квест тут: відповідей уже достатньо, проходження буде зараховано.",
+  "components.quests.questWizardStepCard.pending.explainNoAnswers": "Частину маршруту ви відклали посиланням «Пропустити», а вона потрібна для фіналу. Поверніться й дайте відповідь.",
   "components.quests.questWizardStepCard.pending.goBack": "Повернутися: {{value1}}",
   "components.quests.QuestReviewPhotoPicker.label": "Фото з проходження",
   "components.quests.QuestReviewPhotoPicker.hint": "Можна додати до {{value1}} фото — вони з'являться у відгуках після перевірки.",

@@ -44,6 +44,9 @@ export interface UserPointsMapProps {
    * Map center (user location or custom)
    */
   center?: { lat: number; lng: number };
+  /** Одно успешное нажатие «Моё местоположение», включая повтор в той же позиции. */
+  locateTarget?: { lat: number; lng: number; signal?: AbortSignal };
+  onViewIntent?: () => void;
 
   /**
    * Search marker (from search/filter)
@@ -149,6 +152,8 @@ const LOADING_TEXT_GAP = 10;
 export const UserPointsMap: React.FC<UserPointsMapProps> = ({
   points = [],
   center,
+  locateTarget,
+  onViewIntent,
   searchMarker,
   activePointId,
   onPointPress,
@@ -170,6 +175,8 @@ export const UserPointsMap: React.FC<UserPointsMapProps> = ({
       <UserPointsMapWeb
         points={points}
         center={center}
+        locateTarget={locateTarget}
+        onViewIntent={onViewIntent}
         searchMarker={searchMarker}
         activePointId={activePointId}
         onPointPress={onPointPress}
@@ -193,6 +200,8 @@ export const UserPointsMap: React.FC<UserPointsMapProps> = ({
     <UserPointsMapNative
       points={points}
       center={center}
+      locateTarget={locateTarget}
+      onViewIntent={onViewIntent}
       searchMarker={searchMarker}
       activePointId={activePointId}
       onPointPress={onPointPress}
@@ -209,6 +218,8 @@ export const UserPointsMap: React.FC<UserPointsMapProps> = ({
 const UserPointsMapWeb: React.FC<UserPointsMapProps> = ({
   points,
   center: centerOverride,
+  locateTarget,
+  onViewIntent,
   searchMarker,
   activePointId,
   onPointPress,
@@ -233,13 +244,18 @@ const UserPointsMapWeb: React.FC<UserPointsMapProps> = ({
   const { getMarkerIconCached } = useUserPointsMarkerIcons({ L: mods?.L, colors });
   // #3132: перерисовка маркеров и подгонка карты — отложенный рендер, чтобы ввод
   // в поиск и список не ждали пересборку слоя Leaflet.
-  const deferredPoints = React.useDeferredValue(points);
+  // Новая позиция также пересчитывает точки радиуса. Их отложенный fit не должен
+  // перезаписать выполненную раньше команду этого же нажатия.
+  const viewport = React.useMemo(() => ({ points, locateTarget, activePointId }), [points, locateTarget, activePointId]);
+  const deferred = React.useDeferredValue(viewport);
   const { center, mapInstance, mapRef, polylinePathOptions, registerPointMarker, safePoints, displayLongitudeReference, handleMapReady, handleWhenReady } =
     useUserPointsMapWebController({
-      points: deferredPoints,
+      points: deferred.points,
+      locateTarget: deferred.locateTarget,
+      onViewIntent,
       hasRouteLine: (routeLines ?? []).some(route => Array.isArray(route.line) && route.line.length >= 2),
       centerOverride,
-      activePointId,
+      activePointId: deferred.activePointId,
       mods,
       colors,
       onMapUiApiReady,

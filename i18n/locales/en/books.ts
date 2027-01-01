@@ -311,7 +311,7 @@ export const books = {
   "coverCustomLabel": "Cover text",
   "coverCharacterCount": "Characters: {{count}} of {{max}}",
   "coverOutput": "Personal cover file",
-  "coverNoSewn": "There is no separate personalized cover for sewn binding. Choose one of the listed file formats.",
+  "coverSewnHint": "The spread is {{width}}\u00a0×\u00a0{{height}}\u00a0mm with a {{spine}}\u00a0mm spine. It does not fit A4: A3, landscape, double-sided, flip on the short edge, 100%. The spine width is an estimate, so compare it with the thickness of your pages before printing.",
   "coverGenerate": "Create my cover",
   "coverGenerating": "Creating PDF…",
   "coverPreviewPdf": "Open my PDF",

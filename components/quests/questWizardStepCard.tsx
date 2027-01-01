@@ -29,6 +29,7 @@ import { hapticNotification } from '@/utils/haptics'
 import { describeQuestAnswer, evaluateQuestAnswer } from '@/utils/questAnswerEvaluation'
 import { recordQuestAnswerAttempt } from '@/utils/questAnswerTelemetry'
 
+import QuestPendingNotice, { type QuestPendingOutcome, type QuestPendingPoint } from './QuestPendingNotice'
 import QuestPointNavigator from './QuestPointNavigator'
 import { getQuestPointRoleAnnotation } from './questMapPoints'
 import { copyQuestCoords, openQuestMap, type QuestMapApp } from './questWizardHelpers'
@@ -128,7 +129,9 @@ type StepCardProps = {
    * прошёл их ссылкой «Пропустить», и та точку с гейта НЕ снимает. Список
    * приходит непустым только на последней точке маршрута — там тупик.
    */
-  pendingBehind?: { id: string; title: string; index: number }[]
+  pendingBehind?: QuestPendingPoint[]
+  /** Что даст завершение с этим долгом. */
+  pendingOutcome?: QuestPendingOutcome
   /** Возврат к отложенной точке. */
   onGoToStep?: (index: number) => void
   showMap: boolean
@@ -256,6 +259,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     isFarStep = false,
     canFinishHere = false,
     pendingBehind,
+    pendingOutcome,
     onGoToStep,
     onFinishHere,
     showMap,
@@ -1085,43 +1089,14 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
         )}
 
         {showPendingBlock && pendingBehind && (
-          <View style={[styles.section, styles.farStepCard]} testID="quest-step-pending-notice">
-            <View style={styles.farStepHeader}>
-              <Feather name="corner-up-left" size={16} color={colors.brandText} />
-              <Text style={styles.farStepTitle}>
-                {translatePlural('quests:components.quests.questWizardStepCard.pending.title', pendingBehind.length, {
-                  count: pendingBehind.length,
-                })}
-              </Text>
-            </View>
-            <Text style={styles.farStepText}>
-              {i18nT('quests:components.quests.questWizardStepCard.pending.explain')}
-            </Text>
-            {/* Точек бывает до семи (#1633) — ряд переносится внутри карточки. */}
-            <ButtonGroup>
-              {pendingBehind.map((pending) => (
-                <Button
-                  key={pending.id}
-                  label={i18nT('quests:components.quests.questWizardStepCard.pending.goBack', {
-                    value1: pending.title || String(pending.index),
-                  })}
-                  onPress={() => onGoToStep?.(pending.index)}
-                  variant="outline"
-                  icon={<Feather name="corner-up-left" size={16} color={colors.primaryText} />}
-                  testID={`quest-step-pending-go-${pending.id}`}
-                />
-              ))}
-              {onFinishHere && (
-                <Button
-                  label={i18nT('quests:components.quests.questWizardStepCard.farStep.finish')}
-                  onPress={onFinishHere}
-                  variant="primary"
-                  icon={<Feather name="flag" size={16} color={colors.textOnPrimary} />}
-                  testID="quest-step-pending-finish"
-                />
-              )}
-            </ButtonGroup>
-          </View>
+          <QuestPendingNotice
+            colors={colors}
+            styles={styles}
+            points={pendingBehind}
+            outcome={pendingOutcome}
+            onGoToStep={onGoToStep}
+            onFinishHere={onFinishHere}
+          />
         )}
       </View>
 

@@ -1,8 +1,14 @@
 import type {CoverPreset, PublishedBook} from './publication';
 import {fetchVerifiedBookAsset, type VerifiedBookAsset} from './download';
 import {createPersonalizedCoverPdf, normalizeCoverText} from './coverText';
+import {assembleSewnCoverPdf, sewnCoverLayout, sewnCoverPaper} from './sewnCover';
 
-export type CoverOutputMode = 'read' | 'print-shop' | 'home-rings';
+export type CoverOutputMode = 'read' | 'print-shop' | 'home-rings' | 'home-sewn';
+
+/** The sewn wrap exists only where the edition publishes a sewn body (#4674). */
+export function coverOutputModes(book: Pick<PublishedBook, 'artifacts' | 'profiles'>, profileId: string): CoverOutputMode[] {
+  return ['read', 'print-shop', 'home-rings', ...(sewnCoverLayout(book, profileId) ? ['home-sewn' as const] : [])];
+}
 
 /**
  * Inscriptions are printed in the book locale; the editor labels each with its
@@ -14,7 +20,7 @@ export function coverPresetLabel(preset: CoverPreset, locale: string): {text: st
   const translated = locale === 'ru' ? undefined : translations[locale];
   return translated ? {text: translated, lang: locale} : {text: preset.text, lang: 'ru'};
 }
-type CoverBook = Pick<PublishedBook,'id'|'slug'|'revision'|'coverPersonalization'>;
+type CoverBook = Pick<PublishedBook,'id'|'slug'|'revision'|'coverPersonalization'|'visualStyle'|'artifacts'|'profiles'>;
 const assets = new Map<string, ArrayBuffer>();
 
 export class CoverPersonalizationError extends Error {
@@ -48,12 +54,17 @@ async function verifiedBytes(asset: VerifiedBookAsset, book: CoverBook, signal?:
 
 export async function createPersonalizedCoverBlob({book,profileId,mode,text,signal}:{book:CoverBook;profileId:string;mode:CoverOutputMode;text:string;signal?:AbortSignal}):Promise<Blob> {
   const descriptor = book.coverPersonalization;
-  const template = descriptor?.templates.find(item => item.profileId === profileId && item.mode === mode);
-  if (!descriptor || !template) throw new CoverPersonalizationError('COVER_MODE_UNAVAILABLE');
+  // The sewn wrap is assembled from the clean reading cover of the same edition, never from the ring sheets.
+  const sewn = mode === 'home-sewn' ? sewnCoverLayout(book, profileId) : null;
+  const templateMode = mode === 'home-sewn' ? 'read' : mode;
+  const template = descriptor?.templates.find(item => item.profileId === profileId && item.mode === templateMode);
+  if (!descriptor || !template || (mode === 'home-sewn' && !sewn)) throw new CoverPersonalizationError('COVER_MODE_UNAVAILABLE');
   const normalized = normalizeCoverText(text, descriptor.maxCharacters);
   const [templateBytes, fontBytes] = await Promise.all([verifiedBytes(template, book, signal), verifiedBytes(descriptor.font, book, signal)]);
   if (signal?.aborted) throw new DOMException('Aborted','AbortError');
-  const result = await createPersonalizedCoverPdf({templateBytes,fontBytes,text:normalized,maxCharacters:descriptor.maxCharacters,textRegion:template.textRegion,expectedPageCount:template.pageCount,widthMm:template.widthMm,heightMm:template.heightMm});
+  const cover = await createPersonalizedCoverPdf({templateBytes,fontBytes,text:normalized,maxCharacters:descriptor.maxCharacters,textRegion:template.textRegion,expectedPageCount:template.pageCount,widthMm:template.widthMm,heightMm:template.heightMm});
+  if (signal?.aborted) throw new DOMException('Aborted','AbortError');
+  const result = sewn ? await assembleSewnCoverPdf({coverBytes:cover,layout:sewn,paperHex:sewnCoverPaper(book.visualStyle)}) : cover;
   if (signal?.aborted) throw new DOMException('Aborted','AbortError');
   return new Blob([result.slice().buffer],{type:'application/pdf'});
 }

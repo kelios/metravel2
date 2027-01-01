@@ -434,8 +434,7 @@ const Map: React.FC<TravelProps> = ({
     if (!onMapUiApiReady) return undefined;
     onMapUiApiReady(
       buildNativeMapUiApi({
-        injectMapCommand,
-        injectCenterCommand: centerCommand.send,
+        injectMapCommand: centerCommand.send,
         setOverlayEnabled,
         weatherProvenance: weatherLabels.weatherProvenance,
         getResultCoords: () => resultCoordsRef.current,
@@ -448,7 +447,7 @@ const Map: React.FC<TravelProps> = ({
       }),
     );
     return () => onMapUiApiReady(null);
-  }, [canFitToResults, centerCommand, injectMapCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
+  }, [canFitToResults, centerCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
 
   // F-17b — на чистой установке при первом открытии «Карты» сверху висят
   // онбординг-коачмарки + системный диалог геолокации, пока WebView инициализируется.
@@ -595,6 +594,7 @@ const Map: React.FC<TravelProps> = ({
   }, [injectMapCommand, themeCommand]);
 
   const handleReady = useCallback(() => {
+    const firstReady = !isReadyRef.current;
     isReadyRef.current = true;
     injectMapCommand(themeCommand);
     // F-17 — если контейнер уже разложился до готовности WebView, DOM-resize не
@@ -611,7 +611,8 @@ const Map: React.FC<TravelProps> = ({
     }
     handleTileReady();
     pushMapChannels();
-    pushUserLocationRef.current();
+    // Повторный READY той же страницы не должен стереть маркер явной команды (#5509).
+    if (firstReady) pushUserLocationRef.current();
     autoCenterOnTrustedUserIfNeeded();
     // Явное нажатие важнее автоцентра, поэтому последним.
     centerCommand.flush();
@@ -724,6 +725,8 @@ const Map: React.FC<TravelProps> = ({
               handleCaptureDisabled(message.reason);
               return;
             }
+            if (message.type === 'MAP_CLICK' || message.type === 'SELECT_PLACE' ||
+                (message.type === 'MAP_VIEWPORT' && message.byUser)) centerCommand.cancel();
             if (message.type === 'MAP_CLICK') {
               onMapBackgroundTap?.();
               onMapClick?.(message.longitude, message.latitude);

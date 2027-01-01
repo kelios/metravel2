@@ -216,6 +216,23 @@ describe('#2453 nativeMapLayersScript — keyed channels', () => {
     expect(h.map.__userCenter).toEqual([50.06, 19.94]);
   });
 
+  it.each([false, true])('preserves the personal view on label changes and fits new geometry (wrapped=%s)', wrapped => {
+    const h = createHarness();
+    const update = (coord: string, label: string) => h.channels.__metravelSetMarkers({
+      pointsOnly: true, add: [{ ...point('a', coord, label), ...(wrapped ? { displayLongitude: 180.25 } : {}) }],
+    });
+    const lng = wrapped ? -179.75 : 27.5;
+    update(`53.9,${lng}`, 'A');
+    h.drainFrames();
+    const first = h.markersLayer.added[0];
+    update(`53.9,${lng}`, 'B');
+    h.drainFrames();
+    expect(h.markersLayer.added[0]).not.toBe(first);
+    expect(h.fitBounds).toHaveBeenCalledTimes(1);
+    update(`54,${lng}`, 'B');
+    expect(h.fitBounds).toHaveBeenCalledTimes(2);
+  });
+
   // #5407 — why Map.ios sends the user centre again after a repeated full marker set.
   it('fits personal points again when the same full set is sent twice', () => {
     const h = createHarness();

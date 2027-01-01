@@ -20,7 +20,7 @@ function readOriginalProbeOrigin(root,canonicalRoot,rev,receiptBytes,variant,row
   const trackedTransition=git(['ls-tree','-z',head,'--',transitionPath]).toString('utf8')
   need(/^100644 blob [a-f0-9]{40}\tconfig\/reviewed-numeric-dependency-transition\.json\0$/.test(trackedTransition))
   const transition=JSON.parse(git(['show',head+':'+transitionPath]).toString('utf8'))
-  if(transition.schema===require('./reviewedNumericOffOnlyCurrentTransition4830').SCHEMA)
+  if(require('./reviewedNumericDependencyContinuity5519').isCurrentOffOnlyHistoricalPerformanceSchema(transition.schema))
     require('./reviewedNumericDependencyContinuity5519').verifyCurrentOffOnlyHistoricalPerformanceContext(root,C,head)
   else need(require('./reviewedNumericUnpublishedV29Successor').verifyCurrentHistoricalPerformanceReadContext(root)===C)
   const old=require('./reviewedNumericC67UaRecovery'),runtime=require('./reviewedNumericV29RuntimeBinding'),e=Q+'/.codex-temp/deploy/dependency-transitions',load=d=>runtime.verifySealedJson(runtime.readRawEvidence(e,d,4*1024*1024),d),scope=load(SCOPE),transfer=load(TRANSFER),match=select({root,canonicalRoot,rev,receiptBytes,variant,row,scope});need(match)

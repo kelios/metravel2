@@ -112,7 +112,21 @@ describe('thread list in the real React Native Web DOM (#2264, #2267)', () => {
   })
 
   it('gives the name its own line: the only sibling is the meta line with the date and the badge', async () => {
-    await render()
+    // The fixtures are dated September 2026; keep the same-year rendering
+    // assertion independent of the year when Jest happens to run.
+    jest.useFakeTimers({
+      now: new Date('2026-10-05T12:00:00Z'),
+      doNotFake: [
+        'hrtime', 'nextTick', 'performance', 'queueMicrotask',
+        'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback',
+        'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout',
+      ],
+    })
+    try {
+      await render()
+    } finally {
+      jest.useRealTimers()
+    }
 
     const name = byTestId('thread-name-10')!
     const column = name.parentElement!

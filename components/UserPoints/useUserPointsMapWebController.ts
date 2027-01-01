@@ -16,6 +16,8 @@ import { translate as i18nT } from '@/i18n'
 type UserPointsMapWebControllerArgs = {
   points: ImportedPoint[]
   centerOverride?: { lat: number; lng: number }
+  locateTarget?: { lat: number; lng: number; signal?: AbortSignal }
+  onViewIntent?: () => void
   activePointId?: number | null
   hasRouteLine?: boolean
   mods: any
@@ -57,6 +59,8 @@ export function applyWorldMinZoom(map: any, L: any): number | null {
 export function useUserPointsMapWebController({
   points,
   centerOverride,
+  locateTarget,
+  onViewIntent,
   activePointId,
   hasRouteLine = false,
   mods,
@@ -319,10 +323,85 @@ export function useUserPointsMapWebController({
     }
   }, [leafletBaseLayerRef, mapInstance, mods?.L])
 
+  // Подгонка, фокус и GPS делят одно ожидание. Leaflet теряет setView
+  // во время зума, а сам зум после fitBounds может начаться в следующем кадре.
+  const pendingView = React.useRef<(() => void) | null>(null)
+  const frames = mods?.L?.Util
+  const requestView = React.useCallback((apply: () => void, interrupted?: () => void) => {
+    pendingView.current?.()
+    let frame: number | undefined
+    const cancel = () => {
+      if (pendingView.current !== interrupt) return
+      pendingView.current = null
+      if (frame !== undefined) frames.cancelAnimFrame(frame)
+      mapInstance.off('zoomend', run)
+    }
+    const interrupt = () => {
+      cancel()
+      interrupted?.()
+    }
+    const run = () => {
+      if (pendingView.current !== interrupt) return
+      cancel()
+      apply()
+    }
+    const checkZoom = () => {
+      frame = undefined
+      if (mapInstance._animatingZoom) mapInstance.once('zoomend', run)
+      else run()
+    }
+    pendingView.current = interrupt
+    if (!mapInstance._animatingZoom && frames?.requestAnimFrame) frame = frames.requestAnimFrame(checkZoom)
+    else checkZoom()
+    return cancel
+  }, [mapInstance, frames])
+
+  // Жест может произойти ещё до ответа геолокации. Подписка живёт с картой.
+  React.useEffect(() => {
+    if (!mapInstance) return
+    const container: HTMLElement | undefined = mapInstance.getContainer?.()
+    const interrupt = () => {
+      pendingView.current?.()
+      onViewIntent?.()
+    }
+    // Встроенные кнопки Leaflet, двойной щелчок и клавиши обходят MapUiApi.
+    // Сам zoomstart бывает и у стартовой подгонки, которая GPS не отменяет.
+    const zoomControl: HTMLElement | undefined = mapInstance.zoomControl?.getContainer?.()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target !== container || event.altKey || event.ctrlKey || event.metaKey) return
+      if (['+', '=', '-', '_', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) interrupt()
+    }
+    mapInstance.on('dragstart', interrupt)
+    zoomControl?.addEventListener('click', interrupt, true)
+    container?.addEventListener('dblclick', interrupt, true)
+    container?.addEventListener('keydown', onKey, true)
+    container?.addEventListener('wheel', interrupt, true)
+    container?.addEventListener('touchstart', interrupt, true)
+    return () => {
+      pendingView.current?.()
+      mapInstance.off('dragstart', interrupt)
+      zoomControl?.removeEventListener('click', interrupt, true)
+      container?.removeEventListener('dblclick', interrupt, true)
+      container?.removeEventListener('keydown', onKey, true)
+      container?.removeEventListener('wheel', interrupt, true)
+      container?.removeEventListener('touchstart', interrupt, true)
+    }
+  }, [mapInstance, onViewIntent])
+
+  const manualView = (apply: () => void) => {
+    onViewIntent?.()
+    requestView(apply)
+  }
   useMapApi({
     map: mapInstance,
     L: mods?.L,
-    onMapUiApiReady,
+    onMapUiApiReady: api => onMapUiApiReady?.(api && {
+      ...api,
+      fitToResults: () => manualView(api.fitToResults),
+      focusOnCoord: (coord, options) => manualView(() => api.focusOnCoord?.(coord, options)),
+      zoomIn: () => manualView(api.zoomIn),
+      zoomOut: () => manualView(api.zoomOut),
+    }),
     travelData,
     userLocation,
     routePoints: emptyRoutePoints,
@@ -332,39 +411,33 @@ export function useUserPointsMapWebController({
     weatherProvenance,
   })
 
-  React.useEffect(() => {
-    if (!mapInstance) return
-    if (!centerOverride) return
-    if (activePointId != null && Number.isFinite(Number(activePointId))) return
-    if (safePoints.length > 0) return
-    const lat = centerOverride.lat
-    const lng = centerOverride.lng
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+  const appliedLocateRef = React.useRef<typeof locateTarget>(undefined)
 
-    try {
-      const currentZoom = typeof mapInstance.getZoom === 'function' ? mapInstance.getZoom() : 10
-      const targetZoom = Math.max(12, Number.isFinite(currentZoom) ? currentZoom : 12)
-      mapInstance.setView([lat, lng], targetZoom, { animate: true } as any)
-    } catch {
-      // noop
-    }
-  }, [activePointId, centerOverride, mapInstance, safePoints.length])
+  // #5509: после GPS словарь категорий и обновление пинов пересоздают массив.
+  // Камера зависит от геометрии и выбора, маркеры по-прежнему получают все поля.
+  const activePoint = React.useMemo(() => activePointId == null ? undefined
+    : safePoints.find(point => Number(point.id) === Number(activePointId)), [activePointId, safePoints])
+  const activeLat = activePoint?.latitude
+  const activeLng = activePoint?.longitude
+  const [south, west] = focusBounds?.[0] ?? []
+  const [north, east] = focusBounds?.[1] ?? []
+  const pointCount = safePoints.length
 
   React.useEffect(() => {
-    if (!mapInstance) return
-    const id = Number(activePointId)
-    if (activePointId == null || !Number.isFinite(id)) return
-    const target = safePoints.find((point) => Number((point as any)?.id) === id)
-    if (!target) return
+    if (!mapInstance || (locateTarget && locateTarget !== appliedLocateRef.current)) return
+    if (activeLat == null || activeLng == null) return
 
-    try {
-      const currentZoom = typeof mapInstance.getZoom === 'function' ? mapInstance.getZoom() : 12
-      const nextZoom = Math.max(FOCUS_MAX_ZOOM, Number.isFinite(currentZoom) ? currentZoom : FOCUS_MAX_ZOOM)
-      mapInstance.setView([target.latitude, displayLongitudeReference === undefined ? target.longitude : nearestWorldLongitude(target.longitude, displayLongitudeReference)], nextZoom, { animate: !isWebAutomation } as any)
-    } catch {
-      // noop
-    }
-  }, [activePointId, displayLongitudeReference, mapInstance, safePoints])
+    return requestView(() => {
+      try {
+        const currentZoom = typeof mapInstance.getZoom === 'function' ? mapInstance.getZoom() : 12
+        const nextZoom = Math.max(FOCUS_MAX_ZOOM, Number.isFinite(currentZoom) ? currentZoom : FOCUS_MAX_ZOOM)
+        const displayLng = displayLongitudeReference === undefined ? activeLng : nearestWorldLongitude(activeLng, displayLongitudeReference)
+        mapInstance.setView([activeLat, displayLng], nextZoom, { animate: !isWebAutomation })
+      } catch {
+        // noop
+      }
+    })
+  }, [activeLat, activeLng, activePointId, displayLongitudeReference, locateTarget, mapInstance, requestView])
 
   // Мир не меньше контейнера: без пустых полос над и под картой (#3131).
   React.useEffect(() => {
@@ -388,28 +461,47 @@ export function useUserPointsMapWebController({
   }, [mapInstance, mods?.L])
 
   React.useEffect(() => {
-    if (!mapInstance) return
+    if (!mapInstance || (locateTarget && locateTarget !== appliedLocateRef.current)) return
     const L = mods?.L
     if (!L) return
     if (activePointId != null && Number.isFinite(Number(activePointId))) return
-    if (!safePoints.length) return
+    if (south == null || west == null || north == null || east == null) return
 
     try {
-      if (safePoints.length === 1) {
-        const point = safePoints[0]
-        mapInstance.setView([point.latitude, point.longitude], FOCUS_MAX_ZOOM, { animate: !isWebAutomation } as any)
+      if (pointCount === 1) {
+        mapInstance.setView([south, west], FOCUS_MAX_ZOOM, { animate: !isWebAutomation })
       } else {
         // Подгонка под плотную часть коллекции, а не под все точки: четыре
         // выброса на других континентах отдаляли карту до zoom 1–3 (#3131).
-        const focus = focusBounds
-        if (!focus) return
-        const bounds = L.latLngBounds(focus)
+        const bounds = L.latLngBounds([[south, west], [north, east]])
         mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: FOCUS_MAX_ZOOM, animate: !isWebAutomation } as any)
       }
     } catch {
       // noop
     }
-  }, [activePointId, focusBounds, mapInstance, mods?.L, safePoints])
+  }, [activePointId, east, locateTarget, mapInstance, mods?.L, north, pointCount, south, west])
+
+  // Последнее явное нажатие имеет приоритет над автофитом и выбором в том же обновлении.
+  React.useEffect(() => {
+    if (!mapInstance || appliedLocateRef.current === locateTarget) return
+    if (!locateTarget) {
+      appliedLocateRef.current = undefined
+      return
+    }
+    if (locateTarget.signal?.aborted) {
+      appliedLocateRef.current = locateTarget
+      return
+    }
+    const { lat, lng } = locateTarget
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+    const displayLng = displayLongitudeReference === undefined ? lng : nearestWorldLongitude(lng, displayLongitudeReference)
+    return requestView(() => {
+      appliedLocateRef.current = locateTarget
+      if (locateTarget.signal?.aborted) return
+      const zoom = mapInstance.getZoom?.()
+      mapInstance.setView([lat, displayLng], Math.max(12, Number.isFinite(zoom) ? zoom : 12), { animate: !isWebAutomation })
+    }, () => { appliedLocateRef.current = locateTarget })
+  }, [displayLongitudeReference, locateTarget, mapInstance, requestView])
 
   const handleMapReady = React.useCallback((map: any) => {
     setMapInstance((prev: any) => (prev === map ? prev : map))

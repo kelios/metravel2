@@ -306,7 +306,7 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
       onFilterChange={handleFilterChangeWithLocation}
       radiusNeedsCenter={radiusNeedsCenter}
       radiusLocating={isLocating}
-      onRetryRadiusLocation={locateMe}
+      onRetryRadiusLocation={() => void locateMe()}
       presets={presetOptions}
       activePresetId={activePresetId}
       onPresetChange={handlePresetChange}

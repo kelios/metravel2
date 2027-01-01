@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { Platform, View, ScrollView, Text as RNText } from 'react-native'
 import { FlashList } from '@shopify/flash-list'
 
+import { useBottomChromeInset } from '@/components/layout/bottomChromeInset'
 import { isPhoneListWidth } from '@/components/UserPoints/pointListLayout'
 import { PointsListSkeleton, WIDE_LIST_SKELETON_IMAGE_HEIGHT } from '@/components/UserPoints/PointsListSkeleton'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -11,6 +12,7 @@ import FiltersPanelMapSettings from '@/components/MapPage/FiltersPanelMapSetting
 import SegmentedControl from '@/components/MapPage/SegmentedControl'
 import type { MapUiApi } from '@/types/mapUi'
 
+import type { LocateUser } from './usePointsRecommendations'
 import type { PointsListStyles } from './types'
 import { translate as i18nT } from '@/i18n'
 import { formatInteger, formatNumber } from '@/i18n/format'
@@ -60,7 +62,7 @@ export const PointsListGrid: React.FC<{
   manualColor: any
 
   isLocating: boolean
-  onLocateMe: () => void
+  onLocateMe: LocateUser
 
   showingRecommendations: boolean
   onCloseRecommendations: () => void
@@ -128,7 +130,9 @@ export const PointsListGrid: React.FC<{
   const isWeb = Platform.OS === 'web'
   const isWideScreen = isWeb && windowWidth >= 1024
   const themedColors = useThemedColors()
-  const localStyles = useMemo(() => createLocalStyles(themedColors), [themedColors])
+  const { bottom } = useBottomChromeInset()
+  const panelInset = isWideScreen ? 0 : bottom
+  const localStyles = useMemo(() => createLocalStyles(themedColors, panelInset), [themedColors, panelInset])
   const mapSettingsStyles = useMapSettingsStyles(themedColors, !isWideScreen, windowWidth)
 	  const recommendedRouteLines = useMemo(() => {
 	    if (!showingRecommendations) return [] as Array<{ id: number; line: Array<[number, number]> }>;
@@ -146,7 +150,6 @@ export const PointsListGrid: React.FC<{
   // которого в потоке «Мои точки» нет (#545).
   const [mobileTab, setMobileTab] = React.useState<'map' | 'list' | 'filters'>('map')
   const [mapUiApi, setMapUiApi] = React.useState<MapUiApi | null>(null)
-  const didInitialFitRef = React.useRef(false)
   const geocode = useUserPointsGeocode({
     appliedSearchQuery,
     searchQuery,
@@ -207,6 +210,7 @@ export const PointsListGrid: React.FC<{
       pendingMarker={showManualAdd ? manualCoords : null}
       pendingMarkerColor={manualColor}
       isLocating={isLocating}
+      isLoading={isLoading}
       onLocateMe={onLocateMe}
       onMapPress={onMapPress}
       onMapPointPress={onMapPointPress}
@@ -273,7 +277,7 @@ export const PointsListGrid: React.FC<{
         onCloseRecommendations={onCloseRecommendations}
         currentLocation={currentLocation}
         isLocating={isLocating}
-        onLocateMe={onLocateMe}
+        onLocateMe={() => void onLocateMe()}
       />
     ),
     [
@@ -391,39 +395,8 @@ export const PointsListGrid: React.FC<{
     prevActivePointIdRef.current = activePointId
   }, [activePointId, isWideScreen])
 
-  // На широком экране карта всегда видна (map-режим); на узком — только когда
-  // активна вкладка «Карта».
-  const isMapVisible = isWideScreen ? viewMode === 'map' : mobileTab === 'map'
-
-  // Reset the initial-fit latch when leaving map mode or when there are no points,
-  // so the auto-fit runs again next time the map shows a non-empty set.
-  React.useEffect(() => {
-    if (!isMapVisible || !Array.isArray(filteredPoints) || filteredPoints.length === 0) {
-      didInitialFitRef.current = false;
-    }
-  }, [isMapVisible, filteredPoints]);
-
-  // Initial viewport fit: after first load, auto-fit to currently visible points once.
-  React.useEffect(() => {
-    if (didInitialFitRef.current) return;
-    if (!isMapVisible) return;
-    if (isLoading) return;
-    if (showingRecommendations) return;
-    if (activePointId != null) return;
-    if (!mapUiApi?.fitToResults) return;
-    if (!Array.isArray(filteredPoints) || filteredPoints.length === 0) return;
-
-    didInitialFitRef.current = true;
-    const t = setTimeout(() => {
-      try {
-        mapUiApi.fitToResults();
-      } catch {
-        // noop
-      }
-    }, 0);
-
-    return () => clearTimeout(t);
-  }, [activePointId, filteredPoints, isLoading, isMapVisible, mapUiApi, showingRecommendations]);
+  // Стартовую область уже задаёт движок карты (на web — плотная часть
+  // коллекции, #3131). fitToResults оставляем явной кнопке в настройках.
 
   // На узком экране режим показа полностью определяется верхним 3-таб-баром
   // (Карта / Список / Фильтры) ниже, поэтому standalone list-режим (с тяжёлой

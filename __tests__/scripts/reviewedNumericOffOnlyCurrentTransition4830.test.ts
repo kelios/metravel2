@@ -4,7 +4,11 @@ const current = require('../../scripts/lib/reviewedNumericOffOnlyCurrentTransiti
 const anchor = require('../../scripts/lib/reviewedNumericAcceptedOffAnchor4830')
 const lineage = require('../../scripts/lib/granularNumericLineage')
 const policy = require('../../scripts/lib/granularNumericReleasePolicy')
-const descriptor = require('../../config/granular-numeric-reference.json')
+const {runIsolatedGit}=require('./cli-test-utils')
+const firstReferenceSourceSha='193e6bb2295aebb827c3c30c55a5ef4918e1df5b'
+const historical=runIsolatedGit(['show',`${firstReferenceSourceSha}:config/granular-numeric-reference.json`],process.cwd())
+if(historical.status!==0)throw new Error('First OFF historical descriptor unavailable')
+const descriptor=JSON.parse(historical.stdout)
 const baseSha = anchor.ANCHOR_SHA, baseTree = anchor.ANCHOR_TREE
 const referenceSha256 = 'c99a9ed8594b6ca7dbc7dd0b36149b1cd3d8bace4649910397c44b4ca8592b3f'
 const priorSha = 'a'.repeat(40), priorTree = 'b'.repeat(40), proofSha256 = 'c'.repeat(64)

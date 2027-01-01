@@ -7,15 +7,16 @@ import {DESIGN_TOKENS} from '@/constants/designSystem';
 import {formatNumber,getActiveLocale} from '@/i18n';
 import {useTranslation} from '@/i18n/LocaleProvider';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
-import {coverPresetLabel,createPersonalizedCoverBlob,CoverPersonalizationError,type CoverOutputMode} from '@/services/book/readyBooks/coverPersonalization';
+import {coverOutputModes,coverPresetLabel,createPersonalizedCoverBlob,CoverPersonalizationError,type CoverOutputMode} from '@/services/book/readyBooks/coverPersonalization';
 import {coverCharacterLabel,CoverTextError,unsupportedCoverCharacters} from '@/services/book/readyBooks/coverText';
+import {sewnCoverLayout} from '@/services/book/readyBooks/sewnCover';
 import {downloadBlobOnWeb} from '@/utils/downloadUrlOnWeb';
 import {dispatchWebWindow} from '@/utils/externalLinks';
 import {trackReadyBookEvent} from '@/utils/growthFunnelAnalytics';
 
 type Result = {blob:Blob;url:string;identity:string};
 type Request = {controller:AbortController;identity:string};
-const modes:CoverOutputMode[]=['read','print-shop','home-rings'];
+const MODE_LABEL={read:'books:read','print-shop':'books:shop','home-rings':'books:rings','home-sewn':'books:sewn'} as const;
 // Errors the reader fixes in their own text: the field is marked invalid and gets focus (#3675).
 const TEXT_ERRORS=new Set(['COVER_TEXT_EMPTY','COVER_TEXT_TOO_LONG','COVER_UNSUPPORTED_GLYPH','COVER_TEXT_OVERFLOW']);
 
@@ -27,7 +28,11 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
   // Each edition has its own default inscription (#2946); an unknown choice falls back to it.
   const selection=chosen==='custom'||descriptor?.presets.some(preset=>preset.id===chosen)?chosen as string:descriptor?.defaultPresetId??'';
   const [customText,setCustomText]=useState('');
-  const [mode,setMode]=useState<CoverOutputMode>('read');
+  const [chosenMode,setMode]=useState<CoverOutputMode>('read');
+  // The sewn wrap exists for A5 only: another size falls back to the reading cover.
+  const modes=coverOutputModes(book,profileId);
+  const mode=modes.includes(chosenMode)?chosenMode:'read';
+  const sewn=mode==='home-sewn'?sewnCoverLayout(book,profileId):null;
   const [result,setResult]=useState<Result|null>(null);
   const [busy,setBusy]=useState<string|null>(null);
   const [error,setError]=useState<{identity:string;code:string;characters?:readonly string[]}|null>(null);
@@ -145,9 +150,9 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
     </label>}
     {glyphWarning&&<p role="alert" id={`${id}-error`}>{glyphWarning}</p>}
     <label style={{display:'block',marginTop:DESIGN_TOKENS.spacing.md}}>{t('books:coverOutput')}
-      <select value={mode} style={fieldStyle} onChange={event=>{invalidate();setMode(event.target.value as CoverOutputMode);}}>{modes.map(value=><option key={value} value={value}>{value==='read'?t('books:read'):value==='print-shop'?t('books:shop'):t('books:rings')}</option>)}</select>
+      <select value={mode} style={fieldStyle} aria-describedby={sewn?`${id}-sewn`:undefined} onChange={event=>{invalidate();setMode(event.target.value as CoverOutputMode);}}>{modes.map(value=><option key={value} value={value}>{t(MODE_LABEL[value])}</option>)}</select>
     </label>
-    <p>{t('books:coverNoSewn')}</p>
+    {sewn&&<p id={`${id}-sewn`}>{t('books:coverSewnHint',{width:formatNumber(sewn.widthMm),height:formatNumber(sewn.heightMm),spine:formatNumber(sewn.spineMm)})}</p>}
     <ButtonGroup style={{marginVertical:DESIGN_TOKENS.spacing.md}}>
       <Button ref={generateButton} label={busy===identity?t('books:coverGenerating'):selectedError?t('books:retry'):t('books:coverGenerate')} disabled={busy===identity||coveragePending||!!glyphWarning} icon={<Feather name="type" size={18} color={colors.bookPageAccent}/>} onPress={()=>void generate()}/>
       {available&&<Button label={t('books:coverPreviewPdf')} variant="outline" icon={<Feather name="eye" size={18} color={colors.bookPageAccent}/>} onPress={()=>{

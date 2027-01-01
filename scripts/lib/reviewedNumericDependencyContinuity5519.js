@@ -191,12 +191,18 @@ function verifyV29SuccessorContinuation(root,canonical,actualHead){
 // Current OFF-only source is admitted independently of the already published
 // paired history. Keep every historical pair and retained install check exact;
 // neither an old v2 source nor a bare descriptor can substitute for live v3.
+function isCurrentOffOnlyHistoricalPerformanceSchema(schema){
+  return schema==='reviewed-numeric-dependency-transition-off-only-4830-v1'||schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'
+}
 function verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualHead){
-  const current=require('./reviewedNumericOffOnlyCurrentTransition4830')
-  const accepted=require('./reviewedNumericAcceptedOffAnchor4830')
   requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
   const raw=tracked(root,actualHead,TRANSITION)
-  requireThat(raw&&json(raw).schema===current.SCHEMA)
+  const schema=raw&&json(raw).schema
+  requireThat(isCurrentOffOnlyHistoricalPerformanceSchema(schema))
+  const second=schema==='reviewed-numeric-dependency-transition-off-only-193e-v1'
+  const current=second?require('./reviewedNumericOffOnlyCurrentTransition193e'):require('./reviewedNumericOffOnlyCurrentTransition4830')
+  const accepted=second?require('./reviewedNumericAcceptedOffAnchor193e'):require('./reviewedNumericAcceptedOffAnchor4830')
+  requireThat(schema===current.SCHEMA)
   const binding=policy.validateCommittedPolicyAt(root,actualHead)
   const facts=current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot:canonical,currentSha:actualHead,currentBinding:binding})
   current.assertVerifiedCurrentOffOnlyDependencyContext(facts)
@@ -205,13 +211,26 @@ function verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualH
     &&facts.acceptedAnchor.sourceTree===accepted.ANCHOR_TREE&&facts.acceptedAnchor.historyOnly===true)
   // Access to the actual historically observed marker is itself brand-gated.
   requireThat(Buffer.isBuffer(accepted.observedMarkerForAcceptedAnchor(facts.acceptedAnchor)))
+  if(second){
+    const first=require('./reviewedNumericAcceptedOffAnchor4830')
+    const historical=facts.historicalAnchor
+    requireThat(facts.acceptedAnchor.previousSha===first.ANCHOR_SHA&&historical===facts.acceptedAnchor.historicalAnchor
+      &&historical.sourceSha===first.ANCHOR_SHA&&historical.sourceTree===first.ANCHOR_TREE&&historical.historyOnly===true
+      &&historical.previousSha===first.BASE_SHA&&Buffer.isBuffer(first.observedMarkerForAcceptedAnchor(historical)))
+  }
   requireThat(git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
   return facts
 }
 function verifyAcceptedOffAnchorContinuation(root,canonical,actualHead){
   const facts=verifyCurrentOffOnlyHistoricalPerformanceContext(root,canonical,actualHead)
   const successor=require('./reviewedNumericUnpublishedV29Successor')
-  requireThat(facts.acceptedAnchor.previousSha===successor.ACCEPTED)
+  // The new independently branded live context also carries the immutable
+  // first-OFF anchor. Only that exact historical chain reaches the C65 pair.
+  const first=require('./reviewedNumericAcceptedOffAnchor4830')
+  const historical=facts.baseSha===first.ANCHOR_SHA?facts.acceptedAnchor:facts.historicalAnchor
+  requireThat(historical.sourceSha===first.ANCHOR_SHA&&historical.sourceTree===first.ANCHOR_TREE
+    &&historical.historyOnly===true&&historical.previousSha===successor.ACCEPTED
+    &&Buffer.isBuffer(first.observedMarkerForAcceptedAnchor(historical)))
   git(root,['merge-base','--is-ancestor',successor.ACCEPTED,actualHead])
   const anchor=verifyAcceptedContinuationAt(root,canonical,successor.ACCEPTED,actualHead)
   const retained='/Users/juliasavran/PhpstormProjects/metravel2/node_modules'
@@ -221,4 +240,4 @@ function verifyAcceptedOffAnchorContinuation(root,canonical,actualHead){
     &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===actualHead)
   return {...anchor,retained,historicalRoot}
 }
-module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation,verifyV29SuccessorContinuation,verifyCurrentOffOnlyHistoricalPerformanceContext,verifyAcceptedOffAnchorContinuation}
+module.exports={FILE,C27_SHA,collectLinks,verifyContinuityRecord,verifyRegistryBytes,verifyPublishedPair,verifyAcceptedContinuation,verifyC67RecoveryContinuation,verifyV29SuccessorContinuation,isCurrentOffOnlyHistoricalPerformanceSchema,verifyCurrentOffOnlyHistoricalPerformanceContext,verifyAcceptedOffAnchorContinuation}

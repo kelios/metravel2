@@ -158,7 +158,7 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
             if (!e || !e.latlng) return;
             if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
               window.ReactNativeWebView.postMessage(JSON.stringify({
-                type: 'MAP_CLICK', lat: e.latlng.lat, lng: window.__metravelPersonalWrap
+                type: 'MAP_CLICK', lat: e.latlng.lat, lng: window.__metravelPersonalBounds
                   ? ((e.latlng.lng + 180) % 360 + 360) % 360 - 180 : e.latlng.lng
               }));
             }
@@ -273,8 +273,11 @@ ${NATIVE_MAP_VIEW_COMMANDS_SCRIPT}
             }
             const target = map.__realUserLocation;
             if (!target) return false;
-            __metravelProgrammaticMoveUntil = Date.now() + 700;
-            map.setView(target, Math.max(map.getZoom ? map.getZoom() : 10, 13));
+            __metravelRequestView('gps', function() {
+              if (!map.__realUserLocation) return;
+              __metravelProgrammaticMoveUntil = Date.now() + 700;
+              map.setView(target, Math.max(map.getZoom ? map.getZoom() : 10, 13));
+            });
             return true;
           } catch (e) {
             return false;
@@ -334,6 +337,8 @@ ${buildInvalidateSchedulerScript({
               if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();
               return false;
             }
+            // #5509: после проверки WGS84 выбираем ту же копию мира, что у личных точек.
+            lng = __metravelPersonalLongitude(lng);
             const accuracy = L.circle([lat, lng], {
               pane: USER_LOCATION_PANE,
               radius: 60,
@@ -370,6 +375,7 @@ ${buildInvalidateSchedulerScript({
         };
 
         window.__metravelClearUserLocation = function() {
+          if (pendingView && pendingView.kind === 'gps') pendingView.cancel();
           map.__realUserLocation = null;
           try { userLayer.clearLayers(); } catch (e) {}
           if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();

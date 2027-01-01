@@ -59,7 +59,7 @@ const ActionListSheet: React.FC<Props> = ({
   const { runAfterClose, onDismiss } = useRunAfterSheetClose(onClose)
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={title} onDismiss={onDismiss}>
+    <BottomSheet visible={visible} onClose={onClose} title={title} onDismiss={onDismiss} wrapActionFocus={actions.length > 0}>
       {children}
       <View style={styles.list}>
         {actions.map((action, index) => (

@@ -33,6 +33,7 @@ const DIAGNOSTIC_MODULES = new Set([
   'granularPackingReplayReceipt.js', 'granularNumericLineage.js',
   'granularNumericReleasePolicy.js', 'granularNumericPublicationProof.js',
   'reviewedNumericAcceptedOffAnchor4830.js',
+  'reviewedNumericAcceptedOffAnchor193e.js', 'reviewedNumericOffOnlyCurrentTransition193e.js',
   'granularNumericIdEvidence.js', 'granularPackingReference.js',
   'reviewedNumericUnpublishedV29Successor.js',
   'reviewedNumericV29NativeContext.js', 'reviewedNumericV29ForwardPredecessor.js',

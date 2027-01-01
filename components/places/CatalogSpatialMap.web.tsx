@@ -12,7 +12,6 @@ import type { CatalogSpatialMapProps } from './CatalogSpatialMap.types'
 
 type LeafletMap = {setView: (center:[number,number],zoom:number,options?:{animate:boolean})=>LeafletMap; getZoom:()=>number; getBounds:()=>{getWest:()=>number;getSouth:()=>number;getEast:()=>number;getNorth:()=>number}; on:(events:string, callback:()=>void)=>void; fitBounds:(bounds:[[number,number],[number,number]],options:{padding:[number,number];maxZoom:number})=>void;remove:()=>void}
 type LayerGroup = {clearLayers:()=>void;addLayer:(layer:unknown)=>void}
-const prefix='map:screens.tabs.PlacesCatalogMap.'
 const world=CATALOG_WORLD_VIEWPORT
 const equal=(a:CatalogViewport|null,b:CatalogViewport|null)=>JSON.stringify(a)===JSON.stringify(b)
 type Activation={key:string; isCurrent:()=>boolean; retire:()=>void}
@@ -123,8 +122,8 @@ export default function CatalogSpatialMap({filters,locale,height,active}:Catalog
       const marker=L.marker([coord.lat,coord.lng],{icon:L.divIcon({html:node,className:'catalog-spatial-marker',iconSize:[34,34],iconAnchor:[17,17]}),title:label,alt:label,keyboard:true})
       marker.on('click',()=>{if(layerCurrent&&currentLease.isCurrent())action()});group.addLayer(marker)
     }
-    for(const c of data.clusters)add(c.center,t(prefix+'clusterAction',{count:c.count}),()=>zoom(c,currentLease),c.count)
-    for(const m of data.markers)add(m,t(prefix+'placeAction',{id:m.id}),()=>select(m,currentLease))
+    for(const c of data.clusters)add(c.center,t('map:screens.tabs.PlacesCatalogMap.clusterAction',{count:c.count}),()=>zoom(c,currentLease),c.count)
+    for(const m of data.markers)add(m,t('map:screens.tabs.PlacesCatalogMap.placeAction',{id:m.id}),()=>select(m,currentLease))
     // Retire callbacks even if the same request lease survives a redraw, before
     // removing its layers. Locale/receipt/owner changes rebuild exact labels
     // and callbacks; unrelated selection state does not.
@@ -136,20 +135,20 @@ export default function CatalogSpatialMap({filters,locale,height,active}:Catalog
   const retryMap=()=>{leaseRef.current?.retire();retireRead();retireSelection();setReceipt(null);setSelection(null);setMapReady(false);setCamera(old=>({viewport:world,epoch:old.epoch+1}));setMapRetry(x=>x+1)}
   return <section>
     <div role="status" data-testid="places-map-count">
-      {data?t(prefix+'spatialCount',{shown:data.visible,total:data.total,unknown:data.unknown}):t(prefix+(current?.error?'spatialError':'spatialLoading'))}
+      {data?t('map:screens.tabs.PlacesCatalogMap.spatialCount',{shown:data.visible,total:data.total,unknown:data.unknown}):(current?.error?t('map:screens.tabs.PlacesCatalogMap.spatialError'):t('map:screens.tabs.PlacesCatalogMap.spatialLoading'))}
     </div>
-    {data?.status==='too-dense'?<p role="status">{t(prefix+'tooDense')}</p>:null}
-    {current?.error?<button onClick={()=>setRetry(x=>x+1)}>{t(prefix+'retry')}</button>:null}
-    <button onClick={reset}>{t(prefix+'world')}</button>
-    {mapFailed?<button onClick={retryMap}>{t(prefix+'retry')}</button>:null}
-    <div ref={canvas} aria-label={t(prefix+'title')} style={{height,width:'100%'}}/>
-    {data?.status==='complete'&&data.markers.length>0?<select aria-label={t(prefix+'selectPlace')} value={selected?.marker.id??''} onChange={event=>{const marker=data.markers.find(m=>String(m.id)===event.target.value);if(marker)select(marker)}}>
-      <option value="" disabled>{t(prefix+'selectPlace')}</option>
-      {data.markers.map(m=><option key={m.id} value={m.id}>{t(prefix+'placeAction',{id:m.id})} ({m.lat}, {m.lng})</option>)}
+    {data?.status==='too-dense'?<p role="status">{t('map:screens.tabs.PlacesCatalogMap.tooDense')}</p>:null}
+    {current?.error?<button onClick={()=>setRetry(x=>x+1)}>{t('map:screens.tabs.PlacesCatalogMap.retry')}</button>:null}
+    <button onClick={reset}>{t('map:screens.tabs.PlacesCatalogMap.world')}</button>
+    {mapFailed?<button onClick={retryMap}>{t('map:screens.tabs.PlacesCatalogMap.retry')}</button>:null}
+    <div ref={canvas} aria-label={t('map:screens.tabs.PlacesCatalogMap.title')} style={{height,width:'100%'}}/>
+    {data?.status==='complete'&&data.markers.length>0?<select aria-label={t('map:screens.tabs.PlacesCatalogMap.selectPlace')} value={selected?.marker.id??''} onChange={event=>{const marker=data.markers.find(m=>String(m.id)===event.target.value);if(marker)select(marker)}}>
+      <option value="" disabled>{t('map:screens.tabs.PlacesCatalogMap.selectPlace')}</option>
+      {data.markers.map(m=><option key={m.id} value={m.id}>{t('map:screens.tabs.PlacesCatalogMap.placeAction',{id:m.id})} ({m.lat}, {m.lng})</option>)}
     </select>:null}
     {selected?<aside role="status">
-      {selected.place?<><strong>{selected.place.title}</strong><p>{selected.marker.lat}, {selected.marker.lng}</p>{link?<a href={link}>{t(prefix+'article')}</a>:null}</>:t(prefix+(selected.error?'spatialError':'spatialLoading'))}
-      {selected.error?<button onClick={()=>select(selected.marker)}>{t(prefix+'retry')}</button>:null}
+      {selected.place?<><strong>{selected.place.title}</strong><p>{selected.marker.lat}, {selected.marker.lng}</p>{link?<a href={link}>{t('map:screens.tabs.PlacesCatalogMap.article')}</a>:null}</>:(selected.error?t('map:screens.tabs.PlacesCatalogMap.spatialError'):t('map:screens.tabs.PlacesCatalogMap.spatialLoading'))}
+      {selected.error?<button onClick={()=>select(selected.marker)}>{t('map:screens.tabs.PlacesCatalogMap.retry')}</button>:null}
     </aside>:null}
   </section>
 }

@@ -125,10 +125,60 @@ function readOffOnlyIdentityTransition(root,rev,binding,r){
   return Object.freeze({...endpoints,base_sha:anchor.ANCHOR_SHA,
     versions:Object.freeze({...facts.versions}),inputs:Object.freeze({'yarn.lock':Object.freeze({old:dep.old_lock_sha256,new:dep.new_lock_sha256})})})
 }
+// Exact second accepted OFF anchor. The first current verifier and historical
+// V2/paired consumers remain untouched; an old accepted source is not current.
+function readSecondOffOnlyIdentityTransition(root,rev,binding,r){
+  const lineage=require('./granularNumericLineage')
+  const first=require('./reviewedNumericAcceptedOffAnchor4830')
+  const anchor=require('./reviewedNumericAcceptedOffAnchor193e')
+  const current=require('./reviewedNumericOffOnlyCurrentTransition193e')
+  requireThat(r.schema===current.SCHEMA)
+  const committed=releasePolicy.validateCommittedPolicyAt(root,rev)
+  requireThat(binding.bound===true&&committed.bound===true
+    &&Buffer.isBuffer(binding.referenceBytes)&&binding.referenceBytes.equals(committed.referenceBytes)
+    &&hash(committed.referenceBytes)==='95315798919a6e6f1edab231759a2913d100d2efb44605076598dccbcc86157d')
+  const descriptor=json(committed.referenceBytes)
+  lineage.offOnlyDescriptorShape(descriptor)
+  requireThat(descriptor.schema===lineage.OFF_ONLY_SCHEMA&&descriptor.release_sha===anchor.ANCHOR_SHA
+    &&git(root,['rev-parse','HEAD']).toString('utf8').trim()===rev
+    &&git(root,['rev-parse',rev+'^']).toString('utf8').trim()===anchor.ANCHOR_SHA
+    &&anchor.BASE_SHA===first.ANCHOR_SHA&&git(root,['rev-parse',anchor.ANCHOR_SHA+'^']).toString('utf8').trim()===first.ANCHOR_SHA)
+  const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
+  const facts=current.assertVerifiedCurrentOffOnlyDependencyContext(
+    current.verifyCurrentOffOnlyDependencyContext({root,canonicalRoot,currentSha:rev,currentBinding:committed}))
+  requireThat(facts.sourceSha===rev&&facts.sourceTree===git(root,['rev-parse',rev+'^{tree}']).toString('utf8').trim()
+    &&facts.baseSha===anchor.ANCHOR_SHA&&facts.baseTree===anchor.ANCHOR_TREE&&facts.canonicalRoot===canonicalRoot)
+  // Both opaque anchor proofs must be genuine, even though neither grants
+  // current authority. The new current brand above is independently mandatory.
+  requireThat(facts.acceptedAnchor.historicalAnchor===facts.historicalAnchor
+    &&hash(anchor.observedMarkerForAcceptedAnchor(facts.acceptedAnchor))===descriptor.published_marker_sha256)
+  const firstBinding=releasePolicy.validateCommittedPolicyAt(root,anchor.ANCHOR_SHA)
+  const firstDescriptor=json(firstBinding.referenceBytes)
+  requireThat(firstDescriptor.release_sha===first.ANCHOR_SHA
+    &&hash(first.observedMarkerForAcceptedAnchor(facts.historicalAnchor))===firstDescriptor.published_marker_sha256)
+  const accepted=json(tracked(root,first.ANCHOR_SHA,FILE)).dependency
+  const dep=facts.dependency
+  const identity=['lock_sha256','integrity_sha256','context_toolchain','report_toolchain','growth_sha256']
+  requireThat(record(accepted)&&record(dep)&&identity.every(k=>hex(accepted['new_'+k])
+    &&dep['old_'+k]===accepted['new_'+k]&&dep['new_'+k]===accepted['new_'+k]))
+  const expectedVersions={node:'22.24.0',expo:'58.0.21',metro:'0.87.1',zlib:'1.4-02826db',brotli:'1.1.0'}
+  requireThat(equal(facts.versions,expectedVersions)&&process.versions.node===expectedVersions.node
+    &&process.versions.zlib===expectedVersions.zlib&&process.versions.brotli===expectedVersions.brotli)
+  for(const file of ['package.json','yarn.lock',GROWTH]){
+    const firstBytes=tracked(root,first.ANCHOR_SHA,file),before=tracked(root,anchor.ANCHOR_SHA,file),after=tracked(root,rev,file)
+    requireThat(firstBytes&&before&&after&&firstBytes.equals(before)&&before.equals(after))
+  }
+  requireThat(hash(tracked(root,rev,'yarn.lock'))===dep.new_lock_sha256
+    &&hash(tracked(root,rev,GROWTH))===dep.new_growth_sha256)
+  const endpoints=Object.fromEntries(identity.flatMap(k=>[['old_'+k,dep['old_'+k]],['new_'+k,dep['new_'+k]]]))
+  return Object.freeze({...endpoints,base_sha:anchor.ANCHOR_SHA,
+    versions:Object.freeze({...facts.versions}),inputs:Object.freeze({'yarn.lock':Object.freeze({old:dep.old_lock_sha256,new:dep.new_lock_sha256})})})
+}
 function readReviewedDependencyTransition(root,rev,binding){
   if(!git(root,['ls-tree','-z',rev,'--',FILE]).length)return null
   binding=binding||releasePolicy.validateCommittedPolicyAt(root,rev);requireThat(binding.bound===true)
   const bytes=tracked(root,rev,FILE);requireThat(bytes.length<=16384);const r=json(bytes);
+  if(r.schema==='reviewed-numeric-dependency-transition-off-only-193e-v1')return readSecondOffOnlyIdentityTransition(root,rev,binding,r)
   if(r.schema==='reviewed-numeric-dependency-transition-off-only-4830-v1')return readOffOnlyIdentityTransition(root,rev,binding,r)
   if(r.schema==='reviewed-numeric-dependency-transition-5519-v2')return require('./reviewedNumericDependencyTransition5519').readReviewedDependencyTransition(root,rev,binding)
   if(r.schema===require('./reviewedNumericUnpublishedV29Successor').SCHEMA)return require('./reviewedNumericUnpublishedV29Successor').readActiveDependencyTransition(root,rev,binding)

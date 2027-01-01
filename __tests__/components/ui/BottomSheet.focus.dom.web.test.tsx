@@ -10,6 +10,7 @@ let createRoot: typeof import('react-dom/client').createRoot
 let RN: typeof import('react-native')
 let ActionListSheet: React.ComponentType<any>
 let BottomSheet: React.ComponentType<any>
+let InfoSheet: React.ComponentType<any>
 
 beforeAll(() => {
   jest.resetModules()
@@ -26,6 +27,7 @@ beforeAll(() => {
   RN = require('react-native')
   ActionListSheet = require('@/components/ui/ActionListSheet').default
   BottomSheet = require('@/components/ui/BottomSheet').default
+  InfoSheet = require('@/components/ui/InfoSheet').default
 })
 
 describe('BottomSheet на web: диалог, фокус и Escape (#4082)', () => {
@@ -105,6 +107,75 @@ describe('BottomSheet на web: диалог, фокус и Escape (#4082)', () 
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(modalInDom()).toBeNull()
     expect(document.activeElement).toBe(opener)
+  })
+
+  it('action sheet wraps only boundary Tab through enabled, painted controls (#5082)', async () => {
+    const labels = ['Google Maps', 'Apple Maps', 'Organic Maps', 'Waze', 'Яндекс Карты',
+      'Яндекс Навигатор', 'OpenStreetMap', 'Поделиться в Telegram']
+    const Fixture = () => {
+      const [visible, setVisible] = useState(false)
+      return createElement(RN.View, null,
+        createElement(RN.Pressable, { testID: 'wrap-opener', accessibilityRole: 'button', onPress: () => setVisible(true) },
+          createElement(RN.Text, null, 'Открыть')),
+        createElement(ActionListSheet, {
+          visible,
+          onClose: () => setVisible(false),
+          title: 'Навигация и действия',
+          actions: labels.map((label, index) => ({ key: String(index), label, icon: 'map', onPress: jest.fn() })),
+        }, createElement('button', { disabled: true }, 'Disabled fixture'),
+        createElement('button', { style: { display: 'none' } }, 'Hidden fixture')))
+    }
+    await act(async () => root.render(createElement(Fixture)))
+    const opener = byTestId('wrap-opener')!
+    opener.focus()
+    await act(async () => opener.click())
+    const node = dialog()!
+    const close = node.querySelector<HTMLElement>('[aria-label="Закрыть"]')!
+    const last = node.querySelector<HTMLElement>('[aria-label="Поделиться в Telegram"]')!
+    const google = node.querySelector<HTMLElement>('[aria-label="Google Maps"]')!
+    expect(document.activeElement).toBe(close)
+
+    const pressTab = async (target: HTMLElement, shiftKey = false) => {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+      await act(async () => target.dispatchEvent(event))
+      return event.defaultPrevented
+    }
+    expect(await pressTab(close, true)).toBe(true)
+    expect(document.activeElement).toBe(last)
+    expect(await pressTab(last)).toBe(true)
+    expect(document.activeElement).toBe(close)
+
+    google.focus()
+    expect(await pressTab(google)).toBe(false)
+    expect(document.activeElement).toBe(google)
+    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', bubbles: true })))
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('a generic BottomSheet does not take over boundary Tab', async () => {
+    await open('center')
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+    await act(async () => document.activeElement!.dispatchEvent(event))
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('a paragraph-only InfoSheet preserves RNW keyboard access to its body', async () => {
+    await act(async () => root.render(createElement(InfoSheet, {
+      visible: true,
+      onClose,
+      title: 'Подробнее',
+      paragraphs: Array.from({ length: 20 }, (_, i) => `Paragraph ${i}`),
+    })))
+    const close = dialog()!.querySelector<HTMLElement>('[aria-label="Закрыть"]')!
+    const scrollBody = byTestId('bottom-sheet-body')!
+    expect(document.activeElement).toBe(close)
+    expect(scrollBody.contains(byTestId('info-sheet-body'))).toBe(true)
+    for (const shiftKey of [true, false]) {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+      await act(async () => close.dispatchEvent(event))
+      expect(event.defaultPrevented).toBe(false)
+    }
   })
 
   it('клик по подложке закрывает окно, как раньше', async () => {

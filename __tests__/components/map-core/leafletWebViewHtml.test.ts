@@ -1,3 +1,5 @@
+import { EventEmitter } from 'events';
+import { NATIVE_MAP_VIEW_COMMANDS_SCRIPT } from '@/components/MapPage/Map/nativeMapViewCommandsScript';
 // #990 — юнит-тесты единого native-Leaflet-HTML-билдера и регресс-инварианты
 // трёх движков после консолидации (behavior-preserving).
 import {
@@ -11,6 +13,7 @@ import {
   buildNativeMapHtml,
   toNativeOverlayLayerDefinitions,
 } from '@/components/MapPage/Map/nativeMapHtml';
+import { buildNativeMapLayersScript } from '@/components/MapPage/Map/nativeMapLayersScript';
 import { USER_LOCATION_MARKER_SIZE } from '@/components/MapPage/Map/mapMarkerStyles';
 import { buildNativeWeatherTempLabelsScript } from '@/components/MapPage/Map/nativeWeatherTempLabelsScript';
 import {
@@ -40,12 +43,12 @@ const themeColorsStub = {
   accent: '#ff6a00',
 } as any;
 
-const createNativeUserLocationHarness = (html: string) => {
+const createNativeUserLocationHarness = (html: string, windowObject: Record<string, unknown> = {}) => {
   const userLocationStart = html.indexOf(
     "const USER_LOCATION_PANE = 'metravel-user-location'",
   );
   const userLocationEnd = html.indexOf('// #843', userLocationStart);
-  const centerStart = html.indexOf('map.__realUserLocation = null;');
+  const centerStart = html.indexOf(NATIVE_MAP_VIEW_COMMANDS_SCRIPT);
   const centerEnd = html.indexOf('// Базовая подложка', centerStart);
   expect(userLocationStart).toBeGreaterThan(-1);
   expect(userLocationEnd).toBeGreaterThan(userLocationStart);
@@ -66,12 +69,15 @@ const createNativeUserLocationHarness = (html: string) => {
   };
   const markerOptions: Array<Record<string, unknown>> = [];
   const userLocationPane = { style: {} as Record<string, string> };
-  const map = {
+  const map = Object.assign(new EventEmitter(), {
+    _animatingZoom: false,
     __realUserLocation: null as [number, number] | null,
     createPane: jest.fn(() => userLocationPane),
+    getCenter: () => ({ lat: 50, lng: -170 }),
     getZoom: jest.fn(() => 12),
     setView: jest.fn(),
-  };
+  });
+  const pointMarker = Object.assign(new EventEmitter(), { addTo: jest.fn() });
   const L = {
     layerGroup: jest.fn(() => userLayer),
     divIcon: jest.fn((options: Record<string, unknown>) => options),
@@ -81,6 +87,7 @@ const createNativeUserLocationHarness = (html: string) => {
       }),
     })),
     marker: jest.fn((coordinates: [number, number], options: Record<string, unknown>) => {
+      if (options.pane !== 'metravel-user-location') return pointMarker;
       markerOptions.push(options);
       return {
         bindPopup: jest.fn(),
@@ -91,7 +98,6 @@ const createNativeUserLocationHarness = (html: string) => {
       };
     }),
   };
-  const windowObject: Record<string, unknown> = {};
   const compile = new Function(
     'L',
     'map',
@@ -99,6 +105,9 @@ const createNativeUserLocationHarness = (html: string) => {
     `var __metravelProgrammaticMoveUntil = 0;
      ${html.slice(userLocationStart, userLocationEnd)}
      ${html.slice(centerStart, centerEnd)}
+     const markersLayer = {}, markerIcon = {};
+     ${buildNativeMapLayersScript()}
+     __metravelAddPointMarker({ coord: '50,19' });
      return {
        render: window.__metravelRenderUserLocation,
        clear: window.__metravelClearUserLocation,
@@ -108,6 +117,7 @@ const createNativeUserLocationHarness = (html: string) => {
 
   return {
     ...compile(L, map, windowObject),
+    pointMarker,
     layers,
     map,
     markerOptions,
@@ -117,6 +127,7 @@ const createNativeUserLocationHarness = (html: string) => {
     render: (lat: unknown, lng: unknown) => boolean;
     clear: () => void;
     center: (lat?: unknown, lng?: unknown) => boolean;
+    pointMarker: typeof pointMarker;
     layers: typeof layers;
     map: typeof map;
     markerOptions: typeof markerOptions;
@@ -251,6 +262,98 @@ describe('buildNativeMapHtml — engine regression invariants', () => {
       `userLayer.clearLayers();\n              map.__realUserLocation = null;\n              ${scheduleClusterLayout}\n              return false;`,
     );
     expect(html).toContain(`map.__realUserLocation = null;\n            ${scheduleClusterLayout}\n            return false;`);
+  });
+
+  it('centers, draws the dot and the accuracy circle in the personal points world only', () => {
+    const win = { requestAnimationFrame: () => 1 } as Record<string, unknown>;
+    const h = createNativeUserLocationHarness(html, win);
+    const latLngBounds = () => {
+      const lngs: number[] = [];
+      return {
+        extend: ([, lng]: number[]) => lngs.push(lng),
+        isValid: () => lngs.length > 0,
+        getCenter: () => ({ lng: (Math.min(...lngs) + Math.max(...lngs)) / 2 }),
+      };
+    };
+    const layer = { clearLayers: jest.fn() };
+    new Function('L', 'map', 'window', 'markersLayer', 'routeLayer', 'disposeRoutePointClusterGroup',
+      buildNativeMapLayersScript())({ latLngBounds }, {
+      ...h.map, fitBounds: jest.fn(),
+    }, win, layer, layer, jest.fn());
+    const setMarkers = win.__metravelSetMarkers as (patch: unknown) => void;
+    const setRoute = win.__metravelSetRoute as (route: unknown) => void;
+    const points = [{ coord: '50,179.75', displayLongitude: 179.75 }, { coord: '50,-179.75', displayLongitude: 180.25 }];
+    const check = (display: number) => {
+      expect(h.center(50, -179.75)).toBe(true);
+      expect(h.layers.map(item => item.coordinates)).toEqual([[50, display], [50, display]]);
+      expect(h.map.setView).toHaveBeenLastCalledWith([50, display], 13);
+    };
+    setMarkers({ pointsOnly: true, replace: points });
+    check(180.25);
+    expect(h.center(50, 180.25)).toBe(false);
+    setMarkers({ pointsOnly: true, replace: [] });
+    check(-179.75);
+    setMarkers({ pointsOnly: true, replace: points });
+    check(180.25);
+    setMarkers({ pointsOnly: true, replace: [{ coord: '50,10' }] });
+    check(-179.75);
+    setMarkers({ pointsOnly: true, replace: points });
+    check(180.25);
+    setRoute({ mode: 'route', routePoints: [[10, 50]] });
+    check(-179.75);
+  });
+
+  it('lets a scheduled fit start before deciding whether the GPS command needs zoomend', () => {
+    const frames = new Map<number, () => void>();
+    let id = 0;
+    const win = {
+      requestAnimationFrame: (fn: () => void) => { frames.set(++id, fn); return id; },
+      cancelAnimationFrame: (key: number) => frames.delete(key),
+    };
+    const h = createNativeUserLocationHarness(html, win);
+    win.requestAnimationFrame(() => { h.map._animatingZoom = true; });
+    expect(h.center(52, 21)).toBe(true);
+    expect(h.center(51, 20)).toBe(true);
+    for (const fn of frames.values()) fn();
+    expect(h.map.setView).not.toHaveBeenCalled();
+    h.map._animatingZoom = false;
+    h.map.emit('zoomend');
+    expect(h.map.setView).toHaveBeenCalledTimes(1);
+    expect(h.map.setView).toHaveBeenCalledWith([51, 20], 13);
+  });
+
+  it.each(['replace', 'select', 'clear', 'unload'])('waits for zoomend before moving to the latest GPS target (%s)', action => {
+    const h = createNativeUserLocationHarness(html);
+    h.map._animatingZoom = true;
+    h.map.getZoom.mockReturnValue(8);
+    expect(h.center(51, 20)).toBe(true);
+    if (action === 'replace') expect(h.center(52, 21)).toBe(true);
+    if (action === 'select') h.pointMarker.emit('click');
+    if (action === 'clear') h.clear();
+    if (action === 'unload') h.map.emit('unload');
+    expect(h.map.setView).not.toHaveBeenCalled();
+    h.map._animatingZoom = false;
+    h.map.emit('zoomend');
+    h.map.emit('zoomend');
+    expect(h.map.setView).toHaveBeenCalledTimes(action === 'replace' ? 1 : 0);
+    if (action === 'replace') expect(h.map.setView).toHaveBeenCalledWith([52, 21], 13);
+    expect(h.map.listenerCount('unload')).toBe(0);
+  });
+
+  it('clearing GPS only cancels GPS and leaves the newer focus on the same personal world', () => {
+    const win: Record<string, unknown> = {
+      __metravelPersonalBounds: { isValid: () => true, getCenter: () => ({ lng: 180 }) },
+    };
+    const h = createNativeUserLocationHarness(html, win);
+    h.map._animatingZoom = true;
+    expect(h.center(51, 20)).toBe(true);
+    const focus = win.__metravelMapFitCoords as (coords: number[][], zoom: number) => boolean;
+    expect(focus([[50, -179.75]], 14)).toBe(true);
+    h.clear();
+    h.map._animatingZoom = false;
+    h.map.emit('zoomend');
+    expect(h.map.setView).toHaveBeenCalledTimes(1);
+    expect(h.map.setView).toHaveBeenCalledWith([50, 180.25], 14);
   });
 
   it('replaces the user layer without duplicates and never centers after a failed render', () => {

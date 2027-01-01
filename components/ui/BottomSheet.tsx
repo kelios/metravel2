@@ -8,7 +8,7 @@ import CardActionPressable from '@/components/ui/CardActionPressable'
 import { useSafeAreaInsetsSafe } from '@/hooks/useSafeAreaInsetsSafe'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
-import { webViewStyle } from '@/utils/webProps'
+import { webViewKeyboardProps, webViewStyle } from '@/utils/webProps'
 
 const PANEL_PADDING_BOTTOM = 16
 const SWIPE_CLOSE_DISTANCE = 56
@@ -25,6 +25,8 @@ type Props = {
    * всё, что ниже края экрана, иначе недоступно (#4635).
    */
   ownScroll?: boolean
+  /** Action lists opt in to wrapping real tab stops instead of the RNW scroll body. */
+  wrapActionFocus?: boolean
   /** Actions or a form kept outside the scrollable body. */
   footer?: React.ReactNode
   /** Retain a body's height limit without letting consumers replace panel layout/insets. */
@@ -41,6 +43,36 @@ const claimTouch = () => true
 const keepTouch = () => false
 // Web: клик внутри листа — не клик по карточке, в которой лист смонтирован.
 const WEB_ROOT_PROPS = { dataSet: { cardAction: 'true' } }
+
+// RNW Modal retains the general trap. Its reverse boundary can focus the
+// overflowing ScrollView (tabIndex=-1) before finding the last action (#5082).
+// Handle just the two boundary transitions inside opted-in action panels.
+function wrapActionSheetFocus(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+  const panel = event.currentTarget
+  const active = panel.ownerDocument.activeElement
+  if (!active || !panel.contains(active)) return
+  const tabbable = Array.from(panel.querySelectorAll<HTMLElement>(
+    'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]',
+  )).filter(element => {
+    if (element.tabIndex < 0 || element.matches(':disabled, input[type="hidden"]') ||
+      element.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) return false
+    const view = element.ownerDocument.defaultView
+    for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) {
+      const style = view?.getComputedStyle(ancestor)
+      if (style?.display === 'none' || style?.visibility === 'hidden') return false
+      if (ancestor === panel) break
+    }
+    return true
+  }).sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity))
+  const first = tabbable[0]
+  const last = tabbable.at(-1)
+  const target = event.shiftKey && active === first ? last : !event.shiftKey && active === last ? first : undefined
+  if (!target) return
+  event.preventDefault()
+  event.stopPropagation()
+  target.focus()
+}
 
 /**
  * Единственный нижний лист приложения: Modal, затемнение, панель с ручкой,
@@ -79,7 +111,7 @@ const WEB_ROOT_PROPS = { dataSet: { cardAction: 'true' } }
  *    кнопке открытия — это делает RNW Modal для активного окна (#4082).
  *    Подложка только для указателя.
  */
-const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, footer, placement = 'bottom', onDismiss, panelStyle, keyboardAware = false, modalContent, ownScroll = false }) => {
+const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, footer, placement = 'bottom', onDismiss, panelStyle, keyboardAware = false, modalContent, ownScroll = false, wrapActionFocus = false }) => {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const isWeb = Platform.OS === 'web'
@@ -129,7 +161,11 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
   const closeLabel = i18nT('common:action.close')
 
   const panel = (
-    <View style={[styles.panel, centered ? styles.centeredPanel : panelBottom, panelStyle]} testID="bottom-sheet-panel">
+    <View
+      style={[styles.panel, centered ? styles.centeredPanel : panelBottom, panelStyle]}
+      testID="bottom-sheet-panel"
+      {...(wrapActionFocus ? webViewKeyboardProps({ onKeyDownCapture: wrapActionSheetFocus }) : {})}
+    >
       <View style={styles.header} {...(swipeHandlers ?? {})}>
         {!centered && <View style={styles.handle} />}
         <View style={styles.headerRow}>

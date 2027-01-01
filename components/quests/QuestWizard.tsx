@@ -48,7 +48,9 @@ import { QuestStepCard } from './questWizardStepCard';
 import { useQuestPlaySession } from './useCommittedQuestPlaySession';
 import QuestIntroRelatedLink from './QuestIntroRelatedLink';
 import QuestGuestGate from './QuestGuestGate';
+import QuestPendingNotice from './QuestPendingNotice';
 import { takeQuestPointReport } from './questPointReportNavigation';
+import { useQuestPendingPoints } from './useQuestPendingPoints';
 import { useQuestWizardProgress } from './useQuestWizardProgress';
 import { useQuestReminder } from './useQuestReminder';
 import {
@@ -173,10 +175,7 @@ export type QuestWizardProps = {
 // ===================== ТЕМА =====================
 const SPACING = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 };
 
-// Стабильная пустая ссылка: карточка шага мемоизирована, и новый `[]` на каждом
-// рендере сбрасывал бы мемоизацию на всех шагах, кроме последнего.
-const EMPTY_PENDING: { id: string; title: string; index: number }[] = [];
-const EMPTY_POSTPONED: ReadonlySet<string> = new Set<string>();
+// Стабильная пустая ссылка: новый `[]` на каждом рендере пересоздавал бы колбэки трека.
 const EMPTY_ROUTE_TRACK: [number, number][] = [];
 
 const useQuestWizardTheme = (isMobile: boolean, screenW: number) => {
@@ -636,32 +635,18 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         skipStep();
     }, [attempts, currentRealIndex, currentStep, isPlaySessionCurrent, markStepSkipped, questId, skipStep]);
 
-    // Отложенные точки: явный «Пропустить шаг» или непрерывный проход мимо.
-    // Прыжок frontier не двигает, поэтому неоткрытая точка долгом не становится (#4170).
-    const postponedStepIds = useMemo(() => {
-        if (!pendingSteps.length) return EMPTY_POSTPONED;
-        const pendingIds = new Set(pendingSteps.map((step) => step.id));
-        const postponed = new Set<string>();
-        allSteps.forEach((step, index) => {
-            if (!pendingIds.has(step.id)) return;
-            if (postponedBySkipIds.has(step.id) || index < unlockedIndex) postponed.add(step.id);
-        });
-        return postponed;
-    }, [allSteps, pendingSteps, postponedBySkipIds, unlockedIndex]);
-
-    // Долг на последней точке — только реально отложенные, не все неоткрытые.
-    // Текущую точку не зовём «вернитесь»: она перед глазами.
-    const pendingBehind = useMemo(() => {
-        if (!postponedStepIds.size) return EMPTY_PENDING;
-        return allSteps
-            .map((step, index) => ({ id: step.id, title: step.title || step.location || '', index }))
-            .filter(({ id, index }) => index !== currentIndex && postponedStepIds.has(id));
-    }, [allSteps, currentIndex, postponedStepIds]);
-
-    // Тупик, ради которого блок и существует: игрок стоит на последней точке
-    // маршрута, впереди ничего нет, а гейт держат точки за спиной. До #1633 у
-    // него в этом месте не было ни объяснения, ни выхода на финал.
-    const isLastStep = currentIndex >= allSteps.length - 1;
+    const { postponedStepIds, pendingBehind, finalePending, pendingOutcome } = useQuestPendingPoints({
+        allSteps,
+        pendingSteps,
+        answers,
+        postponedBySkipIds,
+        currentIndex,
+        unlockedIndex,
+        questFinished,
+        requiredCount,
+        answeredCount: completedSteps.length,
+        stepsMissingForCompletion,
+    });
 
     const showFinale = useCallback(() => {
         setShowFinaleOnly(true);
@@ -1014,7 +999,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 isFarStep={farStepModel.currentIsFar}
                                 canFinishHere={farStepModel.canFinishHere}
                                 onFinishHere={finishQuestHere}
-                                pendingBehind={isLastStep ? pendingBehind : EMPTY_PENDING}
+                                pendingBehind={pendingBehind}
+                                pendingOutcome={pendingOutcome}
                                 onGoToStep={goToStep}
                                 resumePointReport={!guestMode && resumedReportPoint === currentStep.numericId && resumedReportPoint != null}
                                 onCancelPointReport={() => setResumedReportPoint(undefined)}
@@ -1119,6 +1105,17 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                         handleVideoRetry={handleVideoRetry}
                         setVideoOk={setVideoOk}
                         onContinue={() => setShowFinaleOnly(false)}
+                        pendingNotice={finalePending.length ? (
+                            <QuestPendingNotice
+                                embedded
+                                colors={colors}
+                                styles={styles}
+                                points={finalePending}
+                                outcome={pendingOutcome}
+                                onGoToStep={goToStep}
+                                onFinishHere={finishQuestHere}
+                            />
+                        ) : undefined}
                         guestGate={(guestReachedLimit && !questFinished) || (guestMode && completionEligible) ? (
                             <QuestGuestGate
                                 passedCount={guestAnsweredCount}

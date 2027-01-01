@@ -102,6 +102,23 @@ const renderFinale = async (overrides: Record<string, unknown>) =>
   )
 
 describe('QuestFinalePanel: частичное прохождение (#1443)', () => {
+  it('незакрытый финал: гостевой гейт важнее долга, долг важнее «Продолжить квест»', async () => {
+    const { Text } = jest.requireActual('react-native') as typeof import('react-native')
+    const pendingNotice = <Text>Долг</Text>
+    const debt = await renderFinale({ questFinished: false, pendingNotice })
+    expect(debt.getByText('Долг')).toBeTruthy()
+    expect(debt.queryByText('Продолжить квест')).toBeNull()
+    await debt.unmount()
+
+    const guest = await renderFinale({ questFinished: false, pendingNotice, guestGate: <Text>Гейт</Text> })
+    expect(guest.getByText('Гейт')).toBeTruthy()
+    expect(guest.queryByText('Долг')).toBeNull()
+    await guest.unmount()
+
+    const plain = await renderFinale({ questFinished: false })
+    expect(plain.getByText('Продолжить квест')).toBeTruthy()
+  })
+
   it('offers a retry without rewards or a false shortfall when rejected', async () => {
     const onRetryCompletion = jest.fn()
     const { getByTestId, queryByTestId, getByText } = await renderFinale({

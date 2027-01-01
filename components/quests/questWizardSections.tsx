@@ -453,6 +453,7 @@ export function QuestFinalePanel({
   setVideoOk,
   onContinue,
   guestGate,
+  pendingNotice,
   questId,
   questNumericId,
   questTitle,
@@ -487,6 +488,8 @@ export function QuestFinalePanel({
   setVideoOk: React.Dispatch<React.SetStateAction<boolean>>
   onContinue?: () => void
   guestGate?: React.ReactNode
+  /** Отложенные точки, которые держат финал: возврат к каждой и «Завершить здесь». */
+  pendingNotice?: React.ReactNode
   questId?: string
   questNumericId?: number
   /** Название квеста — для возвратного напоминания через неделю. */
@@ -736,6 +739,8 @@ export function QuestFinalePanel({
             />
           )}
         </View>
+      ) : pendingNotice && !guestGate ? (
+        <View style={styles.finaleContent}>{pendingNotice}</View>
       ) : (
         <>
           <Text style={[styles.completionText, { opacity: 0.8 }]}>

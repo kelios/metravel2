@@ -15,6 +15,8 @@ type RouteInfo = { distance: number; duration: number; line?: Array<[number, num
 
 type LatLng = { lat: number; lng: number };
 
+export type LocateUser = (onLocated?: (location: LatLng) => void) => Promise<void>;
+
 type Params = {
   setActivePointId: React.Dispatch<React.SetStateAction<number | null>>;
 };
@@ -25,7 +27,7 @@ type Result = {
   recommendedPointIds: number[];
   showingRecommendations: boolean;
   recommendedRoutes: Record<number, RouteInfo>;
-  handleLocateMe: () => Promise<void>;
+  handleLocateMe: LocateUser;
   handleOpenRecommendations: (points: PointLike[]) => Promise<void>;
   handleCloseRecommendations: () => void;
 };
@@ -185,12 +187,13 @@ export const usePointsRecommendations = ({ setActivePointId }: Params): Result =
     if (await applyRoutes(recommended, loc, controller)) setActivePointId(null);
   }, [applyRoutes, currentLocation, setActivePointId, startRouteRequest]);
 
-  const handleLocateMe = useCallback(async () => {
+  const handleLocateMe = useCallback<LocateUser>(async (onLocated) => {
     setIsLocating(true);
     try {
       const loc = await requestCurrentLocation();
       if (!loc) return;
       setCurrentLocation(loc);
+      onLocated?.(loc);
       const pending = recommendedPointsRef.current;
       if (pending.length > 0) {
         await applyRoutes(pending, loc, startRouteRequest());

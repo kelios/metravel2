@@ -41,7 +41,8 @@ import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 export default function HistoryScreen() {
     const router = useRouter();
     const isFocused = useIsFocused();
-    const { width } = useResponsive();
+    const { width, height } = useResponsive();
+    const compactSummary = width > 0 && width < 768 && height > 0 && height <= 720;
     const { isAuthenticated, authReady, userId } = useAuth();
     const { viewHistory, clearHistory, ensureServerData } = useFavorites();
     const colors = useThemedColors();
@@ -54,6 +55,8 @@ export default function HistoryScreen() {
     // Disclosure belongs to the owner/session rather than the filter subtree:
     // native switching between FlashList and filtered ScrollView remounts it.
     const [filterExpansion, setFilterExpansion] = useState({ owner: '', expanded: false });
+    const [summaryOwner, setSummaryOwner] = useState<string | null>(null);
+    const summaryExpanded = summaryOwner === filterOwner;
     const filtersExpanded = filterExpansion.owner === filterOwner && filterExpansion.expanded;
     const scopedFilters = filters.owner === filterOwner ? filters : { owner: filterOwner, draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: 0 };
     const filterResult = useFilteredViewHistory(filterOwner && isFocused ? String(userId) : null, scopedFilters.applied, scopedFilters.page, scopedFilters.revision);
@@ -145,6 +148,10 @@ export default function HistoryScreen() {
                   ? colors.shadows.light
                   : { elevation: 2 }),
         },
+        compactSummaryCard: {
+            padding: DESIGN_TOKENS.spacing.xs,
+            gap: DESIGN_TOKENS.spacing.xs,
+        },
         summaryHeader: {
             flexDirection: 'row',
             alignItems: 'flex-start',
@@ -188,6 +195,7 @@ export default function HistoryScreen() {
             gap: DESIGN_TOKENS.spacing.sm,
         },
         summaryMetaPill: {
+            maxWidth: '100%',
             flexDirection: 'row',
             alignItems: 'center',
             gap: 6,
@@ -200,6 +208,7 @@ export default function HistoryScreen() {
             backgroundColor: colors.backgroundSecondary,
         },
         summaryMetaText: {
+            flexShrink: 1,
             color: colors.text,
             fontSize: DESIGN_TOKENS.typography.scale.bodySmall.fontSize,
             lineHeight: DESIGN_TOKENS.typography.scale.bodySmall.lineHeight,
@@ -347,41 +356,51 @@ export default function HistoryScreen() {
         [handleBackToProfile, handleClear, clearLabel]
     );
 
-    const renderHistorySummary = useCallback(
-        () => (
+    const renderHistorySummary = () => {
+        const title = i18nT('shared:app.tabs.history.bystryy_vozvrat_k_tomu_chto_uzhe_smotrel_8d05fc78');
+        const description = i18nT('shared:app.tabs.history.posle_svorachivaniya_ili_perezapuska_prilozh_d129bc74');
+        const metrics = !compactSummary || summaryExpanded ? (
+            <View style={styles.summaryMetaRow}>
+                <View style={styles.summaryMetaPill}>
+                    <Feather name="layers" size={16} color={colors.primaryDark} />
+                    <Text style={styles.summaryMetaText}>
+                        {translatePlural('shared:app.tabs.history.v_istorii_6c948436', data.length)}</Text>
+                </View>
+
+                {latestHistoryTitle ? (
+                    <View style={styles.summaryMetaPill}>
+                        <Feather name="arrow-up-right" size={16} color={colors.primaryDark} />
+                        <Text style={styles.summaryMetaText} numberOfLines={1}>
+                            {i18nT('shared:app.tabs.history.poslednee_bc246b4e', { value1: latestHistoryTitle })}</Text>
+                    </View>
+                ) : null}
+            </View>
+        ) : null;
+        return (
             <View style={styles.summaryWrap}>
-                <View style={styles.summaryCard}>
-                    <View style={styles.summaryHeader}>
-                        <View style={styles.summaryIcon}>
-                            <Feather name="clock" size={20} color={colors.primaryDark} />
-                        </View>
-
-                        <View style={styles.summaryCopy}>
-                            {isHeaderMobile ? null : (
-                                <Text style={styles.summaryEyebrow} {...SCREEN_HEADER_DESKTOP_PROPS}>{i18nT('shared:app.tabs.history.vy_smotreli_e2be38ed')}</Text>
-                            )}
-                            <Text style={styles.summaryTitle}>{i18nT('shared:app.tabs.history.bystryy_vozvrat_k_tomu_chto_uzhe_smotrel_8d05fc78')}</Text>
-                            <Text style={styles.summaryDescription}>
-                                {i18nT('shared:app.tabs.history.posle_svorachivaniya_ili_perezapuska_prilozh_d129bc74')}</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.summaryMetaRow}>
-                        <View style={styles.summaryMetaPill}>
-                            <Feather name="layers" size={16} color={colors.primaryDark} />
-                            <Text style={styles.summaryMetaText}>
-                                {translatePlural('shared:app.tabs.history.v_istorii_6c948436', data.length)}</Text>
-                        </View>
-
-                        {latestHistoryTitle ? (
-                            <View style={styles.summaryMetaPill}>
-                                <Feather name="arrow-up-right" size={16} color={colors.primaryDark} />
-                                <Text style={styles.summaryMetaText} numberOfLines={1}>
-                                    {i18nT('shared:app.tabs.history.poslednee_bc246b4e', { value1: latestHistoryTitle })}</Text>
+                <View style={[styles.summaryCard, compactSummary && styles.compactSummaryCard]}>
+                    {compactSummary ? (
+                        <Button label={title} size="sm" variant="ghost" expanded={summaryExpanded}
+                            trailingIcon={<Feather name={summaryExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text} />}
+                            onPress={() => setSummaryOwner(summaryExpanded ? null : filterOwner)}
+                        />
+                    ) : (
+                        <View style={styles.summaryHeader}>
+                            <View style={styles.summaryIcon}>
+                                <Feather name="clock" size={20} color={colors.primaryDark} />
                             </View>
-                        ) : null}
-                    </View>
 
+                            <View style={styles.summaryCopy}>
+                                {isHeaderMobile ? null : (
+                                    <Text style={styles.summaryEyebrow} {...SCREEN_HEADER_DESKTOP_PROPS}>{i18nT('shared:app.tabs.history.vy_smotreli_e2be38ed')}</Text>
+                                )}
+                                <Text style={styles.summaryTitle}>{title}</Text>
+                                <Text style={styles.summaryDescription}>
+                                    {description}</Text>
+                            </View>
+                        </View>
+                    )}
+                    {!compactSummary && metrics}
                     <ButtonGroup>
                         <Button
                             label={i18nT('shared:app.tabs.history.sluchaynyy_marshrut_5309a92b')}
@@ -395,14 +414,19 @@ export default function HistoryScreen() {
                                     ? router.push(latestHistoryItem.url as any)
                                     : router.push('/search')
                             }
-                            variant="secondary"
+                            variant={compactSummary ? 'primary' : 'secondary'}
                         />
                     </ButtonGroup>
+                    {compactSummary && summaryExpanded && (
+                        <>
+                            <Text style={styles.summaryDescription}>{description}</Text>
+                            {metrics}
+                        </>
+                    )}
                 </View>
             </View>
-        ),
-        [colors.primaryDark, data.length, isHeaderMobile, latestHistoryItem, latestHistoryTitle, router, styles]
-    );
+        );
+    };
 
     const isLoading = !authReady || (isInitialSyncing && data.length === 0);
 

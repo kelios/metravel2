@@ -14,26 +14,17 @@ import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { importReport, issueLine, saveImportReport } from './pointImportReport';
 import { formatInteger } from '@/i18n/format';
 import { queryKeys } from '@/api/queryKeys';
-import type { ImportPreviewPoint } from '@/types/userPoints';
+import { ImportPreview, importRequestOptions, type PreviewOptions } from './ImportPreview';
+import { ImportIssues } from './ImportPreviewRows';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
-import { translate as i18nT, translatePlural, type TranslationKey } from '@/i18n'
+import { translate as i18nT, translatePlural } from '@/i18n'
 
 
 type ImportStep = 'intro' | 'preview' | 'progress' | 'complete';
-// The wizard's existing user intent is merge, not a server-selected policy.
-const REQUESTED_IMPORT_POLICY = 'merge';
-
-const PREVIEW_STATUS_LABEL_KEYS: Record<string, TranslationKey> = {
-  visited: 'map:components.UserPoints.ImportWizard.posescheno_95b24d76',
-  want_to_visit: 'map:components.UserPoints.ImportWizard.hochu_posetit_8b29ed38',
-  planning: 'map:components.UserPoints.ImportWizard.planiruyu_80ecf688',
-  planned: 'map:components.UserPoints.ImportWizard.planiruyu_80ecf688',
-  archived: 'map:components.UserPoints.ImportWizard.arhiv_e18e1d5c',
-};
 
 type WizardProps = { onComplete: () => void; onCancel: () => void };
 
@@ -46,7 +37,13 @@ export const ImportWizard = (props: WizardProps) => {
   return <SessionImportWizard key={[owner, getAuthSessionGeneration(), mark].join('/')} {...props} scope={scope} />;
 };
 
-type Selection = { file: DocumentPicker.DocumentPickerAsset; preview: ScopedImportPreviewResult; token: number };
+type Selection = {
+  file: DocumentPicker.DocumentPickerAsset;
+  preview?: ScopedImportPreviewResult;
+  token: number;
+  options: PreviewOptions;
+  choosePolicy: boolean;
+};
 
 const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { scope: SettingsOwnerScope }) => {
   const queryClient = useQueryClient();
@@ -79,14 +76,43 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
   const assertCurrent = (token: number) => () => {
     if (!current(token)) throw Object.assign(new Error(), { name: 'AbortError' });
   };
-  const canImport = preview && preview.receiptConfirmed && preview.dedupePolicy === REQUESTED_IMPORT_POLICY && previewPoints.length > 0 &&
+  const checked = selection && preview?.receiptConfirmed && preview.dryRun &&
+    preview.dedupePolicy === importRequestOptions(selection.options).dedupePolicy && previewPoints.length > 0 &&
     preview.summary.valid === previewPoints.length && preview.summary.totalParsed !== null &&
     preview.summary.totalParsed === previewPoints.length + preview.summary.errors.length;
+  const canImport = checked && (preview.summary.duplicates === 0 || !!selection.options.dedupePolicy);
+
+  const recheck = async (options: PreviewOptions) => {
+    if (!selection || busy.current || submitted.current || !current(selection.token)) return;
+    const token = ++tokenRef.current;
+    const next = { ...selection, token, options, preview: undefined };
+    setSelection(next);
+    setReportFailed(false);
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await scopedUserPointImport.previewImport(next.file, {
+        ...importRequestOptions(options), owner: scope.owner, assertCurrent: assertCurrent(token),
+      });
+      if (!current(token)) return;
+      setSelection({ ...next, preview: result, choosePolicy: next.choosePolicy || !!result.summary.duplicates });
+    } catch (err) {
+      if (!current(token)) return;
+      if (isExpectedOwnerMismatch(err) || err instanceof InvalidScopedImportReceipt) {
+        setSelection(null);
+        setStep('intro');
+      }
+      setError(i18nT('map:components.UserPoints.ImportWizard.previewUnavailable'));
+    } finally {
+      if (current(token)) setIsLoading(false);
+    }
+  };
 
   const reset = () => {
     if (!selection || busy.current || submitted.current || !current(selection.token)) return;
     tokenRef.current++;
     setSelection(null);
+    setIsLoading(false);
     setImportResult(null);
     setError(null);
     setReportFailed(false);
@@ -114,9 +140,12 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
       if (!current(token) || result.canceled || !result.assets?.[0]) return;
       const file = result.assets[0];
       picked = true;
-      const preview = await scopedUserPointImport.previewImport(file, { owner: scope.owner, dedupePolicy: REQUESTED_IMPORT_POLICY, assertCurrent: assertCurrent(token) });
+      const options: PreviewOptions = {};
+      const preview = await scopedUserPointImport.previewImport(file, {
+        ...importRequestOptions(options), owner: scope.owner, assertCurrent: assertCurrent(token),
+      });
       if (!current(token)) return;
-      setSelection({ file, preview, token });
+      setSelection({ file, preview, token, options, choosePolicy: !!preview.summary.duplicates });
       setStep('preview');
     } catch (err) {
       if (!current(token)) return;
@@ -142,7 +171,7 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
     setReportFailed(false);
     try {
       const result = await scopedUserPointImport.importPoints(file, {
-        owner: scope.owner, dedupePolicy: REQUESTED_IMPORT_POLICY, assertCurrent: assertCurrent(token),
+        ...importRequestOptions(selection.options), owner: scope.owner, assertCurrent: assertCurrent(token),
       });
       if (!current(token)) return;
       setImportResult(result);
@@ -206,35 +235,23 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
     </View>
   );
 
-  const renderPreviewDetails = (point: ImportPreviewPoint) => {
-    const statusLabelKey = PREVIEW_STATUS_LABEL_KEYS[point.status];
-    const statusLabel = statusLabelKey ? i18nT(statusLabelKey) : point.status;
-    const category = point.categoryIds.length > 0 ? point.categoryIds.join(', ') : '';
-    return [category, statusLabel].filter(Boolean).join(' • ');
-  };
-
   const renderPreview = () => (
     <View style={styles.stepContainer}>
       <Text style={styles.title}>{i18nT('map:components.UserPoints.ImportWizard.predprosmotr_dannyh_2ffa6e9f')}</Text>
-      <Text style={styles.subtitle}>
-        {preview?.source
-          ? i18nT('map:components.UserPoints.ImportWizard.pointsFoundWithFormat', { value1: previewPoints.length, value2: preview.source })
-          : i18nT('map:components.UserPoints.ImportWizard.pointsFound', { value1: previewPoints.length })}
-      </Text>
-
-      {selection && <Text style={styles.subtitle}>{i18nT('map:components.UserPoints.ImportWizard.vybran_eb1f6ef5', { value1: selection.file.name })}</Text>}
-      <View style={styles.previewList}>
-        {previewPoints.slice(0, 10).map((point, index) => (
-          <View key={index} style={styles.previewItem}>
-            <Text style={styles.previewName}>{point.name}</Text>
-            <Text style={styles.previewDetails}>{renderPreviewDetails(point)}</Text>
-          </View>
-        ))}
-        {previewPoints.length > 10 && (
-          <Text style={styles.moreText}>
-            {translatePlural('map:components.UserPoints.ImportWizard.morePointsCount', previewPoints.length - 10)}</Text>
-        )}
-      </View>
+      {preview && (
+        <Text style={styles.previewInfo}>
+          {preview.source
+            ? i18nT('map:components.UserPoints.ImportWizard.pointsFoundWithFormat', { value1: previewPoints.length, value2: preview.source })
+            : i18nT('map:components.UserPoints.ImportWizard.pointsFound', { value1: previewPoints.length })}
+        </Text>
+      )}
+      {selection && (
+        <>
+          <Text style={styles.previewInfo} numberOfLines={2}>{i18nT('map:components.UserPoints.ImportWizard.vybran_eb1f6ef5', { value1: selection.file.name })}</Text>
+          <ImportPreview preview={checked ? preview : undefined} options={selection.options}
+            loading={isLoading && !preview} choosePolicy={selection.choosePolicy} onChange={recheck} />
+        </>
+      )}
 
       {preview?.summary.warnings.length ? (
         <Text style={styles.warningText}>
@@ -242,12 +259,7 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
         </Text>
       ) : null}
 
-      {previewLines.length > 0 && (
-        <Text style={styles.errorText}>
-          {i18nT('map:components.UserPoints.ImportWizard.oshibki_a939e151', { value1: formatInteger(previewLines.length) })}
-        </Text>
-      )}
-      {previewLines.map((line, index) => <Text style={styles.errorText} key={index}>{line}</Text>)}
+      {preview && previewLines.length > 0 && <ImportIssues key={selection?.token} errors={preview.summary.errors} />}
       {reportFailed && <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.reportError')}</Text>}
       {previewLines.length > 0 && (
         <ButtonGroup size="sm">
@@ -258,13 +270,13 @@ const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { sc
 
       {!!error && <Text style={styles.errorText}>{error}</Text>}
 
-      {!canImport && <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.previewUnavailable')}</Text>}
-      <ButtonGroup style={styles.buttonRow}>
+      {preview && !checked && <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.previewUnavailable')}</Text>}
+      <ButtonGroup size="sm" style={styles.buttonRow}>
         <Button
           label={i18nT('map:components.UserPoints.ImportWizard.nazad_ec1e4298')}
           onPress={reset}
           variant="secondary"
-          disabled={isLoading}
+          disabled={isLoading && !!preview}
         />
         <Button
           label={i18nT('map:components.UserPoints.ImportWizard.importirovat_0ee7724f')}
@@ -388,30 +400,10 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     color: colors.textMuted,
     fontStyle: 'italic',
   },
-  previewList: {
-    marginBottom: DESIGN_TOKENS.spacing.lg,
-    width: '100%',
-  },
-  previewItem: {
-    padding: DESIGN_TOKENS.spacing.md,
-    backgroundColor: colors.backgroundSecondary,
-    borderRadius: DESIGN_TOKENS.radii.sm,
-    marginBottom: DESIGN_TOKENS.spacing.sm,
-  },
-  previewName: {
-    fontSize: DESIGN_TOKENS.typography.sizes.sm,
-    color: colors.text,
-  },
-  previewDetails: {
+  previewInfo: {
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
     color: colors.textMuted,
-    marginTop: DESIGN_TOKENS.spacing.xs,
-  },
-  moreText: {
-    fontSize: DESIGN_TOKENS.typography.sizes.sm,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: DESIGN_TOKENS.spacing.md,
+    marginBottom: DESIGN_TOKENS.spacing.xs,
   },
   buttonRow: {
     marginTop: DESIGN_TOKENS.spacing.lg,

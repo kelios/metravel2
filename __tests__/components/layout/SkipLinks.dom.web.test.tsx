@@ -33,7 +33,13 @@ it.each([true, false])('autofocuses a delayed article skip link only when focus 
     if (hasActiveControl) currentPoint.focus()
     await act(async () => root.render(createElement(SkipToContentLink, { initiallyVisible: true, autoFocusOnMount: true })))
     await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
-    expect(document.activeElement).toBe(hasActiveControl ? currentPoint : container.querySelector('a'))
+    const link = container.querySelector('a')!
+    expect(document.activeElement).toBe(hasActiveControl ? currentPoint : link)
+    expect(link.style.left).toBe(hasActiveControl ? '-9999px' : '0px')
+    link.focus()
+    expect(link.style.left).toBe('0px')
+    currentPoint.focus()
+    expect(link.style.left).toBe('-9999px')
   } finally {
     await act(async () => root.unmount())
     container.remove()

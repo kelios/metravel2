@@ -38,8 +38,6 @@ export const collectNativeResultCoords = (
 
 type BuildNativeMapUiApiArgs = {
   injectMapCommand: (script: string) => void;
-  /** Центрирование ждёт готовности страницы (#5407). */
-  injectCenterCommand?: (script: string) => void;
   setOverlayEnabled: (id: string, enabled: boolean) => void;
   /** Читается в момент вызова: функция стабильна, пока не сменилась возможность. */
   getResultCoords: () => ReadonlyArray<{ lat: number; lng: number }>;
@@ -52,7 +50,6 @@ const noop = () => {};
 
 export const buildNativeMapUiApi = ({
   injectMapCommand,
-  injectCenterCommand = injectMapCommand,
   setOverlayEnabled,
   getResultCoords,
   canFitToResults,
@@ -66,7 +63,8 @@ export const buildNativeMapUiApi = ({
     const lng = Number(target?.lng);
     const hasValidTarget =
       Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
-    injectCenterCommand(
+    if (target && !hasValidTarget) return;
+    injectMapCommand(
       hasValidTarget
         ? `window.__metravelMapCenterOnUser && window.__metravelMapCenterOnUser(${lat}, ${lng})`
         : 'window.__metravelMapCenterOnUser && window.__metravelMapCenterOnUser()',
@@ -75,10 +73,13 @@ export const buildNativeMapUiApi = ({
   fitToResults: () => {
     const coords = getResultCoords();
     if (coords.length === 0) return;
-    injectMapCommand(buildNativeMapFitCoordsCommand(coords, NATIVE_FIT_TO_RESULTS_MAX_ZOOM, getFitPadding?.()));
+    const command = buildNativeMapFitCoordsCommand(coords, NATIVE_FIT_TO_RESULTS_MAX_ZOOM, getFitPadding?.());
+    if (command) injectMapCommand(command);
   },
-  fitToCoords: (coords, { maxZoom, padding }) =>
-    injectMapCommand(buildNativeMapFitCoordsCommand(coords, maxZoom, padding)),
+  fitToCoords: (coords, { maxZoom, padding }) => {
+    const command = buildNativeMapFitCoordsCommand(coords, maxZoom, padding);
+    if (command) injectMapCommand(command);
+  },
   // #2066: тап по строке точки в списке планировщика — переход к координате.
   focusOnCoord: (coord, options) => {
     const command = buildNativeMapFocusCoordCommand(coord, options?.zoom);

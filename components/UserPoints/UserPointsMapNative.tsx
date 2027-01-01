@@ -20,6 +20,8 @@ const NATIVE_WORLD_VIEW_CENTER = { lat: 20, lng: 0 };
 export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
   points,
   center,
+  locateTarget,
+  onViewIntent,
   searchMarker: _searchMarker,
   activePointId,
   onPointPress,
@@ -54,17 +56,15 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
     return { latitude: c.lat, longitude: c.lng };
   }, [center, initialView, hasRouteLine, safePoints]);
 
-  // #5407: карта с точками ставит вид по точкам и на новый центр сама не едет, поэтому
-  // новая позиция — явная команда. Повторное нажатие приносит новый объект и срабатывает снова.
+  // #5407: досылкой нажатия до готовности WebView владеет сама карта.
   const mapUiApiRef = React.useRef<MapUiApi | null>(null);
   const handleMapUiApiReady = React.useCallback((api: MapUiApi | null) => { mapUiApiRef.current = api; }, []);
-  // Позиция, известная ещё до открытия карты, — не нажатие: вид остаётся по точкам.
-  const appliedCenterRef = React.useRef(center);
   React.useEffect(() => {
-    if (appliedCenterRef.current === center) return;
-    appliedCenterRef.current = center;
-    if (center) mapUiApiRef.current?.centerOnUser(center);
-  }, [center]);
+    if (locateTarget && !locateTarget.signal?.aborted) {
+      const { lat, lng } = locateTarget;
+      mapUiApiRef.current?.centerOnUser({ lat, lng });
+    }
+  }, [locateTarget]);
 
   const activeCoordinates = React.useMemo(() => {
     const activeId = Number(activePointId);
@@ -73,6 +73,14 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
     if (!target) return null;
     return { latitude: target.latitude, longitude: wrapReference === undefined ? target.longitude : nearestWorldLongitude(target.longitude, wrapReference) };
   }, [activePointId, safePoints, wrapReference]);
+
+  // coordinates обновляет только стартовый якорь. Явный выбор должен
+  // вытеснить ещё не применённое центрирование, в том числе до READY.
+  const selectedCoord = activeCoordinates
+    ? `${activeCoordinates.latitude},${wrapLongitude(activeCoordinates.longitude)}` : undefined;
+  React.useEffect(() => {
+    if (selectedCoord) mapUiApiRef.current?.focusOnCoord?.(selectedCoord);
+  }, [activePointId, selectedCoord]);
 
   const routePoints = React.useMemo<[number, number][]>(() => {
     const first = (routeLines ?? []).find((r) => Array.isArray(r?.line) && r.line.length >= 2);
@@ -103,7 +111,7 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
   }
 
   return (
-    <View style={[styles.container, height ? { height } : null]}>
+    <View style={[styles.container, height ? { height } : null]} onTouchStart={onViewIntent}>
       <MapPageNativeMap
         travel={{ data: travelData }}
         pointsOnly
