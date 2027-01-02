@@ -3,6 +3,7 @@ import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
 
@@ -31,7 +32,7 @@ export default function PublishModerationAdminPanel({
             <Text style={styles.cardTitle}>{i18nT('travel:components.travel.PublishModerationAdminPanel.panel_moderatora_7edb00cf')}</Text>
             <Text style={styles.adminHint}>
                 {i18nT('travel:components.travel.PublishModerationAdminPanel.marshrut_nahoditsya_na_moderatsii_vy_mozhete_542ba566')}</Text>
-            <View style={styles.rejectionCommentContainer}>
+            <KeyboardFieldGroup style={styles.rejectionCommentContainer}>
                 <Text style={styles.rejectionCommentLabel}>
                     {i18nT('travel:components.travel.PublishModerationAdminPanel.kommentariy_pri_otklonenii_budet_otpravlen_a_2b76b4a3')}</Text>
                 <TextInput
@@ -56,7 +57,7 @@ export default function PublishModerationAdminPanel({
                         {i18nT('travel:components.travel.PublishModerationAdminPanel.ukazhite_prichinu_otkloneniya_c5c0761c')}
                     </Text>
                 )}
-            </View>
+            </KeyboardFieldGroup>
             <ButtonGroup style={styles.adminButtons}>
                 <Button
                     label={i18nT('travel:components.travel.PublishModerationAdminPanel.otklonit_09b10036')}

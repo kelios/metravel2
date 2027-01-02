@@ -2,6 +2,7 @@ import React, {useEffect, useState, useMemo} from 'react';
 import {StyleSheet, Text, TextInput, View, Platform} from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -109,7 +110,7 @@ const YoutubeLinkComponent: React.FC<YoutubeLinkComponentProps> = ({
     const displayError = error ?? localError ?? null;
 
     return (
-        <View style={styles.container}>
+        <KeyboardFieldGroup style={styles.container}>
             <Text style={styles.label}>{label}</Text>
             {!!hint && !displayError && (
                 <Text style={styles.hint}>{hint}</Text>
@@ -130,7 +131,7 @@ const YoutubeLinkComponent: React.FC<YoutubeLinkComponentProps> = ({
                     <Text style={styles.errorText}>{displayError}</Text>
                 </View>
             )}
-        </View>
+        </KeyboardFieldGroup>
     );
 };
 

@@ -1,5 +1,6 @@
 import React from 'react'
 import { Platform, Pressable, Text, TextInput, View } from 'react-native'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
@@ -82,7 +83,7 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
             </View>
           )}
 
-          <View style={styles.manualCoordsWrapper}>
+          <KeyboardFieldGroup style={styles.manualCoordsWrapper}>
             <Text style={styles.manualPointLabel}>{i18nT('travel:components.travel.stepRoute.ManualPointPanel.koordinaty_lat_lng_0d968244')}</Text>
             <TextInput
               ref={coordsInputRef}
@@ -94,10 +95,10 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
               testID="travel-wizard.step-route.manual.coords"
               accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.koordinaty_tochki_shirota_dolgota_f56c6427')}
             />
-          </View>
+          </KeyboardFieldGroup>
 
           <View style={styles.manualPointInputsRow}>
-            <View style={styles.manualPointInputWrapper}>
+            <KeyboardFieldGroup style={styles.manualPointInputWrapper}>
               <Text style={styles.manualPointLabel}>{i18nT('travel:components.travel.stepRoute.ManualPointPanel.shirota_8b33238d')}</Text>
               <View style={styles.manualPointInputWithSignRow}>
                 <TextInput
@@ -119,8 +120,8 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
                   <Text style={styles.manualSignButtonLabel}>±</Text>
                 </Pressable>
               </View>
-            </View>
-            <View style={styles.manualPointInputWrapper}>
+            </KeyboardFieldGroup>
+            <KeyboardFieldGroup style={styles.manualPointInputWrapper}>
               <Text style={styles.manualPointLabel}>{i18nT('travel:components.travel.stepRoute.ManualPointPanel.dolgota_910791d5')}</Text>
               <View style={styles.manualPointInputWithSignRow}>
                 <TextInput
@@ -142,7 +143,7 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
                   <Text style={styles.manualSignButtonLabel}>±</Text>
                 </Pressable>
               </View>
-            </View>
+            </KeyboardFieldGroup>
           </View>
 
           <ButtonGroup align="end" style={styles.manualPointActionsRow}>

@@ -42,7 +42,7 @@ function ReportReasonSheet({ visible, target, onClose, onReported }: Props) {
   const bodyRef = useRef<ScrollViewInstance>(null)
   const commentFocused = useRef(false)
 
-  // KAV/Android window resize shrink the body after focus. Keep the final field
+  // The sheet's keyboard reserve shrinks the body after focus. Keep the final field
   // in view again on that layout; no timer or second keyboard inset is needed.
   const revealComment = () => {
     if (commentFocused.current) bodyRef.current?.scrollToEnd({ animated: false })

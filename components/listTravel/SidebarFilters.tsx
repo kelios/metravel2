@@ -4,6 +4,7 @@ import CatalogFilterPanel from '@/components/layout/CatalogFilterPanel'
 import ModernFilters, { type FilterGroupOptionSlot } from './ModernFilters'
 import CatalogFilterGroupOptions from './filters/CatalogFilterGroupOptions'
 import Button from '@/components/ui/Button'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import ErrorDisplay from '@/components/ui/ErrorDisplay'
@@ -191,7 +192,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
           statusBarTranslucent
           onRequestClose={onClose}
         >
-          <View style={overlayStyles.root}>
+          <KeyboardAvoidingContainer style={overlayStyles.root}>
             <Pressable
               style={overlayStyles.backdrop}
               onPress={onClose}
@@ -199,7 +200,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
               accessibilityLabel={i18nT('travel:components.listTravel.SidebarFilters.zakryt_filtry_731ad4fb')}
             />
             <View style={overlayStyles.sheet}>{filtersElement}</View>
-          </View>
+          </KeyboardAvoidingContainer>
         </Modal>
       )
     }

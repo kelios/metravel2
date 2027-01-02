@@ -10,7 +10,6 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native'
 import TripPlanDescriptionEditor from '@/components/trips/planning/TripPlanDescriptionEditor'
 
 jest.mock('@/hooks/useResponsive', () => ({ useResponsive: () => ({ isHydrated: true, isMobile: false }) }))
-jest.mock('@/hooks/useSoftKeyboardInset', () => ({ useSoftKeyboardInset: () => ({ contentViewportInset: 0, rootBottomOverlap: 0 }) }))
 jest.mock('@/components/trips/planning/TripDescriptionDraftPanel', () => {
   const React = require('react')
   const { Pressable, Text } = require('react-native')

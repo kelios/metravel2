@@ -10,9 +10,6 @@ jest.mock('@/hooks/useResponsive', () => ({
   useResponsive: () => ({ isHydrated: true, isMobile: mockIsMobile }),
 }));
 
-jest.mock('@/hooks/useSoftKeyboardInset', () => ({
-  useSoftKeyboardInset: () => ({ contentViewportInset: 0, rootBottomOverlap: 0 }),
-}));
 
 jest.mock('@/hooks/useTheme', () => ({
   useThemedColors: () => ({

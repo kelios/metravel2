@@ -1,12 +1,12 @@
 import { memo, useMemo, useState } from 'react';
 import {
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
 import BottomSheet from '@/components/ui/BottomSheet'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -85,6 +85,7 @@ function AchievementsGalleryModal({ visible, onClose, data, ownerName }: Props) 
   return (
     <BottomSheet
       ownScroll
+      keyboardAware
       visible={visible}
       onClose={onClose}
       title={i18nT('achievements:components.achievements.AchievementsGalleryModal.dostizheniya_b8ede63f')}
@@ -98,7 +99,7 @@ function AchievementsGalleryModal({ visible, onClose, data, ownerName }: Props) 
         />
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <KeyboardFormScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.rankBlock}>
           <RankBar rank={data.rank} />
         </View>
@@ -108,7 +109,7 @@ function AchievementsGalleryModal({ visible, onClose, data, ownerName }: Props) 
 
         <BadgeGalleryContent groups={groups} onBadgePress={openDetail} />
         <View style={styles.footerSpace} />
-      </ScrollView>
+      </KeyboardFormScrollView>
     </BottomSheet>
   );
 }

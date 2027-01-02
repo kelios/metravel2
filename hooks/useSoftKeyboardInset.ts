@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Keyboard, Platform } from 'react-native'
+import { Platform } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { currentKeyboardFrame, subscribeKeyboardFrame } from '@/hooks/nativeKeyboardFrame'
 import { useWebKeyboardInset } from '@/hooks/useWebKeyboardInset'
 
 type ResolveSoftKeyboardInsetsParams = {
@@ -12,12 +13,6 @@ type ResolveSoftKeyboardInsetsParams = {
 }
 
 export type SoftKeyboardInsets = {
-  /**
-   * Amount that a fullscreen content viewport must give back to keep its bottom
-   * edge above the keyboard. Android SafeAreaView already excludes the system
-   * navigation bar, so this is the raw RN keyboard height there.
-   */
-  contentViewportInset: number
   /**
    * Full root-window overlap. Scroll containers whose viewport extends behind
    * Android's navigation bar need this value as their reachable bottom spacer.
@@ -38,34 +33,9 @@ export function resolveSoftKeyboardInsets({
   const webOverlap = finiteNonNegative(webKeyboardOverlap)
   const safeBottom = finiteNonNegative(safeAreaBottom)
 
-  if (platform === 'web') {
-    return {
-      contentViewportInset: webOverlap,
-      rootBottomOverlap: webOverlap,
-    }
-  }
-
-  if (nativeHeight <= 0) {
-    return {
-      contentViewportInset: 0,
-      rootBottomOverlap: 0,
-    }
-  }
-
-  if (platform === 'android') {
-    return {
-      contentViewportInset: nativeHeight,
-      rootBottomOverlap: nativeHeight + safeBottom,
-    }
-  }
-
-  // iOS fullscreen editors already use KeyboardAvoidingView padding, so they
-  // must not receive a second manual viewport inset. Root scroll containers
-  // can still use the reported overlap when needed.
-  return {
-    contentViewportInset: 0,
-    rootBottomOverlap: nativeHeight,
-  }
+  if (platform === 'web') return { rootBottomOverlap: webOverlap }
+  if (nativeHeight <= 0) return { rootBottomOverlap: 0 }
+  return { rootBottomOverlap: platform === 'android' ? nativeHeight + safeBottom : nativeHeight }
 }
 
 /**
@@ -78,23 +48,9 @@ export function resolveSoftKeyboardInsets({
 export function useSoftKeyboardInset(): SoftKeyboardInsets {
   const insets = useSafeAreaInsets()
   const webKeyboardOverlap = useWebKeyboardInset()
-  const [nativeKeyboardHeight, setNativeKeyboardHeight] = useState(0)
+  const [nativeKeyboardHeight, setNativeKeyboardHeight] = useState(() => currentKeyboardFrame()?.height ?? 0)
 
-  useEffect(() => {
-    if (Platform.OS === 'web') return
-
-    const show = Keyboard.addListener('keyboardDidShow', (event) => {
-      setNativeKeyboardHeight(event.endCoordinates?.height ?? 0)
-    })
-    const hide = Keyboard.addListener('keyboardDidHide', () => {
-      setNativeKeyboardHeight(0)
-    })
-
-    return () => {
-      show.remove()
-      hide.remove()
-    }
-  }, [])
+  useEffect(() => subscribeKeyboardFrame((frame) => setNativeKeyboardHeight(frame?.height ?? 0)), [])
 
   return useMemo(
     () =>

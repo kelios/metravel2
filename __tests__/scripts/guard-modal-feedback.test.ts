@@ -87,7 +87,7 @@ describe('native modal feedback registry (#2440)', () => {
     const text = fs.readFileSync(abs, 'utf8')
     writeTextFile(abs, text
       .replace('modalContent={<ModalToastHost visible={visible} />}', '')
-      .replace('</ScrollView>', '<ModalToastHost visible={visible} /></ScrollView>'))
+      .replace(/<\/(KeyboardForm)?ScrollView>/, '<ModalToastHost visible={visible} />$&'))
     expect(scanModalFeedback(root)).toEqual(expect.arrayContaining([expect.stringContaining('BottomSheet ModalToastHost must use modalContent outside the panel')]))
   })
 

@@ -8,7 +8,7 @@ import React from 'react'
 import fs from 'node:fs'
 import path from 'node:path'
 import { act, fireEvent, render, within } from '@testing-library/react-native'
-import { KeyboardAvoidingView, Platform } from 'react-native'
+import { Keyboard, Platform, StyleSheet, View } from 'react-native'
 
 const mockSendFeedback = jest.fn()
 const mockShowToastMessage = jest.fn()
@@ -136,22 +136,24 @@ describe('QuestTrustBar', () => {
     expect(getByTestId('quest-inaccuracy-report-submit')).toBeTruthy()
   })
 
-  it.each([
-    ['android', 'height'],
-    ['ios', 'padding'],
-    ['web', undefined],
-  ] as const)('использует для %s контракт KeyboardAvoidingView %s', async (platform, behavior) => {
+  it.each(['android', 'ios'] as const)('поднимает поля и закреплённый подвал над клавиатурой на %s', async (platform) => {
     const originalPlatform = Platform.OS
     Object.defineProperty(Platform, 'OS', { configurable: true, value: platform })
+    const metrics = jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenX: 0, screenY: 367, width: 375, height: 300 })
+    const measure = jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((callback) => callback(0, 0, 375, 667))
 
     try {
       const { getByTestId } = await renderBar()
       await fireEvent.press(getByTestId('quest-ai-disclosure-toggle'))
       await fireEvent.press(getByTestId('quest-report-inaccuracy'))
 
-      expect(mockAvoiderProps.has('report')).toBe(true)
-      expect(mockAvoiderProps.get('report').behavior).toBe(behavior)
+      let host = getByTestId('quest-inaccuracy-report-submit').parent
+      while (host && StyleSheet.flatten(host.props.style)?.paddingBottom !== 300) host = host.parent
+      expect(host).toBeTruthy()
+      expect(within(host!).getByTestId('quest-inaccuracy-report-message')).toBeTruthy()
     } finally {
+      metrics.mockRestore()
+      measure.mockRestore()
       Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform })
     }
   })
@@ -188,24 +190,6 @@ describe('QuestTrustBar', () => {
     expect(autofillRule).toContain('background-color: var(--color-background)')
     expect(autofillRule).toContain('var(--color-background) inset')
   })
-})
-
-// RN 0.8x отдаёт KeyboardAvoidingView геттером, поэтому подмена экспорта
-// не попадает в уже связанный класс. Смотрим props самого render.
-const renderKeyboardAvoidingView = KeyboardAvoidingView.prototype.render
-const mockAvoiderProps = new Map<string, any>()
-let restoreKeyboardAvoidingView: (() => void) | null = null
-beforeEach(() => {
-  mockAvoiderProps.clear()
-  const spy = jest.spyOn(KeyboardAvoidingView.prototype, 'render').mockImplementation(function (this: KeyboardAvoidingView) {
-    mockAvoiderProps.set('report', this.props)
-    return renderKeyboardAvoidingView.call(this)
-  })
-  restoreKeyboardAvoidingView = () => spy.mockRestore()
-})
-afterEach(() => {
-  restoreKeyboardAvoidingView?.()
-  restoreKeyboardAvoidingView = null
 })
 
 describe('«Спросить про этот квест» (#2897)', () => {

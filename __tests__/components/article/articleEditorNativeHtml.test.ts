@@ -149,7 +149,7 @@ describe('native delayed photo bridge', () => {
     const context = {
       Quill: function () {
         return {
-          root: { get innerHTML() { return text } },
+          root: { addEventListener: jest.fn(), get innerHTML() { return text } },
           clipboard: { dangerouslyPasteHTML: jest.fn() },
           on: jest.fn(),
           getModule: () => ({
@@ -195,7 +195,7 @@ describe('native last input bridge', () => {
     runInNewContext(script, {
       Quill: function () {
         return {
-          root: { get innerHTML() { return content } },
+          root: { addEventListener: jest.fn(), get innerHTML() { return content } },
           clipboard: { dangerouslyPasteHTML: jest.fn() },
           on: (_event: string, handler: typeof textChange) => { textChange = handler },
           getModule: () => null,

@@ -1,7 +1,7 @@
 import { resolveSoftKeyboardInsets } from '@/hooks/useSoftKeyboardInset'
 
 describe('resolveSoftKeyboardInsets', () => {
-  it('keeps Android fullscreen content above IME and restores nav inset for root overlap', () => {
+  it('restores the Android navigation inset for the root overlap', () => {
     expect(
       resolveSoftKeyboardInsets({
         nativeKeyboardHeight: 300,
@@ -10,7 +10,6 @@ describe('resolveSoftKeyboardInsets', () => {
         webKeyboardOverlap: 0,
       }),
     ).toEqual({
-      contentViewportInset: 300,
       rootBottomOverlap: 324,
     })
   })
@@ -24,12 +23,11 @@ describe('resolveSoftKeyboardInsets', () => {
         webKeyboardOverlap: 280,
       }),
     ).toEqual({
-      contentViewportInset: 280,
       rootBottomOverlap: 280,
     })
   })
 
-  it('does not double-apply manual viewport padding on iOS', () => {
+  it('reports the raw keyboard height on iOS', () => {
     expect(
       resolveSoftKeyboardInsets({
         nativeKeyboardHeight: 280,
@@ -38,7 +36,6 @@ describe('resolveSoftKeyboardInsets', () => {
         webKeyboardOverlap: 0,
       }),
     ).toEqual({
-      contentViewportInset: 0,
       rootBottomOverlap: 280,
     })
   })
@@ -52,7 +49,6 @@ describe('resolveSoftKeyboardInsets', () => {
         webKeyboardOverlap: 0,
       }),
     ).toEqual({
-      contentViewportInset: 0,
       rootBottomOverlap: 0,
     })
   })

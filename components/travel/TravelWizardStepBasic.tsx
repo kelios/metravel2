@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { type ScrollViewInstance, Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { type ScrollViewInstance, Animated, Platform, StyleSheet, View } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Snackbar } from '@/ui/paper';
@@ -21,7 +23,6 @@ import { hasToastBeenShown } from '@/utils/errorHelpers';
 import { showToastMessage } from '@/utils/toast';
 import { validateStep } from '@/utils/travelWizardValidation';
 import { buildQuickDraftRoute } from '@/utils/travelQuickDraftNavigation';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import WizardStepFooter from '@/components/travel/upsert/WizardStepFooter';
 import { translate as i18nT } from '@/i18n'
 
@@ -66,7 +67,6 @@ interface TravelWizardStepBasicProps {
 
 const EMPTY_ERRORS: string[] = [];
 const MIN_DRAFT_NAME_LENGTH = 3;
-const KEYBOARD_BEHAVIOR = WIZARD_KEYBOARD_BEHAVIOR;
 
 const getProgressPercent = (progress: number) => {
   const clampedProgress = Math.min(Math.max(progress, 0), 1);
@@ -207,11 +207,7 @@ function TravelWizardStepBasic({
 
   return (
     <SafeAreaView style={styles.safeContainer} edges={['left', 'right', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoid}
-        behavior={KEYBOARD_BEHAVIOR}
-        keyboardVerticalOffset={0}
-      >
+      <KeyboardAvoidingContainer style={styles.keyboardAvoid}>
         <TravelWizardHeader
           canGoBack={!!onExit}
           onBack={onExit}
@@ -261,7 +257,7 @@ function TravelWizardStepBasic({
         )}
 
         <View style={[styles.mainWrapper, isCompactLayout && styles.mainWrapperCompact]}>
-          <ScrollView
+          <KeyboardFormScrollView
             ref={contentScrollRef}
             style={styles.contentColumn}
             contentContainerStyle={styles.contentContainer}
@@ -309,7 +305,7 @@ function TravelWizardStepBasic({
                 scrollViewRef={contentScrollRef}
               />
             </Animated.View>
-          </ScrollView>
+          </KeyboardFormScrollView>
         </View>
 
         <WizardStepFooter
@@ -320,7 +316,7 @@ function TravelWizardStepBasic({
         <Snackbar visible={snackbarVisible} onDismiss={onDismissSnackbar}>
           {snackbarMessage}
         </Snackbar>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </SafeAreaView>
   );
 }

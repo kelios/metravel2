@@ -11,6 +11,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
 import ModalToastHost from '@/components/ui/ModalToastHost'
 
 type Props = {
@@ -85,16 +86,18 @@ function QuestModalSheet({
           <View style={[styles.sheet, sheetStyle]} testID={testID}>{content}</View>
         </View>
       ) : (
-        <Pressable style={styles.overlay} onPress={onClose} accessible={false} accessibilityLabel={overlayLabel}>
-          <Pressable
-            style={[styles.sheet, sheetStyle]}
-            onPress={(e) => e.stopPropagation()}
-            accessible={false}
-            testID={testID}
-          >
-            {content}
+        <KeyboardAvoidingContainer style={styles.keyboardContainer}>
+          <Pressable style={styles.overlay} onPress={onClose} accessible={false} accessibilityLabel={overlayLabel}>
+            <Pressable
+              style={[styles.sheet, sheetStyle]}
+              onPress={(e) => e.stopPropagation()}
+              accessible={false}
+              testID={testID}
+            >
+              {content}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingContainer>
       )}
       <ModalToastHost visible={visible} />
     </Modal>
@@ -103,6 +106,7 @@ function QuestModalSheet({
 
 const createStyles = (colors: ThemedColors) =>
   StyleSheet.create({
+    keyboardContainer: { flex: 1 },
     overlay: {
       flex: 1,
       backgroundColor: 'rgba(0,0,0,0.55)',

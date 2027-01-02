@@ -13,6 +13,8 @@ let getThemedColors: typeof import('@/constants/designSystem').getThemedColors
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  // The jest-expo preset resolves `.native` files; the browser gets this variant.
+  jest.doMock('@/components/ui/KeyboardFormScrollView', () => jest.requireActual('@/components/ui/KeyboardFormScrollView.tsx'))
   jest.doMock('@expo/vector-icons/Feather', () => {
     const React = require('react')
     return ({ name }: { name: string }) => React.createElement('span', null, name)

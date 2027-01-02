@@ -6,6 +6,7 @@ import { useFocusEffect } from 'expo-router'
 import { asBottomDimension, useNativeBottomChromeOcclusion, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
+import { useKeyboardCompact } from '@/components/ui/KeyboardAvoidingContainer'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useSafeAreaInsetsSafe } from '@/hooks/useSafeAreaInsetsSafe'
@@ -49,7 +50,9 @@ export const WizardStepFooter = React.memo(function WizardStepFooter({
   const generation = useRef(0)
   const { width, height } = useWindowDimensions()
   const floatingChromeGap = useScrollBottomPadding(0)
-  const visible = isMobile && Boolean(onPrimary || onBack)
+  // Under an open keyboard on a short screen the field needs this height more (#5517).
+  const compact = useKeyboardCompact()
+  const visible = isMobile && !compact && Boolean(onPrimary || onBack)
   const measureFooter = useCallback(() => {
     if (!focused.current || Platform.OS === 'web') return
     const request = ++generation.current
@@ -91,8 +94,7 @@ export const WizardStepFooter = React.memo(function WizardStepFooter({
     }
   }, [primaryLabel])
 
-  if (!isMobile) return null
-  if (!onPrimary && !onBack) return null
+  if (!visible) return null
 
   return (
     <View

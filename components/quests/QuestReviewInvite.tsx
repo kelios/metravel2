@@ -12,10 +12,11 @@
 // рендерится один раз.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native'
+import { Pressable, StyleSheet, Text } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import QuestModalSheet from '@/components/quests/QuestModalSheet'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 import QuestReviewSection from '@/components/quests/QuestReviewSection'
 import { useQueryOwner } from '@/hooks/useQueryOwner'
 import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope'
@@ -291,7 +292,7 @@ export const QuestReviewInviteModal = memo(function QuestReviewInviteModal({
       testID={`${testID}-modal`}
       closeTestID={`${testID}-close`}
     >
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+      <KeyboardFormScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
         <QuestReviewSection
           key={invite.draftOnly ? `draft-only-${invite.draftViewVersion}` : 'review'}
           readOnlyDraft={invite.draftOnly}
@@ -300,7 +301,7 @@ export const QuestReviewInviteModal = memo(function QuestReviewInviteModal({
           cityId={invite.cityId}
           testID={`${testID}-form`}
         />
-      </ScrollView>
+      </KeyboardFormScrollView>
     </QuestModalSheet>
   )
 })

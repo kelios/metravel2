@@ -5,6 +5,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { FlashList } from '@shopify/flash-list';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
 import { translate as i18nT } from '@/i18n'
 
 const compactControlHitSlop = Platform.OS === 'android' ? 17 : 15;
@@ -329,7 +330,7 @@ export const SimpleMultiSelect: React.FC<SimpleMultiSelectProps> = ({
         animationType="fade"
         onRequestClose={handleClose}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingContainer style={styles.modalOverlay}>
           <Pressable
             style={styles.modalBackdrop}
             onPress={handleClose}
@@ -441,7 +442,7 @@ export const SimpleMultiSelect: React.FC<SimpleMultiSelectProps> = ({
             </View>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingContainer>
       </Modal>
       ) : null}
     </>

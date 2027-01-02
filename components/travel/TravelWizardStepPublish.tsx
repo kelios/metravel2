@@ -1,11 +1,11 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import {
-    KeyboardAvoidingView,
     type LayoutChangeEvent,
-    ScrollView,
     Text,
     View,
 } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import TravelWizardHeader from '@/components/travel/TravelWizardHeader';
@@ -30,7 +30,6 @@ import {
 } from '@/utils/instagramPublish';
 import { createStyles } from '@/components/travel/travelWizardStepPublish.styles';
 import type { TravelWizardStepPublishProps } from '@/components/travel/TravelWizardStepPublish.types';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import WizardStepFooter from '@/components/travel/upsert/WizardStepFooter';
 import { translate as i18nT } from '@/i18n';
 import { shareTravel } from '@/utils/shareTravel';
@@ -151,11 +150,7 @@ const TravelWizardStepPublish: React.FC<TravelWizardStepPublishProps> = ({
 
     return (
         <SafeAreaView style={styles.safeContainer} edges={['left', 'right', 'bottom']}>
-            <KeyboardAvoidingView
-                style={styles.keyboardAvoid}
-                behavior={WIZARD_KEYBOARD_BEHAVIOR}
-                keyboardVerticalOffset={0}
-            >
+            <KeyboardAvoidingContainer style={styles.keyboardAvoid}>
                 <TravelWizardHeader
                     canGoBack={true}
                     onBack={onGoBack}
@@ -184,7 +179,7 @@ const TravelWizardStepPublish: React.FC<TravelWizardStepPublishProps> = ({
                     onOpenPublic={onOpenPublic}
                     extraBelowProgress={isMobile ? undefined : readinessNote}
                 />
-                <ScrollView
+                <KeyboardFormScrollView
                     ref={scrollRef}
                     style={styles.content}
                     contentContainerStyle={[styles.contentContainer, { paddingBottom: DESIGN_TOKENS.spacing.xl }]}
@@ -303,7 +298,7 @@ const TravelWizardStepPublish: React.FC<TravelWizardStepPublishProps> = ({
                         />
                     )}
                     </View>
-                </ScrollView>
+                </KeyboardFormScrollView>
 
                 <WizardStepFooter
                     onBack={onGoBack}
@@ -337,7 +332,7 @@ const TravelWizardStepPublish: React.FC<TravelWizardStepPublishProps> = ({
                     confirmDisabled={!rejectionComment.trim()}
                     cancelText={i18nT('common:action.cancel')}
                 />
-            </KeyboardAvoidingView>
+            </KeyboardAvoidingContainer>
         </SafeAreaView>
     );
 };

@@ -1,10 +1,12 @@
 import React, { useId, useMemo, useRef } from 'react'
-import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
+import { Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { asBottomDimension, useBottomChromeInset } from '@/components/layout/bottomChromeInset'
 import CardActionPressable from '@/components/ui/CardActionPressable'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 import { useSafeAreaInsetsSafe } from '@/hooks/useSafeAreaInsetsSafe'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -31,7 +33,7 @@ type Props = {
   footer?: React.ReactNode
   /** Retain a body's height limit without letting consumers replace panel layout/insets. */
   panelStyle?: StyleProp<Pick<ViewStyle, 'maxHeight'>>
-  /** Forms opt in on iOS; Android Modal already resizes its window for the keyboard. */
+  /** The sheet holds a text field: keep the panel above the keyboard (native). */
   keyboardAware?: boolean
   /** Modal-layer siblings, e.g. ModalToastHost; never constrained by the panel. */
   modalContent?: React.ReactNode
@@ -116,6 +118,7 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
   const styles = useMemo(() => createStyles(colors), [colors])
   const isWeb = Platform.OS === 'web'
   const centered = placement === 'center'
+  const Body = keyboardAware ? KeyboardFormScrollView : ScrollView
   const { width: viewportWidth } = useWindowDimensions()
   const { bottom: chromeBottom } = useBottomChromeInset()
   const insets = useSafeAreaInsetsSafe()
@@ -183,9 +186,9 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
         </View>
       </View>
       {centered || !ownScroll ? (
-        <ScrollView style={styles.scrollBody} keyboardShouldPersistTaps="handled" testID="bottom-sheet-body">
+        <Body style={styles.scrollBody} keyboardShouldPersistTaps="handled" testID="bottom-sheet-body">
           {children}
-        </ScrollView>
+        </Body>
       ) : children}
       {footer}
     </View>
@@ -227,15 +230,14 @@ const BottomSheet: React.FC<Props> = ({ visible, onClose, title, children, foote
             testID="bottom-sheet-backdrop"
           />
         )}
-        {keyboardAware && Platform.OS === 'ios' ? (
-          <KeyboardAvoidingView
-            behavior="padding"
+        {keyboardAware && !isWeb ? (
+          <KeyboardAvoidingContainer
             style={[styles.keyboardContainer, centered && styles.centeredKeyboardContainer]}
             pointerEvents="box-none"
             testID="bottom-sheet-keyboard-container"
           >
             {panel}
-          </KeyboardAvoidingView>
+          </KeyboardAvoidingContainer>
         ) : panel}
         {modalContent}
       </View>

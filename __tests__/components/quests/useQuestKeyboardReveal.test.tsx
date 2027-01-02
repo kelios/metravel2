@@ -104,6 +104,161 @@ describe('useQuestKeyboardReveal (#1072)', () => {
     jest.restoreAllMocks()
   })
 
+  it('учитывает открытую до монтирования клавиатуру, её рост и вердикт после blur и hide', async () => {
+    const initialHeight = KEYBOARD_HEIGHT - 50
+    jest.spyOn(Keyboard, 'metrics').mockReturnValue({
+      screenX: 0, screenY: windowHeight - initialHeight - NAV_BAR_INSET, width: 390, height: initialHeight,
+    })
+    const { result } = await setup()
+    expect(result.current.keyboardInset).toBe(initialHeight + NAV_BAR_INSET)
+    expect(Keyboard.addListener).toHaveBeenCalledTimes(2)
+    const input = measurable(visibleBottom + 50 - INPUT_HEIGHT - GAP, INPUT_HEIGHT)
+    await act(() => result.current.handleInputFocus(input))
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await openKeyboard()
+    expect(result.current.keyboardInset).toBe(KEYBOARD_HEIGHT + NAV_BAR_INSET)
+    expect(scrollTo.mock.calls).toEqual([[{ y: 50, animated: true }]])
+
+    await act(() => {
+      result.current.handleInputBlur()
+      listeners.keyboardDidHide({})
+    })
+    expect(result.current.keyboardInset).toBe(0)
+    await act(() => result.current.handleAnswerFeedback(measurable(windowHeight + 20)))
+    await act(async () => { await jest.advanceTimersByTimeAsync(SETTLE_MS) })
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 20 + GAP, animated: true })
+  })
+
+  it('iOS cross-fade не резервирует всё окно при первом и повторном замере и keyboardDidShow', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    const crossFade = { screenX: 0, screenY: 0, width: 375, height: 667 }
+    const visible = { ...crossFade, screenY: 367, height: 300 }
+    const metrics = jest.spyOn(Keyboard, 'metrics').mockReturnValue(crossFade)
+    const heights: number[] = []
+    const scrollRef = { current: null }
+    const first = await renderHook(() => {
+      const { keyboardInset } = useQuestKeyboardReveal(scrollRef)
+      heights.push(keyboardInset)
+      return keyboardInset
+    })
+    expect(heights[0]).toBe(0)
+    await first.unmount()
+
+    metrics.mockReturnValueOnce(visible)
+    const { result } = await setup()
+    expect(result.current.keyboardInset).toBe(0)
+    await act(() => listeners.keyboardDidShow({ endCoordinates: visible }))
+    expect(result.current.keyboardInset).toBe(300)
+    await act(() => listeners.keyboardDidShow({ endCoordinates: crossFade }))
+    expect(result.current.keyboardInset).toBe(0)
+  })
+
+  it('возвращает скрытый верх почты с зазором и не двигает полностью видимую группу', async () => {
+    const { result } = await setup(360)
+    await act(() => listeners.keyboardDidShow({ endCoordinates: { height: windowHeight - 360 - NAV_BAR_INSET } }))
+    await act(() => result.current.handleContentScroll({
+      nativeEvent: { contentOffset: { y: 300 } },
+    } as Parameters<typeof result.current.handleContentScroll>[0]))
+    const { subscriptionHandlers } = result.current
+    await act(() => subscriptionHandlers.onFocus(measurable(70, 44)))
+    expect(scrollTo.mock.calls).toEqual([[{ y: 274, animated: true }]])
+    scrollTo.mockClear()
+    await act(() => subscriptionHandlers.onFocus(measurable(VIEWPORT_TOP, 44)))
+    await act(() => subscriptionHandlers.onFocus(measurable(180, 44)))
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('раскрывает ответ, даже если первая буква сняла ошибку до замера клавиатуры', async () => {
+    const { result } = await setup()
+    const answer = measurable(visibleBottom + 20, INPUT_HEIGHT)
+    await act(() => result.current.handleAnswerFeedback(measurable(windowHeight), answer))
+    await act(() => result.current.handleInputFocus(answer))
+    await act(() => listeners.keyboardDidShow({ endCoordinates: { height: KEYBOARD_HEIGHT } }))
+    await act(() => result.current.handleAnswerFeedback(null))
+    await act(async () => { await jest.advanceTimersByTimeAsync(SETTLE_MS) })
+    expect(scrollTo.mock.calls).toEqual([[{ y: 20 + INPUT_HEIGHT + GAP, animated: true }]])
+  })
+
+  it('на вступлении раскрывает почту и рост ошибки, ограничивает подъём верхом поля', async () => {
+    const { result } = await setup()
+    const { subscriptionHandlers } = result.current
+    const top = visibleBottom - INPUT_HEIGHT - GAP
+    let height = INPUT_HEIGHT
+    const group = { measureInWindow: jest.fn((callback: (x: number, y: number, w: number, h: number) => void) => {
+      callback(0, top, 300, height)
+    }) }
+    await act(() => subscriptionHandlers.onFocus(group))
+    await openKeyboard()
+    expect(group.measureInWindow).toHaveBeenCalledTimes(1)
+    expect(scrollTo).not.toHaveBeenCalled()
+    height += 40
+    await act(() => subscriptionHandlers.onLayout(group))
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 40, animated: true })
+    height += windowHeight
+    await act(() => subscriptionHandlers.onLayout(group))
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: top - VIEWPORT_TOP - GAP, animated: true })
+    await act(() => subscriptionHandlers.onBlur(group))
+    await act(() => subscriptionHandlers.onLayout(group))
+    expect(group.measureInWindow).toHaveBeenCalledTimes(3)
+  })
+
+  it('фокус почты отменяет замер ответа и таймер вердикта, сохраняет вердикт для возврата', async () => {
+    const { result } = await setup()
+    await openKeyboard()
+    let finish!: (x: number, y: number, width: number, height: number) => void
+    const answer = measurable(visibleBottom - 140, INPUT_HEIGHT)
+    const group = measurable(visibleBottom + 20, INPUT_HEIGHT)
+    const { subscriptionHandlers } = result.current
+    await act(() => result.current.handleInputFocus({ measureInWindow: callback => { finish = callback } }))
+    await act(() => result.current.handleAnswerFeedback(measurable(visibleBottom + 35), answer))
+    await act(() => subscriptionHandlers.onFocus(group))
+    await act(async () => {
+      finish(0, windowHeight, 300, INPUT_HEIGHT)
+      await jest.advanceTimersByTimeAsync(SETTLE_MS)
+    })
+    expect(scrollTo.mock.calls).toEqual([[{ y: 20 + INPUT_HEIGHT + GAP, animated: true }]])
+    await act(() => result.current.handleAnswerFeedback(measurable(visibleBottom + 40), answer))
+    await act(async () => { await jest.advanceTimersByTimeAsync(SETTLE_MS) })
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    await act(() => subscriptionHandlers.onBlur(group))
+    await act(() => result.current.handleInputFocus(answer))
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 40 + GAP, animated: true })
+  })
+
+  it('переход в почту и blur до конца анимации клавиатуры не возвращают к вердикту', async () => {
+    const { result } = await setup()
+    const { subscriptionHandlers } = result.current
+    const answer = measurable(visibleBottom - 140, INPUT_HEIGHT)
+    const group = measurable(visibleBottom - INPUT_HEIGHT - GAP, INPUT_HEIGHT)
+    await act(() => result.current.handleAnswerFeedback(measurable(visibleBottom + 40), answer))
+    await act(() => listeners.keyboardDidShow({ endCoordinates: { height: KEYBOARD_HEIGHT } }))
+    await act(() => subscriptionHandlers.onFocus(group))
+    await act(() => subscriptionHandlers.onBlur(group))
+    await act(async () => { await jest.advanceTimersByTimeAsync(SETTLE_MS) })
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it.each(['blur', 'step', 'unmount'])('отменяет замер почты при %s', async reason => {
+    const scrollTo = jest.fn()
+    const scrollRef = { current: { scrollTo, ...measurable(VIEWPORT_TOP, windowHeight - VIEWPORT_TOP) } as unknown as ScrollView }
+    const { result, rerender, unmount } = await renderHook(({ step }) => useQuestKeyboardReveal(scrollRef, 0, step), {
+      initialProps: { step: 'intro' },
+    })
+    await openKeyboard()
+    let finish!: (x: number, y: number, width: number, height: number) => void
+    const group = { measureInWindow: jest.fn((callback: typeof finish) => { finish = callback }) }
+    const { subscriptionHandlers } = result.current
+    await act(() => subscriptionHandlers.onFocus(group))
+    if (reason === 'step') await rerender({ step: 'answer' })
+    else if (reason === 'unmount') await unmount()
+    else await act(() => subscriptionHandlers.onBlur(group))
+    await act(async () => { finish(0, windowHeight, 300, INPUT_HEIGHT) })
+    if (reason !== 'unmount') await act(() => subscriptionHandlers.onLayout(group))
+    expect(group.measureInWindow).toHaveBeenCalledTimes(1)
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
   it('на фокусе доматывает поле над клавиатурой, как и раньше', async () => {
     const { result } = await setup()
     const inputY = visibleBottom + 100

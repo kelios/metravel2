@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import SidebarFilters from '@/components/listTravel/SidebarFilters';
 
@@ -74,5 +75,19 @@ describe('SidebarFilters error state', () => {
 
     await fireEvent.press(screen.getByTestId('filters-error-dismiss'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the filter fields of the native sheet above an open keyboard (#5517)', async () => {
+    const metrics = jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenX: 0, screenY: 367, width: 375, height: 300 });
+    const measure = jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((callback) => callback(0, 0, 375, 667));
+    try {
+      const screen = await render(<SidebarFilters {...baseProps} isMobile isVisible onClose={jest.fn()} />);
+      let host = screen.getByTestId('modern-filters').parent;
+      while (host && StyleSheet.flatten(host.props.style)?.paddingBottom !== 300) host = host.parent;
+      expect(host).toBeTruthy();
+    } finally {
+      metrics.mockRestore();
+      measure.mockRestore();
+    }
   });
 });

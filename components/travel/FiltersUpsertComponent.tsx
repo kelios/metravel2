@@ -7,6 +7,7 @@ import {
     ActivityIndicator,
     Platform,
 } from 'react-native';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
@@ -385,7 +386,7 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
         const fieldValue = (current[field] as any)?.toString?.() ?? '';
         
         return (
-            <View style={styles.inputGroup}>
+            <KeyboardFieldGroup style={styles.inputGroup}>
                 <Text style={styles.label}>{label}</Text>
                 <TextInput
                     style={styles.input}
@@ -403,7 +404,7 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                     accessibilityHint={options.hint}
                 />
                 {options.hint ? <Text style={styles.fieldHint}>{options.hint}</Text> : null}
-            </View>
+            </KeyboardFieldGroup>
         );
     }
 
@@ -411,7 +412,7 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
         const value = String(form.visitedDate || savedVisitedDate);
 
         return (
-            <View style={styles.inputGroup}>
+            <KeyboardFieldGroup style={styles.inputGroup}>
                 <Text style={styles.label}>{i18nT('travel:components.travel.FiltersUpsertComponent.data_kogda_byl_a_3d68a928')}</Text>
                 <TravelVisitedDateInput
                     value={value}
@@ -423,7 +424,7 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                 />
                 <Text style={styles.fieldHint}>
                     {i18nT('travel:components.travel.FiltersUpsertComponent.esli_tochnaya_data_ne_ukazana_kalendar_otnes_80347012')}</Text>
-            </View>
+            </KeyboardFieldGroup>
         );
     }
 };

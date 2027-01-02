@@ -446,6 +446,47 @@ export function buildArticleEditorNativeHtml({
     }
     replaceDocument(INITIAL_CONTENT, 'silent');
 
+    // The keyboard belongs to the host: it scrolls the form to the line being edited.
+    // React Native sees neither the focus nor the caret of this document.
+    var reportedCaret = '';
+    var caretRequested = false;
+    function reportCaret() {
+      caretRequested = false;
+      var range = quill.getSelection();
+      var bounds = range && quill.getBounds(range.index + range.length);
+      var message = { type: 'editor-blur' };
+      if (bounds) {
+        var viewportTop = window.visualViewport ? window.visualViewport.offsetTop : 0;
+        message = {
+          type: 'editor-caret',
+          top: Math.round(quill.container.getBoundingClientRect().top + bounds.top - viewportTop),
+          height: Math.round(bounds.height)
+        };
+      }
+      var caret = JSON.stringify(message);
+      if (caret === reportedCaret || (!bounds && !reportedCaret)) return;
+      reportedCaret = caret;
+      postNativeMessage(message);
+    }
+    function requestCaretReport() {
+      if (caretRequested) return;
+      caretRequested = true;
+      window.requestAnimationFrame(reportCaret);
+    }
+    quill.on('editor-change', requestCaretReport);
+    // Quill is silent about a tap that leaves the caret where it was: the first one in an
+    // empty text, or the return from a native field. The host still has to show the line.
+    function reportCaretAgain() {
+      reportedCaret = '';
+      requestCaretReport();
+    }
+    quill.root.addEventListener('focus', reportCaretAgain);
+    quill.root.addEventListener('click', reportCaretAgain);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', requestCaretReport);
+      window.visualViewport.addEventListener('scroll', requestCaretReport);
+    }
+
     // Loading HTML also places a caret. Only a position chosen by the author
     // should survive replacement; otherwise keep the new document's end.
     var hasAuthorSelection = false;

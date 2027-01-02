@@ -10,7 +10,6 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ScrollView,
   Platform,
   Pressable,
   Share,
@@ -19,6 +18,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
 
@@ -335,7 +335,7 @@ function ShareQuestResultSheet({ visible, onClose, subject }: Props) {
       keyboardAware
       modalContent={<ModalToastHost visible={visible} />}
     >
-      <ScrollView
+      <KeyboardFormScrollView
         testID="quest-share-sheet"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -397,7 +397,7 @@ function ShareQuestResultSheet({ visible, onClose, subject }: Props) {
             </Pressable>
           ))}
         </View>
-      </ScrollView>
+      </KeyboardFormScrollView>
     </BottomSheet>
   );
 }

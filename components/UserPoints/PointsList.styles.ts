@@ -243,7 +243,7 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
     justifyContent: 'center',
     backgroundColor: colors.backgroundSecondary,
   },
-  // KeyboardAvoidingView writes its own `paddingBottom`, so it carries no padding.
+  // KeyboardAvoidingContainer writes its own `paddingBottom`, so it carries no padding.
   manualKeyboardAvoiding: {
     flex: 1,
   },

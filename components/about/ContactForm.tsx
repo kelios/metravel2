@@ -7,6 +7,7 @@ import { useAboutStyles } from './aboutStyles';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import { CONTACT_TOPICS, contactTopicLabel, type ContactTopic } from '@/utils/contactFeedbackTopic'
 
 
@@ -146,68 +147,72 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         />
       )}
 
-      <TextInput
-        {...(Platform.OS === 'web' && invalidName ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {})}
-        style={[
-          styles.input,
-          invalidName && styles.inputErr,
-          inputFocus.name && styles.inputFocused,
-          globalFocusStyles.focusable,
-        ]}
-        placeholder={i18nT('home:components.about.ContactForm.imya_8ff1243b')}
-        accessibilityLabel={i18nT('home:components.about.ContactForm.imya_8ff1243b')}
-        placeholderTextColor={colors.textMuted}
-        value={name}
-        onChangeText={onChangeName}
-        autoComplete="name"
-        textContentType="name"
-        returnKeyType="next"
-        onFocus={onFocusName}
-        onBlur={onBlurName}
-        onSubmitEditing={onSubmitEditingEmail}
-      />
-      {(Platform.OS === 'web' || invalidName) && (
-        <View
-          style={invalidName ? styles.errorContainer : undefined}
-          testID="contact-name-error"
-          {...(Platform.OS === 'web' ? { id: nameErrorId, 'aria-live': 'polite' as const } : {})}
-        >
-          {invalidName && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.ukazhite_imya_111e75b0')}</Text>}
-        </View>
-      )}
+      <KeyboardFieldGroup>
+        <TextInput
+          {...(Platform.OS === 'web' && invalidName ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {})}
+          style={[
+            styles.input,
+            invalidName && styles.inputErr,
+            inputFocus.name && styles.inputFocused,
+            globalFocusStyles.focusable,
+          ]}
+          placeholder={i18nT('home:components.about.ContactForm.imya_8ff1243b')}
+          accessibilityLabel={i18nT('home:components.about.ContactForm.imya_8ff1243b')}
+          placeholderTextColor={colors.textMuted}
+          value={name}
+          onChangeText={onChangeName}
+          autoComplete="name"
+          textContentType="name"
+          returnKeyType="next"
+          onFocus={onFocusName}
+          onBlur={onBlurName}
+          onSubmitEditing={onSubmitEditingEmail}
+        />
+        {(Platform.OS === 'web' || invalidName) && (
+          <View
+            style={invalidName ? styles.errorContainer : undefined}
+            testID="contact-name-error"
+            {...(Platform.OS === 'web' ? { id: nameErrorId, 'aria-live': 'polite' as const } : {})}
+          >
+            {invalidName && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.ukazhite_imya_111e75b0')}</Text>}
+          </View>
+        )}
+      </KeyboardFieldGroup>
 
-      <TextInput
-        ref={emailRef}
-        {...(Platform.OS === 'web' && invalidEmail ? { 'aria-invalid': true, 'aria-describedby': emailErrorId } : {})}
-        style={[
-          styles.input,
-          invalidEmail && styles.inputErr,
-          inputFocus.email && styles.inputFocused,
-          globalFocusStyles.focusable,
-        ]}
-        placeholder={i18nT('home:components.about.ContactForm.email_9d826bfd')}
-        accessibilityLabel={i18nT('home:components.about.ContactForm.email_9d826bfd')}
-        placeholderTextColor={colors.textMuted}
-        value={email}
-        onChangeText={onChangeEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        keyboardType="email-address"
-        returnKeyType="next"
-        onFocus={onFocusEmail}
-        onBlur={onBlurEmail}
-        onSubmitEditing={onSubmitEditingMessage}
-      />
-      {(Platform.OS === 'web' || invalidEmail) && (
-        <View
-          style={invalidEmail ? styles.errorContainer : undefined}
-          testID="contact-email-error"
-          {...(Platform.OS === 'web' ? { id: emailErrorId, 'aria-live': 'polite' as const } : {})}
-        >
-          {invalidEmail && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')}</Text>}
-        </View>
-      )}
+      <KeyboardFieldGroup>
+        <TextInput
+          ref={emailRef}
+          {...(Platform.OS === 'web' && invalidEmail ? { 'aria-invalid': true, 'aria-describedby': emailErrorId } : {})}
+          style={[
+            styles.input,
+            invalidEmail && styles.inputErr,
+            inputFocus.email && styles.inputFocused,
+            globalFocusStyles.focusable,
+          ]}
+          placeholder={i18nT('home:components.about.ContactForm.email_9d826bfd')}
+          accessibilityLabel={i18nT('home:components.about.ContactForm.email_9d826bfd')}
+          placeholderTextColor={colors.textMuted}
+          value={email}
+          onChangeText={onChangeEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          keyboardType="email-address"
+          returnKeyType="next"
+          onFocus={onFocusEmail}
+          onBlur={onBlurEmail}
+          onSubmitEditing={onSubmitEditingMessage}
+        />
+        {(Platform.OS === 'web' || invalidEmail) && (
+          <View
+            style={invalidEmail ? styles.errorContainer : undefined}
+            testID="contact-email-error"
+            {...(Platform.OS === 'web' ? { id: emailErrorId, 'aria-live': 'polite' as const } : {})}
+          >
+            {invalidEmail && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.nevernyy_e_mail_31ba55fd')}</Text>}
+          </View>
+        )}
+      </KeyboardFieldGroup>
 
       {onChangeTopic ? <View style={styles.contactHint} testID="contact-topic-choice">
         <Text style={styles.contactHintTitle}>{i18nT('homeStatic:contactTopic.title')}</Text>
@@ -231,43 +236,45 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         </View> : null}
       </View> : null}
 
-      <TextInput
-        ref={messageRef}
-        {...(Platform.OS === 'web' && invalidMessage ? { 'aria-invalid': true, 'aria-describedby': messageErrorId } : {})}
-        style={[
-          styles.input,
-          styles.message,
-          invalidMessage && styles.inputErr,
-          inputFocus.message && styles.inputFocused,
-          globalFocusStyles.focusable,
-        ]}
-        placeholder={i18nT('home:components.about.ContactForm.soobschenie_a7b64c0e')}
-        accessibilityLabel={i18nT('home:components.about.ContactForm.soobschenie_a7b64c0e')}
-        placeholderTextColor={colors.textMuted}
-        value={message}
-        onChangeText={onChangeMessage}
-        multiline
-        blurOnSubmit={false}
-        onKeyPress={onKeyPress}
-        onFocus={onFocusMessage}
-        onBlur={onBlurMessage}
-        onSubmitEditing={Platform.OS !== 'web' ? () => onSubmit() : undefined}
-      />
-      {/* Подсказка описывает клавиатурный сабмит из onKeyPress, а он есть только
-          на web: в приложении Enter просто переносит строку, и текст про
-          «Shift+Enter» вводил тестировщика в заблуждение (TestFlight 1.0.5 (4)). */}
-      {Platform.OS === 'web' ? (
-        <Text style={styles.helperText}>{i18nT('home:components.about.ContactForm.shift_enter_novaya_stroka_enter_otpravit_web_26a15cc6')}</Text>
-      ) : null}
-      {(Platform.OS === 'web' || invalidMessage) && (
-        <View
-          style={invalidMessage ? styles.errorContainer : undefined}
-          testID="contact-message-error"
-          {...(Platform.OS === 'web' ? { id: messageErrorId, 'aria-live': 'polite' as const } : {})}
-        >
-          {invalidMessage && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.napishite_soobschenie_6a0a05bf')}</Text>}
-        </View>
-      )}
+      <KeyboardFieldGroup>
+        <TextInput
+          ref={messageRef}
+          {...(Platform.OS === 'web' && invalidMessage ? { 'aria-invalid': true, 'aria-describedby': messageErrorId } : {})}
+          style={[
+            styles.input,
+            styles.message,
+            invalidMessage && styles.inputErr,
+            inputFocus.message && styles.inputFocused,
+            globalFocusStyles.focusable,
+          ]}
+          placeholder={i18nT('home:components.about.ContactForm.soobschenie_a7b64c0e')}
+          accessibilityLabel={i18nT('home:components.about.ContactForm.soobschenie_a7b64c0e')}
+          placeholderTextColor={colors.textMuted}
+          value={message}
+          onChangeText={onChangeMessage}
+          multiline
+          blurOnSubmit={false}
+          onKeyPress={onKeyPress}
+          onFocus={onFocusMessage}
+          onBlur={onBlurMessage}
+          onSubmitEditing={Platform.OS !== 'web' ? () => onSubmit() : undefined}
+        />
+        {/* Подсказка описывает клавиатурный сабмит из onKeyPress, а он есть только
+            на web: в приложении Enter просто переносит строку, и текст про
+            «Shift+Enter» вводил тестировщика в заблуждение (TestFlight 1.0.5 (4)). */}
+        {Platform.OS === 'web' ? (
+          <Text style={styles.helperText}>{i18nT('home:components.about.ContactForm.shift_enter_novaya_stroka_enter_otpravit_web_26a15cc6')}</Text>
+        ) : null}
+        {(Platform.OS === 'web' || invalidMessage) && (
+          <View
+            style={invalidMessage ? styles.errorContainer : undefined}
+            testID="contact-message-error"
+            {...(Platform.OS === 'web' ? { id: messageErrorId, 'aria-live': 'polite' as const } : {})}
+          >
+            {invalidMessage && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.napishite_soobschenie_6a0a05bf')}</Text>}
+          </View>
+        )}
+      </KeyboardFieldGroup>
 
       <Pressable
         onPress={onToggleAgree}

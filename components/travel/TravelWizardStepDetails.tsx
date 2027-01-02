@@ -1,6 +1,8 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { type ViewInstance, type ScrollViewInstance, KeyboardAvoidingView, Platform, View, StyleSheet, Text, ScrollView, findNodeHandle, UIManager } from 'react-native';
+import { type ViewInstance, type ScrollViewInstance, Platform, View, StyleSheet, Text, findNodeHandle, UIManager } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 
 import TravelWizardHeader from '@/components/travel/TravelWizardHeader';
 import { CollapsibleValidationSummary, ValidationSummary } from '@/components/travel/ValidationFeedback';
@@ -9,7 +11,6 @@ import { TravelFormData } from '@/types/types';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import WizardStepFooter from '@/components/travel/upsert/WizardStepFooter';
 import { translate as i18nT } from '@/i18n'
 
@@ -145,11 +146,7 @@ const TravelWizardStepDetails: React.FC<TravelWizardStepDetailsProps> = ({
 
     return (
         <SafeAreaView style={styles.safeContainer} edges={['left', 'right', 'bottom']}>
-            <KeyboardAvoidingView
-                style={styles.keyboardAvoid}
-                behavior={WIZARD_KEYBOARD_BEHAVIOR}
-                keyboardVerticalOffset={0}
-            >
+            <KeyboardAvoidingContainer style={styles.keyboardAvoid}>
                 <TravelWizardHeader
                     canGoBack={true}
                     onBack={onBack}
@@ -190,7 +187,7 @@ const TravelWizardStepDetails: React.FC<TravelWizardStepDetailsProps> = ({
                         )}
                     </View>
                 )}
-                <ScrollView
+                <KeyboardFormScrollView
                     ref={scrollRef}
                     style={styles.content}
                     contentContainerStyle={[styles.contentContainer, { paddingBottom: DESIGN_TOKENS.spacing.xl }]}
@@ -253,13 +250,13 @@ const TravelWizardStepDetails: React.FC<TravelWizardStepDetailsProps> = ({
                         </View>
 
                     </View>
-                </ScrollView>
+                </KeyboardFormScrollView>
                 <WizardStepFooter
                     onBack={onBack}
                     onPrimary={onNext}
                     primaryLabel={stepMeta?.nextLabel ?? i18nT('travel:components.travel.TravelWizardStepDetails.defaultNext')}
                 />
-            </KeyboardAvoidingView>
+            </KeyboardAvoidingContainer>
         </SafeAreaView>
     );
 };

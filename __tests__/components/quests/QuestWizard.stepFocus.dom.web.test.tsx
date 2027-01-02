@@ -15,6 +15,10 @@ let buildAnswerChecker: typeof import('@/utils/questAdapters').buildAnswerChecke
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  // The jest-expo preset resolves `.native` files; the browser gets these variants.
+  jest.doMock('@/components/ui/KeyboardAvoidingContainer', () => jest.requireActual('@/components/ui/KeyboardAvoidingContainer.tsx'))
+  jest.doMock('@/components/ui/KeyboardFormScrollView', () => jest.requireActual('@/components/ui/KeyboardFormScrollView.tsx'))
+  jest.doMock('@/hooks/nativeKeyboardFrame', () => jest.requireActual('@/hooks/nativeKeyboardFrame.ts'))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
   jest.doMock('react-native-gesture-handler', () => ({
     GestureHandlerRootView: ({ children }: { children: unknown }) => children,

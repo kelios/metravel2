@@ -4,6 +4,7 @@ import { Animated, Keyboard, Platform, StyleSheet, View, useWindowDimensions, ty
 import Toast from 'react-native-toast-message'
 
 import { BottomChromeInsetProvider } from '@/components/layout/bottomChromeInset'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
 import ToastHost from '@/components/ui/ToastHost'
 import { WizardStepFooter } from '@/components/travel/upsert/WizardStepFooter'
 import { TOAST_DOCK_GAP } from '@/utils/toast.native'
@@ -225,5 +226,22 @@ describe('native wizard footer / toast measured-window contract', () => {
     expect(view.getByTestId('travel-wizard.step-footer')).toBeTruthy()
     expect(view.queryByTestId('toast-layer')).toBeNull()
     expect(View.prototype.measureInWindow).not.toHaveBeenCalled()
+  })
+
+  it('gives its height to the field under an open keyboard on a short screen (#5517)', async () => {
+    jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((callback: Measurement) => callback(0, 72, 375, 595))
+    const keyboard = (name: string, event: unknown) => act(async () => {
+      keyboardListeners.get(name)?.forEach((listener) => listener(event as KeyboardEvent))
+    })
+    const view = await render(
+      <BottomChromeInsetProvider measuredHeight={0}>
+        <KeyboardAvoidingContainer><WizardStepFooter onPrimary={primary} primaryLabel="Next" /></KeyboardAvoidingContainer>
+      </BottomChromeInsetProvider>,
+    )
+    expect(view.getByTestId('travel-wizard.step-footer')).toBeTruthy()
+    await keyboard('keyboardDidShow', { duration: 0, endCoordinates: { screenY: 367, height: 300 } })
+    expect(view.queryByTestId('travel-wizard.step-footer')).toBeNull()
+    await keyboard('keyboardDidHide', undefined)
+    expect(view.getByTestId('travel-wizard.step-footer')).toBeTruthy()
   })
 })

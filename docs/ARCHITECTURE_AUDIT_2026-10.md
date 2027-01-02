@@ -284,6 +284,9 @@ inputs hidden behind the keyboard or jumping content; which rule holds needs an
 Android 15 device check. Fix: one keyboard primitive (e.g.
 `react-native-keyboard-controller`) plus a guard banning raw KAV. Effort: M.
 RR: medium.
+**Closed in code by #5517:** measured on 28.12.2026, neither the root window nor a
+`Modal` resizes. `KeyboardAvoidingContainer` + `KeyboardFormScrollView` replace both
+rules without a new native dependency; `guard:keyboard-avoidance` bans raw KAV.
 
 **KB-2 — Small issues.** Sev: low. `useSoftKeyboardInset` listens to
 `keyboardDidShow` (late on iOS); `calendarScreen.styles.ts:274` hard-codes a

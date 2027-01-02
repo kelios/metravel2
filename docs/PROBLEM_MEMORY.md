@@ -6353,6 +6353,17 @@ guard, падающий в CI на попытке обойти этот конт
   shell task; create-linked only when the owning layout primitive differs.
 - **Каноническая структурная задача:** #2097 (`useBottomChromeInset` +
   `guard:bottom-chrome-inset`). Клавиатурный подъём остаётся у #1072.
+- **Поле над клавиатурой (#5398 → #5517, 2027-01-02):** в коде жили два
+  противоположных правила («Android сжимает окно сам» и «не сжимает») и четыре
+  механизма. Замер 28.12.2026 (Android API 34): под клавиатурой не сжимается ни
+  корневое окно, ни окно `Modal`. `KeyboardAvoidingView` к тому же сравнивает рамку
+  относительно родителя с экранной координатой клавиатуры и под шапкой
+  недокомпенсирует её высоту. Инвариант: резерв даёт `KeyboardAvoidingContainer`
+  (рамка в координатах окна), прокрутку — `KeyboardFormScrollView`, событие читает
+  `hooks/nativeKeyboardFrame`. Контроль: `npm run guard:keyboard-avoidance`, jest
+  `KeyboardAvoidingContainer`/`KeyboardFormScrollView`/`useKeyboardFieldReveal`,
+  замер на iPhone SE и Android в `testing`. Рецидив при зелёном guard —
+  переоткрывать #5517.
 - **Верхний край шапки (#2234, 2026-10-05):** на Android отступ под статус-бар
   нёс стиль бренд-строки (`inner.paddingTop = StatusBar.currentHeight + 6`), а #2100
   перестал монтировать её на вложенных экранах телефона — строка «←» встала под

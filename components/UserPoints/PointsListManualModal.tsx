@@ -1,5 +1,7 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation';
 import SimpleMultiSelect from '@/components/forms/SimpleMultiSelect';
 import Button from '@/components/ui/Button';
@@ -71,11 +73,9 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
+      <KeyboardAvoidingContainer
         testID="manual-point-keyboard-avoiding"
         style={styles.manualKeyboardAvoiding}
-        // The dialog keeps its height under the keyboard on both platforms (#5414).
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <Pressable
           style={styles.manualBackdrop}
@@ -96,7 +96,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
               />
             </View>
 
-            <ScrollView
+            <KeyboardFormScrollView
               testID="manual-point-scroll"
               style={styles.manualScroll}
               contentContainerStyle={styles.manualScrollContent}
@@ -177,7 +177,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
               {manualError && manualName.trim() && manualCoords ? (
                 <Text style={styles.manualErrorText}>{manualError}</Text>
               ) : null}
-            </ScrollView>
+            </KeyboardFormScrollView>
 
             <View style={styles.manualFooter}>
               <Button
@@ -191,7 +191,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </Modal>
   );
 };

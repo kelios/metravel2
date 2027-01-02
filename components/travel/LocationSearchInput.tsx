@@ -1,7 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
-    type ViewInstance,
-    type ScrollViewInstance,
     View,
     Text,
     TextInput,
@@ -11,6 +9,7 @@ import {
     ScrollView,
     Platform,
 } from 'react-native';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -35,14 +34,6 @@ interface LocationSearchInputProps {
     onLocationSelect: (result: LocationSearchResult) => void;
     placeholder?: string;
     autoFocus?: boolean;
-    // Native-only: ссылка на родительский ScrollView. На фокусе инпута/появлении
-    // результатов подскролливаем его так, чтобы инпут и выпадашка не прятались за
-    // софт-клавиатурой (F-13). На web не используется — клавиатуры нет.
-    scrollViewRef?: React.RefObject<ScrollViewInstance | null>;
-    // Native-only: текущее вертикальное смещение того же ScrollView (обновляется
-    // родителем через onScroll). Нужно, чтобы из window-координат инпута вычислить
-    // абсолютную позицию в контенте для scrollTo.
-    scrollOffsetRef?: React.RefObject<number>;
 }
 
 /**
@@ -61,8 +52,6 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
     onLocationSelect,
     placeholder = i18nT('travel:components.travel.LocationSearchInput.poisk_mesta_na_karte_3bddba6d'),
     autoFocus = false,
-    scrollViewRef,
-    scrollOffsetRef,
 }) => {
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -74,66 +63,6 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
     const mountedRef = useRef(true);
     useEffect(() => () => { mountedRef.current = false; }, []);
     const debouncedQuery = useDebouncedValue(query, 500);
-
-    const containerRef = useRef<ViewInstance>(null);
-    const isFocusedRef = useRef(false);
-
-    // Native-only keyboard avoidance: подскролливаем родительский ScrollView так,
-    // чтобы инпут поиска оказался в верхней части видимой области, а выпадашка
-    // результатов уместилась над клавиатурой. На web — no-op (нет клавиатуры).
-    // Используем measure() (window-координаты), а НЕ measureLayout(nodeHandle):
-    // на RN 0.84/Fabric measureLayout с findNodeHandle бросает «must be called with
-    // a ref to a native component» и scrollTo не вызывается → инпут остаётся под
-    // клавиатурой. measure() архитектурно-независим и не требует чужого узла (F-13).
-    const scrollInputIntoView = useCallback(() => {
-        if (isWeb || !scrollViewRef?.current) return;
-        // Двойной rAF: дать клавиатуре начать анимацию (adjustResize усаживает окно),
-        // чтобы measure() вернул уже актуальные координаты.
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                const container = containerRef.current;
-                const scroll = scrollViewRef.current;
-                if (!container || !scroll || typeof container.measure !== 'function') return;
-                // Узел самого ScrollView для measure() (совместимо со старой и новой
-                // архитектурой). Его window-top — точка отсчёта для позиции инпута.
-                const scrollNode = (
-                    typeof (scroll as { getScrollableNode?: () => { measure?: unknown } }).getScrollableNode ===
-                    'function'
-                        ? (scroll as { getScrollableNode: () => { measure?: unknown } }).getScrollableNode()
-                        : scroll
-                ) as { measure?: (cb: (x: number, y: number, w: number, h: number, px: number, py: number) => void) => void };
-                const applyScroll = (scrollTopWindowY: number) => {
-                    container.measure((_x, _y, _w, _h, _pageX, pageY) => {
-                        if (!Number.isFinite(pageY)) return;
-                        const currentOffset = scrollOffsetRef?.current ?? 0;
-                        // Позиция инпута в контенте = текущий скролл + (окно-Y инпута −
-                        // окно-Y верха ScrollView). Небольшой отступ сверху оставляет
-                        // подпись над инпутом видимой. Так инпут встаёт у верхней
-                        // кромки области, а выпадашка помещается над клавиатурой (F-13).
-                        const inputContentY = currentOffset + (pageY - scrollTopWindowY);
-                        const targetY = Math.max(0, inputContentY - DESIGN_TOKENS.spacing.lg);
-                        scroll.scrollTo({ y: targetY, animated: true });
-                    });
-                };
-                if (typeof scrollNode?.measure === 'function') {
-                    scrollNode.measure((_sx, _sy, _sw, _sh, _spx, scrollPageY) => {
-                        applyScroll(Number.isFinite(scrollPageY) ? scrollPageY : 0);
-                    });
-                } else {
-                    applyScroll(0);
-                }
-            });
-        });
-    }, [scrollViewRef, scrollOffsetRef]);
-
-    const handleFocus = useCallback(() => {
-        isFocusedRef.current = true;
-        scrollInputIntoView();
-    }, [scrollInputIntoView]);
-
-    const handleBlur = useCallback(() => {
-        isFocusedRef.current = false;
-    }, []);
 
     const lookup = useAddressLookup({
         query,
@@ -160,25 +89,6 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
         if (submitLookup()) setShowResults(true);
     }, [submitLookup]);
 
-    // Инпут подтягиваем к верху видимой области ОДИН раз — на фокусе (см. handleFocus).
-    // Повторный scrollInputIntoView на приход каждого результата раньше складывался
-    // с фокус-скроллом и уводил инпут выше вьюпорта. Выпадашка (maxHeight 300) рендерится
-    // под инпутом и помещается над клавиатурой без дополнительного скролла (F-13).
-    // Докручиваем только один раз при ПЕРВОМ появлении результатов, если инпут ещё
-    // не был спозиционирован (напр. результаты пришли до срабатывания фокус-скролла).
-    const didScrollForResultsRef = useRef(false);
-    useEffect(() => {
-        if (isWeb) return;
-        if (!showResults) {
-            didScrollForResultsRef.current = false;
-            return;
-        }
-        if (isFocusedRef.current && !didScrollForResultsRef.current) {
-            didScrollForResultsRef.current = true;
-            scrollInputIntoView();
-        }
-    }, [showResults, scrollInputIntoView]);
-
     // Один выбор — одна попытка: повторное нажатие во время обратного геокода
     // не добавляет вторую точку.
     const handleResultSelect = useCallback(async (result: AddressSearchResult) => {
@@ -203,15 +113,14 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
     }, []);
 
     return (
-        <View ref={containerRef} style={styles.container}>
+        // `start`: выпадающий список открывается под полем и занимает место до клавиатуры (F-13).
+        <KeyboardFieldGroup align="start" style={styles.container}>
             <View style={styles.inputWrapper}>
                 <Feather name="search" size={18} color={colors.textMuted} style={styles.searchIcon} />
                 <TextInput
                     style={styles.input}
                     value={query}
                     onChangeText={setQuery}
-                    onFocus={handleFocus}
-                    onBlur={handleBlur}
                     placeholder={placeholder}
                     placeholderTextColor={colors.textMuted}
                     autoFocus={autoFocus}
@@ -328,7 +237,7 @@ const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
                     </Text>
                 </View>
             )}
-        </View>
+        </KeyboardFieldGroup>
     );
 };
 

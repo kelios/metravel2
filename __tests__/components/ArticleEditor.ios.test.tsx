@@ -1,6 +1,7 @@
 // __tests__/components/ArticleEditor.ios.test.tsx
+import { KeyboardFormContext } from '@/components/ui/keyboardFormContext';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, TextInput } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImage } from '@/api/misc';
 import { showToast } from '@/utils/toast';
@@ -1012,5 +1013,29 @@ describe('ArticleEditor.ios Component', () => {
   afterEach(() => {
     jest.clearAllMocks();
     jest.useRealTimers();
+  });
+
+  it('hands the caret line to the form that owns the keyboard, and lets it go on blur (#5517)', async () => {
+    const form = { focusGroup: jest.fn(), releaseGroup: jest.fn(), claim: jest.fn() };
+    const { getByTestId } = await render(
+      <KeyboardFormContext.Provider value={form}>
+        <ArticleEditor content="" onChange={mockOnChange} />
+      </KeyboardFormContext.Provider>
+    );
+    const send = (data: Record<string, unknown>) => fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify(data) } });
+    await send({ type: 'ready' });
+    await send({ type: 'editor-caret', top: 'NaN', height: 20 });
+    expect(form.focusGroup).not.toHaveBeenCalled();
+    await send({ type: 'editor-caret', top: 180, height: 20 });
+    expect(form.focusGroup).toHaveBeenCalledWith(expect.anything(), { slice: { top: 180, height: 20 } });
+    form.focusGroup.mockClear();
+    const nativeField = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({} as never);
+    await send({ type: 'editor-caret', top: 260, height: 20 });
+    expect(form.focusGroup).not.toHaveBeenCalled();
+    nativeField.mockRestore();
+    await send({ type: 'editor-caret', top: 180, height: 20 });
+    await send({ type: 'editor-blur' });
+    expect(form.releaseGroup).toHaveBeenCalledWith(form.focusGroup.mock.calls[0][0]);
+    expect(mockOnChange).not.toHaveBeenCalled();
   });
 });

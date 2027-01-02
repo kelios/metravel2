@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 
 import { updateGalleryCaption } from '@/api/misc'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -128,7 +129,7 @@ export function GalleryCaptionEditor({
   )
 
   return (
-    <View style={styles.container}>
+    <KeyboardFieldGroup style={styles.container}>
       <TextInput
         ref={inputRef}
         value={caption}
@@ -145,7 +146,7 @@ export function GalleryCaptionEditor({
         style={styles.input}
       />
       <View style={styles.footer}>{statusContent}</View>
-    </View>
+    </KeyboardFieldGroup>
   )
 }
 

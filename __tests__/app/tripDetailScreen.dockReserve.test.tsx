@@ -21,7 +21,6 @@ jest.mock('@/hooks/useTheme', () => ({
 
 jest.mock('@/hooks/useSoftKeyboardInset', () => ({
   useSoftKeyboardInset: () => ({
-    contentViewportInset: 0,
     rootBottomOverlap: mockRootBottomOverlap,
   }),
 }));

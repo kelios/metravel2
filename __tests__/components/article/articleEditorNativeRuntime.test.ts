@@ -437,3 +437,51 @@ describe('native insertion point after a host replacement (#5518)', () => {
     } finally { dom.window.close() }
   })
 })
+
+describe('caret reports for the host keyboard (#5517)', () => {
+  const frame = (dom: any) => new Promise(resolve => dom.window.requestAnimationFrame(resolve))
+  const reports = (messages: any[]) => messages.filter(message => /^editor-(caret|blur)$/.test(message.type))
+
+  it('reports the edited line once per frame, then the blur', async () => {
+    const { dom, messages } = fixture()
+    try {
+      const { quill } = dom.window
+      let top = 40
+      quill.getBounds = () => ({ top, height: 20 })
+      quill.container.getBoundingClientRect = () => ({ top: 10 })
+      await frame(dom)
+      expect(reports(messages)).toEqual([])
+      let range: { index: number; length: number } | null = { index: 2, length: 0 }
+      quill.getSelection = () => range
+      quill.insertText(2, 'a', 'user')
+      quill.insertText(3, 'b', 'user')
+      await frame(dom)
+      await frame(dom)
+      expect(reports(messages)).toEqual([expect.objectContaining({ type: 'editor-caret', top: 50, height: 20, sourceActivation: 'fixture-source' })])
+      top = 64
+      quill.insertText(4, 'c', 'user')
+      await frame(dom)
+      await frame(dom)
+      expect(reports(messages).at(-1)).toMatchObject({ type: 'editor-caret', top: 74 })
+      range = null
+      quill.insertText(5, 'd', 'user')
+      await frame(dom)
+      await frame(dom)
+      expect(reports(messages).map(message => message.type)).toEqual(['editor-caret', 'editor-caret', 'editor-blur'])
+    } finally { dom.window.close() }
+  })
+
+  it.each(['', '<p>text</p>'])('reports a tap that leaves the caret of %j where it was', async (html) => {
+    const { dom, root, messages } = fixture('default', undefined, html)
+    try {
+      dom.window.quill.getBounds = () => ({ top: 40, height: 20 })
+      await frame(dom)
+      for (let tap = 1; tap <= 2; tap += 1) {
+        root.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+        await frame(dom)
+        await frame(dom)
+        expect(reports(messages)).toHaveLength(tap)
+      }
+    } finally { dom.window.close() }
+  })
+})

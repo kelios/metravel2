@@ -2,7 +2,6 @@ import Feather from '@expo/vector-icons/Feather';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type TextInputInstance,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -12,13 +11,14 @@ import {
   View,
   type TextInputSelectionChangeEvent,
 } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
 
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import IconButton from '@/components/ui/IconButton';
 import ModalSafeArea from '@/components/ui/ModalSafeArea';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
-import { useSoftKeyboardInset } from '@/hooks/useSoftKeyboardInset';
+import { useWebKeyboardInset } from '@/hooks/useWebKeyboardInset';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { formatInteger } from '@/i18n/format';
@@ -27,7 +27,6 @@ import { isAiAssistantEnabled } from '@/utils/aiAssistantConfig';
 import { normalizeHttpOrInternalUrl } from '@/utils/externalLinks';
 import { webTextStyle, webViewStyle } from '@/utils/webProps';
 import type { TripDescriptionDraftPanelProps } from '@/components/trips/planning/TripDescriptionDraftPanel';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 
 import TripPlanFormatToolbar from './TripPlanFormatToolbar';
 import {
@@ -76,7 +75,7 @@ export default function TripPlanDescriptionEditor({
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { isMobile } = useResponsive();
-  const { contentViewportInset } = useSoftKeyboardInset();
+  const webKeyboardInset = useWebKeyboardInset();
   const { t } = useTranslation();
   const inlineInputRef = useRef<TextInputInstance>(null);
   const fullscreenInputRef = useRef<TextInputInstance>(null);
@@ -307,16 +306,14 @@ export default function TripPlanDescriptionEditor({
         onRequestClose={handleFullscreenRequestClose}
       >
         <ModalSafeArea testID="trip-plan-description-safe-area">
-          <KeyboardAvoidingView
+          <KeyboardAvoidingContainer
             style={styles.keyboardFrame}
-            behavior={WIZARD_KEYBOARD_BEHAVIOR}
-            enabled={Platform.OS !== 'web'}
             testID="trip-plan-description-keyboard-frame"
           >
             <View
               style={[
                 styles.fullscreenShell,
-                contentViewportInset > 0 ? { paddingBottom: contentViewportInset } : null,
+                webKeyboardInset > 0 ? { paddingBottom: webKeyboardInset } : null,
               ]}
               accessibilityViewIsModal
               testID="trip-plan-description-fullscreen"
@@ -388,7 +385,7 @@ export default function TripPlanDescriptionEditor({
                 </Text>
               </View>
             </View>
-          </KeyboardAvoidingView>
+          </KeyboardAvoidingContainer>
         </ModalSafeArea>
 
         <Modal
@@ -398,11 +395,7 @@ export default function TripPlanDescriptionEditor({
           statusBarTranslucent
           onRequestClose={closeLinkDialog}
         >
-          <KeyboardAvoidingView
-            style={styles.dialogKeyboardFrame}
-            behavior={WIZARD_KEYBOARD_BEHAVIOR}
-            enabled={Platform.OS !== 'web'}
-          >
+          <KeyboardAvoidingContainer style={styles.dialogKeyboardFrame}>
             <Pressable
               style={styles.dialogBackdrop}
               onPress={closeLinkDialog}
@@ -466,7 +459,7 @@ export default function TripPlanDescriptionEditor({
                 </ButtonGroup>
               </Pressable>
             </Pressable>
-          </KeyboardAvoidingView>
+          </KeyboardAvoidingContainer>
         </Modal>
       </Modal>
     </View>

@@ -6,17 +6,17 @@
 // и контекст дописывает вызывающий в `buildMessage`.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
 } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
+import KeyboardFormScrollView, { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
@@ -169,7 +169,7 @@ function QuestFeedbackForm({
   const renderField = (field: Field, label: string, value: string, onChange: (text: string) => void, props: TextInputProps) => {
     const invalid = error?.field === field
     return (
-      <>
+      <KeyboardFieldGroup style={styles.field}>
         {fieldLabels ? <Text style={styles.label}>{label}</Text> : null}
         <TextInput
           {...props}
@@ -184,7 +184,7 @@ function QuestFeedbackForm({
           testID={`${testIdPrefix}-${field}`}
         />
         {invalid ? errorText : null}
-      </>
+      </KeyboardFieldGroup>
     )
   }
 
@@ -221,14 +221,7 @@ function QuestFeedbackForm({
       onRequestClose={handleClose}
       {...(Platform.OS === 'web' ? { 'aria-label': title } : null)}
     >
-      {/* Modal — отдельное окно: ни `softwareKeyboardLayoutMode` из app.json, ни
-          useQuestKeyboardReveal визарда на него надёжно не действуют. На iOS
-          padding поднимает контент, а на Android height ужимает отдельное окно
-          над IME, чтобы закреплённый подвал не оставался под клавиатурой. */}
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
-      >
+      <KeyboardAvoidingContainer style={styles.keyboardAvoider}>
         <View style={styles.overlay}>
           {/* Подложка — сосед листа, а не обёртка (#2434): обёртка прячет поля от
               VoiceOver. На web она только для указателя: с клавиатуры — Escape и ✕. */}
@@ -263,7 +256,7 @@ function QuestFeedbackForm({
               </Pressable>
             </View>
 
-            <ScrollView
+            <KeyboardFormScrollView
               style={styles.scroll}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="none"
@@ -282,7 +275,7 @@ function QuestFeedbackForm({
               >
                 {i18nT('home:components.about.ContactForm.soglasen_na_na_obrabotku_personalnyh_dannyh_ffa70353')}
               </ConsentCheckbox>
-            </ScrollView>
+            </KeyboardFormScrollView>
 
             {/* Отправка закреплена в подвале ВНЕ ScrollView. Внутри списка полей
                 кнопка на iOS перерастала `maxHeight` шита и уезжала под
@@ -305,7 +298,7 @@ function QuestFeedbackForm({
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </Modal>
   )
 }
@@ -372,6 +365,9 @@ const createStyles = (colors: ThemedColors) =>
     },
     body: {
       padding: spacing.md,
+      gap: spacing.sm,
+    },
+    field: {
       gap: spacing.sm,
     },
     footer: {

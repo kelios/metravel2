@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { View, type ScrollViewInstance, Text, TextInput, NativeSyntheticEvent, LayoutChangeEvent, Modal, TouchableOpacity, Platform, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
+import { View, type ScrollViewInstance, Text, TextInput, NativeSyntheticEvent, LayoutChangeEvent, Modal, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
 import { resolveCacheDirectory, writeAsStringAsync, deleteAsync } from '@/utils/fileTransfer';
@@ -17,12 +19,11 @@ import { getSessionWriteMark } from '@/utils/authTokenStore';
 import { DescriptionImportError } from '@/utils/descriptionTextImport';
 import { pickDescriptionText } from './pickDescriptionText';
 import { useWebSpeechDictation } from '@/hooks/useWebSpeechDictation';
-import { useSoftKeyboardInset } from '@/hooks/useSoftKeyboardInset';
+import { useWebKeyboardInset } from '@/hooks/useWebKeyboardInset';
 import { showToast } from '@/utils/toast';
 import ModalToastHost from '@/components/ui/ModalToastHost';
 import { createContentUpsertStyles } from './contentUpsertStyles';
 import { readMobileDescription } from './mobileDescriptionText';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import { getFormatLocale, translate as i18nT, translatePlural } from '@/i18n'
 
 
@@ -81,7 +82,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
     const isMobile = isHydrated && isMobileViewport;
     const { width: viewportWidth } = useWindowDimensions();
     const isCompactFullscreenHeader = viewportWidth < 390;
-    const { contentViewportInset } = useSoftKeyboardInset();
+    const webKeyboardInset = useWebKeyboardInset();
 
     // Производное значение — считаем через useMemo, без лишнего state + effect.
     const validationErrors = useMemo<ValidationError[]>(
@@ -460,7 +461,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
             const isDescription = key === 'description';
 
             return (
-                <View style={styles.sectionEditor} onLayout={handleLayout}>
+                <KeyboardFieldGroup style={styles.sectionEditor} onLayout={handleLayout}>
                     <View style={styles.editorHeader}>
                         <Text style={styles.editorLabel}>
                             {title}
@@ -598,16 +599,12 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                                 onRequestClose={() => setIsDescriptionFullscreen(false)}
                             >
                                 <ModalSafeArea testID="description-fullscreen-safe-area">
-                                    <KeyboardAvoidingView
-                                        style={styles.modalKeyboardAvoiding}
-                                        behavior={WIZARD_KEYBOARD_BEHAVIOR}
-                                        enabled={Platform.OS !== 'web'}
-                                    >
+                                    <KeyboardAvoidingContainer style={styles.modalKeyboardAvoiding}>
                                     <View
                                         style={[
                                             styles.modalShell,
-                                            contentViewportInset > 0
-                                                ? { paddingBottom: contentViewportInset }
+                                            webKeyboardInset > 0
+                                                ? { paddingBottom: webKeyboardInset }
                                                 : null,
                                         ]}
                                         testID="description-fullscreen-keyboard-frame"
@@ -703,7 +700,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                                             </View>
                                         </View>
                                     </View>
-                                    </KeyboardAvoidingView>
+                                    </KeyboardAvoidingContainer>
                                 </ModalSafeArea>
                                 <ModalToastHost visible={isDescriptionFullscreen} />
                             </Modal>
@@ -754,7 +751,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                             <Text style={styles.errorText}>{error}</Text>
                         </View>
                     )}
-                </View>
+                </KeyboardFieldGroup>
             );
         },
         [
@@ -763,7 +760,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
             colors.text,
             colors.textOnPrimary,
             colors.textMuted,
-            contentViewportInset,
+            webKeyboardInset,
             descriptionAnchorHint,
             descriptionPlainLength,
             descriptionPlainText,

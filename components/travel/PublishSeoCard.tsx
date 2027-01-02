@@ -13,6 +13,7 @@
 
 import React, { Suspense, useCallback, useMemo } from 'react';
 import { Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 
 import type { AiAuthorDraftKind } from '@/api/aiAssist/policy';
 import type { AuthorAssistantPanelProps } from '@/components/travel/upsert/AuthorAssistantPanel';
@@ -80,27 +81,29 @@ const PublishSeoCard: React.FC<PublishSeoCardProps> = ({ colors, styles, formDat
         <View style={[styles.card, styles.seoCard]} onLayout={onLayout} nativeID={TRAVEL_META_DESCRIPTION_ANCHOR_ID} testID="travel-publish-seo-card">
             <Text style={styles.cardTitle}>{i18nT('travel:components.travel.PublishSeoCard.title')}</Text>
             <Text style={styles.seoHint}>{i18nT('travel:components.travel.PublishSeoCard.hint')}</Text>
-            <TextInput
-                style={[styles.seoInput, isOver && styles.seoInputOver]}
-                value={value}
-                onChangeText={handleChange}
-                multiline
-                maxLength={META_DESCRIPTION_HARD_LIMIT}
-                placeholder={i18nT('travel:components.travel.PublishSeoCard.placeholder')}
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel={i18nT('travel:components.travel.PublishSeoCard.title')}
-                testID="travel-publish-meta-description"
-            />
-            <View style={styles.seoCounterRow}>
-                {isOver ? (
-                    <Text style={styles.seoCounterWarning} testID="travel-publish-meta-description-over">
-                        {i18nT('travel:components.travel.PublishSeoCard.counterOver', { value1: TRAVEL_META_DESCRIPTION_MAX_LENGTH })}
+            <KeyboardFieldGroup>
+                <TextInput
+                    style={[styles.seoInput, isOver && styles.seoInputOver]}
+                    value={value}
+                    onChangeText={handleChange}
+                    multiline
+                    maxLength={META_DESCRIPTION_HARD_LIMIT}
+                    placeholder={i18nT('travel:components.travel.PublishSeoCard.placeholder')}
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel={i18nT('travel:components.travel.PublishSeoCard.title')}
+                    testID="travel-publish-meta-description"
+                />
+                <View style={styles.seoCounterRow}>
+                    {isOver ? (
+                        <Text style={styles.seoCounterWarning} testID="travel-publish-meta-description-over">
+                            {i18nT('travel:components.travel.PublishSeoCard.counterOver', { value1: TRAVEL_META_DESCRIPTION_MAX_LENGTH })}
+                        </Text>
+                    ) : <View />}
+                    <Text style={[styles.seoCounter, isOver && styles.seoCounterOver]} testID="travel-publish-meta-description-counter">
+                        {i18nT('travel:components.travel.PublishSeoCard.counter', { value1: length, value2: TRAVEL_META_DESCRIPTION_MAX_LENGTH })}
                     </Text>
-                ) : <View />}
-                <Text style={[styles.seoCounter, isOver && styles.seoCounterOver]} testID="travel-publish-meta-description-counter">
-                    {i18nT('travel:components.travel.PublishSeoCard.counter', { value1: length, value2: TRAVEL_META_DESCRIPTION_MAX_LENGTH })}
-                </Text>
-            </View>
+                </View>
+            </KeyboardFieldGroup>
             {isAiAssistantEnabled() ? (
                 <Suspense fallback={null}>
                     <AuthorAssistantPanel text={plainText} onInsert={handleInsert} />

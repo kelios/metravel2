@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native'
-import { Keyboard, Platform, type ViewInstance } from 'react-native'
-import { useKeyboardFieldReveal } from '@/hooks/useKeyboardFieldReveal.native'
+import { Keyboard, Platform, TextInput, type ViewInstance } from 'react-native'
+import { resolveRevealOffset, useKeyboardFieldReveal } from '@/hooks/useKeyboardFieldReveal.native'
 
 type Listener = (event?: unknown) => void
 
@@ -141,5 +141,93 @@ describe('useKeyboardFieldReveal', () => {
     expect(t.scrollTo).toHaveBeenLastCalledWith({ y: 105, animated: true })
     await t.view.unmount()
     expect(Object.keys(t.listeners)).toHaveLength(0)
+  })
+})
+
+describe('resolveRevealOffset', () => {
+  const visibleHeight = 300
+  const long = { top: 100, height: 1000 }
+  const at = (offset: number, extra = {}) => resolveRevealOffset({ offset, visibleHeight, group: long, field: long, ...extra })
+
+  it('does not move a group that is already visible', () => {
+    expect(resolveRevealOffset({ offset: 50, visibleHeight, group: { top: 100, height: 60 } })).toBe(50)
+  })
+
+  it('shows the field when its group is taller than the screen', () => {
+    const group = { top: 100, height: 500 }
+    expect(resolveRevealOffset({ offset: 0, visibleHeight, group, field: { top: 520, height: 48 } })).toBe(284)
+  })
+
+  it('puts a field with a list under it at the top', () => {
+    expect(resolveRevealOffset({ offset: 0, visibleHeight, group: { top: 200, height: 44 }, align: 'start' })).toBe(184)
+  })
+
+  it('leaves the reader where they are inside a long text', () => {
+    expect(at(400)).toBe(400)
+  })
+
+  it('brings the tapped line of a long text above the keyboard', () => {
+    // The line is 332 pt below the offset, and only 300 pt are left.
+    expect(at(400, { caret: 732 })).toBe(464)
+    expect(at(400, { caret: 500 })).toBe(400)
+    // A tap outside the field says nothing about its caret.
+    expect(at(400, { caret: 40 })).toBe(400)
+  })
+
+  it('follows a text that grows at its end, but not one edited in the middle', () => {
+    expect(at(790, { previousEnd: 792 })).toBe(816)
+    expect(at(400, { previousEnd: 792 })).toBe(400)
+  })
+})
+
+describe('useKeyboardFieldReveal inside a container', () => {
+  it('scrolls when a container has already made the whole reserve', async () => {
+    const t = await setup()
+    await t.focus(t.group(500, 60).node)
+    t.viewport.height = 295
+    await t.keyboard(300)
+    expect(t.api().keyboardOverlap).toBe(0)
+    expect(t.scrollTo).toHaveBeenLastCalledWith({ y: 281, animated: true })
+    jest.restoreAllMocks()
+  })
+
+  it('returns a form that the closing keyboard left scrolled past its end', async () => {
+    const t = await setup()
+    await t.focus(t.group(500, 60).node)
+    t.viewport.height = 295
+    await t.keyboard(300)
+    await t.content(700)
+    await t.scrolled(281)
+    t.viewport.height = 595
+    await t.hide()
+    await t.layout()
+    expect(t.scrollTo).toHaveBeenLastCalledWith({ y: 105, animated: true })
+    jest.restoreAllMocks()
+  })
+
+  it('follows the line being written in the middle of a long text', async () => {
+    const t = await setup()
+    const text = t.group(100, 1200)
+    t.viewport.height = 295
+    await t.keyboard(300)
+    await act(async () => t.api().scrollProps.onTouchStart({ nativeEvent: { pageY: t.viewport.y + 200 } } as never))
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(text.node as never)
+    await t.focus(text.node)
+    text.rect.height += 400
+    await t.content(1800)
+    // The line moved from 200 to 600: 600 + 16 (half a line) + 16 (gap) - 295.
+    expect(t.scrollTo).toHaveBeenLastCalledWith({ y: 337, animated: true })
+    jest.restoreAllMocks()
+  })
+
+  it('does not let a late blur clear the group focused since', async () => {
+    const t = await setup()
+    const [first, second] = [t.group(100, 60), t.group(500, 60)]
+    await t.focus(first.node)
+    await t.focus(second.node)
+    await act(async () => t.api().releaseGroup(first.node))
+    await t.keyboard(300)
+    expect(t.scrollTo).toHaveBeenLastCalledWith({ y: 281, animated: true })
+    jest.restoreAllMocks()
   })
 })

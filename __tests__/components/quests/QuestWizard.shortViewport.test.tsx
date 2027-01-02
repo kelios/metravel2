@@ -2,7 +2,7 @@ import { getAllHosts, getOnlyHost } from '@/__tests__/helpers/hostQueries'
 /** #2198: actual wizard composition and transient state across resize. */
 import React, { useEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native'
-import { Keyboard, Platform, ScrollView, Share, StyleSheet, Text, Pressable, View } from 'react-native'
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, Pressable, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { TestInstance } from 'test-renderer'
 
@@ -263,6 +263,31 @@ describe('QuestWizard short viewport (#2198)', () => {
     await act(() => releaseBottomChromeReserve('network-status'))
     expect(document.documentElement.style.getPropertyValue('--mt-consent-h')).toBe('180px')
     expect(padding()).toContain('var(--mt-consent-h, 0px)')
+  })
+
+  it('reveals the subscription slot in the intro before there is an answer field', async () => {
+    Platform.OS = 'android'
+    jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenX: 0, screenY: 360, width: 390, height: 280 })
+    const group = { measureInWindow: (callback: AnchorMeasureCallback) => callback(0, 620, 300, 64) }
+    const { view } = await setup(390, 640, undefined, false, {
+      guestMode: true, intro: { ...steps[0], id: 'intro', mapsUrl: '' },
+      subscribeSlot: handlers => <Pressable testID="subscription" onPress={() => handlers.onFocus(group)} />,
+    })
+    expect(view.getByRole('button', { name: 'Начать квест' })).toBeTruthy()
+    await fireEvent.press(view.getByTestId('subscription'))
+    expect(ScrollView.prototype.scrollTo).toHaveBeenCalledWith({ y: expect.any(Number), animated: true })
+    expect(scrollY).toBeGreaterThan(0)
+  })
+
+  it('reserves an open iOS keyboard once in the reading scroll, without extra avoidance', async () => {
+    Platform.OS = 'ios'
+    const avoider = jest.spyOn(KeyboardAvoidingView.prototype, 'render')
+    jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenX: 0, screenY: 360, width: 390, height: 280 })
+    const { view } = await setup(390, 640)
+    const scroll = contentScroll(view)
+    expect(avoider).not.toHaveBeenCalled()
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).not.toBe(true)
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(SPACING.xl + 96 + 280)
   })
 
   it.each(['ios', 'android'] as const)('keeps the mounted %s reading tail numeric and unchanged', async os => {

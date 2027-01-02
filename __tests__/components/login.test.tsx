@@ -1,7 +1,6 @@
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Platform, StyleSheet, TextInput } from 'react-native';
 import Login from '@/app/(tabs)/login';
-import { resolveLoginKeyboardAvoidingBehavior } from '@/components/auth/LoginForm';
 import { useAuth } from '@/context/AuthContext';
 
 const mockParams: Record<string,string> = {}
@@ -45,16 +44,6 @@ jest.mock('react-native', () => {
   })
 
   Object.defineProperty(mockReactNative, 'ImageBackground', {
-    value: ({ children, ...props }: any) => {
-      const { View } = require('react-native');
-      return <View {...props}>{children}</View>;
-    },
-    configurable: true,
-    enumerable: true,
-    writable: true,
-  })
-
-  Object.defineProperty(mockReactNative, 'KeyboardAvoidingView', {
     value: ({ children, ...props }: any) => {
       const { View } = require('react-native');
       return <View {...props}>{children}</View>;
@@ -232,14 +221,14 @@ describe('Login Component', () => {
       const { getByTestId } = await renderLogin();
 
       expect(Platform.OS).toBe('ios');
-      expect(resolveLoginKeyboardAvoidingBehavior(Platform.OS)).toBe('height');
       expect(
         StyleSheet.flatten(getByTestId('login-scroll-view').props.contentContainerStyle),
       ).toEqual(expect.objectContaining({ flexGrow: 1, justifyContent: 'flex-start' }));
       expect(
         StyleSheet.flatten(getByTestId('login-scroll-view').props.style),
       ).toEqual(expect.objectContaining({ flex: 1 }));
-      expect(getByTestId('login-scroll-view').props.automaticallyAdjustKeyboardInsets).toBe(true);
+      // The form scroll owns the reserve: the system inset would count the keyboard twice (#5517).
+      expect(getByTestId('login-scroll-view').props.automaticallyAdjustKeyboardInsets).toBeUndefined();
       expect(
         StyleSheet.flatten(getByTestId('login-scroll-content').props.style),
       ).toEqual(expect.objectContaining({ flexGrow: 1 }));

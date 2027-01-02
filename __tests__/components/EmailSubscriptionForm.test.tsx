@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -112,6 +113,56 @@ describe('EmailSubscriptionForm', () => {
         mockAuth.isAuthenticated = false;
         mockAuth.userId = null;
         mockedSubscribeEmail.mockResolvedValue({ ok: true, status: 'created' });
+    });
+
+    it('reports the native input column including its error and releases focus on unmount', async () => {
+        const os = jest.replaceProperty(Platform, 'OS', 'android');
+        const handlers = { onFocus: jest.fn(), onBlur: jest.fn(), onLayout: jest.fn() };
+        try {
+            const view = await render(
+                <QueryClientProvider client={new QueryClient()}>
+                    <EmailSubscriptionForm source="quest" pageUrl={QUEST_URL} nativeInputGroup={handlers} />
+                </QueryClientProvider>,
+            );
+            const input = view.getByLabelText(EMAIL_LABEL);
+            await fireEvent(input, 'focus');
+            const group = handlers.onFocus.mock.calls[0][0];
+            expect(group.measureInWindow).toEqual(expect.any(Function));
+            await fireEvent.changeText(input, 'invalid');
+            await fireEvent.press(view.getByTestId('email-subscribe-consent'));
+            await fireEvent.press(view.getByLabelText(SUBMIT_LABEL));
+            const error = view.getByText('Введите корректный email');
+            expect(error.parent).toBe(input.parent);
+            await fireEvent(error.parent!, 'layout', { nativeEvent: { layout: { height: 90 } } });
+            expect(handlers.onLayout).toHaveBeenCalledWith(group);
+            expect(handlers.onBlur).not.toHaveBeenCalled();
+            await fireEvent(input, 'blur');
+            expect(handlers.onBlur).toHaveBeenCalledWith(group);
+            await fireEvent(input, 'focus');
+            handlers.onBlur.mockClear();
+            await view.unmount();
+            expect(handlers.onBlur).toHaveBeenCalledWith(group);
+        } finally { os.restore(); }
+    });
+
+    it('keeps web blur validation independent of native input group callbacks', async () => {
+        const os = jest.replaceProperty(Platform, 'OS', 'web');
+        const handlers = { onFocus: jest.fn(), onBlur: jest.fn(), onLayout: jest.fn() };
+        try {
+            const view = await render(
+                <QueryClientProvider client={new QueryClient()}>
+                    <EmailSubscriptionForm source="quest" pageUrl={QUEST_URL} nativeInputGroup={handlers} />
+                </QueryClientProvider>,
+            );
+            const input = view.getByLabelText(EMAIL_LABEL);
+            await fireEvent(input, 'focus');
+            await fireEvent.changeText(input, 'invalid');
+            await fireEvent(input, 'blur');
+            expect(view.getByText('Введите корректный email')).toBeTruthy();
+            await view.unmount();
+            expect(handlers.onFocus).not.toHaveBeenCalled();
+            expect(handlers.onBlur).not.toHaveBeenCalled();
+        } finally { os.restore(); }
     });
 
     it('#5357 does not capture consent or subscribe a recipient during credential publication', async () => {

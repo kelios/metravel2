@@ -4,6 +4,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Platform, Pressable } from 'react-native';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -136,7 +137,7 @@ function FormFieldWithValidation({
   }), [colors]);
 
   return (
-    <View style={styles.container}>
+    <KeyboardFieldGroup style={styles.container}>
       <View style={styles.labelRow}>
         <Text style={styles.label}>
           {label}
@@ -197,7 +198,7 @@ function FormFieldWithValidation({
           <Text style={styles.hintText}>{hint}</Text>
         </View>
       )}
-    </View>
+    </KeyboardFieldGroup>
   );
 }
 

@@ -10,7 +10,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { parseSourceRef } from '@/api/aiAssist/sourceRef'
-import { type ScrollViewInstance, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
+import { type ScrollViewInstance, Platform, ScrollView, View } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
 import { usePathname, useIsFocused, useRouter } from 'expo-router'
 
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -123,11 +124,7 @@ export default function AssistantScreen({ sourceParam = null }: AssistantScreenP
           robots="noindex, nofollow"
         />
       ) : null}
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
-      >
+      <KeyboardAvoidingContainer style={styles.screen}>
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -194,7 +191,7 @@ export default function AssistantScreen({ sourceParam = null }: AssistantScreenP
             onStop={chat.stop}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </View>
   )
 }

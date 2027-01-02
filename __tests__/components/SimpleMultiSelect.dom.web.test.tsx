@@ -11,6 +11,7 @@ beforeAll(() => {
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
   jest.doMock('@shopify/flash-list', () => ({ FlashList: () => null }))
+  jest.doMock('@/components/ui/KeyboardAvoidingContainer', () => jest.requireActual('@/components/ui/KeyboardAvoidingContainer.tsx'))
   jest.doMock('@/i18n', () => ({ translate: (key: string) => key }))
   jest.doMock('@/hooks/useTheme', () => ({
     useThemedColors: () => require('@/constants/designSystem').getThemedColors(false),

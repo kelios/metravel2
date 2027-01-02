@@ -1,5 +1,5 @@
-import { memo, useLayoutEffect, useId, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
+import { memo, useCallback, useLayoutEffect, useId, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Feather from '@expo/vector-icons/Feather'
 import { Link } from 'expo-router'
@@ -28,7 +28,14 @@ import { webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 
 
+export type NativeInputGroupHandlers = {
+  onFocus: (group: ViewInstance) => void
+  onLayout: (group: ViewInstance) => void
+  onBlur: (group: ViewInstance) => void
+}
+
 interface EmailSubscriptionFormProps {
+  nativeInputGroup?: NativeInputGroupHandlers
   source: SubscribeSource
   /**
    * Канонический абсолютный адрес страницы, где стоит форма (тот же, что в
@@ -118,6 +125,7 @@ function ScopedEmailSubscriptionForm({
   subtitle,
   clientOnly = false,
   accountDelivery = false,
+  nativeInputGroup,
   ownerId,
   account,
   accountStatusPending,
@@ -167,6 +175,13 @@ function ScopedEmailSubscriptionForm({
   const emailEdited = useRef(false)
   const emailErrorId = `${useId()}-newsletter-email-error`
   const web = Platform.OS === 'web'
+  const groupHandlers = web ? undefined : nativeInputGroup
+  const inputCol = useRef<ViewInstance | null>(null)
+  const attachInputCol = useCallback((node: ViewInstance | null) => {
+    // Поле может исчезнуть без blur при успехе подписки или смене аккаунта.
+    if (!node && inputCol.current) groupHandlers?.onBlur(inputCol.current)
+    inputCol.current = node
+  }, [groupHandlers])
   const emailValid = EMAIL_RE.test(email.trim())
   const [localError, setLocalError] = useState<string | null>(null)
   // Согласие спрашиваем на каждой отправке и не подставляем ранее данное:
@@ -354,7 +369,12 @@ function ScopedEmailSubscriptionForm({
                 </View>
               ) : null}
               <View style={[styles.fields, isMobile ? styles.fieldsStacked : styles.fieldsRow]}>
-                <View style={styles.inputCol}>
+                <View
+                  style={styles.inputCol}
+                  ref={groupHandlers ? attachInputCol : undefined}
+                  collapsable={groupHandlers ? false : undefined}
+                  onLayout={groupHandlers ? () => { if (inputCol.current) groupHandlers.onLayout(inputCol.current) } : undefined}
+                >
                   <TextInput
                     value={email}
                     onChangeText={(t) => {
@@ -370,9 +390,10 @@ function ScopedEmailSubscriptionForm({
                       setEmail(t)
                       if (localError) setLocalError(null)
                     }}
+                    onFocus={groupHandlers ? () => { if (inputCol.current) groupHandlers.onFocus(inputCol.current) } : undefined}
                     onBlur={web ? () => {
                       if (emailEdited.current) setEmailErrorShown(true)
-                    } : undefined}
+                    } : groupHandlers ? () => { if (inputCol.current) groupHandlers.onBlur(inputCol.current) } : undefined}
                     onSubmitEditing={handleSubmit}
                     placeholder={i18nT('shared:components.common.EmailSubscriptionForm.vash_email_com_3f97bbae')}
                     placeholderTextColor={colors.textMuted}

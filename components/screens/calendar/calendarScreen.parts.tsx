@@ -6,9 +6,9 @@ import {
   Platform,
   Modal,
   TextInput,
-  KeyboardAvoidingView,
   type GestureResponderEvent,
 } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -354,10 +354,7 @@ export function DateEditorModal({
       onRequestClose={onClose}
       testID="calendar-date-editor"
     >
-      <KeyboardAvoidingView
-        style={styles.modalKeyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <KeyboardAvoidingContainer style={styles.modalKeyboardAvoider}>
         <Pressable style={styles.modalOverlay} onPress={onClose} accessible={false}>
           <Pressable style={styles.modalSheet} onPress={(event) => event.stopPropagation()} accessible={false}>
             <View style={styles.modalHandle} />
@@ -460,7 +457,7 @@ export function DateEditorModal({
             )}
           </Pressable>
         </Pressable>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </Modal>
   )
 }

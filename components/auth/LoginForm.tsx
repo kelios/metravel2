@@ -3,16 +3,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     type TextInputInstance,
     type ViewInstance,
-    KeyboardAvoidingView,
     Platform,
     Pressable,
-    ScrollView,
     StyleSheet,
     Text,
     TextInput,
     View,
     Image,
 } from 'react-native';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
@@ -65,9 +64,6 @@ interface LoginFormValues {
     email: string;
     password: string;
 }
-
-export const resolveLoginKeyboardAvoidingBehavior = (platform: typeof Platform.OS) =>
-    platform === 'ios' ? 'height' as const : undefined;
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
     if (error instanceof Error && typeof error.message === 'string' && error.message.trim()) {
@@ -382,11 +378,7 @@ export default function Login() {
                 />
             ) : null}
 
-            <KeyboardAvoidingView
-                testID="login-keyboard-avoiding-view"
-                style={styles.container}
-                behavior={resolveLoginKeyboardAvoidingBehavior(Platform.OS)}
-            >
+            <View style={styles.container}>
                 {Platform.OS === 'web' && !isMobile && (
                     <Image
                         source={require('../../assets/travel/roulette-map-bg.jpg')}
@@ -394,12 +386,11 @@ export default function Login() {
                         resizeMode="cover"
                     />
                 )}
-                <ScrollView
+                <KeyboardFormScrollView
                     testID="login-scroll-view"
                     style={[styles.scrollView, webTouchScrollStyle]}
                     contentContainerStyle={styles.scrollViewContent}
                     keyboardShouldPersistTaps="handled"
-                    automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
                 >
                     <View testID="login-scroll-content" style={styles.bg}>
                         <View style={styles.inner}>
@@ -651,8 +642,8 @@ export default function Login() {
                             </View>
                         </View>
                     </View>
-                </ScrollView>
-            </KeyboardAvoidingView>
+                </KeyboardFormScrollView>
+            </View>
         </>
     );
 }
@@ -664,9 +655,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         backgroundColor: colors.backgroundSecondary,
     },
     scrollView: {
-        // KeyboardAvoidingView changes its height on iOS. The child viewport
-        // must flex so it actually shrinks above the keyboard.
-        ...Platform.select({ ios: { flex: 1 }, default: {} }),
+        ...Platform.select({ web: {}, default: { flex: 1 } }),
     },
     mapBackground: {
         ...StyleSheet.absoluteFill,
@@ -693,12 +682,12 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         alignItems: 'center',
         width: '100%',
         ...Platform.select({
-            // `flex: 1` shrinks the iOS ScrollView content to its viewport,
+            // `flex: 1` shrinks the native ScrollView content to its viewport,
             // so the lower fields only overflow visually and cannot be
             // scrolled above the keyboard. Grow to at least the viewport but
             // keep the intrinsic card height in the scroll content size.
-            ios: { flexGrow: 1 },
-            default: { flex: 1 },
+            web: { flex: 1 },
+            default: { flexGrow: 1 },
         }),
     },
     inner: {

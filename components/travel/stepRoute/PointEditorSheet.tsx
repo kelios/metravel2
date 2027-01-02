@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
+import KeyboardFormScrollView, { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
@@ -19,7 +19,6 @@ import ModalSafeArea from '@/components/ui/ModalSafeArea'
 import ModalToastHost from '@/components/ui/ModalToastHost'
 import MultiSelectField from '@/components/forms/MultiSelectField'
 import PhotoUploadWithPreview from '@/components/travel/PhotoUploadWithPreview'
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard'
 import { createPointCategory } from '@/api/misc'
 import { requestPointCategoryDictionaryRefresh } from '@/utils/pointCategoryDictionaryQuery'
 import { usePointCategoryCreateAllowed } from '@/hooks/usePointCategoryCreateAllowed'
@@ -137,7 +136,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={requestClose} statusBarTranslucent>
       <ModalSafeArea testID="point-editor-safe-area">
-        <KeyboardAvoidingView style={styles.flex} behavior={WIZARD_KEYBOARD_BEHAVIOR}>
+        <KeyboardAvoidingContainer style={styles.flex}>
           <View style={styles.header}>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {i18nT('map:components.map.EditMarkerModal.tochka_35020a41')}
@@ -157,7 +156,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
             </Pressable>
           </View>
 
-          <ScrollView
+          <KeyboardFormScrollView
             style={styles.flex}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
@@ -171,7 +170,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
               <Text style={styles.coordsText}>{coordsLabel}</Text>
             </View>
 
-            <View style={styles.field}>
+            <KeyboardFieldGroup style={styles.field}>
               <Text style={styles.label}>
                 {i18nT('map:components.map.EditMarkerModal.adres_tochki_cfb17459')}
               </Text>
@@ -188,7 +187,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
                 {i18nT('map:components.map.EditMarkerModal.mozhno_ostavit_adres_iz_karty_ili_sokratit_d_67e7e4c3')}
                 {address.length}/{MAX_ADDRESS_LENGTH})
               </Text>
-            </View>
+            </KeyboardFieldGroup>
 
             <View style={styles.field}>
               <Text style={styles.label}>
@@ -282,7 +281,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
                 />
               )}
             </View>
-          </ScrollView>
+          </KeyboardFormScrollView>
 
           <View style={styles.footer}>
             {photoTimedOut ? (
@@ -324,7 +323,7 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
               />
             </ButtonGroup>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoidingContainer>
         <ModalToastHost visible={visible} />
       </ModalSafeArea>
     </Modal>

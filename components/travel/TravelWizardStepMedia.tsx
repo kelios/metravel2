@@ -3,15 +3,15 @@ import Feather from '@expo/vector-icons/Feather';
 import {
     type ViewInstance,
     type ScrollViewInstance,
-    KeyboardAvoidingView,
     Platform,
-    ScrollView,
     StyleSheet,
     Text,
     UIManager,
     View,
     findNodeHandle,
 } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { deleteTravelMainImage } from '@/api/misc';
@@ -29,7 +29,6 @@ import type { Travel, TravelFormData } from '@/types/types';
 import { showToastMessage } from '@/utils/toast';
 import { validateStep } from '@/utils/travelWizardValidation';
 import { getTravelWizardCoverUrl } from '@/utils/travelWizardCover';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import WizardStepFooter from '@/components/travel/upsert/WizardStepFooter';
 import GallerySection from '@/components/travel/GallerySection';
 import { translate as i18nT } from '@/i18n'
@@ -528,11 +527,7 @@ const TravelWizardStepMedia: React.FC<TravelWizardStepMediaProps> = ({
 
     return (
         <SafeAreaView style={styles.safeContainer} edges={['left', 'right', 'bottom']}>
-            <KeyboardAvoidingView
-                style={styles.keyboardAvoid}
-                behavior={WIZARD_KEYBOARD_BEHAVIOR}
-                keyboardVerticalOffset={0}
-            >
+            <KeyboardAvoidingContainer style={styles.keyboardAvoid}>
                 <TravelWizardHeader
                     canGoBack
                     onBack={onBack}
@@ -562,7 +557,7 @@ const TravelWizardStepMedia: React.FC<TravelWizardStepMediaProps> = ({
                     warningMessages={validationMessages.warnings}
                 />
 
-                <ScrollView
+                <KeyboardFormScrollView
                     ref={scrollRef}
                     style={styles.content}
                     contentContainerStyle={[styles.contentContainer, { paddingBottom: asBottomDimension(contentBottomPadding) }]}
@@ -590,7 +585,7 @@ const TravelWizardStepMedia: React.FC<TravelWizardStepMediaProps> = ({
 
                         <VideoSection styles={styles} value={youtubeLink} onChange={handleYoutubeChange} />
                     </View>
-                </ScrollView>
+                </KeyboardFormScrollView>
                 <WizardStepFooter
                     onBack={onBack}
                     onPrimary={onNext}
@@ -606,7 +601,7 @@ const TravelWizardStepMedia: React.FC<TravelWizardStepMediaProps> = ({
                     confirmText={i18nT('common:action.delete')}
                     cancelText={i18nT('common:action.cancel')}
                 />
-            </KeyboardAvoidingView>
+            </KeyboardAvoidingContainer>
         </SafeAreaView>
     );
 };

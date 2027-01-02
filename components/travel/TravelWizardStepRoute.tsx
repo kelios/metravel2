@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   type ViewInstance,
-  KeyboardAvoidingView,
   findNodeHandle,
   Platform,
-  ScrollView,
   Text,
   type TextInputInstance,
   UIManager,
   View,
 } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 
@@ -40,7 +40,6 @@ import {
   getProgressPercent,
   getReverseGeocodeCountry,
   isValidCoordinate,
-  KEYBOARD_BEHAVIOR,
   parseCoordinate,
   parseCoordsPair,
   reverseGeocode,
@@ -98,10 +97,6 @@ function TravelWizardStepRoute({
   const addPointSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const manualPanelAnchorRef = useRef<ViewInstance | null>(null)
   const manualCoordsInputRef = useRef<TextInputInstance | null>(null)
-  // Текущее вертикальное смещение ScrollView — нужно LocationSearchInput, чтобы
-  // из window-координат инпута вычислить абсолютную позицию в контенте и поднять
-  // его над клавиатурой (F-13).
-  const scrollOffsetRef = useRef(0)
 
   useEffect(() => {
     isMountedRef.current = true
@@ -532,11 +527,7 @@ function TravelWizardStepRoute({
 
   return (
     <SafeAreaView style={styles.safeContainer} edges={['left', 'right', 'bottom']}>
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoid}
-        behavior={KEYBOARD_BEHAVIOR}
-        keyboardVerticalOffset={0}
-      >
+      <KeyboardAvoidingContainer style={styles.keyboardAvoid}>
         <TravelWizardHeader
           canGoBack={true}
           onBack={onBack}
@@ -581,15 +572,11 @@ function TravelWizardStepRoute({
           </View>
         )}
 
-        <ScrollView
+        <KeyboardFormScrollView
           ref={scrollRef}
           style={styles.content}
           contentContainerStyle={styles.contentContainer}
           keyboardShouldPersistTaps="handled"
-          onScroll={(e) => {
-            scrollOffsetRef.current = e.nativeEvent.contentOffset.y
-          }}
-          scrollEventThrottle={16}
           testID="travel-wizard.step-route.scroll"
         >
           <View style={styles.contentInner}>
@@ -612,8 +599,6 @@ function TravelWizardStepRoute({
               <LocationSearchInput
                 onLocationSelect={handleLocationSelect}
                 placeholder={isCompactLayout ? i18nT('travel:components.travel.TravelWizardStepRoute.poisk_mesta_b4562617') : i18nT('travel:components.travel.TravelWizardStepRoute.poisk_mesta_naprimer_eyfeleva_bashnya_parizh_69988db5')}
-                scrollViewRef={scrollRef}
-                scrollOffsetRef={scrollOffsetRef}
               />
 
               <ManualPointPanel
@@ -670,13 +655,13 @@ function TravelWizardStepRoute({
               onMapPointMove={handleMapPointMove}
             />
           </View>
-        </ScrollView>
+        </KeyboardFormScrollView>
         <WizardStepFooter
           onBack={onBack}
           onPrimary={onNext}
           primaryLabel={stepMeta?.nextLabel ?? getDefaultNextLabel()}
         />
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </SafeAreaView>
   )
 }

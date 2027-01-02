@@ -9,16 +9,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref, type RefObject } from 'react'
 import {
   type ViewInstance,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 import Feather from '@expo/vector-icons/Feather'
 import { useMutation } from '@tanstack/react-query'
 
@@ -268,10 +268,7 @@ export default function TravelPointAccessReportDialog({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoider}
-        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
-      >
+      <KeyboardAvoidingContainer style={styles.keyboardAvoider}>
         <View style={styles.overlay}>
           <Pressable
             style={[StyleSheet.absoluteFill, styles.backdrop]}
@@ -309,7 +306,7 @@ export default function TravelPointAccessReportDialog({
               </Pressable>
             </View>
 
-            <ScrollView
+            <KeyboardFormScrollView
               style={styles.scroll}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.body}
@@ -318,7 +315,7 @@ export default function TravelPointAccessReportDialog({
                 {i18nT('travel:components.travel.details.pointAccessReport.pointLine', { value1: point.name })}
               </Text>
               {body}
-            </ScrollView>
+            </KeyboardFormScrollView>
 
             <View style={styles.footer}>
               {errorText ? (
@@ -373,7 +370,7 @@ export default function TravelPointAccessReportDialog({
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </Modal>
   )
 }

@@ -13,5 +13,5 @@ const focusGroup = () => {}
 /** The browser scrolls a focused field into view itself. */
 export function useKeyboardFieldReveal(): KeyboardFieldReveal {
   const contentRef = useRef<ViewInstance>(null)
-  return { contentRef, keyboardOverlap: 0, scrollProps: SCROLL_PROPS, focusGroup }
+  return { contentRef, keyboardOverlap: 0, scrollProps: SCROLL_PROPS, focusGroup, releaseGroup: focusGroup }
 }

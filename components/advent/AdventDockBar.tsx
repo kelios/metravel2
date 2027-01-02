@@ -1,8 +1,9 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import BottomSheet from '@/components/ui/BottomSheet'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 import Button from '@/components/ui/Button'
 import { useRunAfterSheetClose } from '@/components/ui/useRunAfterSheetClose'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -60,11 +61,11 @@ function AdventDockBar({ openedCount, nextDoor, now, hydrated, streak, renderCon
           testID="advent-dock-open"
         />
       </View>
-      <BottomSheet ownScroll visible={open} onClose={close} onDismiss={onDismiss} title={i18nT('adventStatic:page.title')} panelStyle={styles.panel}>
+      <BottomSheet ownScroll keyboardAware visible={open} onClose={close} onDismiss={onDismiss} title={i18nT('adventStatic:page.title')} panelStyle={styles.panel}>
         {/* Своя прокрутка (`ownScroll`): правила и шеринг доступны на невысоком телефоне. */}
-        <ScrollView contentContainerStyle={styles.sheetScroll} testID="advent-dock-sheet">
+        <KeyboardFormScrollView contentContainerStyle={styles.sheetScroll} testID="advent-dock-sheet">
           {renderContent(runAfterClose)}
-        </ScrollView>
+        </KeyboardFormScrollView>
       </BottomSheet>
     </>
   )

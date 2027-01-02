@@ -4,7 +4,6 @@ import React, { memo, useState, useCallback, useEffect, useMemo, useRef } from '
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   Platform,
   Animated,
@@ -18,6 +17,8 @@ import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { resolveListTravelRawWidth } from './listTravelBaseModel';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
+import { useKeyboardCompact } from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
 
 // Подкомпоненты из filters/
@@ -226,7 +227,9 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
 
   const { isNarrowWeb, showsStickyFooter } = getModernFiltersViewportState(viewportWidth, useSharedWebFilters);
   const useOverlayChrome = !embeddedSidebar && isNarrowWeb;
-  const shouldShowStickyFooter = !embeddedSidebar && showsStickyFooter;
+  // The year stands outside the scroll: under a keyboard on a short screen it needs the whole sheet (#5517).
+  const compact = useKeyboardCompact();
+  const shouldShowStickyFooter = !embeddedSidebar && showsStickyFooter && !compact;
   const { reserveMinHeight, shouldReserveSpace } = getModernFiltersReserveState({
     filterGroups,
     isLoading,
@@ -355,6 +358,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
             useSharedWebFilters && styles.headerCompactWeb,
             useStackedHeader && styles.headerStacked,
             useNativeStackedHeader && styles.headerNativeStacked,
+            compact && { display: 'none' },
           ]}
           testID="filters-header"
         >
@@ -475,7 +479,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
 
         {/* Статус публикации: опубликованные / черновики / на модерации.
             Пустая обёртка не рендерится: её marginBottom раздувал зазор над «Годом». */}
-        {hasStatusToggles && (
+        {hasStatusToggles && !compact && (
           <View style={styles.extraFilters}>
             {showPublishedOnly && onTogglePublishedOnly && (
               <StatusToggleRow
@@ -525,7 +529,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
         )}
 
         {/* Sort (collapsible dropdown) */}
-        {sortGroup && (
+        {sortGroup && !compact && (
           <SortDropdown
             sortGroup={sortGroup}
             selectedFilters={selectedFilters}
@@ -542,7 +546,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
       </View>
 
       {/* Filter Groups */}
-      <ScrollView
+      <KeyboardFormScrollView
         testID="filter-scrollview"
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
@@ -684,7 +688,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
             </View>
           );
         })}
-      </ScrollView>
+      </KeyboardFormScrollView>
 
       {/* Apply / Reset Buttons (Mobile: native + web-narrow) — sticky footer вне ScrollView */}
       {shouldShowStickyFooter && (

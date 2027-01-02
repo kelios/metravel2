@@ -22,6 +22,7 @@ import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
 import UIButton from '@/components/ui/Button';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
 import type { Travel } from '@/types/types';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -664,7 +665,7 @@ export default function RouletteScreen() {
 
       {isMobile && (
         <Modal visible={showFilters} animationType="slide" onRequestClose={closeFilters}>
-          <View style={[styles.filtersModalShell, { paddingTop: insets.top }]}>
+          <KeyboardAvoidingContainer style={[styles.filtersModalShell, { paddingTop: insets.top }]}>
             <FiltersPanel
               allCountries={allCountries}
               onAllCountries={handleAllCountries}
@@ -682,7 +683,7 @@ export default function RouletteScreen() {
               onClose={closeFilters}
               onApply={closeFilters}
             />
-          </View>
+          </KeyboardAvoidingContainer>
         </Modal>
       )}
     </View>

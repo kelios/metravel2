@@ -1,6 +1,8 @@
 // app/about/index.tsx
 import { useCallback, useMemo, useRef, useState, memo, useEffect } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, type TextInputInstance, View } from 'react-native';
+import { Platform, type TextInputInstance, View } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import { useRouter } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { AboutIntroCard } from '@/components/about/AboutIntroCard';
@@ -187,8 +189,8 @@ function AboutAndContactScreen() {
             ogType="website"
         />
         )}
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView style={webTouchScrollStyle} contentContainerStyle={{ flexGrow: 1 }}>
+        <KeyboardAvoidingContainer style={{ flex: 1 }}>
+          <KeyboardFormScrollView style={webTouchScrollStyle} contentContainerStyle={{ flexGrow: 1 }}>
             <View style={styles.backgroundImage}>
               <View style={styles.container}>
                 {/* #1610: AboutIntroCard exposes the visible page heading. The
@@ -298,8 +300,8 @@ function AboutAndContactScreen() {
                 </View>
               </View>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardFormScrollView>
+        </KeyboardAvoidingContainer>
       </>
   );
 }

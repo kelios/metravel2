@@ -12,7 +12,7 @@ import {
     type TextInstance,
     View, Text,
     ScrollView, Platform,
-    KeyboardAvoidingView, Keyboard
+    Keyboard
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -135,7 +135,7 @@ export type QuestWizardProps = {
     /** Public web intro only; the existing print handler remains shared. */
     showIntroPrint?: boolean;
     /** Email-захват под контентом квеста (INV2-06): «пришлём этот квест на почту» */
-    subscribeSlot?: React.ReactNode;
+    subscribeSlot?: React.ReactNode | ((handlers: ReturnType<typeof useQuestKeyboardReveal>['subscriptionHandlers']) => React.ReactNode);
     /** Readonly-рейтинг квеста под заголовком в шапке */
     ratingSlot?: React.ReactNode;
     /** Бейдж «Пройден» + «Пройдено N раз» под заголовком в шапке */
@@ -351,7 +351,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         handleContentScroll,
         handleInputFocus,
         handleInputBlur,
-        handleAnswerFeedback,
+        handleAnswerFeedback, subscriptionHandlers,
     } = useQuestKeyboardReveal(contentScrollRef, bottomChromeReservePx, stepCardVisible ? currentStep?.id : null);
     const webReadingBottomPadding = useScrollBottomPadding(SPACING.xl + keyboardInset);
     const headerPlacement = useQuestHeaderPlacement(wizardModel, contentScrollRef, keyboardInset, stepCardVisible ? currentStep?.id : null);
@@ -1079,7 +1079,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                 {!showFinaleOnly && relatedTravelsSlot}
 
                 {/* Email-захват под контентом квеста (INV2-06) */}
-                {!showFinaleOnly && subscribeSlot}
+                {!showFinaleOnly && (typeof subscribeSlot === 'function' ? subscribeSlot(subscriptionHandlers) : subscribeSlot)}
 
                 {/* Финал — доступен всегда; видео — когда всё пройдено */}
                 {showFinaleOnly && (
@@ -1193,7 +1193,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         <QuestContentLanguageProvider contentLocale={contentLanguageLocale} countryCode={city?.countryCode}>
             <GestureHandlerRootView style={{ flex: 1 }}>
                 <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-                    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                    <View style={{ flex: 1 }}>
                         <View style={showDesktopSidebar ? styles.compactShell : styles.container}>
                             {showDesktopSidebar ? (
                                 <QuestCompactSidebar
@@ -1252,7 +1252,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 <View style={{ height: SPACING.xl }} />
                             </ScrollView>
                         </View>
-                    </KeyboardAvoidingView>
+                    </View>
                 </SafeAreaView>
                 {printOptionsOpen && <QuestPrintOptionsSheet onClose={() => setPrintOptionsOpen(false)} onPrint={printSelectedFormat} />}
                 <QuestFontScaleSheet visible={fontScaleSheetOpen} onClose={closeFontScaleSheet} />

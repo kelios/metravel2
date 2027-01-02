@@ -4,6 +4,7 @@
 
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import TextInputComponent from '@/components/forms/TextInputComponent';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { validateField, STEP_VALIDATION_RULES } from '@/utils/travelWizardValidation';
@@ -92,7 +93,7 @@ export const ValidatedTextInput: React.FC<ValidatedTextInputProps> = ({
   }), [colors]);
 
   return (
-    <View style={styles.container} nativeID={nativeID}>
+    <KeyboardFieldGroup style={styles.container} nativeID={nativeID}>
       <View style={styles.labelRow}>
         <Text style={styles.label}>
           {label}
@@ -121,7 +122,7 @@ export const ValidatedTextInput: React.FC<ValidatedTextInputProps> = ({
       )}
 
       {showValidation && <FieldValidationMessage validation={validation} fieldName={fieldName} />}
-    </View>
+    </KeyboardFieldGroup>
   );
 };
 

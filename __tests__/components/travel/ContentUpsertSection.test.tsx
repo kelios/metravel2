@@ -36,7 +36,7 @@ let mockArticleEditorInstanceSequence = 0
 let mockRealNativeEditor = false
 const mockNativeEditorPost = jest.fn()
 let mockNativeRuntimeSequence = 0
-let mockContentViewportInset = 0
+let mockWebKeyboardInset = 0
 
 // Stub the lazy ArticleEditor so the derived UI around it renders synchronously.
 jest.mock('@/components/article/ArticleEditor', () => {
@@ -134,11 +134,9 @@ jest.mock('@/hooks/useResponsive', () => ({
   useResponsive: jest.fn(() => ({ isHydrated: true, isMobile: false })),
 }))
 
-jest.mock('@/hooks/useSoftKeyboardInset', () => ({
-  useSoftKeyboardInset: () => ({
-    contentViewportInset: mockContentViewportInset,
-    rootBottomOverlap: mockContentViewportInset,
-  }),
+jest.mock('@/hooks/useWebKeyboardInset', () => ({
+  ...jest.requireActual('@/hooks/useWebKeyboardInset'),
+  useWebKeyboardInset: () => mockWebKeyboardInset,
 }))
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -211,7 +209,7 @@ describe('ContentUpsertSection — derived display logic', () => {
   afterEach(() => {
     const useResponsive = require('@/hooks/useResponsive').useResponsive as jest.Mock
     useResponsive.mockReturnValue({ isHydrated: true, isMobile: false })
-    mockContentViewportInset = 0
+    mockWebKeyboardInset = 0
   })
 
   it('prompts for a minimum description when empty', async () => {
@@ -577,10 +575,10 @@ describe('ContentUpsertSection — derived display logic', () => {
     expect(host?.props.presentationStyle).toBe('overFullScreen')
   })
 
-  it('shrinks the fullscreen editor by the real Android IME height', async () => {
+  it('shrinks the fullscreen editor by the mobile browser keyboard', async () => {
     const useResponsive = require('@/hooks/useResponsive').useResponsive as jest.Mock
     useResponsive.mockReturnValue({ isHydrated: true, isMobile: true })
-    mockContentViewportInset = 320
+    mockWebKeyboardInset = 320
 
     const { getByLabelText, getByTestId } = await renderSection({ description: '<p>test link</p>' })
     await fireEvent.press(getByLabelText('Открыть расширенный редактор описания'))

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Keyboard, Platform, StyleSheet } from 'react-native';
+import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { getThemedColors } from '@/constants/designSystem';
@@ -58,10 +58,12 @@ describe('PointsListManualModal keyboard avoidance', () => {
       listeners[name] = listener;
       return { remove: noop };
     }) as unknown as typeof Keyboard.addListener);
+    let windowHeight = 800;
+    const measure = jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((callback) => callback(0, 0, 360, windowHeight));
     try {
       const screen = await renderModal(null);
       const avoiding = () => screen.getByTestId('manual-point-keyboard-avoiding');
-      const layout = (height: number) => fireEvent(avoiding(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height } }, persist: noop });
+      const layout = (height: number) => { windowHeight = height; return fireEvent(avoiding(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height } }, persist: noop }); };
       const reserve = () => StyleSheet.flatten(avoiding().props.style).paddingBottom;
       const keyboard = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 500, width: 360, height: 300 } };
       await layout(800);
@@ -69,7 +71,7 @@ describe('PointsListManualModal keyboard avoidance', () => {
       expect(reserve()).toBe(300);
       // A window that does resize leaves nothing to reserve.
       await layout(500);
-      await waitFor(() => expect(reserve()).toBe(0));
-    } finally { addListener.mockRestore(); }
+      await waitFor(() => expect(reserve()).toBeUndefined());
+    } finally { addListener.mockRestore(); measure.mockRestore(); }
   });
 });

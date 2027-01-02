@@ -1,20 +1,11 @@
 import React from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { fireEvent, render, within } from '@testing-library/react-native'
 import type { TestInstance } from 'test-renderer'
 
 import BottomSheet from '@/components/ui/BottomSheet'
 
 const originalOS = Platform.OS
-const mockKeyboardProps = jest.fn()
-const renderKeyboardAvoidingView = KeyboardAvoidingView.prototype.render
-beforeEach(() => {
-  mockKeyboardProps.mockClear()
-  jest.spyOn(KeyboardAvoidingView.prototype, 'render').mockImplementation(function (this: KeyboardAvoidingView) {
-    mockKeyboardProps(this.props)
-    return renderKeyboardAvoidingView.call(this)
-  })
-})
 
 const nativeParent = (node: TestInstance): TestInstance | null => {
   let parent = node.parent
@@ -50,21 +41,16 @@ describe('BottomSheet: independent accessible content (#2434)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['ios', 'android', 'web'] as const)('%s: keyboard avoidance is opt in on iOS; Android retains Modal resize', async (os) => {
+  it.each(['ios', 'android', 'web'] as const)('%s: keyboard avoidance is opt in and native only', async (os) => {
     Platform.OS = os
     const result = await render(<BottomSheet visible title="Form" onClose={jest.fn()} />)
     expect(result.queryByTestId('bottom-sheet-keyboard-container')).toBeNull()
     await result.rerender(<BottomSheet visible title="Form" onClose={jest.fn()} keyboardAware panelStyle={{ maxHeight: '85%' }} />)
     const avoidance = result.queryByTestId('bottom-sheet-keyboard-container')
-    if (os !== 'ios') {
+    if (os === 'web') {
       expect(avoidance).toBeNull()
-      if (os === 'web') {
-        expect(result.getByTestId('bottom-sheet-root').props.dataSet).toEqual({ cardAction: 'true' })
-      } else {
-        expect(result.getByTestId('bottom-sheet-touch-boundary')).toBeTruthy()
-      }
+      expect(result.getByTestId('bottom-sheet-root').props.dataSet).toEqual({ cardAction: 'true' })
     } else {
-      expect(mockKeyboardProps.mock.calls.at(-1)?.[0].behavior).toBe('padding')
       expect(avoidance?.props.pointerEvents).toBe('box-none')
       expect(within(avoidance!).getByTestId('bottom-sheet-panel')).toBeTruthy()
       expect(within(avoidance!).queryByTestId('bottom-sheet-backdrop')).toBeNull()

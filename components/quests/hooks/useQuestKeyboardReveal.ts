@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
-  Keyboard,
   Platform,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { useWebKeyboardInset } from '@/hooks/useWebKeyboardInset'
+import { useSoftKeyboardInset } from '@/hooks/useSoftKeyboardInset'
 
 /** Зазор между полем ввода и верхом клавиатуры. */
 const REVEAL_GAP = 16
@@ -36,12 +34,9 @@ function measureWindowRect(node: MeasurableInput): Promise<WindowRect | null> {
 /**
  * Клавиатура и поле ответа квеста.
  *
- * Корневое окно приложения НЕ ужимается под клавиатурой (edge-to-edge на Android,
- * visual viewport на mobile web) — тот же контракт, что и в чате
- * (`components/messages/ChatView.tsx`). Поэтому `KeyboardAvoidingView` здесь
- * ничего не даёт: поле ответа остаётся под клавиатурой и доскроллить до него
- * нечем. Хук отдаёт реальное перекрытие (резерв снизу для контент-скролла) и
- * сам доматывает сфокусированное поле над клавиатурой.
+ * Перекрытие корневого окна даёт useSoftKeyboardInset. Резерв оставляем
+ * только в содержимом ScrollView, чтобы поле можно было поднять над клавиатурой
+ * без повторного сжатия области чтения на iOS.
  *
  * Раскрытие поля ответа и обратной связи по нему — обязанность только этого
  * хука. Поле он доматывает над открытой клавиатурой; обратную связь под полем
@@ -53,26 +48,13 @@ function measureWindowRect(node: MeasurableInput): Promise<WindowRect | null> {
  * прокрутки — игрок видит и то, что ввёл, и вердикт. Клавиатуру хук не прячет:
  * после неверного ответа игрок вводит следующий.
  *
- * Android: RN отдаёт высоту клавиатуры как `imeInsets.bottom - systemBars.bottom`,
- * то есть БЕЗ nav-bar инсета, тогда как корневая вьюха рисуется за этим баром —
- * поэтому добавляем `insets.bottom` обратно.
- *
  * `bottomChromePx` — перекрытие области чтения снизу: измеренный dock на
  * native, dock и видимые нижние уведомления на web. Вердикт раскрывается
  * над всей занятой полосой (замер Android, #2271).
  */
 export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInstance | null>, bottomChromePx = 0, stepKey?: string | null) {
-  const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
-  const webKeyboardInset = useWebKeyboardInset()
-  const [nativeKeyboardHeight, setNativeKeyboardHeight] = useState(0)
-
-  const keyboardInset =
-    Platform.OS === 'web'
-      ? webKeyboardInset
-      : nativeKeyboardHeight > 0
-        ? nativeKeyboardHeight + (Platform.OS === 'android' ? insets.bottom : 0)
-        : 0
+  const { rootBottomOverlap: keyboardInset } = useSoftKeyboardInset()
 
   const keyboardInsetRef = useRef(keyboardInset)
   keyboardInsetRef.current = keyboardInset
@@ -82,6 +64,7 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
   bottomChromeRef.current = bottomChromePx
 
   const scrollOffsetRef = useRef(0)
+  const subscriptionGroup = useRef<MeasurableInput | null>(null)
   const focusedInputRef = useRef<MeasurableInput | null>(null)
   // Поле ответа, к которому относится обратная связь: фокус к её появлению уже
   // снят (blur на отправке), а верхняя граница раскрытия считается по полю.
@@ -95,6 +78,7 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
   useStepResetEffect(() => {
     const generation = measurementGeneration
     generation.current += 1
+    subscriptionGroup.current = null
     focusedInputRef.current = null
     answerInputRef.current = null
     feedbackEndRef.current = null
@@ -111,10 +95,11 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
   // (отказ, тап по подсказке): её раскрываем и без клавиатуры. Начальное
   // состояние шага (подсказка/попытки из сохранённого прогресса) без клавиатуры
   // экран не двигает — иначе он уезжал вниз сразу после входа на шаг.
-  const revealAnswerArea = useCallback((freshFeedback = false) => {
+  const revealActiveField = useCallback((freshFeedback = false) => {
     const generation = measurementGeneration.current
-    const feedbackEnd = feedbackEndRef.current
-    const input = focusedInputRef.current ?? (feedbackEnd ? answerInputRef.current : null)
+    const group = subscriptionGroup.current
+    const feedbackEnd = group ? null : feedbackEndRef.current
+    const input = group ?? focusedInputRef.current ?? (feedbackEnd ? answerInputRef.current : null)
     const scroll = scrollRef.current
     if (!input || !scroll) return
     // Одно поле без клавиатуры уже там, где игрок по нему кликнул.
@@ -137,7 +122,7 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
       const inputDelta = inputRect.y + inputRect.height + REVEAL_GAP - visibleBottom
       // Низ обратной связи — над клавиатурой, но не ценой поля: верх поля
       // остаётся в области прокрутки, а само поле видно в любом случае.
-      const delta = feedbackRect && viewportRect
+      const answerDelta = feedbackRect && viewportRect
         ? Math.max(
           inputDelta,
           Math.min(
@@ -146,24 +131,59 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
           ),
         )
         : inputDelta
-      if (delta <= REVEAL_EPSILON) return
-      scroll.scrollTo({ y: Math.max(0, scrollOffsetRef.current + delta), animated: true })
+      let delta = Math.max(0, answerDelta)
+      if (group && viewportRect) {
+        // Поле почты начинается у верха группы, под ним может вырасти длинная ошибка.
+        // Если верх поля скрыт, возвращаем его даже при видимом низе группы.
+        const top = inputRect.y - viewportRect.y
+        if (top < 0) delta = top - REVEAL_GAP
+        else if (inputRect.y + inputRect.height <= visibleBottom) return
+        else delta = Math.min(inputDelta, Math.max(0, top - REVEAL_GAP))
+      }
+      const y = Math.max(0, scrollOffsetRef.current + delta)
+      if (Math.abs(y - scrollOffsetRef.current) <= REVEAL_EPSILON) return
+      scroll.scrollTo({ y, animated: true })
     })
   }, [scrollRef])
+
+  // Подписка доступна и на вступлении, где нет поля ответа. При переходе
+  // к ней сохраняем вердикт для возврата, но не даём ему перехватить прокрутку.
+  const subscriptionHandlers = useMemo(() => ({
+    onFocus(group: MeasurableInput) {
+      measurementGeneration.current += 1
+      subscriptionGroup.current = group
+      focusedInputRef.current = null
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
+      feedbackTimerRef.current = null
+      revealActiveField()
+    },
+    onLayout(group: MeasurableInput) {
+      if (subscriptionGroup.current !== group) return
+      measurementGeneration.current += 1
+      revealActiveField()
+    },
+    onBlur(group: MeasurableInput) {
+      if (subscriptionGroup.current !== group) return
+      measurementGeneration.current += 1
+      subscriptionGroup.current = null
+    },
+  }), [revealActiveField])
 
   const handleInputFocus = useCallback(
     (node: MeasurableInput | null) => {
       measurementGeneration.current += 1
+      subscriptionGroup.current = null
       focusedInputRef.current = node
       if (node) answerInputRef.current = node
       // Клавиатура ещё выезжает — меряем после её появления (эффект ниже), а этот
       // прогон помогает, когда клавиатура уже открыта и меняется только фокус.
-      revealAnswerArea()
+      revealActiveField()
     },
-    [revealAnswerArea],
+    [revealActiveField],
   )
 
   const handleInputBlur = useCallback(() => {
+    if (subscriptionGroup.current) return
     measurementGeneration.current += 1
     focusedInputRef.current = null
   }, [])
@@ -176,13 +196,17 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
    */
   const handleAnswerFeedback = useCallback(
     (node: MeasurableInput | null, input?: MeasurableInput | null, fresh = true) => {
-      measurementGeneration.current += 1
       feedbackEndRef.current = node
       if (input) answerInputRef.current = input
+      if (subscriptionGroup.current) return
+      measurementGeneration.current += 1
       if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
-      feedbackTimerRef.current = node ? setTimeout(() => revealAnswerArea(fresh), REVEAL_SETTLE_MS) : null
+      // Первая буква может убрать ошибку и отменить ещё не завершённый
+      // замер клавиатуры. После смены раскладки раскрываем оставшееся поле.
+      const needsReveal = node || (focusedInputRef.current && keyboardInsetRef.current > 0)
+      feedbackTimerRef.current = needsReveal ? setTimeout(() => revealActiveField(fresh), REVEAL_SETTLE_MS) : null
     },
-    [revealAnswerArea],
+    [revealActiveField],
   )
 
   useEffect(
@@ -192,25 +216,17 @@ export function useQuestKeyboardReveal(scrollRef: React.RefObject<ScrollViewInst
     [],
   )
 
-  useEffect(() => {
-    if (Platform.OS === 'web') return
-    const show = Keyboard.addListener('keyboardDidShow', (event) => {
-      setNativeKeyboardHeight(event.endCoordinates?.height ?? 0)
-    })
-    const hide = Keyboard.addListener('keyboardDidHide', () => setNativeKeyboardHeight(0))
-    return () => {
-      show.remove()
-      hide.remove()
-    }
-  }, [])
-
   // Клавиатура доехала (native) или visual viewport ужался (web) — только теперь
   // известно реальное перекрытие, поэтому доматываем поле именно здесь.
   useEffect(() => {
     if (keyboardInset <= 0) return
-    const id = setTimeout(revealAnswerArea, REVEAL_SETTLE_MS)
+    // Фокус мог уйти в подписку и уже сняться до конца анимации.
+    const generation = measurementGeneration.current
+    const id = setTimeout(() => {
+      if (measurementGeneration.current === generation) revealActiveField()
+    }, REVEAL_SETTLE_MS)
     return () => clearTimeout(id)
-  }, [keyboardInset, revealAnswerArea])
+  }, [keyboardInset, revealActiveField])
 
-  return { keyboardInset, handleContentScroll, handleInputFocus, handleInputBlur, handleAnswerFeedback }
+  return { keyboardInset, handleContentScroll, handleInputFocus, handleInputBlur, handleAnswerFeedback, subscriptionHandlers }
 }

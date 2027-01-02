@@ -134,17 +134,21 @@ describe('RegistrationForm keyboard on native', () => {
     expect(inner.flex).toBeUndefined();
 
     const password = screen.getByPlaceholderText('Пароль');
-    await fireEvent(password, 'focus');
+    // `fireEvent` stops at the nearest handler; on a device the event bubbles to the form's group.
+    const groupOf = (input: typeof password) => {
+      let node = input.parent;
+      while (node && !(node.props.onFocus && node.props.onBlur)) node = node.parent;
+      return node!;
+    };
+    await fireEvent(groupOf(password), 'focus');
     const passwordGroup = mockFocusGroup.mock.lastCall?.[0];
     await fireEvent.changeText(password, '123');
     expect(passwordGroup).toBeTruthy();
     expect(screen.getByLabelText('Надёжность пароля')).toBeTruthy();
 
-    // `fireEvent` stops at the input's own handler; on a device the event bubbles to the group.
-    const [, group] = screen.container.queryAll((node) => Boolean(node.props.onFocus && node.props.onBlur) && !node.props.placeholder);
-    await fireEvent(group, 'blur');
+    await fireEvent(groupOf(password), 'blur');
     expect(mockFocusGroup).toHaveBeenLastCalledWith(null);
-    await fireEvent(screen.getByPlaceholderText('Email'), 'focus');
+    await fireEvent(groupOf(screen.getByPlaceholderText('Email')), 'focus');
     expect(mockFocusGroup.mock.lastCall?.[0]).toBeTruthy();
     expect(mockFocusGroup.mock.lastCall?.[0]).not.toBe(passwordGroup);
   });

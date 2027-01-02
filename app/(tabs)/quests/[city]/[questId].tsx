@@ -20,7 +20,7 @@ import {
   QuestReviewPhotoStatus,
   useQuestReviewInvite,
 } from '@/components/quests/QuestReviewInvite';
-import EmailSubscriptionForm from '@/components/common/EmailSubscriptionForm';
+import EmailSubscriptionForm, { type NativeInputGroupHandlers } from '@/components/common/EmailSubscriptionForm';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { useAuth } from '@/context/AuthContext';
 import { useQuestBundle, useQuestExistence, useQuestProgressSync } from '@/hooks/useQuestsApi';
@@ -486,9 +486,9 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
   }, [bundle, offlinePrefix]);
 
   // Email-захват (INV2-06) всем; адрес — canonical квеста, не адресная строка (#2124).
-  const subscribeSlot = useMemo(
-    () => (
-      <EmailSubscriptionForm
+  const subscribeSlot = useCallback(
+    (nativeInputGroup: NativeInputGroupHandlers) => (
+      <EmailSubscriptionForm nativeInputGroup={nativeInputGroup}
         source="quest"
         pageUrl={canonical}
         title={i18nT('sharedStatic:subscription.questTitle')}

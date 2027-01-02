@@ -3,6 +3,7 @@ import { getOnlyHost } from '@/__tests__/helpers/hostQueries'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 import { Platform, StyleSheet } from 'react-native'
 import SimpleMultiSelect from '@/components/forms/SimpleMultiSelect'
+import { KeyboardFormContext } from '@/components/ui/keyboardFormContext'
 
 describe('SimpleMultiSelect', () => {
   const originalPlatform = Platform.OS
@@ -19,6 +20,18 @@ describe('SimpleMultiSelect', () => {
     { id: '1', name: 'Арка' },
     { id: '2', name: 'Аэропорт' },
   ]
+
+  it('keeps the focus of its search window from the form under it (#5517)', async () => {
+    const form = { claim: jest.fn(), focusGroup: jest.fn(), releaseGroup: jest.fn() }
+    const screen = await render(
+      <KeyboardFormContext.Provider value={form}>
+        <SimpleMultiSelect data={dataNumericIds} value={[]} onChange={jest.fn()} labelField="name" valueField="id" search searchPlaceholder="Поиск..." />
+      </KeyboardFormContext.Provider>
+    )
+    await fireEvent.press(screen.getByLabelText('Открыть выбор'))
+    await fireEvent(screen.getByPlaceholderText('Поиск...'), 'focus')
+    expect(form.claim).toHaveBeenCalledWith(null)
+  })
 
   it('uses ScrollView on web so category lists cannot trigger the FlashList commitLayout loop', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })

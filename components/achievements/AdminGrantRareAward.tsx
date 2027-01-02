@@ -2,7 +2,6 @@ import { memo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import Feather from '@expo/vector-icons/Feather';
 
 import BottomSheet from '@/components/ui/BottomSheet'
@@ -117,7 +117,7 @@ function AdminGrantRareAward({ recipientId, recipientName, testID, style }: Prop
             <ActivityIndicator color={colors.primaryDark} />
           </View>
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <KeyboardFormScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={styles.label}>{i18nT('achievements:components.achievements.AdminGrantRareAward.kategoriya_c101f0f2')}</Text>
             {catalog.map((item) => {
               const selected = item.slug === selectedSlug;
@@ -173,7 +173,7 @@ function AdminGrantRareAward({ recipientId, recipientName, testID, style }: Prop
               style={styles.submitCta}
             />
             <View style={styles.footerSpace} />
-          </ScrollView>
+          </KeyboardFormScrollView>
         )}
       </BottomSheet>
     </>

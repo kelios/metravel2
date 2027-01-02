@@ -112,6 +112,7 @@ const PRE_PUSH_GUARDS = Object.freeze([
   prePush('guard:link-role-href', [SOURCE_LINT], 'Роль «ссылка» без href (#3500).'),
   prePush('guard:sheet-backdrop', [SOURCE_LINT], 'Подложка нижних листов.'),
   prePush('guard:modal-safe-area', [SOURCE_LINT], 'Safe area модальных окон.'),
+  prePush('guard:keyboard-avoidance', [SOURCE_LINT], 'MOBILE-INSETS-001, #5517: один механизм «поле над клавиатурой».'),
   prePush('guard:touch-targets', [SOURCE_LINT], 'Минимальный размер тач-таргета.'),
   prePush('guard:ugc-actions', [SOURCE_LINT], 'Действия над пользовательским контентом.'),
   prePush('guard:unimported-modules', [SOURCE_LINT],

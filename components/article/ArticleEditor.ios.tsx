@@ -1,6 +1,6 @@
 // components/ArticleEditor.ios.tsx
 import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect, useSyncExternalStore } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Modal, TextInput } from 'react-native';
+import { type ViewInstance, View, Text, StyleSheet, ActivityIndicator, Modal, TextInput } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as ImagePicker from 'expo-image-picker';
 import Feather from '@expo/vector-icons/Feather';
@@ -23,6 +23,8 @@ import {
 } from '@/utils/growthFunnelAnalytics';
 import UiIconButton from '@/components/ui/IconButton';
 import Button from '@/components/ui/Button';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import { useKeyboardFormScroll } from '@/components/ui/KeyboardFormScrollView';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import {
   ARTICLE_EDITOR_DEFAULT_AUTOSAVE_DELAY,
@@ -81,6 +83,8 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
   const [anchorValue, setAnchorValue] = useState('');
   const standaloneAutosave = autosaveMode === 'standalone' ? onAutosave : undefined;
   const webViewRef = useRef<WebView>(null);
+  const editorFrameRef = useRef<ViewInstance>(null);
+  const keyboardForm = useKeyboardFormScroll();
   const liveLeaseRef = useRef<EditorLease | null>(null);
   const lastPropContentRef = useRef<string>(content);
   const isUserEditingRef = useRef<boolean>(false);
@@ -253,6 +257,18 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
       }
       if (lease.document !== data.documentActivation) return;
 
+      if (data.type === 'editor-caret' && Number.isFinite(data.top) && Number.isFinite(data.height)) {
+        // A host command or a viewport change moves this caret too, while a native field has the keyboard.
+        if (TextInput.State.currentlyFocusedInput()) return;
+        const slice = { top: Math.max(0, Number(data.top)), height: Math.max(0, Number(data.height)) };
+        keyboardForm?.focusGroup(editorFrameRef.current, { slice });
+        return;
+      }
+      if (data.type === 'editor-blur') {
+        keyboardForm?.releaseGroup(editorFrameRef.current);
+        return;
+      }
+
       if (data.type === 'content-change' && data.source === 'user') {
         if (typeof data.html !== 'string') return;
         const newHtml = stripQuillCursor(data.html);
@@ -298,7 +314,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
     } catch (error) {
       console.error('Error parsing WebView message:', error);
     }
-  }, [autosaveDelay, challengeDocument, handleTrackedAutosave, idTravel, isLiveLease, onChange, postToDocument, rendererGeneration, settleEditing, sourceActivation, sourceSeed, standaloneAutosave]);
+  }, [autosaveDelay, challengeDocument, handleTrackedAutosave, idTravel, isLiveLease, keyboardForm, onChange, postToDocument, rendererGeneration, settleEditing, sourceActivation, sourceSeed, standaloneAutosave]);
 
   // Обновление контента при изменении prop (только внешние изменения)
   useLayoutEffect(() => {
@@ -487,7 +503,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
         </View>
       </SwitchPressable>
       {/* WebView с Quill редактором */}
-      <View style={[styles.editorContainer, variant === 'compact' && styles.editorContainerCompact]}>
+      <View ref={editorFrameRef} collapsable={false} style={[styles.editorContainer, variant === 'compact' && styles.editorContainerCompact]}>
         {rendererUnavailable ? (
           <View style={styles.loading}>
             <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
@@ -544,7 +560,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
         animationType="fade"
         onRequestClose={() => setAnchorModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: DESIGN_TOKENS.spacing.lg }}>
+        <KeyboardAvoidingContainer style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: DESIGN_TOKENS.spacing.lg }}>
           <View style={{ backgroundColor: colors.surface, borderRadius: DESIGN_TOKENS.radii.md, borderWidth: 1, borderColor: colors.border, padding: DESIGN_TOKENS.spacing.lg }}>
             <Text style={{ color: colors.text, fontSize: DESIGN_TOKENS.typography.sizes.md, fontWeight: '600', marginBottom: DESIGN_TOKENS.spacing.sm }}>
               {i18nT('shared:components.article.ArticleEditor.vstavit_yakor_de41fd53')}</Text>
@@ -595,7 +611,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
               />
             </ButtonGroup>
           </View>
-        </View>
+        </KeyboardAvoidingContainer>
         <ModalToastHost visible={anchorModalVisible} />
       </Modal>
     </View>

@@ -1,5 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, type TextInputInstance, View } from 'react-native'
+import { Platform, type TextInputInstance, View } from 'react-native'
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer'
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView'
 import { useRouter } from 'expo-router'
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -212,8 +214,8 @@ function ContactScreen() {
         />
       )}
       <CustomHeader />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
+      <KeyboardAvoidingContainer style={{ flex: 1 }}>
+        <KeyboardFormScrollView
           style={webTouchScrollStyle}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: asBottomDimension(scrollBottomPadding) }}
           keyboardShouldPersistTaps="handled"
@@ -331,8 +333,8 @@ function ContactScreen() {
               </View>
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardFormScrollView>
+      </KeyboardAvoidingContainer>
     </>
   )
 }

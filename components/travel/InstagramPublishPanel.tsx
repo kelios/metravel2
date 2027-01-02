@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translatePlural, translate as i18nT } from '@/i18n'
@@ -371,7 +372,7 @@ export default function InstagramPublishPanel({
         </ScrollView>
       )}
 
-      <View style={styles.instagramPreview}>
+      <KeyboardFieldGroup style={styles.instagramPreview}>
         <View style={styles.instagramFieldHeader}>
           <Text style={styles.rejectionCommentLabel}>{i18nT('travel:components.travel.InstagramPublishPanel.tekst_posta_292cad89')}</Text>
           <Text
@@ -406,9 +407,9 @@ export default function InstagramPublishPanel({
           ]}
         >
           {i18nT('travel:components.travel.InstagramPublishPanel.tekst_7756018e', { value1: instagramCaptionLength, value2: instagramCaptionMaxLength })}</Text>
-      </View>
+      </KeyboardFieldGroup>
 
-      <View style={styles.instagramPreview}>
+      <KeyboardFieldGroup style={styles.instagramPreview}>
         <View style={styles.instagramFieldHeader}>
           <Text style={styles.rejectionCommentLabel}>{i18nT('travel:components.travel.InstagramPublishPanel.heshtegi_45eece16')}</Text>
           <Text
@@ -442,7 +443,7 @@ export default function InstagramPublishPanel({
           ]}
         >
           {i18nT('travel:components.travel.InstagramPublishPanel.instagram_dopuskaet_do_d2797a8f', { value1: instagramHashtagMaxCount, value2: instagramHashtagCount })}</Text>
-      </View>
+      </KeyboardFieldGroup>
 
       <View style={styles.instagramPreview}>
         <View style={styles.instagramFieldHeader}>

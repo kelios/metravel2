@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import KeyboardAvoidingContainer from '@/components/ui/KeyboardAvoidingContainer';
+import KeyboardFormScrollView, { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
@@ -9,7 +11,6 @@ import GallerySection from '@/components/travel/GallerySection';
 import LocationSearchInput from '@/components/travel/LocationSearchInput';
 import TravelWizardHeader from '@/components/travel/TravelWizardHeader';
 import WizardStepFooter from '@/components/travel/upsert/WizardStepFooter';
-import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import type { UpsertTravelController } from '@/components/travel/upsert/useUpsertTravelController';
 import Button from '@/components/ui/Button';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -128,7 +129,7 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
 
   return (
     <SafeAreaView style={styles.safeContainer} edges={['left', 'right', 'bottom']} testID="travel-note.root">
-      <KeyboardAvoidingView style={styles.flex} behavior={WIZARD_KEYBOARD_BEHAVIOR} keyboardVerticalOffset={0}>
+      <KeyboardAvoidingContainer style={styles.flex}>
         <TravelWizardHeader
           canGoBack
           onBack={onBack}
@@ -149,7 +150,7 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
           totalSteps={NOTE_TOTAL_STEPS}
         />
 
-        <ScrollView
+        <KeyboardFormScrollView
           style={styles.flex}
           contentContainerStyle={[styles.content, { paddingBottom: asBottomDimension(contentBottomPadding) }]}
           keyboardShouldPersistTaps="handled"
@@ -174,7 +175,7 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
                   {note.place ? <PlaceSummary place={note.place} styles={styles} colors={colors} /> : null}
                 </View>
 
-                <View style={styles.section}>
+                <KeyboardFieldGroup style={styles.section}>
                   <Text style={styles.sectionTitle} nativeID="travel-note-name-label">
                     {i18nT('travel:components.travel.note.name.title')}
                   </Text>
@@ -190,9 +191,9 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
                     accessibilityLabelledBy="travel-note-name-label"
                     testID="travel-note.name"
                   />
-                </View>
+                </KeyboardFieldGroup>
 
-                <View style={styles.section}>
+                <KeyboardFieldGroup style={styles.section}>
                   <Text style={styles.sectionTitle} nativeID="travel-note-story-label">
                     {i18nT('travel:components.travel.note.story.label')}
                   </Text>
@@ -218,7 +219,7 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
                       ? translatePlural('travel:components.travel.note.story.missing', missingChars, { value1: missingChars })
                       : i18nT('travel:components.travel.note.story.enough')}
                   </Text>
-                </View>
+                </KeyboardFieldGroup>
               </>
             ) : (
               <View style={styles.section}>
@@ -236,7 +237,7 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
               </View>
             )}
           </View>
-        </ScrollView>
+        </KeyboardFormScrollView>
 
         <WizardStepFooter
           onBack={onBack}
@@ -245,7 +246,7 @@ export default function TravelNoteFlow({ controller }: TravelNoteFlowProps) {
           primaryDisabled={note.isSubmitting}
           primaryTestID={isStoryStep ? 'travel-note.footer-submit' : 'travel-note.footer-next'}
         />
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingContainer>
     </SafeAreaView>
   );
 }

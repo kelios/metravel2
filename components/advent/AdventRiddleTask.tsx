@@ -3,6 +3,7 @@ import { Animated, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { ANIMATION_NATIVE_DRIVER, useReduceMotion } from '@/hooks/useReduceMotion'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -121,64 +122,66 @@ function AdventRiddleTask({ questions, xp, onComplete }: Props) {
         </Text>
       ) : null}
       <Text style={styles.question}>{question.question}</Text>
-      <Animated.View style={{ transform: [{ translateX: shake }] }}>
-        {question.options?.length ? (
-          <View style={styles.options}>
-            {question.options.map((option) => (
-              <Button
-                key={option}
-                label={option}
-                variant="outline"
-                size="sm"
-                disabled={locked}
-                style={wrongOption === option ? styles.optionWrong : undefined}
-                icon={wrongOption === option ? <Feather name="x" size={14} color={paper.gold} /> : undefined}
-                testID={`advent-riddle-option-${option}`}
-                onPress={() => submit(option)}
+      <KeyboardFieldGroup style={styles.answer}>
+        <Animated.View style={{ transform: [{ translateX: shake }] }}>
+          {question.options?.length ? (
+            <View style={styles.options}>
+              {question.options.map((option) => (
+                <Button
+                  key={option}
+                  label={option}
+                  variant="outline"
+                  size="sm"
+                  disabled={locked}
+                  style={wrongOption === option ? styles.optionWrong : undefined}
+                  icon={wrongOption === option ? <Feather name="x" size={14} color={paper.gold} /> : undefined}
+                  testID={`advent-riddle-option-${option}`}
+                  onPress={() => submit(option)}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.inputRow}>
+              <TextInput
+                testID="advent-riddle-input"
+                value={input}
+                editable={!locked}
+                onChangeText={(value) => {
+                  setInput(value)
+                  if (status === 'wrong') setStatus('idle')
+                }}
+                onSubmitEditing={() => submit(input)}
+                placeholder={i18nT('adventStatic:riddle.placeholder')}
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="done"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+                accessibilityLabel={i18nT('adventStatic:riddle.placeholder')}
               />
-            ))}
-          </View>
-        ) : (
-          <View style={styles.inputRow}>
-            <TextInput
-              testID="advent-riddle-input"
-              value={input}
-              editable={!locked}
-              onChangeText={(value) => {
-                setInput(value)
-                if (status === 'wrong') setStatus('idle')
-              }}
-              onSubmitEditing={() => submit(input)}
-              placeholder={i18nT('adventStatic:riddle.placeholder')}
-              placeholderTextColor={colors.textMuted}
-              returnKeyType="done"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.input}
-              accessibilityLabel={i18nT('adventStatic:riddle.placeholder')}
-            />
-            <Button
-              label={i18nT('adventStatic:riddle.check')}
-              onPress={() => submit(input)}
-              disabled={!canCheck}
-              style={styles.check}
-              testID="advent-riddle-check"
-            />
-          </View>
-        )}
-      </Animated.View>
-      {status === 'wrong' ? (
-        <View style={styles.wrong} accessibilityLiveRegion="polite" testID="advent-riddle-wrong">
-          <Text style={styles.wrongText}>
-            {i18nT(wrongOption ? 'adventStatic:riddle.optionWrong' : 'adventStatic:riddle.wrong')}
-          </Text>
-          {question.hint ? (
-            <Text style={styles.hint} testID="advent-riddle-hint">
-              {i18nT('adventStatic:riddle.hint', { value1: question.hint })}
+              <Button
+                label={i18nT('adventStatic:riddle.check')}
+                onPress={() => submit(input)}
+                disabled={!canCheck}
+                style={styles.check}
+                testID="advent-riddle-check"
+              />
+            </View>
+          )}
+        </Animated.View>
+        {status === 'wrong' ? (
+          <View style={styles.wrong} accessibilityLiveRegion="polite" testID="advent-riddle-wrong">
+            <Text style={styles.wrongText}>
+              {i18nT(wrongOption ? 'adventStatic:riddle.optionWrong' : 'adventStatic:riddle.wrong')}
             </Text>
-          ) : null}
-        </View>
-      ) : null}
+            {question.hint ? (
+              <Text style={styles.hint} testID="advent-riddle-hint">
+                {i18nT('adventStatic:riddle.hint', { value1: question.hint })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </KeyboardFieldGroup>
       {status === 'advancing' ? (
         <View style={styles.advancing} accessibilityLiveRegion="polite" testID="advent-riddle-step-correct">
           <AdventSparkles burstKey={index} count={8} radius={40} color={paper.gold} />
@@ -193,6 +196,7 @@ function AdventRiddleTask({ questions, xp, onComplete }: Props) {
 const createStyles = (colors: ThemedColors, paper: AdventPaperPalette) =>
   StyleSheet.create({
     wrap: { gap: DESIGN_TOKENS.spacing.sm },
+    answer: { gap: DESIGN_TOKENS.spacing.sm },
     step: { fontSize: 12, color: paper.inkMuted, fontWeight: '600' },
     question: { fontSize: 15, lineHeight: 22, color: paper.ink },
     options: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.xs },
