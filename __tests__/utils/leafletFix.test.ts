@@ -135,3 +135,28 @@ describe('applyLeafletFix / safePanBy', () => {
     expect(originalPanBy).toHaveBeenCalledWith([10, 5], options)
   })
 })
+
+describe('applyLeafletFix / фокус карты по нажатию мыши (#4620)', () => {
+  it('фокусирует карту без прокрутки страницы и не трогает уже активную', () => {
+    const L = jest.requireActual('leaflet')
+    applyLeafletFix(L)
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const map = L.map(container, { center: [50.06, 19.94], zoom: 12, fadeAnimation: false })
+    const focus = jest.spyOn(container, 'focus')
+    const windowScroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    try {
+      container.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+      expect(document.activeElement).toBe(container)
+
+      container.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      expect(focus).toHaveBeenCalledTimes(1)
+      expect(windowScroll).not.toHaveBeenCalled()
+    } finally {
+      map.remove()
+      container.remove()
+      windowScroll.mockRestore()
+    }
+  })
+})

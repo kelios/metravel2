@@ -105,6 +105,17 @@ const patchLeafletInstance = (instance: any) => {
     instance.Map.prototype.__metravelPatchedPanBy = true
   }
 
+  if (instance?.Map?.Keyboard?.prototype) {
+    // Leaflet фокусирует карту по mousedown и возвращает на место только прокрутку
+    // окна. Страницы приложения прокручивает ScrollView: наполовину видимая карта
+    // уезжала между mousedown и mouseup, и маркер не получал клик (#4620).
+    instance.Map.Keyboard.prototype._onMouseDown = function focusWithoutScroll(
+      this: { _focused?: boolean; _map: { getContainer: () => HTMLElement } },
+    ) {
+      if (!this._focused) this._map.getContainer().focus({ preventScroll: true })
+    }
+  }
+
   if (instance?.Map?.prototype?.remove && !instance.Map.prototype.__metravelPatchedRemove) {
     const originalRemove = instance.Map.prototype.remove
     instance.Map.prototype.remove = function safeRemove() {

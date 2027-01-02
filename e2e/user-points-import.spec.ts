@@ -55,6 +55,8 @@ test.describe('User points import (mock API)', () => {
     await actionsDialog.waitFor({ state: 'visible', timeout: 30_000 });
 
     await actionsDialog.getByRole('button', { name: 'Импортировать точки', exact: true }).click();
+    // The menu fades out with its own "Отмена"; the wizard is the only dialog after that.
+    await expect(actionsDialog).toHaveCount(0);
 
     // ImportWizard modal
     await expect(page.getByText('Импорт точек', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
@@ -221,7 +223,9 @@ test.describe('User points import (mock API)', () => {
       expect(phases).toEqual(['preview', 'commit']);
       if (fmt.name === 'GPX') {
         await openImportWizard(page);
-        await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+        await expect(page.getByText('Импорт завершен!', { exact: true })).toHaveCount(0);
+        await page.getByTestId('point-import-scroll').getByRole('button', { name: 'Отмена', exact: true }).click();
+        await expect(page.getByTestId('point-import-scroll')).toHaveCount(0);
         await openImportWizard(page);
         expect(phases).toEqual(['preview', 'commit']);
         await uploadViaFileChooser(page, absolutePath);
