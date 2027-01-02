@@ -38,8 +38,7 @@
       "duplicate_normalized|budapest-two-cities|6-malyshka-princessa|её колени"
     ],
     "scripts/dubrovnik-quest-data.js": [
-      "duplicate_normalized|dubrovnik-libertas|3-franciscan-monastery|распухшая щёка",
-      "duplicate_normalized|dubrovnik-libertas|5-orlando-column|флер-де-лис"
+      "duplicate_normalized|dubrovnik-libertas|3-franciscan-monastery|распухшая щёка"
     ],
     "scripts/florence-quest-data.js": [
       "duplicate_normalized|florence-guilds-renaissance|6-porcellino-mercato-nuovo|поросенок"
@@ -119,9 +118,7 @@
       "duplicate_normalized|minsk-kids-bronze-friends|7-cirk-kloun|поросёночек"
     ],
     "scripts/mozyr-quest-data.js": [
-      "duplicate_normalized|mozyr-polesie-capital|4-mig|к. ф. захаров",
-      "duplicate_normalized|mozyr-polesie-capital|8-zamok|брёвна",
-      "duplicate_normalized|mozyr-polesie-capital|8-zamok|из брёвен"
+      "duplicate_normalized|mozyr-polesie-capital|4-mig|к. ф. захаров"
     ],
     "scripts/naples-quest-data.js": [
       "duplicate_normalized|naples-blood-of-san-gennaro|5-statua-del-nilo|ребенок"

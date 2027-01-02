@@ -410,16 +410,7 @@
     "scripts/luninets-quest-data.js": [
       "luninets-bike-beloe|beloe-bereg|task-asks-color|формулировка",
       "luninets-bike-polesie|2-gorodishche|task-color-word|охранный",
-      "luninets-bike-polesie|duby-kozhan|task-color-word|охранную",
-      "luninets-railway|4-tserkov|dict-color|красного кирпича",
-      "luninets-railway|4-tserkov|dict-color|красный кирпич",
-      "luninets-railway|4-tserkov|dict-material-surface|из кирпича",
-      "luninets-railway|4-tserkov|dict-material-surface|кирпич",
-      "luninets-railway|4-tserkov|dict-material-surface|кирпича",
-      "luninets-railway|4-tserkov|dict-material-surface|кирпичи",
-      "luninets-railway|4-tserkov|dict-material-surface|красного кирпича",
-      "luninets-railway|4-tserkov|dict-material-surface|красный кирпич",
-      "luninets-railway|4-tserkov|task-asks-material|формулировка"
+      "luninets-bike-polesie|duby-kozhan|task-color-word|охранную"
     ],
     "scripts/luxembourg-quest-data.js": [
       "luxembourg-melusina|13-neumunster|dict-color|она чёрная",
