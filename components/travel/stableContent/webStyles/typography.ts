@@ -2,6 +2,13 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { useThemedColors } from '@/hooks/useTheme'
 import { getQuillRichTextStyles } from '@/utils/quillRichText'
 
+/**
+ * #5565: корень статьи и ссылки разрешают разрыв в любом месте (`anywhere`), поэтому первая
+ * колонка таблицы сжималась уже своих слов: «Бещадски/й». У заголовка строки слово держит
+ * ширину колонки, на телефоне — не дальше половины экрана. По слогам переносятся только слова
+ * от 15 букв: `hyphens: auto` без порога снова сжимает колонку до слога. Заголовкам столбцов
+ * то же правило не подходит: таблица из трёх колонок с ним выходит за край.
+ */
 export const typographyStyles = (
   colors: ReturnType<typeof useThemedColors>,
   cls: string,
@@ -30,12 +37,27 @@ ${getQuillRichTextStyles(`.${cls}`)}
   min-width: 5.5rem;
   padding-inline-end: ${DESIGN_TOKENS.spacing.sm}px;
   text-align: start;
+}
+.${cls} table th[scope="row"],
+.${cls} table th[scope="row"] a {
+  overflow-wrap: break-word;
   word-break: normal;
 }
 .${cls} table th[scope="row"],
 .${cls} table th[scope="row"] + td {
   padding-block: ${DESIGN_TOKENS.spacing.xs}px;
   vertical-align: top;
+}
+@media (max-width: 768px) {
+  .${cls} table th[scope="row"] {
+    max-width: min(9.4em, 50vw);
+  }
+  @supports (hyphenate-limit-chars: 15 4 4) {
+    .${cls} table th[scope="row"] {
+      hyphens: auto;
+      hyphenate-limit-chars: 15 4 4;
+    }
+  }
 }
 
 /* ===== FIGURE IMAGES ===== */
