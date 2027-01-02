@@ -1,0 +1,331 @@
+{
+ "title": "Европа с собакой на машине: документы и правила по странам",
+ "seo_title": "С собакой по Европе на машине: документы и правила",
+ "meta_description": "Чип, прививка, паспорт и тест на антитела: что нужно собаке для въезда в ЕС и поездки по восьми странам. Поводок, намордник, машина, отель и багаж.",
+ "slug": "evropa-s-sobakoi-na-mashine-dokumenty-i-pravila-po-stranam",
+ "countries": [
+  "Польша",
+  "Чехия",
+  "Словакия",
+  "Австрия",
+  "Германия",
+  "Хорватия",
+  "Италия",
+  "Венгрия"
+ ],
+ "categories": [
+  6,
+  20
+ ],
+ "cover": {
+  "url": "https://metravel.by/travel-description-image/f6a9685b082f42639d533a2152877963.JPG.webp",
+  "source_id": 546,
+  "caption": "Пляж рядом с Паэстумом на закате"
+ },
+ "points": [
+  {
+   "name": "Тыршев мост в Пшерове, Чехия",
+   "lat": 49.4566996,
+   "lng": 17.4483969,
+   "source_id": 516,
+   "point_id": 14724,
+   "photo": "https://metravel.by/address-image/14724/conversions/7390dbdca96144a68eef08a0f06eb6f9.JPG"
+  },
+  {
+   "name": "Холм Шлосберг в Граце, Австрия",
+   "lat": 47.0759528,
+   "lng": 15.4371965,
+   "source_id": 516,
+   "point_id": 14726,
+   "photo": "https://metravel.by/address-image/14726/conversions/60b0c442bd3e4095bade76fcfad38db2.JPG"
+  },
+  {
+   "name": "Донье Таборище под Слунем, Хорватия",
+   "lat": 45.1249735,
+   "lng": 15.5670691,
+   "source_id": 516,
+   "point_id": 14729,
+   "photo": "https://metravel.by/address-image/14729/conversions/3ddeb0021c6843a0ad4e7a99fedba62b.JPG"
+  },
+  {
+   "name": "Плитвицкие озёра: парковка у входа № 1",
+   "lat": 44.906218,
+   "lng": 15.6124306,
+   "source_id": 518,
+   "point_id": 14799,
+   "photo": "https://metravel.by/address-image/14799/conversions/a051c48fa21348e4b4db351192ebd889.JPG"
+  },
+  {
+   "name": "Пляж для собак в Макарске",
+   "lat": 43.3105573,
+   "lng": 16.9987786,
+   "source_id": 527,
+   "point_id": 14830,
+   "photo": "https://metravel.by/address-image/14830/conversions/e748fb61d321490a8620e6b1a6210144.JPG"
+  },
+  {
+   "name": "Парк Пратер в Вене",
+   "lat": 48.2162592,
+   "lng": 16.3961345,
+   "source_id": 516,
+   "point_id": 14730,
+   "photo": "https://metravel.by/address-image/14730/conversions/7fbac00652134c83b0c686c27993dedc.JPG"
+  },
+  {
+   "name": "Озеро Карецца, Италия",
+   "lat": 46.4103083,
+   "lng": 11.5756694,
+   "source_id": 546,
+   "point_id": 14903,
+   "photo": "https://metravel.by/address-image/14903/conversions/3189d56f616844b6888483dade9eca02.webp"
+  },
+  {
+   "name": "Орвието: смотровая площадка",
+   "lat": 42.7135722,
+   "lng": 12.0831472,
+   "source_id": 546,
+   "point_id": 14909,
+   "photo": "https://metravel.by/address-image/14909/conversions/f56ba4bcef164a46b816317206f98498.webp"
+  },
+  {
+   "name": "Пляж Линора в Капаччо-Паэстуме",
+   "lat": 40.394306,
+   "lng": 14.997163,
+   "source_id": 546,
+   "point_id": 14926,
+   "photo": "https://metravel.by/address-image/14926/conversions/9339ec3ea83b4f58823a31e765f607f3.webp"
+  },
+  {
+   "name": "Флоренция: площадь Микеланджело",
+   "lat": 43.7631133,
+   "lng": 11.2651216,
+   "source_id": 546,
+   "point_id": 14929,
+   "photo": "https://metravel.by/address-image/14929/conversions/13c24f9188654c0fbaf2d5b1feb39b25.webp"
+  },
+  {
+   "name": "Замок Чески-Крумлов",
+   "lat": 48.8125417,
+   "lng": 14.3131694,
+   "source_id": 546,
+   "point_id": 14939,
+   "photo": "https://metravel.by/address-image/14939/conversions/015186cf6320415ca38e777eba55c95d.webp"
+  },
+  {
+   "name": "Центр Висмора, Германия",
+   "lat": 53.4135,
+   "lng": 7.7348,
+   "source_id": 967,
+   "point_id": 16642,
+   "photo": "https://metravel.by/address-image/16642/conversions/061225702fd0453f9f212792c33394f3.webp"
+  },
+  {
+   "name": "Озеро Эвигес Меер",
+   "lat": 53.5549,
+   "lng": 7.4295,
+   "source_id": 967,
+   "point_id": 16647,
+   "photo": "https://metravel.by/address-image/16647/conversions/be08b254a4184b3f9cc9a30620a92e31.webp"
+  },
+  {
+   "name": "Купальное озеро Танненхаузен",
+   "lat": 53.5215,
+   "lng": 7.4737,
+   "source_id": 967,
+   "point_id": 16648,
+   "photo": "https://metravel.by/address-image/16648/conversions/748ee7852d134c9a8e08ab8c3dc09180.webp"
+  },
+  {
+   "name": "Гостиница на озере Тифер-Зе в Потсдаме",
+   "lat": 52.4035,
+   "lng": 13.0757,
+   "source_id": 968,
+   "point_id": 16651,
+   "photo": "https://metravel.by/address-image/16651/conversions/2f21e77cbfa34f5ebec2898884962bb0.webp"
+  },
+  {
+   "name": "Мост Глинике, Потсдам",
+   "lat": 52.4133,
+   "lng": 13.089,
+   "source_id": 968,
+   "point_id": 16653,
+   "photo": "https://metravel.by/address-image/16653/conversions/640cee33c0154d9b8b54613446c4a2d8.webp"
+  },
+  {
+   "name": "Парк и дворец Сан-Суси",
+   "lat": 52.4023,
+   "lng": 13.0386,
+   "source_id": 968,
+   "point_id": 16661,
+   "photo": "https://metravel.by/address-image/16661/conversions/da2f9d6970f1405d8fb1a0198c4b1a37.webp"
+  },
+  {
+   "name": "Руины замка Ситно, Словакия",
+   "lat": 48.4014286,
+   "lng": 18.8869357,
+   "source_id": 507,
+   "point_id": 14684,
+   "photo": "https://metravel.by/address-image/14684/conversions/c9a2de52dc214bb8a92580755969bed0.JPG"
+  },
+  {
+   "name": "Парк Варошлигет в Будапеште",
+   "lat": 47.51739,
+   "lng": 19.08258,
+   "source_id": 605,
+   "point_id": 15296,
+   "photo": "https://metravel.by/address-image/15296/conversions/f148eab954124133b6d328469f2af32b.webp"
+  }
+ ],
+ "gallery": [
+  {
+   "url": "https://metravel.by/travel-description-image/c6b7ac3098794d18bdab7f26905e539d.JPG.webp",
+   "source_id": 546,
+   "caption": "Озеро Карецца под хребтом Латемар"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/fe6f20079b7a4e73b35d1c9da233151f.JPG.webp",
+   "source_id": 546,
+   "caption": "Инсбрук: цветные дома над рекой Инн"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/8c51918731f04c7e9b24b38e5fe5b7e7.jpg.webp",
+   "source_id": 546,
+   "caption": "Церковь на площади в старом городе Орвието"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/57c1a2d995cc4e88997d1f65830b0960.webp",
+   "source_id": 516,
+   "caption": "Северный Велебит: карстовый склон над Адриатикой"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/9485cde71e084de990b07a3b7e107756.jpg.webp",
+   "source_id": 967,
+   "caption": "Настил через болото Эвигес Меер"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/4e25cc4ddcc14d228eb2f7cbe30372f5.jpg.webp",
+   "source_id": 968,
+   "caption": "Хафель у моста Глинике в Потсдаме"
+  },
+  {
+   "url": "https://metravel.by/gallery/648d4720f884450ebddcd17c38f56dba.webp",
+   "source_id": 507,
+   "caption": "Гора Ситно: руины замка с высоты"
+  },
+  {
+   "url": "https://metravel.by/gallery/541/gallery/4139e8c6a2164bab8d2374cf5c54bc2e.webp",
+   "source_id": 541,
+   "caption": "Велоприцеп на лесной стоянке у маршрута Green Velo"
+  },
+  {
+   "url": "https://metravel.by/gallery/605/gallery/36c511d6343b4bafadf343ec56b3d8be.webp",
+   "source_id": 605,
+   "caption": "Озеро в парке Варошлигет, Будапешт"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/6dad179740524a6aba2575b38e8993f8.JPG.webp",
+   "source_id": 546,
+   "caption": "Долина Больцано с высоты Риттена"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/7a4cf1a2cd7f4af4840954590f1454f3.JPG.webp",
+   "source_id": 546,
+   "caption": "Чески-Крумлов ночью"
+  },
+  {
+   "url": "https://metravel.by/gallery/6b439f774ce74514afb4613cad6fdff1.webp",
+   "source_id": 516,
+   "caption": "Дубровник: крепостные стены над морем"
+  },
+  {
+   "url": "https://metravel.by/gallery/e7fa5d84018f4bddac601725a2946d20.webp",
+   "source_id": 967,
+   "caption": "Купальное озеро Танненхаузен под Аурихом"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/7b290dee901e4b9aafe2e4f22704e51c.jpg.webp",
+   "source_id": 968,
+   "caption": "Мост Глинике через Хафель"
+  },
+  {
+   "url": "https://metravel.by/gallery/ecd2eca3e2894ae5adc6684eb6a9e3c4.webp",
+   "source_id": 507,
+   "caption": "Склоны горы Ситно в Штявницких горах"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/fd9cb26e6a394802b51943fbb31f8e55.JPG.webp",
+   "source_id": 546,
+   "caption": "Орвието на вулканической скале"
+  },
+  {
+   "url": "https://metravel.by/gallery/faa54db352584996801d239121b4da6c.webp",
+   "source_id": 516,
+   "caption": "Водопады Крки"
+  },
+  {
+   "url": "https://metravel.by/gallery/605/gallery/acde598dd4f84a9c89a442611c6a4f5c.webp",
+   "source_id": 605,
+   "caption": "Барочное крыло замка Вайдахуньяд в Будапеште"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/8d185eef08874221aac295675444a567.jpg.webp",
+   "source_id": 967,
+   "caption": "Болотное озеро Эвигес Меер"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/b173da5a08df40fda55fd9aa7db3acec.jpg.webp",
+   "source_id": 968,
+   "caption": "Замок Бабельсберг в Потсдаме"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/89bfa87141984d629960f182d5b269d7.JPG.webp",
+   "source_id": 546,
+   "caption": "Дорический храм в Паэстуме"
+  },
+  {
+   "url": "https://metravel.by/gallery/7b4e7a9a30ed4bf79e27c59cc707224e.webp",
+   "source_id": 516,
+   "caption": "Старый город Сплита и гавань"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/870d39b6c76d430fba901afdc92f6bbc.jpg.webp",
+   "source_id": 967,
+   "caption": "Дорожка вдоль озера Оттермер в Висморе"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/2f22b301b32841c5ace955fea841bf90.jpg.webp",
+   "source_id": 968,
+   "caption": "Дворец Сан-Суси в Потсдаме"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/67eebf7287cd44ef827a8410981dbab5.JPG.webp",
+   "source_id": 546,
+   "caption": "Флоренция: собор Санта-Мария-дель-Фьоре"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/e9b8c0b9b91948d4bcc4e53270967163.jpg.webp",
+   "source_id": 967,
+   "caption": "Ольденбургский замок"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/af93c07a946d44ef87e0c4e624fa4451.jpg.webp",
+   "source_id": 968,
+   "caption": "Китайский домик в парке Сан-Суси"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/9c790ef6498e44f8bea0f0efccb44f88.jpg.webp",
+   "source_id": 546,
+   "caption": "Набережная Арно во Флоренции"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/d6a4206aeb5349aca741925587348484.jpg.webp",
+   "source_id": 968,
+   "caption": "Большой фонтан и террасы Сан-Суси"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/fdfb8ee5f608473b931af81fe6383480.JPG.webp",
+   "source_id": 546,
+   "caption": "Позитано с Тропы Богов"
+  }
+ ]
+}

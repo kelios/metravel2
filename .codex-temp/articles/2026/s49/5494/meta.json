@@ -1,0 +1,228 @@
+{
+ "title": "Подземная Польша: шахты, пещеры и подземелья, куда пускают туристов",
+ "seo_title": "Подземная Польша: шахты и пещеры, билеты и часы 2027",
+ "meta_description": "Величка, серебряные шахты Тарновских Гур, Гвидо, лабиринт Клодзко и тоннели Совиных гор: цены, часы, возраст, температура и где экскурсия на русском.",
+ "slug": "podzemnaia-polsha-shakhty-peshchery-i-podzemelia",
+ "countries": [
+  "Польша"
+ ],
+ "categories": [
+  19,
+  20
+ ],
+ "cover": {
+  "url": "https://metravel.by/travel-description-image/c351fa53de3f4ed98d9cb0dd30cf386e.jpg.webp",
+  "source_id": 999,
+  "caption": "Подземное озеро в соляной шахте Величка"
+ },
+ "points": [
+  {
+   "name": "Соляная шахта Величка, ствол Данилович / Szyb Daniłowicza",
+   "lat": 49.98348,
+   "lng": 20.05477,
+   "source_id": 999,
+   "point_id": 16960,
+   "photo": "https://metravel.by/address-image/16960/conversions/492f70eb64c245f7ad0ac36aa41090d7.webp"
+  },
+  {
+   "name": "Шахтный ствол «Сильвестр» / Sztolnia Czarnego Pstrąga – Szyb Sylwester",
+   "lat": 50.4269747,
+   "lng": 18.8070885,
+   "source_id": 361,
+   "point_id": 13883,
+   "photo": "https://metravel.by/address-image/4785/conversions/ymcFTbfgbUMSddvmHiOwxcG83vE1ti4VzkxD9AAB-thumb_400_wp.webp"
+  },
+  {
+   "name": "Крепость Клодзко / Twierdza Kłodzko",
+   "lat": 50.4411406,
+   "lng": 16.6533589,
+   "source_id": 438,
+   "point_id": 14248,
+   "photo": "https://metravel.by/address-image/5875/conversions/g88uyLLGFAEakQKCIy5fM1Qw9ps5VAifpJBTMVfy-thumb_400_wp.webp"
+  },
+  {
+   "name": "Подземный комплекс Влодарж / Kompleks Włodarz",
+   "lat": 50.7016277,
+   "lng": 16.4196831,
+   "source_id": 438,
+   "point_id": 14259,
+   "photo": "https://metravel.by/address-image/5886/conversions/bHfjoeT6fRdSOBYskuoGNzNvUEGVfSQN4zdRYbVl-thumb_400_wp.webp"
+  },
+  {
+   "name": "Подземный город Осувка / Podziemne Miasto Osówka",
+   "lat": 50.6733355,
+   "lng": 16.4214122,
+   "source_id": 438,
+   "point_id": 14261,
+   "photo": "https://metravel.by/address-image/5885/conversions/5m6avPPax5TXf9VEVq1Ml3Qq9S4Pz6ZkyNLqNaSW-thumb_400_wp.webp"
+  },
+  {
+   "name": "Подземный комплекс «Жечка» / Sztolnie Walimskie – Kompleks Rzeczka",
+   "lat": 50.6883947,
+   "lng": 16.4440387,
+   "source_id": 494,
+   "point_id": 14640,
+   "photo": "https://metravel.by/address-image/6811/conversions/WigN9apF6Gnd6q33tiQcSBL334dAdviQs8rqITwW-thumb_400_wp.webp"
+  },
+  {
+   "name": "Пещера Глубокая на горе Зборув / Jaskinia Głęboka na Górze Zborów",
+   "lat": 50.5753609,
+   "lng": 19.5247049,
+   "source_id": 291,
+   "point_id": 13439,
+   "photo": "https://metravel.by/address-image/13439/conversions/0419657b0468424e99ad3452689612f0.JPG"
+  }
+ ],
+ "gallery": [
+  {
+   "url": "https://metravel.by/travel-description-image/c351fa53de3f4ed98d9cb0dd30cf386e.jpg.webp",
+   "source_id": 999,
+   "caption": "Подземное озеро в соляной шахте Величка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/487110854a0b4601a9d5334597b599af.JPG.webp",
+   "source_id": 361,
+   "caption": "Копёр серебряной шахты в Тарновских Гурах"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/953f27144a4c4e4a9ec9796faae50e82.JPG.webp",
+   "source_id": 408,
+   "caption": "Шахтный электровоз у шахты Гвидо"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/032ebafa77fd467d830f86129d67dd4a.jpg.webp",
+   "source_id": 438,
+   "caption": "Двор крепости Клодзко"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/1de8f8577aca4bedafd1496621362510.jpg.webp",
+   "source_id": 438,
+   "caption": "Затопленный тоннель комплекса Влодаж"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/4625da6bb5ed4cb4a9da51382ac8a939.JPG.webp",
+   "source_id": 438,
+   "caption": "Тоннель подземного города Осувка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/57036636221b4eebb378d6bcfa57dc4c.webp",
+   "source_id": 494,
+   "caption": "Штольня комплекса Жечка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/767b8eac05194df8ac839f36ca447ee0.JPG.webp",
+   "source_id": 291,
+   "caption": "Вход в пещеру Глубокую"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/a09c03915f484c478dcd11deae10282a.JPG.webp",
+   "source_id": 413,
+   "caption": "Рынок в Сандомире"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/3cad63d64a244a1ca8616f154e2b8756.JPG.webp",
+   "source_id": 282,
+   "caption": "Замок в Бендзине"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/e1163c436f6142b8bad72033b3de2dd9.jpg.webp",
+   "source_id": 999,
+   "caption": "Ствол Данилович, вход в шахту Величка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/fd309ddbd68c4ff193a2dd6d5049ef26.JPG.webp",
+   "source_id": 361,
+   "caption": "Паровая машина у серебряной шахты"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/decfc35bb9f4455da01da7cdc1df2bdf.JPG.webp",
+   "source_id": 438,
+   "caption": "Лестница в подземельях крепости Клодзко"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/84635ceb00134bd397505d8a4c4f3be8.jpg.webp",
+   "source_id": 438,
+   "caption": "Рельсы ко входу в комплекс Влодаж"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/29386909f0fc4926b2d5e58ef720be7d.JPG.webp",
+   "source_id": 438,
+   "caption": "Старый грузовик у Осувки"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/2258d71feed94b1fa30c6695fb89249a.webp",
+   "source_id": 494,
+   "caption": "Вход в комплекс Жечка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/1fc41aa6c3f54d42b1b0f165783cfb86.JPG.webp",
+   "source_id": 291,
+   "caption": "Скалы горы Зборув"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/965d75d83b174912b75e3db8fe3959ed.jpg.webp",
+   "source_id": 999,
+   "caption": "Лестница в соляной шахте Величка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/c62c7c0c034444b58ca7a87d963ae5b1.JPG.webp",
+   "source_id": 361,
+   "caption": "Паровозы у серебряной шахты в Тарновских Гурах"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/b5e5978e0b604b0db6a5ec7696852922.jpg.webp",
+   "source_id": 438,
+   "caption": "Подземный коридор крепости Клодзко"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/265297c798224126b9c908858496a147.jpg.webp",
+   "source_id": 438,
+   "caption": "Лодка в комплексе Влодаж"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/bc571978f6ce4b13a58f1aa92f313168.jpg.webp",
+   "source_id": 438,
+   "caption": "Деревянная крепь в Осувке"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/0c8dfcdc52134173be5ae1035194c4e5.jpg.webp",
+   "source_id": 999,
+   "caption": "Соляные фигуры в шахте Величка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/7a964c03aa154f048cf524f5202ae854.JPG.webp",
+   "source_id": 361,
+   "caption": "Ствол Сильвестр, штольня Чёрной Форели"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/bbccb531d5694bdaa92f89b45fb1227c.JPG.webp",
+   "source_id": 438,
+   "caption": "Ворота крепости Клодзко"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/ef4f7dad22df43c3a7631d7db1202f3a.jpg.webp",
+   "source_id": 438,
+   "caption": "Макет паровоза в комплексе Влодаж"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/b14423e68ba44fc2b6a115dbd3efa59b.JPG.webp",
+   "source_id": 438,
+   "caption": "Машина в тоннеле Осувки"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/4912b8d65b8a47069d58f4204df45e84.jpg.webp",
+   "source_id": 999,
+   "caption": "Конный ворот в шахте Величка"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/ee5faac141744210bfc7813ff6683cbd.JPG.webp",
+   "source_id": 361,
+   "caption": "Ствол Ева, штольня Чёрной Форели"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/e1db87a516fc4c48a4a17a22b040e3e5.JPG.webp",
+   "source_id": 438,
+   "caption": "Лабиринт крепости Клодзко"
+  }
+ ]
+}

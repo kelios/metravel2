@@ -1,0 +1,25 @@
+# 5485: факт → URL → что на странице. Всё проверено 28.12.2026
+- TPN → https://tpn.gov.pl/turystyka-piesza (то же в /komunikat-turystyczny) → «Z psem można wędrować jedynie Drogą pod Reglami i szlakiem biegnącym dnem Doliny Chochołowskiej (z Siwej Polany do schroniska…). Pies musi być prowadzony na smyczy»
+- TANAP → https://www.tanap.sk/wp-content/uploads/navstevny_poriadok_tanapu.pdf (vyhláška 26/2023, в силе с 15.12.2023) → §4 ods. 2 c) и příloha 5: 65 участков, «na ktoré nemožno vstupovať v sprievode zvierat». Зелёное плесо п. 6 и 30, Териева хата п. 13, Збойницкая п. 12, Рысы п. 23, Кривань п. 28–29, Рогачские озёра п. 55–58, магистраль п. 30
+- TANAP, поводок → https://static.slov-lex.sk/static/SK/ZZ/2002/543/20270101.html → §15 ods. 1 k) запрет «voľne pustiť psa» в 4-й степени, §16 ods. 1 a) распространяет на 5-ю. Намордник в порядке № 26/2023 не упомянут
+- TANAP, что открыто → https://www.tanap.sk/zvierata-v-tanap-e/ и карта 12/2023 https://www.tanap.sk/wp-content/uploads/TZCH_so_psami-scaled.jpg (просмотрена в увеличении) → отмечены дорога от станции Popradské Pleso до озера и тропы у озера, подъём Старый Смоковец — Гребиенок и отрезок от Гребиенка до слияния двух Студёных долин, где стоит Райнерова хата (хата на карте не подписана). Приложение № 5, п. 12, 13, 30, закрывает тропы прямо от Гребиенка: расхождение названо в статье
+- Пенинский → https://piepn.gov.pl/do-pieninskiego-pn-nie-wolno-wprowadzac-psow → запрет «dotyczy wszystkich psów… w tym wnoszenia psa, np.: na rękach, w transporterze, w plecaku»; «W planie ochrony… nie ma miejsc wyznaczonych, do których można wprowadzać psy»
+- Горчаньский → https://gpn.gov.pl/regulamin-dla-odwiedzajacych-gpn (п. 6, 8) и приложение 1 https://gpn.gov.pl/pliki-do-pobrania/otworz/3691626d-cb87-4430-9c25-57a64d765006.pdf (раздел IV) → семь мест, «obowiązkowo na smyczy i w kagańcu»
+- Бабьегурский → https://bgpn.gov.pl/komunikat-turystyczny → «z wyjątkiem ścieżki Mokry Kozub… nie wolno wprowadzać psów»
+- Бещадский → https://bdpn.gov.pl/pies-w-parku → три отрезка, поводок и намордник, «wprowadzanie lub wnoszenie… zabronione i grozi mandatem», советы вне парка
+- Магурский → https://mpn.gov.pl/wejscie-z-psem → «obowiązuje zakaz wprowadzania psów»
+- Ойцовский → https://opn.gov.pl/komunikat-turystyczny («można poruszać się z psem… na smyczy», вход бесплатный) и https://opn.gov.pl/zasady-udostepniania (запрещено «wprowadzania psów bez smyczy i kagańca»); список троп https://opn.gov.pl/szlaki-turystyczne → «Psy» у Orlich Gniazd, Dolinek Jurajskich, Warowni Jurajskich, Park Zamkowy — Jaskinia Ciemna; нет только у Jaskinia Łokietka — Pieskowa Skała (в вёрстке значки стоят ПЕРЕД названием, внутри той же карточки a.trails-item)
+- Карконошский → https://kpn.gov.pl/z-psem-na-szlak → список запретов 34 км, 97 км открыто, поводок, намордник иметь с собой
+- Столовые горы → https://pngs.gov.pl/pies-w-parku → 20 троп, поводок и намордник; Błędne Skały и трасса Щелинца закрыты, до приюта можно
+- Свентокшиский → https://swpn.gov.pl/pies-w-parku → два отрезка, поводок
+- Кампиносский → https://kampn.gov.pl/pies-w-parku → синяя Brochów — Famułki Brochowskie, парковки, шесть полян, дороги общего пользования
+- Словинский → https://spn.gov.pl/pies-w-spn и карта https://spn.gov.pl/pliki-do-pobrania/otworz/9d78eca5-39a3-4bde-93aa-431f8d13b2d3.pdf → открыты только розовые отрезки
+- Беловежский → https://bpn.gov.pl/pies-w-bpn → только Park Pałacowy, поводок и намордник
+- Великопольский → https://wpn.gov.pl/regulamin → п. 13, 15: только по тропам, запрещено без поводка и намордника
+- Дравенский → https://dpn.gov.pl/psy-w-dpn → запрет; ст. 127 — арест или штраф
+- Турбач от Рабки → https://visitmalopolska.pl/en/trasa/-/poi/na-turbacz → «Length of trail: 34,6 km», маршрут Rabka — Turbacz — Rabka, неопытным — ночёвка в приюте
+- Турбач от Конинок → https://mapa-turystyczna.pl/route/3zeu1 → зелёная до Obidowiec 4,5 км / 2:00, красная до Turbacz 8,4 км / 3:20; обе тропы в приложении 1 GPN, п. 1 и 3
+- Слой о месте: встреча 1983 года — 563; алтарь 2003 / месса 1953 — 504; «Нарния» — 438; часовня 1901 и легенда — 293; дюны 3–10 м — 330
+- Из своих статей: Хохоловская долина (км, набор, парковка, отдельная плата) — 563; время до Попрадского плеса и сезонное закрытие — 738; парковка YMCA зимой — 438; платный вход на Бабью гору — 409, в Карконоше — 421; запрет в хате — 1000
+
+- Снежка: Dom Śląski построен в 1921–1922 годах → https://domslaski.pl/historia, сверено 28.12.2026 (в статье 421 стоит «открыт в 1921 году», неточно).

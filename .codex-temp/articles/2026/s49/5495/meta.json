@@ -1,0 +1,466 @@
+{
+ "title": "Беларусь по областям: что посмотреть и какой маршрут выбрать",
+ "seo_title": "Беларусь по областям: что посмотреть и куда поехать",
+ "meta_description": "Что посмотреть в каждой области Беларуси: по три маршрута на день или выходные, сколько ехать от Минска, кому подойдёт и куда внутрь уже нельзя.",
+ "slug": "belarus-po-oblastiam-chto-posmotret-i-kakoi-marshrut-vybrat",
+ "countries": [
+  3
+ ],
+ "categories": [
+  20,
+  19
+ ],
+ "cover": {
+  "url": "https://metravel.by/travel-description-image/49b53e4b9a9948978221a4e1e5612fb9.jpg.webp",
+  "source_id": 147,
+  "caption": "Дворец Сапег в Ружанах"
+ },
+ "points": [
+  {
+   "name": "Троицкое предместье в Минске",
+   "lat": 53.9079,
+   "lng": 27.5575,
+   "source_id": 646,
+   "point_id": 15678,
+   "photo": "https://metravel.by/travel-description-image/aad18d278dbf4ae3b99eb9793753b24f.JPG.webp"
+  },
+  {
+   "name": "Лошицкий парк и усадьба в Минске",
+   "lat": 53.8509,
+   "lng": 27.5786,
+   "source_id": 646,
+   "point_id": 15686,
+   "photo": "https://metravel.by/travel-description-image/a6292fe7998843088a03e9f4458a7e78.JPG.webp"
+  },
+  {
+   "name": "Несвижский замок",
+   "lat": 53.2228373,
+   "lng": 26.6917241,
+   "source_id": 201,
+   "point_id": 5246,
+   "photo": "https://metravel.by/address-image/3432/conversions/Xbsw2d4sQp8zgDFwZtI1P4M5vQllji7oNaGlWRB9-thumb_400_wp.webp"
+  },
+  {
+   "name": "Мирский замок",
+   "lat": 53.4511815,
+   "lng": 26.4729416,
+   "source_id": 201,
+   "point_id": 5247,
+   "photo": "https://metravel.by/address-image/3433/conversions/Pmu2c9JaClLkdMFdcapMqor0RN1AQW7cVojfAzFz-thumb_400_wp.webp"
+  },
+  {
+   "name": "Спасо-Преображенская церковь в Ракове",
+   "lat": 53.9670054,
+   "lng": 27.0585827,
+   "source_id": 149,
+   "point_id": 642,
+   "photo": "https://metravel.by/address-image/3477/conversions/26F2UTbTkrEeCLAza56Ny5DgJSKeF2cnEelSO6Go-thumb_400_wp.webp"
+  },
+  {
+   "name": "Костёл Святого Михаила Архангела в Ивенце",
+   "lat": 53.8911321,
+   "lng": 26.7373581,
+   "source_id": 149,
+   "point_id": 636,
+   "photo": "https://metravel.by/address-image/3471/conversions/58uEYAdlqnIcX1Kqwc01Kiw9zUPhO7o3ahgZ0XVU-thumb_400_wp.webp"
+  },
+  {
+   "name": "Спасо-Преображенский собор в Заславле",
+   "lat": 54.0073842,
+   "lng": 27.2916849,
+   "source_id": 149,
+   "point_id": 639,
+   "photo": "https://metravel.by/address-image/3474/conversions/hclLLm7meWuYvh1pL5gqGxxZQ4g7v36SvwI1hgxU-thumb_400_wp.webp"
+  },
+  {
+   "name": "Экотропа «Голубые озёра», парковка",
+   "lat": 54.9621536,
+   "lng": 26.3657284,
+   "source_id": 134,
+   "point_id": 13739,
+   "photo": "https://metravel.by/address-image/3532/conversions/UFQeb54u1P3dBE0syBEauFT7r1jgazeMWkxV2fJ2-thumb_400_wp.webp"
+  },
+  {
+   "name": "Брестская крепость",
+   "lat": 52.0871481,
+   "lng": 23.6547217,
+   "source_id": 664,
+   "point_id": 15795,
+   "photo": "https://metravel.by/travel-description-image/5d91cb918ad34c7e846905d17c808d39.jpg.webp"
+  },
+  {
+   "name": "Дворец Пусловских в Коссово",
+   "lat": 52.765534,
+   "lng": 25.1217778,
+   "source_id": 147,
+   "point_id": 3011,
+   "photo": "https://metravel.by/address-image/3737/conversions/9m1wHjQpQ7bvquGpL3eFjQKMTZSQevhu9YLMS1MT-thumb_400_wp.webp"
+  },
+  {
+   "name": "Дворец Сапег в Ружанах",
+   "lat": 52.860402,
+   "lng": 24.8958478,
+   "source_id": 147,
+   "point_id": 3014,
+   "photo": "https://metravel.by/address-image/3738/conversions/TgTy1HVTFlIpVlyD9GhLrB9sRnqedue7bfaMORmt-thumb_400_wp.webp"
+  },
+  {
+   "name": "Усадьба Трембицких в Линово",
+   "lat": 52.4936551,
+   "lng": 24.4800432,
+   "source_id": 233,
+   "point_id": 7931,
+   "photo": "https://metravel.by/address-image/3820/conversions/IUQ821LCx9i664iEVzNVZdrhYvukQA3XJf1YaOKC-thumb_400_wp.webp"
+  },
+  {
+   "name": "Дворец Потоцких в Высоком",
+   "lat": 52.368952,
+   "lng": 23.3677998,
+   "source_id": 233,
+   "point_id": 7936,
+   "photo": "https://metravel.by/address-image/3824/conversions/Ox6OUBDdK3JoxJXWhNE0nhxd4YTsoYot0uR965ZS-thumb_400_wp.webp"
+  },
+  {
+   "name": "Костёл Святой Троицы в Волчине",
+   "lat": 52.2858261,
+   "lng": 23.3104606,
+   "source_id": 233,
+   "point_id": 7941,
+   "photo": "https://metravel.by/address-image/3830/conversions/VU16vi4TF8FkyLhVU9z56voSNlBNsAuutAKXv00V-thumb_400_wp.webp"
+  },
+  {
+   "name": "Витебская ратуша",
+   "lat": 55.1954367,
+   "lng": 30.2059197,
+   "source_id": 198,
+   "point_id": 5090,
+   "photo": "https://metravel.by/address-image/3276/conversions/MBfiblfiTqI4PY89OxcpQaocngBZifHPiiyDgvss-thumb_400_wp.webp"
+  },
+  {
+   "name": "Успенский собор в Витебске",
+   "lat": 55.1959232,
+   "lng": 30.2027023,
+   "source_id": 198,
+   "point_id": 5088,
+   "photo": "https://metravel.by/address-image/3274/conversions/AhQHNGY0XuSoasmMiDC8F6Hik1wwXh17MjsEfIq3-thumb_400_wp.webp"
+  },
+  {
+   "name": "Софийский собор в Полоцке",
+   "lat": 55.4862374,
+   "lng": 28.7585592,
+   "source_id": 202,
+   "point_id": 5295,
+   "photo": "https://metravel.by/address-image/3845/conversions/CeDXeHXbKdMgg7XwYIVb4rC2p9VRtL5c7nAkYDhE-thumb_400_wp.webp"
+  },
+  {
+   "name": "Экотропа «Озёравки» в заказнике «Ельня»",
+   "lat": 55.575453,
+   "lng": 27.7308869,
+   "source_id": 203,
+   "point_id": 5485,
+   "photo": "https://metravel.by/address-image/5485/conversions/5fe3189c9241441fbb0b7c11a095a3af.JPG"
+  },
+  {
+   "name": "Дворец Румянцевых-Паскевичей в Гомеле",
+   "lat": 52.422281,
+   "lng": 31.016909,
+   "source_id": 658,
+   "point_id": 15713,
+   "photo": "https://metravel.by/address-image/15713/conversions/95fcc6e12c11475eb4daccd020985c69.webp"
+  },
+  {
+   "name": "Усадьба в Красном Береге",
+   "lat": 52.9654099,
+   "lng": 29.7841898,
+   "source_id": 148,
+   "point_id": 587,
+   "photo": "https://metravel.by/address-image/3714/conversions/XedrWrBE4ewniHgnoHqd4v8gEZTslV8Dt4XqgDgQ-thumb_400_wp.webp"
+  },
+  {
+   "name": "Мемориал «Детям — жертвам войны» в Красном Береге",
+   "lat": 52.9630189,
+   "lng": 29.7761807,
+   "source_id": 148,
+   "point_id": 588,
+   "photo": "https://metravel.by/address-image/3715/conversions/cgsMc4Po7hcKtXJNK5VQn0YH39YHIglCOPjoSiiQ-thumb_400_wp.webp"
+  },
+  {
+   "name": "Царь-дуб в Дорошевичах",
+   "lat": 52.1056643,
+   "lng": 28.2594473,
+   "source_id": 132,
+   "point_id": 348,
+   "photo": "https://metravel.by/address-image/3208/conversions/fbVxBvEykPkgjAtcr1fG72vZOGdPRyTKIZIDhYkK-thumb_400_wp.webp"
+  },
+  {
+   "name": "Коложская церковь в Гродно",
+   "lat": 53.6784021,
+   "lng": 23.8186405,
+   "source_id": 153,
+   "point_id": 4532,
+   "photo": "https://metravel.by/address-image/3397/conversions/eCNXD6s0Ittr0RZqrOCQAgksifzOu9P93wfP3cHe-thumb_400_wp.webp"
+  },
+  {
+   "name": "Новый замок в Гродно",
+   "lat": 53.676146,
+   "lng": 23.8244834,
+   "source_id": 153,
+   "point_id": 4530,
+   "photo": "https://metravel.by/address-image/3395/conversions/uHHyLSZrfCCgCf6zPFlnV53oBHw4Bpst64SxlZSa-thumb_400_wp.webp"
+  },
+  {
+   "name": "Лидский замок",
+   "lat": 53.8871222,
+   "lng": 25.3034824,
+   "source_id": 200,
+   "point_id": 5116,
+   "photo": "https://metravel.by/address-image/3786/conversions/kPfCn6hhZoJ8LixwvEyA8Drmoac4attRGYjzPuMq-thumb_400_wp.webp"
+  },
+  {
+   "name": "Дворец Святополк-Четвертинских в Желудке",
+   "lat": 53.6008917,
+   "lng": 24.9576159,
+   "source_id": 188,
+   "point_id": 3468,
+   "photo": "https://metravel.by/address-image/3468/conversions/5e83d2e881db4853a6ea19019ed25070.JPG"
+  },
+  {
+   "name": "Кревский замок",
+   "lat": 54.3092241,
+   "lng": 26.2830305,
+   "source_id": 196,
+   "point_id": 4810,
+   "photo": "https://metravel.by/address-image/3523/conversions/0TBMykf9UrzpGjSohx32ZetFSp7fkVSX1ogiKqFP-thumb_400_wp.webp"
+  },
+  {
+   "name": "Гольшанский замок",
+   "lat": 54.2511747,
+   "lng": 26.0204315,
+   "source_id": 196,
+   "point_id": 4805,
+   "photo": "https://metravel.by/address-image/3518/conversions/HpT9Zy6hsmp98u3gP8nkjWwGOwmniS4JjLkh08m6-thumb_400_wp.webp"
+  },
+  {
+   "name": "Могилёвская ратуша",
+   "lat": 53.8984373,
+   "lng": 30.3340234,
+   "source_id": 154,
+   "point_id": 2628,
+   "photo": "https://metravel.by/address-image/3367/conversions/AtCzyRYipAICgkQ7AlFSAIMZs2pmQtYAyrfCWMvW-thumb_400_wp.webp"
+  },
+  {
+   "name": "Быховский замок",
+   "lat": 53.5180096,
+   "lng": 30.2588882,
+   "source_id": 187,
+   "point_id": 3251,
+   "photo": "https://metravel.by/address-image/3266/conversions/BDiSPfF4j5lIADmORrxDE0XHGj2w5l5ONQ8tFW0w-thumb_400_wp.webp"
+  },
+  {
+   "name": "Криницы Захаренка у Гамарни",
+   "lat": 53.4597391,
+   "lng": 30.026124,
+   "source_id": 187,
+   "point_id": 13732,
+   "photo": "https://metravel.by/address-image/3269/conversions/WMB09MdX5n9QxoWSRRrenUInmy1mVL2tFVhtYWhJ-thumb_400_wp.webp"
+  },
+  {
+   "name": "Осиповичская ГЭС в Вязье",
+   "lat": 53.3571907,
+   "lng": 28.6792045,
+   "source_id": 254,
+   "point_id": 12684,
+   "photo": "https://metravel.by/address-image/3633/conversions/dqrIBpo3YWjvjoJpCA8OsuiqN56kIEQwX1VM2v6F-thumb_400_wp.webp"
+  },
+  {
+   "name": "Замчище в Свислочи",
+   "lat": 53.4318356,
+   "lng": 28.978568,
+   "source_id": 254,
+   "point_id": 12687,
+   "photo": "https://metravel.by/address-image/3636/conversions/Hn7EQezecDkfXPCpeWIpOe3OHA9zK38WeT8CkmDS-thumb_400_wp.webp"
+  }
+ ],
+ "gallery": [
+  {
+   "url": "https://metravel.by/gallery/3440/conversions/qUDYIZb7UvMwLEWM377eYWJ9H6WCdnrZf70c1GP5-detail_hd.jpg",
+   "source_id": 201,
+   "caption": "Несвижский замок: въездная башня"
+  },
+  {
+   "url": "https://metravel.by/gallery/3465/conversions/M5W3MfnfYOHvUajqXpg87NPc7YKZv0DAZyLzyJzg-detail_hd.jpg",
+   "source_id": 149,
+   "caption": "Костёл Святого Михаила Архангела в Ивенце"
+  },
+  {
+   "url": "https://metravel.by/gallery/2636/conversions/3aoBEbAYR9ZwdOeQlajcFyU39u8wlwWsTDyogSLV-detail_hd.jpg",
+   "source_id": 134,
+   "caption": "Озеро на экотропе «Голубые озёра»"
+  },
+  {
+   "url": "https://metravel.by/gallery/3728/conversions/AWyBWX0GPuohggyIowVkAGOJnlLLOlbz0oXlrFhC-detail_hd.jpg",
+   "source_id": 147,
+   "caption": "Руины дворца Сапег в Ружанах"
+  },
+  {
+   "url": "https://metravel.by/gallery/2159/conversions/gRudLJtabSeQjUi0q1LVUpvjAQ5U2yxNLuio577A-detail_hd.jpg",
+   "source_id": 233,
+   "caption": "Усадьба Трембицких в Линово"
+  },
+  {
+   "url": "https://metravel.by/gallery/3286/conversions/GBHIVCJDWedZzpWZsIu4EMONgnCjUnqPry5wMswY-detail_hd.jpg",
+   "source_id": 198,
+   "caption": "Успенский собор в Витебске"
+  },
+  {
+   "url": "https://metravel.by/gallery/3838/conversions/N3tP9xik2xtCSzIgf9VBnSKh1pW8YTRM2cFuRLzo-detail_hd.jpg",
+   "source_id": 202,
+   "caption": "Софийский собор в Полоцке"
+  },
+  {
+   "url": "https://metravel.by/gallery/2610/conversions/BudNGr5oRW5GnaHOAzcic9iSgiU9mVWo8TygzX7k-detail_hd.jpg",
+   "source_id": 203,
+   "caption": "Болотное озеро в заказнике «Ельня»"
+  },
+  {
+   "url": "https://metravel.by/gallery/9acabaa708ab4a47955d8610d031bd8e.webp",
+   "source_id": 658,
+   "caption": "Дворец Румянцевых-Паскевичей в Гомеле"
+  },
+  {
+   "url": "https://metravel.by/gallery/3719/conversions/N96HqeXCOOx7dSi3uzKx0w90Uomrg91KvqLX9hhP-detail_hd.jpg",
+   "source_id": 148,
+   "caption": "Пруд в парке усадьбы в Красном Береге"
+  },
+  {
+   "url": "https://metravel.by/gallery/3201/conversions/yRuqdVJZVVz3RO3x3tjDeOMEk4Mm4iFWS4rzGcig-detail_hd.jpg",
+   "source_id": 132,
+   "caption": "Берег Припяти у Дорошевичей"
+  },
+  {
+   "url": "https://metravel.by/gallery/3399/conversions/sytm59eq35LHxDAZCMoNmC4JKMN7C4IP4PFc8i66-detail_hd.jpg",
+   "source_id": 153,
+   "caption": "Пожарная каланча в Гродно"
+  },
+  {
+   "url": "https://metravel.by/gallery/3788/conversions/7TvKlrOnaI3n1j7q0OA0ZHAwxldhu1VOfqgkju1T-detail_hd.jpg",
+   "source_id": 200,
+   "caption": "Лидский замок"
+  },
+  {
+   "url": "https://metravel.by/gallery/2361/conversions/nkdmuSqrWRBtj515oN1tCfImA8tXyLgMJzAEQz1C-detail_hd.jpg",
+   "source_id": 188,
+   "caption": "Лямус усадьбы Ходкевичей в Большом Можейково"
+  },
+  {
+   "url": "https://metravel.by/gallery/3508/conversions/sQNRz67xXLzshltgvqZ7DAxyazzc2G0rii8UnwvD-detail_hd.jpg",
+   "source_id": 196,
+   "caption": "Башни Кревского замка"
+  },
+  {
+   "url": "https://metravel.by/gallery/3360/conversions/CCaaeuZ7JnQn3pXwKMaaNbGuasSLMfngiiYiNbcQ-detail_hd.jpg",
+   "source_id": 154,
+   "caption": "Архиерейский дворец в Могилёве"
+  },
+  {
+   "url": "https://metravel.by/gallery/2478/conversions/3JbK2qUu6XrhTetZIqLEiqw3YucS2Uv499WnOXZu-detail_hd.jpg",
+   "source_id": 187,
+   "caption": "Усадьба Толстых в Грудиновке"
+  },
+  {
+   "url": "https://metravel.by/gallery/1932/conversions/BSrNGlAAdWlnELnegoG1gXZdAl9NHrRqjAMq9AU4-detail_hd.jpg",
+   "source_id": 254,
+   "caption": "Река Свислочь на закате"
+  },
+  {
+   "url": "https://metravel.by/gallery/3444/conversions/2pc1gSCXhBRZTLCEFDBdCJTHW24ADuidhEY1BTH0-detail_hd.jpg",
+   "source_id": 201,
+   "caption": "Мирский замок"
+  },
+  {
+   "url": "https://metravel.by/gallery/3468/conversions/DqLew6Wy1Cf7LUM83ZvKlj1J3GdJrUQ2BXuFqDI7-detail_hd.jpg",
+   "source_id": 149,
+   "caption": "Спасо-Преображенский собор в Заславле"
+  },
+  {
+   "url": "https://metravel.by/gallery/2637/conversions/gBgqp4FiOObJSFUb67ct1nkq0f89sN2l4HF1A6NZ-detail_hd.jpg",
+   "source_id": 134,
+   "caption": "Костёл Святого Андрея в Лынтупах"
+  },
+  {
+   "url": "https://metravel.by/gallery/3731/conversions/QXpaYDu4OLZ9YBB9houKdNKgGFmHi5lsH82uTkNZ-detail_hd.jpg",
+   "source_id": 147,
+   "caption": "Музей-усадьба Костюшко в Меречевщине"
+  },
+  {
+   "url": "https://metravel.by/gallery/2162/conversions/PvzO3jyw3Y1TONVcbqaBvHt8ecyHrM7a4zPLbEqy-detail_hd.jpg",
+   "source_id": 233,
+   "caption": "Усадьба Пузынов в Гремяче"
+  },
+  {
+   "url": "https://metravel.by/gallery/3294/conversions/zHa8DNB7b2yjsSDeGPxgSiww1FlZRi9J1IRo4lX6-detail_hd.jpg",
+   "source_id": 198,
+   "caption": "Мемориал «Три штыка» в Витебске"
+  },
+  {
+   "url": "https://metravel.by/gallery/3832/conversions/CuTXaMN9yKVq7t6ooxIjUtZvpQaBEHu6YEqOWLyW-detail_hd.jpg",
+   "source_id": 202,
+   "caption": "Спасо-Евфросиниевский монастырь в Полоцке"
+  },
+  {
+   "url": "https://metravel.by/gallery/2618/conversions/9N7qhHk3YDP4IwWkVwe4BCW1nk0wpb5SnqCVjQgw-detail_hd.jpg",
+   "source_id": 203,
+   "caption": "Руины в старом парке Освеи"
+  },
+  {
+   "url": "https://metravel.by/gallery/e0fe3877bb1241cc9e7eef423b7bb26b.webp",
+   "source_id": 658,
+   "caption": "Часовня-усыпальница Паскевичей в Гомеле"
+  },
+  {
+   "url": "https://metravel.by/gallery/3720/conversions/UtgmR2qCGwNLlFfJUC1CHJpoG8nWS1Rf5MWKnhi7-detail_hd.jpg",
+   "source_id": 148,
+   "caption": "Аллея у усадьбы в Красном Береге"
+  },
+  {
+   "url": "https://metravel.by/gallery/3393/conversions/jhC1EtiB5rJuR72rTiGkZc9dZKHUiyP0jjp9urCP-detail_hd.jpg",
+   "source_id": 153,
+   "caption": "Стена Коложской церкви в Гродно"
+  },
+  {
+   "url": "https://metravel.by/gallery/3793/conversions/DqURqbuuIhsZuE7p5nlxxZCymGieRxBTJdPoyQ14-detail_hd.jpg",
+   "source_id": 200,
+   "caption": "Костёл Воздвижения Святого Креста в Лиде"
+  },
+  {
+   "url": "https://metravel.by/gallery/2352/conversions/9e9dIKIv1wNNwujPpuXcBZq5NfZKoGpIsf1Cynxf-detail_hd.jpg",
+   "source_id": 188,
+   "caption": "Руины усадьбы в Дикушках"
+  },
+  {
+   "url": "https://metravel.by/gallery/3514/conversions/UEx4Q47U0LQBOYhC7zs2d2Kchu5JHYdogjYDNCC2-detail_hd.jpg",
+   "source_id": 196,
+   "caption": "Гольшанский замок, руины"
+  },
+  {
+   "url": "https://metravel.by/gallery/2485/conversions/XIYMIhyOHt1fslNVC2VbWNeZmhlPEvKe38dh2XD6-detail_hd.jpg",
+   "source_id": 187,
+   "caption": "Криницы Захаренка у Гамарни"
+  },
+  {
+   "url": "https://metravel.by/gallery/1930/conversions/vz3s4XSqsrAZtHIT4mUcycy4pAkLz2ArTvN4cRHk-detail_hd.jpg",
+   "source_id": 254,
+   "caption": "Осиповичская ГЭС в Вязье"
+  },
+  {
+   "url": "https://metravel.by/gallery/3449/conversions/EUYcYdM7src1TxlwKpC0DCqqItdkfXSu0355JHMF-detail_hd.jpg",
+   "source_id": 201,
+   "caption": "Двор Несвижского замка"
+  },
+  {
+   "url": "https://metravel.by/gallery/2609/conversions/c3CFcYd4SNeJhOa4pqOPv6FKtrPQVARbuiLRhOaM-detail_hd.jpg",
+   "source_id": 203,
+   "caption": "Настил экотропы «Озёравки»"
+  }
+ ]
+}

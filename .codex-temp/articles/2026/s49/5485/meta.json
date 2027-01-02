@@ -1,0 +1,267 @@
+{
+ "title": "С собакой в национальные парки Польши и Татры: где тропы открыты, а где нельзя",
+ "seo_title": "С собакой в Татры и нацпарки Польши: где можно, где нет",
+ "meta_description": "Можно ли с собакой в Татры, Карконоше, Бещады, Ойцов и на дюны: таблица правил 16 национальных парков, поводок и намордник. Сверено 28 декабря 2026.",
+ "slug": "s-sobakoi-v-natsionalnye-parki-polshi-i-tatry",
+ "countries": [
+  "Польша",
+  "Словакия"
+ ],
+ "categories": [
+  "Горы",
+  "Поход / трекинг",
+  "Подборка"
+ ],
+ "cover": {
+  "url": "https://metravel.by/gallery/563/gallery/841f66e4584b4d2f8c4e2d38310aaf63.webp",
+  "source_id": 563,
+  "caption": "Поляна Хохоловская в Татрах"
+ },
+ "points": [
+  {
+   "name": "Сивая Поляна, старт в Хохоловскую долину / Siwa Polana",
+   "lat": 49.282812,
+   "lng": 19.8427892,
+   "source_id": 563,
+   "point_id": 15042,
+   "photo": "https://metravel.by/address-image/15042/conversions/17c8be63bb0d4f459e94644aa0400c68.webp"
+  },
+  {
+   "name": "Поляна Хохоловская / Polana Chochołowska",
+   "lat": 49.2366556,
+   "lng": 19.7936694,
+   "source_id": 563,
+   "point_id": 15039,
+   "photo": "https://metravel.by/address-image/15039/conversions/d41f56af4049468f9cb2cb5467399a6d.webp"
+  },
+  {
+   "name": "Приют на Поляне Хохоловской / Schronisko PTTK na Polanie Chochołowskiej",
+   "lat": 49.2362067,
+   "lng": 19.7877502,
+   "source_id": 563,
+   "point_id": 15041,
+   "photo": "https://metravel.by/address-image/15041/conversions/cd04e30b602e4bf3b495c057204df542.webp"
+  },
+  {
+   "name": "Попрадское плесо / Popradské pleso",
+   "lat": 49.1547778,
+   "lng": 20.0794167,
+   "source_id": 738,
+   "point_id": 16013,
+   "photo": "https://metravel.by/address-image/16013/conversions/3af4f5d06e814ab0b6c57a2a62be1054.webp"
+  },
+  {
+   "name": "Приют на Турбаче / Schronisko PTTK na Turbaczu",
+   "lat": 49.5435417,
+   "lng": 20.1183057,
+   "source_id": 504,
+   "point_id": 14671,
+   "photo": "https://metravel.by/address-image/14671/conversions/718635158d2343e98de2fac8bd838cb0.JPG"
+  },
+  {
+   "name": "Дикий водопад в Карпаче / Dziki Wodospad",
+   "lat": 50.7686566,
+   "lng": 15.7277656,
+   "source_id": 421,
+   "point_id": 14165,
+   "photo": "https://metravel.by/address-image/5606/conversions/3QjIbyAR5iCko8810JizKhlHxMD6nNvfI3hLzc6C-thumb_400_wp.webp"
+  },
+  {
+   "name": "Гора Снежка / Śnieżka",
+   "lat": 50.7359303,
+   "lng": 15.7397819,
+   "source_id": 421,
+   "point_id": 14162,
+   "photo": "https://metravel.by/address-image/5603/conversions/r1q4XDjeK46nar56qmAOGwW1V1odWREbGcmgjv5M-thumb_400_wp.webp"
+  },
+  {
+   "name": "Котёл Малого озера / Kocioł Małego Stawu",
+   "lat": 50.7486921,
+   "lng": 15.7010615,
+   "source_id": 421,
+   "point_id": 14163,
+   "photo": "https://metravel.by/address-image/5604/conversions/D5YdA4m9em5bDMX8P6yLT3UEZYY84ux5qBwEmmSs-thumb_400_wp.webp"
+  },
+  {
+   "name": "Парковка YMCA в Столовых горах / Parking YMCA",
+   "lat": 50.4607283,
+   "lng": 16.3095748,
+   "source_id": 438,
+   "point_id": 14245,
+   "photo": "https://metravel.by/address-image/5872/conversions/mcG4IwiIH9GsDtIegWCvb1fMLISNzQxDmmgQaQYG-thumb_400_wp.webp"
+  },
+  {
+   "name": "Часовня «На воде» в Ойцове / Kaplica „Na Wodzie”",
+   "lat": 50.2144482,
+   "lng": 19.8306656,
+   "source_id": 293,
+   "point_id": 13449,
+   "photo": "https://metravel.by/address-image/13449/conversions/95bec4a3446a4657b4fa5084699068e1.JPG"
+  },
+  {
+   "name": "Приют на Хале Круповой / Schronisko PTTK na Hali Krupowej",
+   "lat": 49.626091,
+   "lng": 19.6447735,
+   "source_id": 455,
+   "point_id": 14389,
+   "photo": "https://metravel.by/address-image/6168/conversions/GHkhuFurCCdLNoAaPm25pn2YnUw8u2bHNamSQKig-thumb_400_wp.webp"
+  }
+ ],
+ "gallery": [
+  {
+   "url": "https://metravel.by/gallery/563/gallery/e8da8500549940259914d071db5342aa.webp",
+   "source_id": 563,
+   "caption": "Крокусы на Поляне Хохоловской"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/4f59cafff412482698e27cee249b7eec.JPG.webp",
+   "source_id": 421,
+   "caption": "Снежка, самая высокая вершина Судет"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/728a0dd9c4164f73bd919e0ee0cdda7f.JPG.webp",
+   "source_id": 438,
+   "caption": "Блендне-Скалы в Столовых горах"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/83c5a4736a0d4716be83be998c15e0a4.JPG.webp",
+   "source_id": 293,
+   "caption": "Ворота замка в Ойцове"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/0a56554e20744d35a89cb3dbba9cdc16.jpg.webp",
+   "source_id": 738,
+   "caption": "Озёра Высоких Татр на маршруте к Рысам"
+  },
+  {
+   "url": "https://metravel.by/gallery/5d53d7b629bd4955b978754d3e0a2651.webp",
+   "source_id": 504,
+   "caption": "Приют PTTK на Турбаче"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/adb53ca2cfdc47579000bfc9c9457955.JPG.webp",
+   "source_id": 330,
+   "caption": "Помост на озере в Словинском парке"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/e2257ced76de4aa89228df1542348b52.JPG.webp",
+   "source_id": 409,
+   "caption": "Склон Бабьей горы"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/461/description/c0de9bb517584a05bef9c9224f877375.JPG.webp",
+   "source_id": 461,
+   "caption": "Дунаец с Трёх Корон"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/bc1da06dfa0e43c986cdc9bbb887fafa.jpg.webp",
+   "source_id": 569,
+   "caption": "Долина Зелёного плеса в Высоких Татрах"
+  },
+  {
+   "url": "https://metravel.by/gallery/563/gallery/a056bab1b65c44f68639ecdbb9dc41c6.webp",
+   "source_id": 563,
+   "caption": "Часовня Иоанна Крестителя на Поляне Хохоловской"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/6c4d2453b8b44253b9c80a4cf21bc66a.JPG.webp",
+   "source_id": 421,
+   "caption": "Малое озеро в Карконоше"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/4bb99b10e1514de8b46d6a788f0a88c1.JPG.webp",
+   "source_id": 438,
+   "caption": "Настил в лабиринте Блендне-Скалы"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/2a653f892e364976a967ffa37f00b5a5.JPG.webp",
+   "source_id": 293,
+   "caption": "Часовня «На воде» в Ойцове"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/1a2cf3325ac04db586ef211aa49d4de9.jpg.webp",
+   "source_id": 738,
+   "caption": "Высокие Татры с маршрута на Рысы"
+  },
+  {
+   "url": "https://metravel.by/gallery/4de223b85e0a47ce9974f5d37a9e8092.webp",
+   "source_id": 504,
+   "caption": "Полевой алтарь на Хале Турбач"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/bb04a7aaa8a04b87854391c1f4d9ed59.JPG.webp",
+   "source_id": 330,
+   "caption": "Дюна Лонцка у озера Лебско"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/e7d324b438a24e80aa1ca816d203567b.JPG.webp",
+   "source_id": 409,
+   "caption": "Хребет Бабьей горы осенью"
+  },
+  {
+   "url": "https://metravel.by/gallery/6500/conversions/Zl37DbFxAZSy0eDf4AVwCGKB5eOQ08gtxgOqYM2F-detail_hd.jpg",
+   "source_id": 461,
+   "caption": "Три Короны над луговой долиной"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/29ed5016225d4632860bf248ae59bc0f.JPG.webp",
+   "source_id": 569,
+   "caption": "Зелёное плесо"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/e4d7d9f28ca149cc836832f0a0db3914.JPG.webp",
+   "source_id": 421,
+   "caption": "Приют Самотня в Карконоше"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/7f12a90756224c4196eed38c96c4836a.JPG.webp",
+   "source_id": 293,
+   "caption": "Скалы над долиной Прондника"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/0e999a8e39d24e9ebc69bfd8d218a8eb.webp",
+   "source_id": 504,
+   "caption": "Зимний Турбач"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/d38c691a582541439ef11087929c0e60.JPG.webp",
+   "source_id": 330,
+   "caption": "Маяк Чолпино"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/59b067ecfb14437ba5712686ec429ca6.JPG.webp",
+   "source_id": 409,
+   "caption": "Кедровый стланик на Бабьей горе"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/378f2efba93a4c33be4c6e6ca4fe6953.JPG.webp",
+   "source_id": 416,
+   "caption": "Водопад Сиклавица"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/d54535fcf4814264ac28a1f787b826d5.JPG.webp",
+   "source_id": 421,
+   "caption": "Дикий водопад в Карпаче"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/c99d35ba971442c0a8d3898175d4c285.JPG.webp",
+   "source_id": 293,
+   "caption": "Долина Прондника"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/8eca6d5be9174a54a5e7dc12349d5e3f.JPG.webp",
+   "source_id": 330,
+   "caption": "Закат над Балтикой у Чолпино"
+  },
+  {
+   "url": "https://metravel.by/gallery/6862/conversions/CSL2sIuRFCckvubb6ptiw3Y3QlFd8AWhlwwTsPhC-detail_hd.jpg",
+   "source_id": 497,
+   "caption": "Бабья гора зимой"
+  },
+  {
+   "url": "https://metravel.by/travel-description-image/da682b4f4a314ec48742ed3afb7c1f0e.JPG.webp",
+   "source_id": 320,
+   "caption": "Дунаец с Соколицы"
+  }
+ ]
+}
