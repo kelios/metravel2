@@ -62,28 +62,50 @@ for (const viewport of viewports) {
 
       const intro = page.getByTestId('belarus-travel-seo-hub')
       const heading = intro.getByRole('heading', { level: 1 })
+      const poland = intro.getByTestId('catalog-entry-poland')
       const readLinks = () => intro.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
-      const initial = await (async () => {
+      const measureFrames = async () => {
+        let initial
         try {
           await page.goto('/travelsby', { waitUntil: 'commit' })
           await expect.poll(() => heldScripts, { message: 'application scripts are held before hydration' }).toBeGreaterThan(0)
           await expect(page.getByTestId('travel-catalog-intro-shell')).toBeVisible()
           await expect(heading).toBeVisible()
-          return { box: await heading.boundingBox(), links: await readLinks() }
+          await expect(poland).toHaveCount(0)
+          initial = { box: await heading.boundingBox(), links: await readLinks() }
         } finally {
           resumeScripts()
         }
-      })()
-      expect(initial.links.length).toBeGreaterThan(0)
+        await expect(page.getByTestId('travels-list')).toBeVisible()
+        await expect(page.getByTestId('travel-catalog-intro-shell')).toHaveCount(0)
+        await expect(heading).toBeVisible()
+        return { initial, hydratedBox: await heading.boundingBox() }
+      }
 
-      await expect(page.getByTestId('travels-list')).toBeVisible()
-      await expect(page.getByTestId('travel-catalog-intro-shell')).toHaveCount(0)
-      await expect(heading).toBeVisible()
-      expect(await readLinks()).toEqual(initial.links)
-      const hydratedBox = await heading.boundingBox()
+      // #3897: capture the dictionary without delaying the hydrated heading measurement.
+      const [dictionary, { initial, hydratedBox }] = await Promise.all([
+        page.waitForResponse(response => response.request().method() === 'GET'
+          && new URL(response.url()).pathname.endsWith('/api/countriesforsearch/')),
+        measureFrames(),
+      ])
       if (!initial.box || !hydratedBox) throw new Error('Expected the heading in both frames')
       expect(Math.abs(initial.box.x - hydratedBox.x), 'heading horizontal offset').toBeLessThanOrEqual(2)
       expect(Math.abs(initial.box.y - hydratedBox.y), 'heading vertical offset').toBeLessThanOrEqual(8)
+
+      expect(dictionary.ok()).toBe(true)
+      const rows = await dictionary.json() as { country_id: number; country_code?: string }[]
+      const matches = rows.filter(row => row.country_code?.trim().toUpperCase() === 'PL')
+      expect(matches).toHaveLength(1)
+      const id = matches[0].country_id
+      expect(Number.isSafeInteger(id) && id > 0).toBe(true)
+      expect(rows.filter(row => row.country_id === id)).toHaveLength(1)
+      const href = `/search?countries=${id}`
+      expect(initial.links.slice(0, 3)).toEqual(['/search', '/places', '/map'])
+      expect(initial.links).not.toContain(href)
+      await expect(poland).toBeVisible()
+      await expect(poland).toHaveAttribute('href', href)
+      expect(await readLinks()).toEqual([...initial.links.slice(0, 3), href, ...initial.links.slice(3)])
+
       if (viewport.width >= 1024) {
         await expect(page.getByTestId('filter-scrollview').getByRole('checkbox').first()).toBeVisible()
       } else {
