@@ -145,17 +145,6 @@
       },
       "reason": "Поезд 9 (7d7790065): залит исключением по доле."
     },
-    "oshmyany-crossroads": {
-      "verdict": "exception",
-      "card": "#3784",
-      "decided": "2026-12-08",
-      "measured": {
-        "steps": 8,
-        "checkable": 2,
-        "freeText": 4
-      },
-      "reason": "Поезд 9: оставлен как есть по решению владельца."
-    },
     "leczyca-boruta": {
       "verdict": "exception",
       "card": "#3782",

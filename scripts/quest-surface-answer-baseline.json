@@ -353,19 +353,6 @@
     "scripts/krakow-nowahuta-quest-data.js": [
       "krakow-nowahuta|2-aleja-roz|task-color-word|сохранила"
     ],
-    "scripts/krevo-quest-data.js": [
-      "krevo-walled-maiden|3-sinagogalny-dvor|task-color-word|синагоги",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-color|красный кирпич",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-color|красным кирпичом",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|из кирпича",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|кирпич",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|кирпичей",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|кирпичи",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|кирпичная кладка",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|кирпичом",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|красный кирпич",
-      "krevo-walled-maiden|5-stena-s-zhertvoy|dict-material-surface|красным кирпичом"
-    ],
     "scripts/leczyca-quest-data.js": [
       "leczyca-boruta|1-kosciol-andrzeja|task-color-word|белая"
     ],
@@ -485,33 +472,6 @@
     ],
     "scripts/nesvizh-radziwill-quest-data.js": [
       "nesvizh-radziwill|ratusha|task-color-word|сохранившейся"
-    ],
-    "scripts/novogrudok-quest-data.js": [
-      "novogrudok-crown|2-farny-kostel|dict-color|белая",
-      "novogrudok-crown|2-farny-kostel|dict-color|бело",
-      "novogrudok-crown|2-farny-kostel|dict-color|белого",
-      "novogrudok-crown|2-farny-kostel|dict-color|белого цвета",
-      "novogrudok-crown|2-farny-kostel|dict-color|белоснежные",
-      "novogrudok-crown|2-farny-kostel|dict-color|белоснежный",
-      "novogrudok-crown|2-farny-kostel|dict-color|белые",
-      "novogrudok-crown|2-farny-kostel|dict-color|белый",
-      "novogrudok-crown|2-farny-kostel|dict-color|белым",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотистого",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотистые",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотистый",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золото",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотого",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотой",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотые",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|золотым",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|позолота",
-      "novogrudok-crown|6-borisoglebskaya|dict-color|цвета золота",
-      "novogrudok-crown|6-borisoglebskaya|dict-material-surface|позолота",
-      "novogrudok-crown|6-borisoglebskaya|dict-material-surface|позолоченные",
-      "novogrudok-crown|6-borisoglebskaya|task-asks-color|формулировка"
-    ],
-    "scripts/oshmyany-quest-data.js": [
-      "oshmyany-crossroads|1-sinagoga|task-color-word|синагогу"
     ],
     "scripts/paris-quest-data.js": [
       "paris-point-zero|6-bukinisty|dict-color|green",

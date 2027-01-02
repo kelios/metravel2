@@ -86,10 +86,6 @@
       "intro|krakow-kids-dragon-keeper||story|кости",
       "intro|krakow-kids-dragon-keeper||story|кость"
     ],
-    "scripts/krevo-quest-data.js": [
-      "intro|krevo-walled-maiden||story|каменные",
-      "intro|krevo-walled-maiden||story|камень"
-    ],
     "scripts/kruszwica-quest-data.js": [
       "intro|kruszwica-mysia-wieza||story|мыши",
       "quest_title|kruszwica-mysia-wieza||title|мыши"
@@ -139,10 +135,6 @@
     ],
     "scripts/nicosia-venetian-star-quest-data.js": [
       "intro|nicosia-venetian-star||story|венец"
-    ],
-    "scripts/novogrudok-quest-data.js": [
-      "intro|novogrudok-crown||story|белая",
-      "intro|novogrudok-crown||story|бело"
     ],
     "scripts/pinsk-quest-data.js": [
       "intro|pinsk-polesie||story|полесье",
