@@ -24,6 +24,7 @@ import {
  */
 
 const TRIP_ID = 99003
+const OWNER = { id: 1, username: 'E2E User', avatar: null }
 const FIXTURES = path.join(process.cwd(), 'e2e', 'fixtures')
 const GPX_TRACK = path.join(FIXTURES, 'trip-route-track.gpx')
 const KML_TRACK = path.join(FIXTURES, 'trip-route-track.kml')
@@ -81,16 +82,16 @@ function seedConsent(page: import('@playwright/test').Page) {
 }
 
 async function setupFakeAuth(page: import('@playwright/test').Page) {
-  await ensureAuthedStorageFallback(page)
+  await ensureAuthedStorageFallback(page, { userId: String(OWNER.id), userName: OWNER.username })
   await mockFakeAuthApis(page)
 }
 
 async function waitForFakeAuth(page: import('@playwright/test').Page) {
   await expect
-    .poll(() => page.evaluate(() => Boolean(window.localStorage.getItem('userId'))), {
+    .poll(() => page.evaluate(() => window.localStorage.getItem('userId')), {
       timeout: 15_000,
     })
-    .toBe(true)
+    .toBe(String(OWNER.id))
 }
 
 /**
@@ -165,7 +166,7 @@ async function mockImportTrip(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildTrip(currentPoints, 1)),
+      body: JSON.stringify(buildTrip(currentPoints)),
     })
   })
 
@@ -176,18 +177,17 @@ async function mockImportTrip(
       return
     }
     await waitForFakeAuth(page)
-    const ownerId = await page.evaluate(() => Number(window.localStorage.getItem('userId')))
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildTrip(currentPoints, ownerId)),
+      body: JSON.stringify(buildTrip(currentPoints)),
     })
   })
 
   return { routePuts }
 }
 
-const buildTrip = (points: RoutePointDto[], ownerId: number) => ({
+const buildTrip = (points: RoutePointDto[]) => ({
   id: TRIP_ID,
   title: 'E2E импорт трека',
   description: 'Проверка загрузки GPX/KML',
@@ -195,7 +195,7 @@ const buildTrip = (points: RoutePointDto[], ownerId: number) => ({
   status: 'planned',
   transport_mode: 'walk',
   bike_type: 'regular',
-  owner: ownerId,
+  owner: OWNER,
   participants: [],
   route: { points },
   route_geometry: points.map((point) => [point.lng, point.lat]),
@@ -368,6 +368,8 @@ test.describe('Trip planner — GPX/KML import', () => {
 
     await page.getByTestId('route-builder-save').click()
     await expect.poll(() => network.routePuts.length, { timeout: 15_000 }).toBe(2)
+    expect(network.routePuts[0].points).toHaveLength(50)
+    expect(network.routePuts[1].points).toEqual(network.routePuts[0].points)
     await expect(page.getByTestId('route-builder-save-error')).toHaveCount(0)
     await expect(page.getByTestId('route-builder-save')).toHaveCount(0)
   })

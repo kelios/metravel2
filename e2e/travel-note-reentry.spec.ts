@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth';
 import { dismissConsentBanner } from './helpers/consentBanner';
+import { uploadFirstNotePhoto } from './helpers/travelNotePhoto';
 import { mockTravelWizardUpsert } from './helpers/travelWizardFixture';
 
 const tinyPngBuffer = Buffer.from(
@@ -53,11 +54,7 @@ test('повторная короткая заметка после сохран
   await expect(page.getByTestId('travel-note.root')).toBeVisible({ timeout: 30_000 });
   const documentStart = await page.evaluate(() => performance.timeOrigin);
 
-  await page.locator('input[type="file"]').first().setInputFiles({
-    name: 'note-photo.png',
-    mimeType: 'image/png',
-    buffer: tinyPngBuffer,
-  });
+  await uploadFirstNotePhoto(page, tinyPngBuffer);
   await expect.poll(() => page.url(), { timeout: 15_000 }).toMatch(/[?&]id=\d+/);
   await expect(page.getByTestId('gallery-image').first()).toBeVisible();
 

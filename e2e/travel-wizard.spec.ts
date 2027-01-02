@@ -10,6 +10,7 @@ import { seedNecessaryConsent } from './helpers/storage';
 import { dismissConsentBanner } from './helpers/consentBanner';
 import { runtimeViewport } from './helpers/runtimeViewport';
 import { mobileProfile } from './helpers/mobileProfile';
+import { uploadFirstNotePhoto } from './helpers/travelNotePhoto';
 import { mockTravelWizardUpsert } from './helpers/travelWizardFixture';
 
 const tinyPngBuffer = Buffer.from(
@@ -1195,13 +1196,7 @@ test.describe('Создание путешествия - Полный flow', () 
 
     // Черновик создаётся по первому выбранному фото, не при открытии страницы.
     expect(upserts).toHaveLength(0);
-    // The lazy dropzone fallback also contains an input, but has no change handler.
-    // Its replacement exposes accept/multiple once file selection is ready.
-    await page.getByTestId('travel-note.root').locator('input[type="file"][multiple][accept]').setInputFiles({
-      name: 'note-photo.png',
-      mimeType: 'image/png',
-      buffer: tinyPngBuffer,
-    });
+    await uploadFirstNotePhoto(page, tinyPngBuffer);
     await expect.poll(() => upserts.length, { timeout: 15_000 }).toBeGreaterThan(0);
     expect(upserts[0]).toEqual(expect.objectContaining({ publication_format: 'note' }));
 

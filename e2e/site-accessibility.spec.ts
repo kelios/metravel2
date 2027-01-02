@@ -1,6 +1,12 @@
+import type { Page } from '@playwright/test'
 import {test,expect} from './fixtures'
 import {FALLBACK_TRAVEL_SLUG,mockFallbackTravelDetails,preacceptCookies} from './helpers/navigation'
 import { viewportProfile } from './helpers/mobileProfile'
+
+// Hydration exposes the skip link before the lazy catalogue replaces its skeleton.
+// Exercise one Tab on the loaded page. The no-JS Home checks stay independent.
+const catalogSearch = (page: Page) => page.locator('[data-screen-boundary="active"]')
+  .getByTestId('travel-catalog-search-header').getByRole('searchbox').filter({ visible: true }).first()
 
 test.use({storageState:{cookies:[],origins:[]}})
 for(const width of [390,1440]){
@@ -90,15 +96,19 @@ for(const width of [390,1440]){
         // RNW styles land and the app hydrates; focus() on a hidden skip link
         // is a silent no-op.
         await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
+        if (pathname !== '/') await expect(catalogSearch(page)).toBeVisible()
         const skip = page.locator(`a[href="${skipTarget}"]`)
         await skip.focus()
         await expect(skip).toBeFocused()
         await page.keyboard.press('Enter')
         await expect(page.locator(skipTarget)).toBeFocused()
         await page.keyboard.press('Tab')
-        await expect.poll(() => main.evaluate((element, targetId) => (
-          element.contains(document.activeElement) && document.activeElement?.id !== targetId
-        ), skipTarget.slice(1))).toBe(true)
+        await expect.poll(() => main.evaluate((element, targetId) => {
+          const item = document.activeElement
+          if (element.contains(item) && item?.id !== targetId) return 'in content'
+          return item && [item.tagName, item.id, item.getAttribute('data-testid')]
+        }, skipTarget.slice(1)), { message: 'Tab after content skip on ' + pathname })
+          .toBe('in content')
       }
     })
 
@@ -115,10 +125,12 @@ for(const width of [390,1440]){
           const item=document.activeElement
           const marker=document.getElementById('route-main-content')
           const boundary=marker?.closest('[data-screen-boundary="active"]')
-          return Boolean(item&&marker&&boundary?.contains(item)
+          const inContent = Boolean(item&&marker&&boundary?.contains(item)
             && item!==marker && !item.closest('[inert], [aria-hidden="true"], [data-testid="main-header"]')
             && (marker.compareDocumentPosition(item)&Node.DOCUMENT_POSITION_FOLLOWING))
-        })).toBe(true)
+          return inContent ? 'in content' : item && [item.tagName, item.id, item.getAttribute('data-testid')]
+        }), { message: 'Tab after content skip on ' + new URL(page.url()).pathname })
+          .toBe('in content')
       }
       const useContentSkip=async()=>{
         const previous=page.url()
@@ -157,6 +169,9 @@ for(const width of [390,1440]){
       const articleMain = page.getByRole('main')
       await expect(articleMain).toHaveCount(1)
       await expect(articleMain).toHaveAttribute('id', 'travel-main-content')
+      // The landmark also wraps the loading skeleton, before article controls exist.
+      await expect(page.locator('#root')).toHaveAttribute('data-travel-details-ready', 'true')
+      await expect(articleMain.getByTestId('travel-details-title')).toBeVisible()
       await useContentSkip()
     })
 
