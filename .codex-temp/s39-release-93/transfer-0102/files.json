@@ -1,0 +1,381 @@
+[
+  {
+    "id": 4912,
+    "slug": "montrealBuriedCity",
+    "source": "2fc81b8d76ec1d2416aba715d76a7b4b9e2d03de0a54405d8198e5933bfa5d72",
+    "locations": 9,
+    "warning": 5,
+    "locales": {
+      "ru": {
+        "yes": 138,
+        "no": 34,
+        "sha": "2fc81b8d76ec1d2416aba715d76a7b4b9e2d03de0a54405d8198e5933bfa5d72"
+      },
+      "uk": {
+        "yes": 58,
+        "no": 34,
+        "sha": "462bada80ca59640d5dc2b8ad385086d565d55f051a3fbd91c3187277548a70f"
+      },
+      "be": {
+        "yes": 57,
+        "no": 34,
+        "sha": "7fc0e302987a4b9f58011bfe15caf87e816f1ab14c68bed232ab8a20037b7ccb"
+      },
+      "pl": {
+        "yes": 62,
+        "no": 34,
+        "sha": "be988b0c5c4b10864281d63b9df8d424d734de048874a7d13d5dca9700a535ee"
+      },
+      "en": {
+        "yes": 49,
+        "no": 34,
+        "sha": "fd66e734800d548bd7dbb7eca5d2169929e7d327eb16a80dffa83dcf1ece065d"
+      }
+    },
+    "media": {
+      "PROMPT.md": {
+        "sha256": "5fea3000f94f9265d1801f2bae654226b93b60d2130b2a1b0ef89073e1bdfe9f",
+        "bytes": 4864
+      },
+      "cover.png": {
+        "sha256": "c1fdf4f29582099518101bb6264445d829eac4dd8dd3377cd9ee8f9719431b77",
+        "bytes": 2907441,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "finale.mp4": {
+        "sha256": "9569a24afa00ffa6695ba22c40978380bc8b25bc66898cb9864d6f52dfd9810d",
+        "bytes": 1952263,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "16.960000"
+      },
+      "poster.jpg": {
+        "sha256": "11e955b17bc486c69f91e1b38eb2e8043f42428477abd98f74bef0ed7dea4970",
+        "bytes": 172941,
+        "codec_name": "mjpeg",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "0.040000"
+      },
+      "scene-market.png": {
+        "sha256": "8ad261eba75c1d96499d1a8759b94ae6920d455b08d4f9b1b6f7ee40241e8d07",
+        "bytes": 3601325,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "scene-river.png": {
+        "sha256": "03c33abeb4b6f0c094e373893f6f98b8e08733e308911515e32e11bb7c0e8da5",
+        "bytes": 2910403,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      }
+    },
+    "review": "quality-review-3.md",
+    "route": 1299,
+    "locale_review": true,
+    "gates": "live-route2.log"
+  },
+  {
+    "id": 5014,
+    "slug": "chelmnoTownRuler",
+    "source": "f4d397ec784b2d5d37f1711de55a2964b22a2f7bf13a11e95ef031fbae5fa171",
+    "locations": 8,
+    "warning": 8,
+    "locales": {
+      "ru": {
+        "yes": 384,
+        "no": 28,
+        "sha": "f4d397ec784b2d5d37f1711de55a2964b22a2f7bf13a11e95ef031fbae5fa171"
+      },
+      "uk": {
+        "yes": 211,
+        "no": 28,
+        "sha": "c63582e2ac041e426585979e70955f317b4087dc5a6148aa2f095be7ea172a17"
+      },
+      "be": {
+        "yes": 237,
+        "no": 28,
+        "sha": "93970ef693d710ca6c947643f8e949809bcadeff128f8ccedea6efe2f32556c3"
+      },
+      "pl": {
+        "yes": 214,
+        "no": 28,
+        "sha": "95c4d8c53babf153223b3e6b5f7a0a770711f8eeef1c73b67f2871b115bf9df0"
+      },
+      "en": {
+        "yes": 142,
+        "no": 28,
+        "sha": "741267d4e474fab1e15df6057068a277134c4860763d89237274515b32b692bd"
+      }
+    },
+    "media": {
+      "PROMPT.md": {
+        "sha256": "91f1417273d8c780240a75d5d0a04f56ae61f8d08470fc5c97923802733183dd",
+        "bytes": 12917
+      },
+      "cover.png": {
+        "sha256": "4006f4735afa7b6283b7c734094e84a8b7db9a097c6df13fa7f0abbce3df9173",
+        "bytes": 3776416,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "finale-clean.mp4": {
+        "sha256": "e166bbc754fe02352172e43bcc71f507a178439b25d96fe198da97ed68a89fe8",
+        "bytes": 6096494,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "28.200000"
+      },
+      "finale.mp4": {
+        "sha256": "ed1961503bc606c97fe06c51091c2c1ae088344856b93d827ef6a866f0f098eb",
+        "bytes": 6271594,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "28.200000"
+      },
+      "poster.jpg": {
+        "sha256": "2a1808af4869bf4821c08f613edd0180032c52197823a62ba2ee058c59625451",
+        "bytes": 289362,
+        "codec_name": "mjpeg",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "0.040000"
+      },
+      "scene-attic.png": {
+        "sha256": "638c7146699406a6705c499124e8befe8ce254e6f0b6289fe20ca196e3d7e559",
+        "bytes": 3358361,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "scene-owls.png": {
+        "sha256": "672706cd70b05c9e347601259b75a65206f876336f873cb14cf1ea7a7db15b77",
+        "bytes": 3723745,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "scene-school.png": {
+        "sha256": "6c3a61b8b948f367128b675873a6783be36936fdbb9db321cebb1dd76c65d25d",
+        "bytes": 3530221,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      }
+    },
+    "review": "quality-review-3.md",
+    "route": 1193,
+    "locale_review": true,
+    "gates": "live-route.log"
+  },
+  {
+    "id": 5012,
+    "slug": "cuencaHatsAndCathedrals",
+    "source": "eec9baa4f2ff91132f64d9b0538b25b48813b8799a4b04ea1a42baaf88ad2711",
+    "locations": 10,
+    "warning": 6,
+    "locales": {
+      "ru": {
+        "yes": 474,
+        "no": 34,
+        "sha": "eec9baa4f2ff91132f64d9b0538b25b48813b8799a4b04ea1a42baaf88ad2711"
+      },
+      "uk": {
+        "yes": 251,
+        "no": 34,
+        "sha": "6cd8f5084f1fd29a35ebc334c00f72d9b2a243de955c2947fc2abbba8457df36"
+      },
+      "be": {
+        "yes": 236,
+        "no": 34,
+        "sha": "4c1ecf78774cf93faa68ecde9aafa8cbdc45e41e7c15e94da73caa15e12025c6"
+      },
+      "pl": {
+        "yes": 253,
+        "no": 34,
+        "sha": "974d76f248d78b9d163ffb4e3de6be6ccdd41e0e8f186af6d5c0b5a8b3a3352b"
+      },
+      "en": {
+        "yes": 162,
+        "no": 34,
+        "sha": "7a21b2adfee57f38a766af533a00f45a991f159016e03928a2884688faf9dbfe"
+      }
+    },
+    "media": {
+      "PROMPT.md": {
+        "sha256": "a8e49d1c46f37bef7491e2cb376e1c5dcc6a11bbc8f548e29979a452cb93f62b",
+        "bytes": 6073
+      },
+      "cover.png": {
+        "sha256": "88eddfa3c80172c0cd6ceae076169007e1aca545765a41554549c937442481a6",
+        "bytes": 3221913,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "finale-clean.mp4": {
+        "sha256": "2ce1ac1b116d9cd9e2984d99c00c1837fd1e258f04b54ad64883b424294d1f56",
+        "bytes": 5703687,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "25.200000"
+      },
+      "finale.mp4": {
+        "sha256": "ebac4dc937a94b74114db89e673c3d399b714b8d787897167cc35c8cd6c6f448",
+        "bytes": 5891621,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "25.200000"
+      },
+      "poster.jpg": {
+        "sha256": "a1f16ab855444618ff2f97c4880494a99347f8066274a86dd0b39adbec22aae6",
+        "bytes": 300140,
+        "codec_name": "mjpeg",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "0.040000"
+      },
+      "scene-doctor.png": {
+        "sha256": "03334871c0436ef0cb9abfde4f545af683f0421798569c4780441965ea405163",
+        "bytes": 3406055,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "scene-measure.png": {
+        "sha256": "95650a299ac2fc14ea7aa5e865c4d3f00a0c33465fcdfa147519d344b49b2aec",
+        "bytes": 3537098,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      }
+    },
+    "review": "quality-review-3.md",
+    "route": 1336,
+    "locale_review": true,
+    "gates": "live-route2.log"
+  },
+  {
+    "id": 4922,
+    "slug": "nafplioThreeFortresses",
+    "source": "5c224bbbc5ccb8b1d353f873200600fa66e9b6b194bf36e42e41e43e50295f39",
+    "locations": 10,
+    "warning": 10,
+    "locales": {
+      "ru": {
+        "yes": 369,
+        "no": 32,
+        "sha": "5c224bbbc5ccb8b1d353f873200600fa66e9b6b194bf36e42e41e43e50295f39"
+      },
+      "uk": {
+        "yes": 243,
+        "no": 32,
+        "sha": "d6f114a70b3dc7badfc1a1f6e63d43d4c28fd6cd2cc15421bb0430a41f0c6309"
+      },
+      "be": {
+        "yes": 252,
+        "no": 32,
+        "sha": "909977698c1eb67b8f897ed18d68e665885d2ea0579b3825750941446e4cfaa2"
+      },
+      "pl": {
+        "yes": 283,
+        "no": 32,
+        "sha": "e11e4e122018727b33dc87b118d2c95705a8b17f89d53b7b380ad6499c402a99"
+      },
+      "en": {
+        "yes": 145,
+        "no": 32,
+        "sha": "b7e0040e0eb6fde57702f0ecb5772bc553262fcdc8daab0f0cdd41ac53ab8c5e"
+      }
+    },
+    "media": {
+      "PROMPT.md": {
+        "sha256": "704e3cf3d638da44bc91558c6e7b8d6d74ab8cf1c97b9c0d775ab68541c95efa",
+        "bytes": 19053
+      },
+      "cover.png": {
+        "sha256": "bdbc3ea35625413ab87af23c7daab225b34209936904e72613b8384ab0c93a61",
+        "bytes": 3578125,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "finale-clean.mp4": {
+        "sha256": "51d38f9e9be1c2da1115c15650780114135b4489853444c857ce3a3db8011bde",
+        "bytes": 4132826,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "25.800000"
+      },
+      "finale.mp4": {
+        "sha256": "3ea0b1e78ff7959fa8c07cbb40c58847bb0c037860702af32802ff3dcca1ae89",
+        "bytes": 4341228,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "25.800000"
+      },
+      "poster.jpg": {
+        "sha256": "5928a36eaaa71ca5a759d816b59ca49de298f35a2fccb647b2a017e404bd38cd",
+        "bytes": 423539,
+        "codec_name": "mjpeg",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "duration": "0.040000"
+      },
+      "scene-dream.png": {
+        "sha256": "b3dc298b6b3ca9981a87eedd704a376bef72bb86d530ae8ba423b0e9ac435871",
+        "bytes": 3313063,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      },
+      "scene-newspaper.png": {
+        "sha256": "08505a10a4e4d3f681022e4338ab127654b072fadbc01e775a27d4a211e82d6f",
+        "bytes": 3416708,
+        "codec_name": "png",
+        "codec_type": "video",
+        "width": 1536,
+        "height": 1024
+      }
+    },
+    "review": "quality-review-5.md",
+    "route": 1067,
+    "locale_review": true,
+    "gates": "live-route4.log"
+  }
+]

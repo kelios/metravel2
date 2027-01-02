@@ -1,0 +1,18 @@
+HEAD 5e7fcb263c461075d479f4512ea3ac73ec6cae9e
+A  assets/quests/chelmnoTownRuler/PROMPT.md
+A  assets/quests/cuencaHatsAndCathedrals/PROMPT.md
+A  assets/quests/montrealBuriedCity/PROMPT.md
+A  assets/quests/nafplioThreeFortresses/PROMPT.md
+A  scripts/chelmno-town-ruler-quest-data.js
+A  scripts/cuenca-hats-and-cathedrals-quest-data.js
+A  scripts/montreal-buried-city-quest-data.js
+A  scripts/nafplio-three-fortresses-quest-data.js
+
+100644 9a88f22c410a99841c7916e5e6087366109c38c1 0	assets/quests/chelmnoTownRuler/PROMPT.md
+100644 b96bebc27e70bc00f9a470f1e0ad3f1a6bc657b5 0	assets/quests/cuencaHatsAndCathedrals/PROMPT.md
+100644 0d65827e8c8e887fea1cff26d71f106fd88c6e2f 0	assets/quests/montrealBuriedCity/PROMPT.md
+100644 4486b514eb53d9433155c9e92412be05edf16e58 0	assets/quests/nafplioThreeFortresses/PROMPT.md
+100644 b0b3b88eab2b424868981ea6c7ea72c438a14684 0	scripts/chelmno-town-ruler-quest-data.js
+100644 d83f7beb6f4dfe9446712057747dd00b43f52d7a 0	scripts/cuenca-hats-and-cathedrals-quest-data.js
+100644 9c9209e2749e6806c3e72e2add1cbfe0701aa8ba 0	scripts/montreal-buried-city-quest-data.js
+100644 7829c44b796f4d14052c1e1fac361e1d5caf4a0d 0	scripts/nafplio-three-fortresses-quest-data.js

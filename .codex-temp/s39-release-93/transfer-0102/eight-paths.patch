@@ -1,0 +1,1118 @@
+diff --git a/assets/quests/chelmnoTownRuler/PROMPT.md b/assets/quests/chelmnoTownRuler/PROMPT.md
+new file mode 100644
+index 000000000..9a88f22c4
+--- /dev/null
++++ b/assets/quests/chelmnoTownRuler/PROMPT.md
+@@ -0,0 +1,135 @@
++# Картинки и финал для chelmno-town-ruler
++
++Состояние на 28.12.2026, соответствует файлам в `art/`. Черновик автора со старыми титрами: `PROMPT-draft.md`.
++
++## Чего не рисовать (ответы и разгадка)
++
++- корону или венец;
++- часы и циферблат;
++- саблю, меч, шашку;
++- шпиль и любую башню под острой крышей;
++- крест и распятие, в том числе на облачении;
++- статую в нише и взрослого с младенцем на руках.
++
++Ещё нельзя: читаемый текст, линейку с делениями, современные предметы.
++
++## Обложка: `art/cover.png`
++
++```text
++Use case: cover of a city walking quest, quest card and page header
++Asset type: landscape illustration 1536x1024 (3:2)
++Scene: Watercolour and gouache storybook history illustration with a fine lively ink line, warm red brick, pale plaster, soft winter light, one warm golden accent, large clear shapes, expressive faces, a touch of gentle humour, 3:2. Chełmno in Poland, a frosty December morning in 1578. In the foreground, large, stands Magdalena, a tall young noblewoman of twenty-four with a lively determined face, her left eye bright and her right eye always closed, in a dark travelling cloak with a fur edge, bareheaded, brown hair in a simple braid, no jewellery. She has put her small travelling chest down in the middle of a cobbled street and sits on it firmly with folded arms, clearly not going anywhere. Beside her two young women companions, wrapped in shawls, exchange amused glances. Behind them a long, very straight street of brick and plaster houses with plain straight roofs; two townsmen measure its width with one very long plain smooth wooden rod and have to stop, because her chest stands exactly in their way. A small owl looks on from a wall. Do not show anywhere: a crown, a clock or dial, a sabre or sword, a church spire or any pointed tower roof, a cross or crucifix, a statue in a niche, an adult holding a baby or a small child in the arms, readable writing on a page, a ruler with marks or numbers, modern objects. No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++Constraints: no lettering, digits, logos or watermarks; main character fully in frame; calm area in an upper corner for the title; none of the objects listed in the ban section above.
++```
++
++## Иллюстрации
++
++### `art/scene-owls.png`, к шагу `clock`
++
++```text
++```text
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm red brick, pale plaster, soft winter light, one warm golden accent, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A half ruined brick cloister gallery in winter, thin snow blown in through broken arches, 1578. Three elderly nuns in worn, mismatched habits stand close together by a tiny brazier and look in astonishment at the newcomer. Magdalena, a tall young woman of twenty-four with a lively determined face, her left eye bright and her right eye always closed, in a plain black Benedictine habit with a white wimple and a black veil, no jewellery and no pendant, stands in the middle of the gallery with rolled up sleeves and a broom, looking up. On the beams above sit five owls in a row, all staring down at her with offended faces. Do not show anywhere: a crown, a clock or dial, a sabre or sword, a church spire or any pointed tower roof, a cross or crucifix, a statue in a niche, an adult holding a baby or a small child in the arms, readable writing on a page, a ruler with marks or numbers, modern objects. No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++```
++```
++
++### `art/scene-attic.png`, к шагу `powder`
++
++```text
++```text
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm red brick, pale plaster, soft winter light, one warm golden accent, large clear shapes, expressive faces, a touch of gentle humour, 3:2. The dark attic of an old monastery, slanted wooden beams, one beam of golden light full of dust. Magdalena, a tall young woman of twenty-four with a lively determined face, her left eye bright and her right eye always closed, in a plain black Benedictine habit with a white wimple and a black veil, no jewellery and no pendant, kneels by an open wooden trunk and has just pulled out a thick old book covered with grey dust; its pages are turned away from the viewer. She sneezes, and a cloud of dust goes up. Behind her two young nuns with a lantern cover their noses and laugh, a sleepy owl on a beam opens one eye. Do not show anywhere: a crown, a clock or dial, a sabre or sword, a church spire or any pointed tower roof, a cross or crucifix, a statue in a niche, an adult holding a baby or a small child in the arms, readable writing on a page, a ruler with marks or numbers, modern objects. No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++```
++```
++
++### `art/scene-school.png`, к шагу `tower`
++
++```text
++```text
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm red brick, pale plaster, soft winter light, one warm golden accent, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A bright whitewashed convent classroom around 1605, a long wooden table by a plain rectangular window. Six girls of about eleven in simple long dresses learn there: one writes with a goose quill with her tongue out, two sing with open mouths, one counts on wooden beads, one sews, one has ink on her nose. Magdalena, a tall woman of about fifty with a few wrinkles and a lively determined face, her left eye bright and her right eye always closed, in a plain black Benedictine habit with a white wimple and a black veil, no jewellery and no pendant, walks along the table and leans over the writing girl with a proud smile. Sheets of paper are seen only from the back or show plain wavy lines. An owl sleeps on top of a cupboard. Do not show anywhere: a crown, a clock or dial, a sabre or sword, a church spire or any pointed tower roof, a cross or crucifix, a statue in a niche, an adult holding a baby or a small child in the arms, readable writing on a page, a ruler with marks or numbers, modern objects. No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++```
++```
++
++## Финал: `art/finale.mp4`, без титров `art/finale-clean.mp4`
++
++Ожившая легенда: пять рисованных поз одной сцены, лёгкий наезд, реплики титрами, без звука. Раскадровка: `art/finale-scene.json`, постер: кадр на 27.2 с без титров.
++
++| Секунды | Кадр | Кто | Реплика |
++|---|---|---|---|
++| 0.0–4.0 | che-1 | Магдалена | Святые почти не спали! И мы не будем. |
++| 4.0–7.4 | che-1 | Сова | Угу. Даже я днём сплю. |
++| 7.4–11.0 | che-2 | Магдалена | Кажется, мерка великовата. |
++| 11.0–15.0 | che-3 | Магдалена | Апчхи! Вот он, устав. На чердаке! |
++| 15.0–18.6 | che-4 | Магдалена | Это вычеркнем, это допишем. |
++| 18.6–22.4 | che-4 | Сова | А пирог? Пирог обязательно впишите! |
++| 22.4–28.2 | che-5 | Магдалена | Меряй на себе. И выспись перед дорогой! |
++
++### Позы
++
++**che-1**
++
++```text
++```text
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm red brick, pale plaster, soft winter light, one warm golden accent, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A brick cloister room with a low vault at dawn, about 1580, pale plaster wall, a plain wooden table in the middle, an empty wooden shelf. On the left, large, waist up, stands Magdalena, a tall young woman of twenty-four with a lively determined face, her left eye bright and her right eye always closed, in a plain black Benedictine habit with a white wimple and a black veil, no jewellery and no pendant; she holds one finger up strictly. On the right behind the table two young nuns in the same habits can hardly keep their eyes open: one leans on her fist, the other yawns widely. Between them on the back of an empty chair sits a big round tawny owl with a very tired, disapproving face. Bare table top. Do not show: a crown, a clock, a sword, a spire, a cross, a statue, a baby, writing.
++This is the first frame of an animated scene with a locked camera: a clear stage-like composition, figures large and well separated from each other, faces clearly visible, nothing important in the top 8% and the lowest 14% of the picture. No text, letters, digits, signs, logos or watermarks.
++```
++```
++
++**che-2**
++
++```text
++```text
++This is the next pose of an animated scene with a LOCKED camera. Keep the background, framing, light, colours, painting technique, and the size, place, clothes and faces of the characters exactly the same. Change ONLY this:
++Both young nuns have fallen asleep at the table with their cheeks on their folded arms. Magdalena looks at them, startled and worried, her raised finger slowly going down. The owl has put one wing over its eyes.
++No text, letters, digits, signs or watermarks.
++```
++```
++
++**che-3**
++
++```text
++```text
++This is the next pose of an animated scene with a LOCKED camera. Keep the background, framing, light, colours, painting technique, and the size, place, clothes and faces of the characters exactly the same. Change ONLY this:
++Magdalena now holds a thick old book covered with grey dust and sneezes; a cloud of dust hangs over the table. The two nuns are awake and stare at the book with surprise. The owl is covered with dust and blinks, its feathers ruffled.
++No text, letters, digits, signs or watermarks.
++```
++```
++
++**che-4**
++
++```text
++```text
++This is the next pose of an animated scene with a LOCKED camera. Keep the background, framing, light, colours, painting technique, and the size, place, clothes and faces of the characters exactly the same. Change ONLY this:
++The dust is gone. The old book lies open on the table, its pages turned away from the viewer. Magdalena crosses something out with a goose quill in a big cheerful movement. One nun points at the page and gives advice, the other brings a plate with bread and a pie. The owl leans over the table and looks into the book with great interest.
++No text, letters, digits, signs or watermarks.
++```
++```
++
++**che-5**
++
++```text
++```text
++This is the next pose of an animated scene with a LOCKED camera. Keep the background, framing, light, colours, painting technique, and the size, place, clothes and faces of the characters exactly the same. Change ONLY this:
++The book is closed. Both nuns are rosy, rested and smiling, one of them is finishing a piece of pie. Magdalena looks straight at the viewer, smiles warmly and holds the closed book out towards the viewer with both hands. The owl sleeps happily on her shoulder. A ray of golden morning light falls on all of them.
++No text, letters, digits, signs or watermarks.
++```
++```
++
++
++### Ретушь поз 2 и 5
++
++В первой версии у героини были открыты оба глаза. Правый закрыт отдельным проходом: образцы: первая версия позы и `che-1`.
++
++**che-2**
++
++```text
++Reproduce the first reference image exactly: the same background, framing, light, colours, painting technique, characters, poses, clothes, hands, owl and objects, nothing moved. Change ONLY one detail on the face of the big nun on the left: her right eye, the one on the LEFT side of the picture, is now closed, a calm lowered eyelid with lashes, exactly as in the second reference image. Her other eye stays open and lively. Her expression stays startled and worried.
++```
++
++**che-5**
++
++```text
++Reproduce the first reference image exactly: the same background, framing, light, colours, painting technique, characters, poses, clothes, hands, owl and objects, nothing moved. Change ONLY one detail on the face of the big nun on the left: her right eye, the one on the LEFT side of the picture, is now closed, a calm lowered eyelid with lashes, exactly as in the second reference image. Her other eye stays open and lively. She keeps smiling warmly at the viewer; it must not look like a grimace.
++```
++
++## Старые файлы
++
++Всё в `media/` сделано для прежнего сюжета о землемере, в квест не брать.
+diff --git a/assets/quests/cuencaHatsAndCathedrals/PROMPT.md b/assets/quests/cuencaHatsAndCathedrals/PROMPT.md
+new file mode 100644
+index 000000000..b96bebc27
+--- /dev/null
++++ b/assets/quests/cuencaHatsAndCathedrals/PROMPT.md
+@@ -0,0 +1,59 @@
++# Картинки для cuenca-hats-and-cathedrals
++
++Общие правила: `docs/ICON_ART_PROMPTS.md`. Акварель и гуашь с тонкой линией, 3:2, без надписей, букв и цифр. Тёплый кирпич, белёные стены, терракотовая черепица, синие Анды, высокое облачное небо. Важное не ставить в нижние 10 %, запас под 16:9.
++
++**Брат Хуан:** худой немец лет пятидесяти пяти, чёрная ряса редемпториста, закатанные рукава, плотницкий карандаш за ухом, под мышкой толстая тетрадь. В последней позе он светлая полупрозрачная тень. Портретного сходства не требовать.
++**Горожане:** куэнкские мастерицы в плиссированных юбках и соломенных шляпах, без карикатуры.
++
++**Обложка.** Около 1890 года, край огромного котлована. Брат Хуан примеряет соломенную шляпу к маленькой глиняной модели церкви, как портной. Рядом мастерица скептически наклонила голову. Готового собора в кадре нет.
++
++**Сцена 1, доктор домов** (шаг 1-new-cathedral). 1886 год. Монах прижал ухо к треснувшей белёной стене, словно слушает лёгкие. Хозяева дома ждут диагноза, старушка держит дом за угол.
++
++**Сцена 2, измерение Земли** (шаг 3-old-cathedral). XVIII век, холм у города. Француз в пыльном парике смотрит в угломерный прибор, лама заслоняет ему обзор. Город вдали мелкий, без деталей башни.
++
++## Финал: живая легенда, пять поз
++
++| Поза | Что происходит | Реплики (титры) |
++| --- | --- | --- |
++| 1. 1885 год, котлован | Рабочий заглядывает на дно, брат Хуан меряет верёвкой | Рабочий: «Там уже тепло!» Хуан: «Значит, хватит» |
++| 2. 1886 год, белёная стена | Монах выписывает дому рецепт, хозяин волнуется | Хозяин: «Доктор, жить будет?» Хуан: «Если не прыгать» |
++| 3. 1903 год, пустая стройка | Казначей переворачивает кошель, выпадает пуговица | Казначей: «На шпиль». Каменщик: «На какой?» |
++| 4. 1978 год, у собора | Три великана-гостя на грузовике, инженер загородил вход руками | Инженер: «Только без вещей!» Старший гость: «Мы и есть вещи» |
++| 5. Вечер, наши дни | Мастерица протягивает вверх соломенную шляпу, тень Хуана улыбается зрителю | Мастерица: «Примерим?» Хуан: «Не спеши судить того, кто не достроил. Спроси, кто строил дальше» |
++
++Напутствие: последняя реплика Хуана, титр держать дольше остальных.
++Жесты и реплики придуманы, это сказка поверх фактов. Факты поз в research.md. Гости в позе 4 закутаны в брезент, форма не угадывается.
++
++**Не показывать на обложке и в сценах** (разгадка): грузовик с гостями, тень Хуана, преемников у чертежей.
++**Не показывать нигде** (ответы шагов): статую на крыше собора; колокола; колонны и ротонду; башенные часы и циферблаты; кресты на фронтонах; три голубых купола вместе; год над дверью; надпись на церкви Кармен.
++Не показывать также смерть, инкские святыни как декорацию, машины в исторических сценах, вывески.
++
++## Готовые файлы
++
++Окончательные промпты лежат в `art/prompts/<имя>.txt`. Рисовал image_gen, 1536×1024.
++
++- `art/cover.png`
++- `art/f1.png`
++- `art/f2.png`
++- `art/f3.png`
++- `art/f4.png`
++- `art/f5.png`
++- `art/scene-doctor.png`
++- `art/scene-measure.png`
++
++Финал: `finale/cuenca-hats-and-cathedrals-ru.mp4` (титры), `finale/cuenca-hats-and-cathedrals-clean.mp4` (без титров, для других языков), `finale/cuenca-hats-and-cathedrals-poster.jpg`. Такты: `finale.json`.
++
++| Кадр | Кто | Титр |
++| --- | --- | --- |
++| f1 | Рабочий, 1885 год | Там уже тепло! |
++| f1 | Брат Хуан | Значит, хватит. |
++| f2 | Хозяин, 1886 год | Доктор, жить будет? |
++| f2 | Брат Хуан | Если не прыгать. |
++| f3 | Казначей, 1903 год | На шпиль. |
++| f3 | Каменщик | На какой? |
++| f4 | Инженер, 1978 год | Только без вещей! |
++| f4 | Гости | Мы и есть вещи. |
++| f5 | Мастерица | Примерим? |
++| f5 | Брат Хуан | Не спеши судить того, кто не достроил. Спроси, кто строил дальше. |
++
++Монах с чёрным кушаком: брат Хуан был редемптористом, верёвочный пояс францисканский.
+diff --git a/assets/quests/montrealBuriedCity/PROMPT.md b/assets/quests/montrealBuriedCity/PROMPT.md
+new file mode 100644
+index 000000000..0d65827e8
+--- /dev/null
++++ b/assets/quests/montrealBuriedCity/PROMPT.md
+@@ -0,0 +1,25 @@
++# Монреаль. Город, который спрятался под мостовой
++
++Художественная линия — вымышленная современная археолог Элиза рисует карту и спорит с карандашом. Главные приметы персонажа во всех кадрах — тёмные вьющиеся волосы, веснушки, бирюзовая куртка и жёлтый шарф. Герои придуманы.
++
++## Обложка — art/cover.png
++
++```text
++Original hand-painted Canadian travel storybook illustration in transparent watercolor, warm ink outlines, textured creamy paper, expressive faces, saturated teal, honey gold and brick red, clear visual focus. Landscape 3:2, safe middle 16:9 horizontal crop. In contemporary Old Montreal a fictional archaeologist in her mid thirties with dark curly hair tied back, freckles, teal canvas jacket and mustard yellow scarf crouches on a wide public cobblestone plaza. She is intensely delighted and amused as she looks down at a large folded sheet covered only with meandering blue ink strokes. Both her hands are low at waist level on the paper, one holding a red pencil with an eraser. A thin blue painted stream runs out of the paper and winds between the paving stones toward the river like an optical illusion. A small curious grey squirrel investigates the stream. Deep background of pale grey stone warehouse walls with simple flat rooflines, red shutters, maple leaves, hazy St Lawrence River and a tiny distant low cargo ship seen broadside. Keep the face and the map clear even at thumbnail size, top left calm sky, important elements away from edges. No words, letters, digits, map symbols, label, logo, signage, watermarks or border. No colonnade, pillar, triangular pediment, triangular roof, towers, churches, domes, flags, banners, statues, stars, raised hands or any identifiable landmark. No historical portrait. No harsh photorealism.
++```
++
++## Иллюстрация к шагу point — art/scene-river.png
++
++```text
++A new original watercolor travel storybook illustration in the same style, palette, facial features, clothes and proportions as the supplied cover. Landscape 3:2, center-safe 16:9. A playful imaginary cutaway drawing of an old city pavement with an empty arched stone collector below it, viewed from the side like a theatre set. The same fictional archaeologist with dark curly hair, freckles, teal canvas jacket and mustard scarf sits on a low bench on the plaza, both hands resting on her lap, leaning over her open paper sketch of a blue meandering line with pleased recognition. Under the pavement blue light traces a faint reflection along the dry floor of a gently curving brick passage, suggesting the memory of a former river. A rust red maple leaf floats across the foreground. Daylight above contrasts with cool, quiet underground blues. No actual hole in the street or digging, nobody underground, no readable text or marks, logo, signs, numbers, border, columns, triangular shapes, church, towers, flags, dome, statue, stars or hands above shoulders.
++```
++
++## Иллюстрация к шагу market — art/scene-market.png
++
++```text
++Original warm watercolor travel storybook illustration with the same warm ink outlines, lively autumnal gold and teal palette, 3:2 landscape with central 16:9 safe area. A lively imagined scene at an open Montreal market along the waterfront in the early 19th century, seen from low to the ground. A smiling woman in a simple long work dress with an apron and kerchief and a young adult produce porter in simple linen shirt and wool trousers have both stopped to watch a small round orange pumpkin rolling slowly downhill from an overturned basket on the cobbled square. Their hands stay low, below their chests. A curious grey squirrel peers at the pumpkin. Behind them simple blank sandstone walls, wooden shutters and distant calm water, no identifiable architecture. No cars, electrical lights, asphalt or modern objects. No words, logos, digits, signage, towers, flags, banners, triangular roofs, columns, pediments, domes, statues, stars or raised hands. No reenactment presented as a historical document.
++```
++
++## Правила приёмки
++
++Проверить оригиналы и центральный кроп 16:9. Элиза и план читаются в малом размере. Сюжетные сцены не заменяют документальные доказательства. Исключить все изображения, раскрывающие ответы, в том числе жест финальной статуи. Для общего финала без титров и звука подходит та же обложка, без отдельной отрисовки подписей.
+diff --git a/assets/quests/nafplioThreeFortresses/PROMPT.md b/assets/quests/nafplioThreeFortresses/PROMPT.md
+new file mode 100644
+index 000000000..4486b514e
+--- /dev/null
++++ b/assets/quests/nafplioThreeFortresses/PROMPT.md
+@@ -0,0 +1,113 @@
++# Картинки для nafplio-three-fortresses
++
++Общие правила: `docs/ICON_ART_PROMPTS.md` (illustration preset, обложка квеста).
++
++Общее: акварель и гуашь с тонкой линией, 3:2, без надписей, букв и цифр. Днём на улице: кремовые стены, терракотовые крыши, полоска синего моря, мягкое золото. Ночью (обложка и поза 1): лунный свет и один тёплый фонарь. В камере и в зале суда только стены и дневной свет из окон. Важное не ставить в нижние 10 %, запас под кадр 16:9.
++
++Колокотронис: 64 года, высокий, жилистый, загорелый, орлиный нос, огромные седые усы, длинные седые волосы, мягкая тёмно-красная шапочка, синяя расшитая куртка, широкие синие шаровары. Терцетис: лет тридцать пять, хрупкий, редкая бородка, серо-зелёный сюртук, гладкий белый воротник. Полизоидис: около тридцати, тёмные усы, пробор, чёрный сюртук, гладкий белый воротник.
++
++**Обложка.** Сентябрьская ночь 1833 года. Старый генерал с лейкой стоит среди саженцев и удивлённо смотрит на смущённого коменданта с фонарём. Солдаты крадутся между грядками, один наступил в ведро.
++
++**Сцена 1, как во сне** (к шагу 2-syntagma). Простая камера: генерал щиплет себя за руку, проверяя, не спит ли, тюремщик принёс суп.
++
++**Сцена 2, газета** (к шагу 4-agios-spyridon). Идра, 1831 год. Издатель развешивает сырые листы, лица почти не видно, мальчик несёт стопку.
++
++## Финал: живая легенда, пять поз
++
++Рисованные позы, камера неподвижна, реплики идут титрами при монтаже, на самих рисунках букв нет.
++
++| Поза | Что происходит | Реплики (титры) |
++| --- | --- | --- |
++| 1. 1833 год, сад ночью | Комендант с фонарём, генерал с лейкой | Комендант: «Генерал, вы арестованы». Генерал: «Сорок человек? Грядки не топчите» |
++| 2. Май 1834 года, суд | Министр протягивает перо, двое судей его не берут | Министр: «Подпишите!» Полизоидис: «Лучше отрубите мне руку». Терцетис: «И я не стану» |
++| 3. Осень 1834 года, суд над судьями | Те же двое на скамье подсудимых, зал хлопает | Полизоидис: «Нас оправдали?» Терцетис: «Кажется, нам хлопают» |
++| 4. Лето 1836 года, Афины | Генерал кричит из окна вслед судье | Генерал: «Приходи завтра!» И следом: «Приходи рано!» |
++| 5. Вечер, наши дни | Гостья звонит домой, рядом светлые тени генерала и судьи | Терцетис: «Говорите, я записываю». Генерал: «Есть кого расспросить? Не откладывай. Приходи рано» |
++
++Напутствие: последняя реплика генерала, титр держать дольше остальных.
++Слова об отрубленной руке, «Приходи завтра» и «Приходи рано» взяты из источников (research.md). Остальные реплики придуманы, это сказка поверх фактов.
++
++**Не показывать на обложке и в сценах** (разгадка): двух судей вместе, отказ брать перо, судью за записью, генерала у окна в Афинах, лицо издателя.
++
++**Не показывать нигде** (ответы шагов): петуха и других птиц; часы и башню; колокол; юбку или фустанеллу на мужчине; ствол, пень, бревно; бабочку, галстук, шейный бант; книгу, плиту или табличку с буквами; шлем и гребень на головном уборе.
++Не показывать также льва, конный памятник, казнь, цепи, кровь, вывески, машины.
++
++## Готовые картинки
++
++Все картинки нарисованы 28.12.2026: `art/cover.png` (обложка), `art/scene-dream.png` (шаг 2), `art/scene-newspaper.png` (шаг 4), финал из пяти поз. На позе naf-3 отдельной правкой убран шейный бант у обвинителя: это ответ одного из шагов.
++
++## Точные промпты
++
++Первой делается поза naf-1, за ней naf-2. Позы 2–5 берут naf-1 как образец (`.codex-temp/finale-pilot/naf/1.png`), а лица судей в позах 3–5 берутся из naf-2 (`.codex-temp/finale-pilot/naf/2.png`).
++
++### nafplio-three-fortresses-cover
++
++```text
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, deep blue night, cool moonlight with one warm lantern, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A vegetable garden outside Nafplio, a September night in 1833, moonlight and lantern light. On the left, large, Kolokotronis, an old Greek general of about sixty-four, tall and wiry, tanned lined face, eagle nose, huge grey moustache, long grey hair to his shoulders under a small soft dark red cap, dark blue embroidered jacket, wide dark blue baggy trousers and boots, sleeves rolled up, stands among small thin saplings in clay pots with a watering can in his hand and looks up in honest surprise. On the right a young embarrassed commandant in a light blue uniform and a flat peaked cap raises a lantern, behind him a long line of soldiers in the same flat caps tries to tiptoe between the cabbage beds, one has stepped into a bucket. Far behind, a dark hill with an empty wall line with nothing standing on it. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++```
++
++### nafplio-three-fortresses-scene-dream
++
++```text
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, a plain interior with warm cream walls and soft daylight from the windows, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A small vaulted cell, morning, 1833. Kolokotronis, an old Greek general of about sixty-four, tall and wiry, tanned lined face, eagle nose, huge grey moustache, long grey hair to his shoulders under a small soft dark red cap, dark blue embroidered jacket, wide dark blue baggy trousers and boots sits on a plain bunk and pinches his own forearm with great suspicion, checking whether he is awake. A round-faced jailer has put a bowl of soup on a stool and watches him with sympathy. The small barred window shows only pale sky. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++```
++
++### nafplio-three-fortresses-scene-newspaper
++
++```text
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm cream walls, terracotta roofs, bougainvillea and a strip of deep blue sea, soft golden light, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A tiny printing shop on the island of Hydra, 1831, daylight. A stern dark-haired young publisher with a neat moustache, seen from behind and half in profile, face not clearly visible, white shirt sleeves, inky fingers, pins a damp sheet with faint grey strokes on a line. A boy apprentice with an ink smudge on his nose carries a stack of sheets. The harbour with sailing boats in the open door. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++No text, letters, digits, logos, frames or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop.
++```
++
++### naf-1
++
++```text
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, deep blue night, cool moonlight with one warm lantern, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A vegetable garden outside Nafplio, a September night in 1833, moonlight. On the left, large, Kolokotronis, an old Greek general of about sixty-four, tall and wiry, tanned lined face, eagle nose, huge grey moustache, long grey hair to his shoulders under a small soft dark red cap, dark blue embroidered jacket, wide dark blue baggy trousers and boots holds a watering can over small thin saplings in clay pots. On the right, large, a young embarrassed commandant in a light blue uniform and a flat peaked cap holds a lantern and a folded sheet with faint grey strokes. Behind him three soldiers in flat caps stand stiffly between cabbage beds. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++This is the first frame of an animated scene with a locked camera: a clear stage-like composition, figures large and well separated from each other, faces clearly visible, nothing important in the top 8% and the lowest 14% of the picture. No text, letters, digits, signs, logos or watermarks.
++```
++
++### naf-2
++
++```text
++Use .codex-temp/finale-pilot/naf/1.png as the reference for the painting technique only, not for the people, the place or the light.
++
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, a plain interior with warm cream walls and soft daylight from the windows, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A high domed courtroom in Nafplio, May 1834, daylight from arched windows. On the left, large, a red-faced minister in a richly embroidered dark parade coat holds out a goose quill at arm's length. On the right, large, stand Polyzoidis, a stern dark-haired judge of about thirty with a neat moustache and a side parting, a plain long black coat buttoned up to a simple high white collar, with arms firmly crossed, and Tertsetis, a slight, clean, gentle judge of about thirty-five with thin brown hair, a short thin beard and curious eyes, a plain long grey-green coat buttoned up to a simple high white collar, with both hands hidden behind his back. A sheet with faint grey strokes lies on the table between them. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++This is the first frame of an animated scene with a locked camera: a clear stage-like composition, figures large and well separated from each other, faces clearly visible, nothing important in the top 8% and the lowest 14% of the picture. No text, letters, digits, signs, logos or watermarks.
++```
++
++### naf-3
++
++```text
++Use .codex-temp/finale-pilot/naf/1.png as the reference for the painting technique only and .codex-temp/finale-pilot/naf/2.png as the reference for the two judges.
++
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, a plain interior with warm cream walls and soft daylight from the windows, large clear shapes, expressive faces, a touch of gentle humour, 3:2. The same kind of courtroom in Nafplio, autumn 1834. In the centre, large, Polyzoidis, a stern dark-haired judge of about thirty with a neat moustache and a side parting, a plain long black coat buttoned up to a simple high white collar and Tertsetis, a slight, clean, gentle judge of about thirty-five with thin brown hair, a short thin beard and curious eyes, a plain long grey-green coat buttoned up to a simple high white collar sit side by side on a plain defendants' bench, one stern, the other with a shy smile. On the right a tall sandy-haired Scottish prosecutor in a dark coat lowers his papers, disappointed. On the left townspeople, women in headscarves and men in long coats, clap with all their might. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++This is the first frame of an animated scene with a locked camera: a clear stage-like composition, figures large and well separated from each other, faces clearly visible, nothing important in the top 8% and the lowest 14% of the picture. No text, letters, digits, signs, logos or watermarks.
++```
++
++### naf-4
++
++```text
++Use .codex-temp/finale-pilot/naf/1.png as the reference for the general's face and clothes and the painting technique, not for the place or the light, and .codex-temp/finale-pilot/naf/2.png as the reference for the face and clothes of Tertsetis, the slight judge in the grey-green coat.
++
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm cream walls, terracotta roofs, bougainvillea and a strip of deep blue sea, soft golden light, large clear shapes, expressive faces, a touch of gentle humour, 3:2. A sunny street in Athens, summer 1836. On the left, large, Kolokotronis, an old Greek general of about sixty-four, tall and wiry, tanned lined face, eagle nose, huge grey moustache, long grey hair to his shoulders under a small soft dark red cap, dark blue embroidered jacket, wide dark blue baggy trousers and boots leans far out of a ground-floor window with blue shutters and shouts with one hand at his mouth, half fierce, half happy. On the right, large, Tertsetis, a slight, clean, gentle judge of about thirty-five with thin brown hair, a short thin beard and curious eyes, a plain long grey-green coat buttoned up to a simple high white collar has stopped on the pavement with a bundle of blank loose sheets under his arm and looks back over his shoulder, beaming. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++This is the first frame of an animated scene with a locked camera: a clear stage-like composition, figures large and well separated from each other, faces clearly visible, nothing important in the top 8% and the lowest 14% of the picture. No text, letters, digits, signs, logos or watermarks.
++```
++
++### naf-5
++
++```text
++Use .codex-temp/finale-pilot/naf/1.png as the reference for the general's face and clothes and the painting technique, not for the place or the light, and .codex-temp/finale-pilot/naf/2.png as the reference for the face and clothes of Tertsetis, the slight judge in the grey-green coat.
++
++PROMPT:
++Watercolour and gouache storybook history illustration with a fine lively ink line, warm cream walls, terracotta roofs, bougainvillea and a strip of deep blue sea, soft golden light, large clear shapes, expressive faces, a touch of gentle humour, 3:2. Nafplio today, a warm evening, a quiet park alley with palms and oleanders, on a far hill an empty wall line with nothing standing on it. On the left, waist up, a woman traveller of about thirty in a light denim jacket with a small backpack holds a phone at her ear and smiles. On the right, large, the ghost of Kolokotronis, an old Greek general of about sixty-four, tall and wiry, tanned lined face, eagle nose, huge grey moustache, long grey hair to his shoulders under a small soft dark red cap, dark blue embroidered jacket, wide dark blue baggy trousers and boots, whole and alive-looking, slightly transparent, softly glowing at the edges, never a skeleton, sits on a park bench and bends towards the viewer with a warm half-smile, one open hand held out as good advice. Beside him the equally glowing ghost of Tertsetis, a slight, clean, gentle judge of about thirty-five with thin brown hair, a short thin beard and curious eyes, a plain long grey-green coat buttoned up to a simple high white collar writes quickly on loose blank sheets on his knee. Do not show anywhere: a rooster or any bird, a clock, a tower, a bell, a kilt, skirt or fustanella on a man, a tree trunk, stump or log, a bow tie, cravat or knotted scarf, a bound book, tablet or stone slab with letters, a lion, a helmet or crested headgear, an equestrian statue, a guillotine, gallows, blood, chains, cars, shop signs.
++This is the first frame of an animated scene with a locked camera: a clear stage-like composition, figures large and well separated from each other, faces clearly visible, nothing important in the top 8% and the lowest 14% of the picture. No text, letters, digits, signs, logos or watermarks.
++```
+diff --git a/scripts/chelmno-town-ruler-quest-data.js b/scripts/chelmno-town-ruler-quest-data.js
+new file mode 100644
+index 000000000..b0b3b88ea
+--- /dev/null
++++ b/scripts/chelmno-town-ruler-quest-data.js
+@@ -0,0 +1,188 @@
++module.exports = [
++  {
++    "quest_id": "chelmno-town-ruler",
++    "title": "Хелмно: Мерка матери Магдалены",
++    "city": {
++      "name": "Хелмно",
++      "lat": 53.34905,
++      "lng": 18.42235,
++      "country": 160
++    },
++    "meta": {
++      "lat": 53.35072,
++      "lng": 18.42878,
++      "duration_min": 70,
++      "difficulty": "easy",
++      "tags": [
++        "first-visit",
++        "history",
++        "citywalk",
++        "public-walk",
++        "architecture",
++        "story"
++      ]
++    },
++    "storage_key": "quest_chelmno_town_ruler_v1",
++    "intro": {
++      "step_id": "intro",
++      "title": "Гостья, которая не уехала",
++      "location": "Grudziądzka, снаружи Грудзёндзских ворот, со стороны парка",
++      "story": "В декабре 1578 года в Хелмно приехала погостить Магдалена Мортеньская, младшая дочь богатого шляхтича. Отец запретил ей учиться читать, чтобы выбить из головы монастырь, и она выучилась тайком. В монастыре ей позволили немного пожить. Уезжать Магдалена отказалась.\n\nСпустя годы по уставу, который составили здесь при Магдалене, стали жить 22 женских бенедиктинских монастыря от Познани до Смоленска. Устав по-латыни — regula. Тем же словом римляне называли линейку.\n\nВ Хелмно своя линейка была у целого города. От ворот до Рынка ты пройдёшь по одной из улиц, ширину которых ею отмеряли. А до монастыря нам с тобой предстоит выяснить, как Магдалена нашла мерку для стольких людей. С первой попытки у неё вышла беда.\n\nПешком около 1,15 км, с остановками минут семьдесят. На Рынке можно передохнуть за пирожным. Билеты не нужны, оставайся на тротуарах и площадях. Ратушу и ворота ремонтируют, работы запланированы до середины 2029 года. Иди по открытым проходам в обход ограждений. Если леса закроют ворота, на первых двух остановках можно открыть фотографии по ссылкам.",
++      "task": "Начни у Грудзёндзских ворот со стороны парка. Остановись там, откуда видно верх башни.",
++      "hint": null,
++      "answer_pattern": {
++        "type": "any",
++        "value": ""
++      },
++      "lat": 53.35072,
++      "lng": 18.42878,
++      "mapsUrl": "https://maps.google.com/?q=53.35072,18.42878",
++      "point_role": "start"
++    },
++    "steps": [
++      {
++        "step_id": "gate",
++        "title": "Ворота с часовней на плечах",
++        "location": "Brama Grudziądzka, вид снаружи, со стороны парка",
++        "story": "Грудзёндзские ворота построили в конце XIII века, и из семи городских ворот они были главными. В XVII веке прямо над проездом устроили часовню, оттого у оборонительной башни такой нарядный верх.\n\nЧасовня ворота и спасла. В XIX веке город расширял проезды и пять других ворот разобрал, а эти тронуть не решились.\n\nДома Магдалену ждал совсем другой порядок. Двух старших дочерей отец уже выдал замуж и третью готовил к тому же. Когда она заупрямилась, он велел строго присматривать за ней в родовом имении Мортенги. Днём с неё не спускали глаз. Зато по ночам Магдалена читала книгу проповедей, которую ей тайком привезли с ярмарки.\n\nУ отца, выходит, была своя мерка для дочерей, одна на всех. Младшая в неё не поместилась. Она выбрала монастырь, а образцом для неё была та, кого в Хелмно поместили в нишу над аркой.",
++        "task": "В нише над аркой найди женщину с поднятыми руками. Что у неё на голове поверх платка?",
++        "hint": "Отойди на несколько шагов к парку и посмотри на голову фигуры прямо под раковиной. Если мешают леса, открой снимок по ссылке на этой остановке и увеличь нишу.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"корона\",\"у нее на голове корона\",\"у женщины корона\",\"a golden crown\",\"a crown on her head\",\"короны\",\"корону\",\"короной\",\"в короне\",\"она в короне\",\"золотая корона\",\"золотую корону\",\"позолоченная корона\",\"корона золотая\",\"золоченая корона\",\"на голове корона\",\"королевская корона\",\"большая корона\",\"маленькая корона\",\"корона на голове\",\"золотой венец\",\"венец\",\"золотая корона с зубцами\",\"корона марии\",\"корона богородицы\",\"карона\",\"залатая карона\",\"у кароне\",\"вянец\",\"золота корона\",\"вінець\",\"korona\",\"korone\",\"w koronie\",\"złota korona\",\"zlota korona\",\"crown\",\"a crown\",\"golden crown\",\"gold crown\",\"krone\",\"corona\",\"kruna\",\"платок и корона\",\"корона и платок\",\"корона поверх платка\"]"
++        },
++        "lat": 53.35072,
++        "lng": 18.42878,
++        "mapsUrl": "https://maps.google.com/?q=53.35072,18.42878",
++        "point_role": "required",
++        "poi_info": {
++          "is_museum": false,
++          "website": "https://commons.wikimedia.org/wiki/File:Brama_Grudzi%C4%85dzka_w_Chelmnie.jpg"
++        }
++      },
++      {
++        "step_id": "clock",
++        "title": "Погостить на время",
++        "location": "Brama Grudziądzka, вид со стороны улицы Grudziądzka",
++        "story": "С городской стороны над аркой Грудзёндзских ворот видна гладкая стена с высоким готическим окном. По ту сторону арки когда-то был ров с подъёмным мостом, а в самой башне держали городскую тюрьму.\n\nМагдалене разрешили провести в монастыре некоторое время. Срок вышел, она осталась. Отец грозил наказать весь монастырь, но всё-таки уступил.\n\nА ведь упорствовала она ради развалин. В монастыре жили три монахини, и среди них ни одной бенедиктинки. По рассказу монастырского летописца, в галереях ухали совы.\n\nВ июне 1579 года Магдалена дала обеты, а спустя неделю её избрали аббатисой. Уже через полгода после приезда гостья сама решала, когда сёстрам вставать и ложиться. Прав у неё теперь хватало, а вот показать, как жить по уставу, было некому.",
++        "task": "Посмотри на башню со стороны города. Что закреплено на стене между готическим окном и аркой?",
++        "hint": "Ищи тёмный квадрат прямо под окном. Если его закрыли леса, открой по ссылке на этой остановке снимок арки со стороны города.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"часы\",\"там висят часы\",\"на стене часы\",\"на стене висят часы\",\"a wall clock\",\"часов\",\"часам\",\"часики\",\"циферблат\",\"циферблат часов\",\"часы с римскими цифрами\",\"часы со стрелками\",\"квадратные часы\",\"городские часы\",\"башенные часы\",\"настенные часы\",\"уличные часы\",\"большие часы\",\"старые часы\",\"черные часы\",\"темные часы\",\"часы квадратные\",\"там часы\",\"это часы\",\"висят часы\",\"гадзіннік\",\"гадзиннік\",\"гадзіннік на сцяне\",\"цыферблат\",\"годинник\",\"zegar\",\"zegarek\",\"zegary\",\"tarcza zegara\",\"tarcza zegarowa\",\"zegar scienny\",\"zegar ścienny\",\"clock\",\"a clock\",\"the clock\",\"clock face\",\"clocks\",\"watch\",\"uhr\",\"eine uhr\",\"orologio\",\"часы со стрелками и цифрами\",\"часы на стене\"]"
++        },
++        "lat": 53.35044,
++        "lng": 18.42805,
++        "mapsUrl": "https://maps.google.com/?q=53.35044,18.42805",
++        "point_role": "required",
++        "poi_info": {
++          "is_museum": false,
++          "website": "https://commons.wikimedia.org/wiki/File:Brama_Grudzi%C4%85dzka_w_Chelmnie,_rok_2025.jpg"
++        }
++      },
++      {
++        "step_id": "rider",
++        "title": "Два с половиной прута",
++        "location": "Rynek, памятник конным стрелкам",
++        "story": "У памятника конным стрелкам на Рынке кончается улица Грудзёндзская, прямая как стрела. Её ширину в Хелмно умели задать ещё до того, как по обеим сторонам появились дома.\n\nМестный землемер отмерял от края улицы один хелминский прут, второй и ещё половинку. В каждом пруте чуть больше четырёх метров тридцати сантиметров. Вот и получалось от дома до дома около одиннадцати метров. На Рынке виден и остальной чертёж города. Прямые улицы уходят от площади и пересекаются под прямым углом.\n\nВсадник появился здесь гораздо позже, в память о 8-м полке конных стрелков. Полк стоял в Хелмно с 1922 года. У кавалериста тоже был свой устав, вплоть до того, с чем садиться в седло.\n\nА у молодой аббатисы даже распорядок дня взять было негде. Для улицы хватило двух прутьев с половиной. Для себя и сестёр Магдалена выбрала самую высокую мерку, о какой только читала.",
++        "task": "С площади посмотри вдоль улицы, которая ведёт к воротам. Мысленно уложи поперёк неё два длинных прута и ещё половинку. Теперь взгляни на всадника. Какое холодное оружие он держит в опущенной руке?",
++        "hint": "Посмотри со стороны правой ноги всадника. Проследи взглядом от его кисти к сапогу.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"сабля\",\"сабли\",\"саблю\",\"саблей\",\"сабелька\",\"с саблей\",\"кавалерийская сабля\",\"изогнутая сабля\",\"длинная сабля\",\"сабля сбоку\",\"сабля в ножнах\",\"у него сабля\",\"это сабля\",\"шашка\",\"шашку\",\"шашка в ножнах\",\"палаш\",\"кавалерийский палаш\",\"шабля\",\"шабля збоку\",\"кавалерыйская шабля\",\"кавалерійська шабля\",\"шаблюка\",\"szabla\",\"szable\",\"szablę\",\"szabla kawaleryjska\",\"szabelka\",\"sabre\",\"saber\",\"a sabre\",\"a saber\",\"cavalry sabre\",\"cavalry saber\",\"sabel\",\"säbel\",\"saebel\",\"кавалерийскую саблю\",\"саблю в правой руке\",\"саблю в руке\",\"клинок\",\"кривая сабля\",\"сабля в руке\",\"меч\",\"изогнутый меч\",\"sword\",\"miecz\"]"
++        },
++        "lat": 53.34934,
++        "lng": 18.4238,
++        "mapsUrl": "https://maps.google.com/?q=53.34934,18.4238",
++        "point_role": "required"
++      },
++      {
++        "step_id": "cafe",
++        "title": "Перекус по желанию в Kawiarnia u Alicji",
++        "location": "Kawiarnia u Alicji (Staropolska), угол Rynek 8 и Toruńska 1",
++        "story": "На углу Рынка и Торуньской можно взять пирожное или пончик. В городском справочнике кондитерская записана как Staropolska, а на картах она встречается и под именем Kawiarnia u Alicji.\n\nВ уставе Магдалены до кухни тоже дошло дело. Сёстры отказались от старого обычая обходиться без мяса. Про пирожные, насколько я знаю, они ничего не постановили.\n\nПеред праздниками лучше уточнить часы по телефону +48 517 828 050.",
++        "task": "Какое правило для перерыва ты впишешь в свой устав? Опиши его в нескольких словах.",
++        "hint": "Можно указать, сколько минут полагается сидеть за чашкой кофе или кому достаётся последний кусок пирога.",
++        "answer_pattern": {
++          "type": "any_text",
++          "value": "{\"min_length\":4}"
++        },
++        "lat": 53.34855,
++        "lng": 18.4225,
++        "mapsUrl": "https://maps.google.com/?q=53.34855,18.4225",
++        "point_role": "optional",
++        "poi_info": {
++          "is_museum": false,
++          "website": "https://chelmno.pl/noclegi-i-gastronomia/lokalna-gastronomia/"
++        }
++      },
++      {
++        "step_id": "fara",
++        "title": "Мерка для святых",
++        "location": "Угол Franciszkańska и 22 Stycznia, у ограды приходской церкви",
++        "story": "У приходской церкви Успения в Хелмно две башни, а достроили только одну. Саму церковь возвели примерно с 1280 по 1320 год, северную башню закончили в 1501-м, южная так и осталась ниже.\n\nЧтобы судить о высоте недостроенной башни, достаточно взглянуть на её соседку. Магдалена точно так же сверяла свою жизнь с чужой. Только за образец она взяла святых.\n\nСёстры стали в точности повторять то, о чём читали в житиях. Они мало спали и почти ничего не ели.\n\nВмешался её дядя, хелминский епископ Пётр Костка. Он велел сёстрам побольше спать и лучше есть. А как дальше жить в монастыре, всё ещё предстояло решить.",
++        "task": "Найди самую высокую башню. Если её закрывают ветки, посмотри на неё с угла Klasztorna и Szkolna дальше по пути. Какой формы у неё крыша сразу над верхним рядом кирпичных окон? Назови саму крышу или её форму.",
++        "hint": "Сравни ширину крыши внизу и наверху. Ещё один ракурс есть у ограды со стороны Franciszkańska.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"шпиль\",\"шпиля\",\"шпилем\",\"шпилек\",\"шпили\",\"острый шпиль\",\"высокий шпиль\",\"длинный шпиль\",\"шпиль с крестом\",\"серый шпиль\",\"металлический шпиль\",\"остроконечный шпиль\",\"тонкий шпиль\",\"готический шпиль\",\"там шпиль\",\"это шпиль\",\"шпиц\",\"острый шпиц\",\"остроконечная крыша\",\"острая крыша\",\"высокая крыша\",\"высокая острая крыша\",\"острый купол\",\"купол со шпилем\",\"шлем\",\"башенный шлем\",\"игла\",\"острие\",\"острый верх\",\"пирамида\",\"высокая пирамида\",\"конус\",\"острый конус\",\"шатер\",\"высокий шатер\",\"острый шатер\",\"шпіль\",\"востры шпіль\",\"шпиль з крыжам\",\"вежавы шлем\",\"гострий шпиль\",\"гострий дах\",\"iglica\",\"helm\",\"hełm\",\"wysoki helm\",\"wysoki hełm\",\"szpic\",\"spire\",\"a spire\",\"steeple\",\"pointed spire\",\"pointed roof\",\"spitze\",\"turmspitze\",\"шпиль и крест\",\"крест и шпиль\",\"конусная крыша\",\"конусообразная крыша\",\"высокий серый шпиль\",\"острая\",\"остроконечная\",\"пирамидальная\",\"пирамидальная крыша\",\"шатровая\",\"шатровая крыша\",\"шатровой формы\",\"конусная\",\"конусообразная\",\"коническая\",\"коническая крыша\",\"в виде конуса\",\"в виде пирамиды\",\"в виде шпиля\",\"в форме конуса\",\"в форме пирамиды\",\"конуса\",\"пирамиды\",\"заостренная\",\"треугольная\",\"четырехгранная\",\"треугольник\",\"четырехскатная\",\"сужается кверху\",\"spiczasty\",\"spiczasty dach\",\"stożek\",\"stozek\",\"piramida\",\"cone\",\"pointed\",\"pyramid\",\"pyramidal\",\"conical\"]"
++        },
++        "lat": 53.34745,
++        "lng": 18.42172,
++        "mapsUrl": "https://maps.google.com/?q=53.34745,18.42172",
++        "point_role": "required"
++      },
++      {
++        "step_id": "powder",
++        "title": "Находка на чердаке",
++        "location": "Baszta Prochowa, вид с угла 22 Stycznia и Klasztorna",
++        "story": "Пороховая башня стоит в городской стене с рубежа XIII и XIV веков. В ней хранили военное снаряжение и готовили порох, а в XV веке её замуровали и надстроили.\n\nСама стена тянется больше чем на два километра и обходит старый город почти целиком. Каменщики не раз поднимали её и чинили.\n\nУ Магдалены в монастыре тоже кое-что уцелело. На чердаке, по рассказу летописца, она нашла запылённый устав святого Бенедикта, старый общий порядок для таких обителей. Изнурять себя он не требовал.\n\nСёстры принялись его изучать. То, что устарело, вычёркивали. Там, где старый текст говорил слишком коротко, дописывали подробные указания. Прежняя основа осталась на месте, как низ этой башни.",
++        "task": "Какая деталь кладки на башне или стене подсказала тебе, что здесь что-то меняли? Опиши её двумя-тремя словами.",
++        "hint": "Веди взгляд снизу вверх и сравнивай ряды кирпича. Годится любая перемена, которую видно с твоего места.",
++        "answer_pattern": {
++          "type": "any_text",
++          "value": "{\"min_length\":4}"
++        },
++        "lat": 53.34706,
++        "lng": 18.421,
++        "mapsUrl": "https://maps.google.com/?q=53.34706,18.421",
++        "point_role": "required"
++      },
++      {
++        "step_id": "franciscan",
++        "title": "Проверено на себе",
++        "location": "Угол Klasztorna и Biskupia, вид на бывшую францисканскую церковь",
++        "story": "Францисканцев пригласили в Хелмно в 1250-е годы, и на рубеже XIII и XIV веков они получили эту высокую церковь. Сбоку к ней прижалась стройная гранёная башенка под острой крышей. Монахи прожили здесь до 1806 года, потом храм служил гимназии.\n\nЗа два столетия до того, как францисканцы покинули Хелмно, у их соседок кипела работа над уставом. Учёные иезуиты давали сёстрам советы, но последнее слово монахини оставили себе. Совет сначала пробовали на деле и только потом решали, годится ли он.\n\nВ XVII веке по хелминскому уставу жили уже в Несвиже, Вильно, Минске и Орше. А вот с соседним Торунем дело шло труднее. Тамошняя настоятельница София Дульская спорила с Магдаленой до конца жизни.\n\nЗато стало понятно, чем вторая мерка отличалась от первой. Её проверили раньше, чем раздали. На верхушке этой башенки тоже есть деталь, которая поворачивается по ветру, и другая, неподвижная. Основу устава сёстры сохранили, подробности приладили к жизни.",
++        "task": "Остановись на тротуаре у угла, в стороне от перехода. Отсюда посмотри на гранёную башенку сбоку от церкви. Какой неподвижный знак венчает стержень над флажком?",
++        "hint": "Проследи взглядом от края острой крыши вдоль стержня до самого конца. Если знак кажется крошечным, увеличь его камерой телефона, оставаясь на тротуаре.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"крест\",\"креста\",\"крестом\",\"крестик\",\"крестики\",\"с крестом\",\"большой крест\",\"железный крест\",\"металлический крест\",\"тонкий крест\",\"маленький крест\",\"католический крест\",\"крест с флажком\",\"крест и флажок\",\"крест с флюгером\",\"крест и флюгер\",\"флюгер с крестом\",\"флюгер и крест\",\"крест на шпиле\",\"там крест\",\"это крест\",\"стоит крест\",\"христианский крест\",\"кованый крест\",\"распятие\",\"крыж\",\"крыжык\",\"жалезны крыж\",\"крыж і сцяжок\",\"хрест\",\"хрестик\",\"залізний хрест\",\"хрест і прапорець\",\"krzyz\",\"krzyż\",\"krzyzyk\",\"krzyżyk\",\"zelazny krzyz\",\"żelazny krzyż\",\"cross\",\"a cross\",\"the cross\",\"iron cross\",\"metal cross\",\"kreuz\",\"крест над флажком\",\"крест на верху\",\"крест наверху\",\"крест над флюгером\"]"
++        },
++        "lat": 53.34835,
++        "lng": 18.41901,
++        "mapsUrl": "https://maps.google.com/?q=53.34835,18.41901",
++        "point_role": "required"
++      },
++      {
++        "step_id": "tower",
++        "title": "У ворот новой школы",
++        "location": "Dominikańska, круглая башня монастырского корпуса",
++        "story": "Круглая башня под острым шлемом стоит на углу монастырских корпусов. Их сильно перестроили в конце XIX века, а сам монастырь появился здесь ещё в XIII.\n\nМагдалена управляла им почти пятьдесят два года, с 1579-го по 1631-й. Похоронили её тут же, в монастырском храме.\n\nПосле церковного собора в Тренто мирянам запретили жить за монастырской стеной, и монастырские школы могли остаться без учениц. Мортеньская добилась, чтобы ученицам разрешили и дальше жить при монастыре. Для них отвели отдельные комнаты. Там учили читать, писать, считать, петь и рукодельничать. Программу для них сёстры составили сами.\n\nДочь, которой запрещали грамоту, получила ключи от целого монастыря. И открыла в нём класс.\n\nБенедиктинок в Хелмно нет с 1821 года. На их место пришли сёстры милосердия, они живут здесь и сегодня.",
++        "task": "На башне, под навесом из кирпича, в нише стоит белая фигура. Кого она держит на руках?",
++        "hint": "Посмотри на фигуру сбоку от входа. Увеличь камерой телефона ту часть ниши, где видны руки.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"ребенок\",\"ребенка\",\"ребенком\",\"младенец\",\"младенца\",\"младенцем\",\"малыш\",\"малыша\",\"дитя\",\"дите\",\"детеныша\",\"мальчик\",\"мальчика\",\"сын\",\"сына\",\"сыном\",\"своего сына\",\"сыночка\",\"маленький ребенок\",\"маленького ребенка\",\"маленького мальчика\",\"мария с младенцем\",\"мадонна с младенцем\",\"богородица с младенцем\",\"дева мария с младенцем\",\"дева мария с ребенком\",\"женщина с ребенком\",\"младенца иисуса\",\"младенец иисус\",\"маленького иисуса\",\"маленький иисус\",\"иисус\",\"иисуса\",\"иисуса христа\",\"иисус христос\",\"христос\",\"христа\",\"младенца христа\",\"младенец христос\",\"исус\",\"исуса\",\"немовля\",\"дитина\",\"дитину\",\"маленьку дитину\",\"хлопчик\",\"хлопчика\",\"дзіця\",\"дзіцятка\",\"немаўля\",\"хлопчык\",\"хлопчыка\",\"езус\",\"езуса\",\"dziecko\",\"dziecka\",\"dzieciątko\",\"dzieciatko\",\"dzieciątko jezus\",\"dzieciatko jezus\",\"niemowle\",\"niemowlę\",\"jezus\",\"jezusa\",\"małego jezusa\",\"malego jezusa\",\"synek\",\"syna\",\"chlopiec\",\"chłopiec\",\"chłopca\",\"child\",\"a child\",\"the child\",\"baby\",\"a baby\",\"infant\",\"infant jesus\",\"baby jesus\",\"jesus\",\"jesus christ\",\"christ\",\"christ child\",\"kid\",\"boy\",\"son\",\"her son\",\"kind\",\"ein kind\",\"девочка\",\"девочку\",\"маленькая девочка\",\"маленькую девочку\",\"ребенок иисус\",\"малютка\",\"малютку\"]"
++        },
++        "lat": 53.34944,
++        "lng": 18.41909,
++        "mapsUrl": "https://maps.google.com/?q=53.34944,18.41909",
++        "point_role": "final"
++      }
++    ],
++    "finale": {
++      "text": "Помнишь, как мы с тобой мерили улицу у всадника двумя с половиной прутами? Хоть от одного дома мерь улицу, хоть от другого, ширина выйдет та же. А вот насчёт того, сколько времени за ночь полагается спать, Магдалена с дядей поначалу сильно расходились.\n\nКогда на чердаке нашёлся старый устав, сёстры уже знали, во что обойдётся ещё одна такая ночь. Они читали, пробовали жить по прочитанному и садились за книгу снова. Вот откуда взялась мерка, которая пригодилась потом и в Несвиже, и в Вильно.\n\nМне больше всего нравится одна поправка. За монастырскими воротами нашлось место для учениц. И вписала это в устав та самая гостья, которой когда-то приходилось ждать, пока в доме все уснут, чтобы открыть книжку."
++    }
++  }
++];
+diff --git a/scripts/cuenca-hats-and-cathedrals-quest-data.js b/scripts/cuenca-hats-and-cathedrals-quest-data.js
+new file mode 100644
+index 000000000..d83f7beb6
+--- /dev/null
++++ b/scripts/cuenca-hats-and-cathedrals-quest-data.js
+@@ -0,0 +1,221 @@
++module.exports = [
++  {
++    "quest_id": "cuenca-hats-and-cathedrals",
++    "title": "Собор без шляпы",
++    "city": {
++      "name": "Куэнка",
++      "lat": -2.89738,
++      "lng": -79.00475,
++      "country": 221
++    },
++    "meta": {
++      "lat": -2.89538,
++      "lng": -79.0058,
++      "duration_min": 90,
++      "difficulty": "easy",
++      "tags": [
++        "first-visit",
++        "detective",
++        "legend",
++        "history",
++        "architecture",
++        "unesco",
++        "citywalk"
++      ]
++    },
++    "storage_key": "quest_cuenca_hats_and_cathedrals_v1",
++    "intro": {
++      "step_id": "intro",
++      "title": "Дело о пропавших шпилях",
++      "location": "Площадь Санто-Доминго (Plazoleta de Santo Domingo), Gran Colombia и Padre Aguirre",
++      "story": "Куэнка продала миру столько соломенных шляп, что хватило бы прикрыть любую макушку. А собственный главный собор стоит с непокрытой головой: башни обрываются на полуслове, шпилей нет.\n\nВиноватого назначили давно. Говорят, строитель собора ошибся в расчётах. Звали его Иоганн Баптист Штиле, а здесь, в Куэнке, немецкого монаха звали просто братом Хуаном. Обвинение живучее, а сам брат Хуан ответить не может: он умер в 1899 году.\n\nТебе достаётся это дело. Правда ли монах обсчитался, и если нет, кто оставил собор без шляпы? Начнём с церкви, которую построили уже после его смерти. Потом заглянем за спину собору и под конец найдём пару шпилей, которые брат Хуан всё-таки довёл до неба.\n\nДлина прогулки по центру около 1,3 км. С остановками отведи на прогулку около полутора часов. Это дневная прогулка, в сильный дождь её лучше отложить. Высота здесь около 2500 метров, так что не торопись. Внутрь заходить не нужно, все ответы видны с улицы. Часть собора может стоять в реставрационных лесах. Руины Пумапунго и набережная Томебамбы остались в стороне, на них хватит отдельного дня.",
++      "task": "На площади Санто-Доминго встань лицом к белой церкви с двумя башнями. Отсюда начнём расследование.",
++      "hint": null,
++      "answer_pattern": {
++        "type": "any",
++        "value": ""
++      },
++      "lat": -2.89538,
++      "lng": -79.0058,
++      "mapsUrl": "https://maps.google.com/?q=-2.89538,-79.0058",
++      "point_role": "start"
++    },
++    "steps": [
++      {
++        "step_id": "6-santo-domingo",
++        "title": "Сорок метров без брата Хуана",
++        "location": "Площадь Санто-Доминго (Plazoleta de Santo Domingo), Gran Colombia и Padre Aguirre",
++        "story": "Белая церковь доминиканцев поднимает над площадью две башни в узорчатых колпаках. Сложены они из кирпича, каждая высотой сорок метров.\n\nСтроили её с 1906 по 1926 год, когда брата Хуана уже не было в живых. Пока Новый собор у парка Кальдерон ждал своих верхушек, соседи успели выстроить целую церковь. Вот и первая загадка. Что помешало достроить две башни, если рядом за это время успели возвести ещё две?\n\nМежду башнями, на острие фронтона, стоит каменная фигура. Это святой Доминик, в руке у него чётки. Выше него над фронтоном поднимается ещё кое-что.",
++        "task": "Посмотри на фигуру между башнями. Какой предмет поднят выше её головы? Ответь одним словом.",
++        "hint": "Отойди к середине площади, вблизи фигуру прячет край фронтона. Предмет светлее самой фигуры.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"металлический крест\",\"железный крест\",\"деревянный крест\",\"белый каменный крест\",\"христианский крест\",\"маленький крест\",\"крестом\",\"серый крест\",\"высокий крест\",\"бетонный крест\",\"простой крест\",\"над ней крест\",\"за головой крест\",\"крест над фигурой\",\"крест над статуей\",\"поднят крест\",\"он держит крест\",\"держит крест\",\"великий хрест\",\"вялікі крыж\",\"kamienny krzyż\",\"stone cross\",\"white cross\",\"big cross\",\"cruz de piedra\",\"cruz blanca\",\"крест\",\"креста\",\"распятие\",\"каменный крест\",\"большой крест\",\"большой белый крест\",\"это крест\",\"светлый крест\",\"белый крест\",\"латинский крест\",\"католический крест\",\"крест над головой\",\"над головой крест\",\"крестик\",\"хрест\",\"розпяття\",\"крыж\",\"krzyż\",\"krzyz\",\"cross\",\"a cross\",\"the cross\",\"crucifix\",\"cruz\",\"una cruz\",\"la cruz\"]"
++        },
++        "lat": -2.89538,
++        "lng": -79.0058,
++        "mapsUrl": "https://maps.google.com/?q=-2.89538,-79.0058",
++        "point_role": "required",
++        "poi_info": {
++          "is_museum": false
++        }
++      },
++      {
++        "step_id": "7-plaza-domes",
++        "title": "Чего монах не видел",
++        "location": "Западная сторона площади Сан-Франсиско у General Torres, Куэнка, Эквадор",
++        "story": "По улице Гран-Коломбия дойди до Хенераль-Торрес и по ней до площади Сан-Франсиско. Остановись у западного края площади. Отсюда Новый собор виден с тыла: над черепицей торговых домов поднимаются голубые купола. Плитку для них везли из Чехословакии.\n\nБрат Хуан этой картины не застал. Стены, которые он оставил, поднимались над задней улицей примерно на метр, пишет его биограф. К 1933 году была готова крипта, а стены и башни дотянулись до пяти метров. Своды, купола и нынешние башни выросли только в 1940–1954 годах. Резчик Элой Кампос вспоминал, как вместе со строителем Луисом Чикаисой решил стянуть главный купол железными кольцами из рельсов.\n\nПолучается неувязка. Судят монаха за верх, а успел он только низ. До куполов и нынешних башен дошли больше чем через сорок лет после его смерти.",
++        "task": "Сколько округлых куполов собора видно над крышами? Считай и те, что поменьше. Шпили и маленькие башенки пропусти.",
++        "hint": "Собор на северо-востоке, лучше отойти к дальнему от него краю площади. Квадратная башня куполом не считается, а купол в лесах считается.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"3 больших купола\",\"3 голубых купола\",\"3 синих купола\",\"три больших голубых купола\",\"три больших синих купола\",\"3 больших голубых купола\",\"3 штуки\",\"видно 3\",\"3 видно\",\"три видно\",\"их 3\",\"всего 3\",\"видно три купола\",\"видно 3 купола\",\"три крупных купола\",\"3 крупных купола\",\"три бирюзовых купола\",\"три основных купола\",\"три главных купола\",\"трех\",\"с площади видно три\",\"на соборе три купола\",\"купола 3\",\"три великі куполи\",\"3 куполи\",\"тры вялікія купалы\",\"3 купалы\",\"3 kopuły\",\"3 kopuly\",\"trzy kopuly\",\"three big domes\",\"tres cúpulas azules\",\"3 cúpulas\",\"3 cupulas\",\"3\",\"три\",\"три купола\",\"3 купола\",\"трое\",\"их три\",\"всего три\",\"три голубых купола\",\"три больших купола\",\"три синих купола\",\"три штуки\",\"видно три\",\"купола три\",\"куполов три\",\"куполов 3\",\"три куполи\",\"тры\",\"тры купалы\",\"trzy\",\"trzy kopuły\",\"three\",\"three domes\",\"3 domes\",\"tres\",\"tres cúpulas\",\"tres cupulas\"]"
++        },
++        "lat": -2.89817,
++        "lng": -79.006935,
++        "mapsUrl": "https://maps.google.com/?q=-2.89817,-79.006935",
++        "point_role": "required"
++      },
++      {
++        "step_id": "8-san-francisco",
++        "title": "Лишний вес",
++        "location": "Южный край площади у церкви Сан-Франсиско (Iglesia de San Francisco, Cuenca, Ecuador)",
++        "story": "Церковь Сан-Франсиско вытянулась вдоль южного края площади. Францисканцам отвели здесь землю ещё в XVI веке, но нынешний вид с одной высокой башней церковь получила в прошлом столетии, при большой перестройке.\n\nПока здесь заканчивали перестройку, у Нового собора ещё и стен толком не было. А когда они наконец выросли, дело дошло до шпилей. В начале 1970-х архитектор Гастон Рамирес начертил, как закончить его башни, город проект одобрил, и основания взялись укреплять. В 1978 году попробовали снова: северную башню брала на себя государственная туристическая служба, на южную должна была собрать деньги церковь.\n\nОба шпиля так и остались на бумаге. Газета El Mercurio объясняет коротко: конструкция не приняла бы новый вес, и работы прекратили. Выходит, зерно правды в слухе есть: вес и впрямь оказался лишним. Только кто решил, сколько должны весить башни?",
++        "task": "На длинной стене, обращённой к площади, есть дверь под треугольным фронтоном. Какой год написан над ней?",
++        "hint": "Дверь правее башни. Четыре цифры стоят внутри треугольника, под крышей.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"1930м\",\"в 1930м\",\"в 1930 м\",\"на стене 1930\",\"над дверью 1930\",\"написано 1930\",\"там 1930\",\"цифры 1930\",\"дата 1930\",\"это 1930\",\"в тысяча девятьсот тридцатом\",\"в тысяча девятьсот тридцатом году\",\"у 1930\",\"w 1930\",\"in 1930\",\"en 1930\",\"1930\",\"1930 год\",\"год 1930\",\"1930 г\",\"1930г\",\"в 1930\",\"в 1930 году\",\"1930 года\",\"1930й\",\"1930 й\",\"1930 рік\",\"1930 rok\",\"año 1930\",\"ano 1930\",\"year 1930\",\"тысяча девятьсот тридцатый\",\"тысяча девятьсот тридцать\",\"тысяча девятьсот тридцатый год\"]"
++        },
++        "lat": -2.898386,
++        "lng": -79.006518,
++        "mapsUrl": "https://maps.google.com/?q=-2.898386,-79.006518",
++        "point_role": "required"
++      },
++      {
++        "step_id": "9-carmen",
++        "title": "Свидетельница за белой стеной",
++        "location": "Монастырь Кармен (El Carmen de la Asunción), Plaza de las Flores",
++        "story": "Белая церковь за цветочными прилавками принадлежит монастырю кармелиток. Обитель основали в 1682 году, а резной каменный портал, весь в завитках, появился в следующем веке.\n\nСёстры живут затворницами. Их травяную воду, agua de pítimas, покупают через вращающийся деревянный шкаф, так что покупатель и монахиня друг друга не видят. Собор вырос прямо у них под боком, со всеми котлованами и перерывами.\n\nА что осталось от расчётов брата Хуана? Об этом пишет его биограф Родольфо Перес Пиментель. У него своя версия: мастера, пришедшие после монаха, отступили от первых планов, тут и начались трудности, а достроить башни не дали слабые основания. От брата Хуана, пишет он, осталась рукописная книга с рисунками и вычислениями собора. Про ошибку в них биограф не говорит ни слова.",
++        "task": "Над каменным порталом крупная надпись в две строки. Перепиши вторую строку.",
++        "hint": "Верхняя строка читается SANTUARIO. Нужна та, что под ней, между двумя окошками.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"вторая строка mariano\",\"во второй строке mariano\",\"на второй строке mariano\",\"там написано mariano\",\"написано mariano\",\"на стене mariano\",\"слово мариано\",\"надпись мариано\",\"там написано мариано\",\"написано мариано\",\"во второй строке мариано\",\"mariano\",\"слово mariano\",\"надпись mariano\",\"santuario mariano\",\"mariano santuario\",\"marian\",\"mariana\",\"мариано\",\"сантуарио мариано\",\"марьяно\",\"маріано\",\"марыяна\",\"марияно\",\"марианское\",\"марианский\",\"марианское святилище\",\"святилище марии\"]"
++        },
++        "lat": -2.89776,
++        "lng": -79.00577,
++        "mapsUrl": "https://maps.google.com/?q=-2.89776,-79.00577",
++        "point_role": "required"
++      },
++      {
++        "step_id": "10-chocolateria",
++        "title": "Перекус по желанию: La Chocolatería Dos Chorreras",
++        "location": "La Chocolatería Dos Chorreras, Simón Bolívar 10-09, угол Padre Aguirre",
++        "story": "Шоколадная Dos Chorreras занимает угол улиц Боливара и Падре Агирре. От монастыря до парка через шоколадную пройдёшь примерно на 165 м больше. Это куэнкская марка: начинала она в горах Кахас, а кафе в центре открыла в 2022 году.\n\nВ газетном обзоре тортов советуют «вулкан» с жидкой серединой и мороженым, ореховый брауни и шоколадный торт с начинкой. Есть и горячий шоколад. После спора о тяжёлых верхушках полезно взять десерт, которому обвал положен по рецепту.",
++        "task": "Можешь отдохнуть здесь или сразу пройти к фасаду Нового собора в парке Кальдерон.",
++        "hint": null,
++        "answer_pattern": {
++          "type": "any",
++          "value": ""
++        },
++        "lat": -2.89665,
++        "lng": -79.00572,
++        "mapsUrl": "https://maps.google.com/?q=-2.89665,-79.00572",
++        "point_role": "optional",
++        "poi_info": {
++          "is_museum": false,
++          "opening_hours": "Время работы можно уточнить по телефону +593 99 815 5507.",
++          "website": "http://www.hosteriadoschorreras.com/"
++        }
++      },
++      {
++        "step_id": "1-new-cathedral",
++        "title": "Место между башнями",
++        "location": "Парк Абдон Кальдерон, аллея с видом на фасад Нового собора со стороны Benigno Malo",
++        "story": "Перед тобой кирпичный фасад с круглым окном-розой и двумя квадратными башнями. Башни кончаются ровно, будто их срезали по линейке.\n\nВот из-за этих двух обрубков и пошёл слух о просчёте. В Эквадор монах приехал в 1873 году, а в 1885-м под собор начали рыть котлован. Рыли так глубоко, что шутники обещали: ещё немного, и покажется ад.\n\nПервый проект епископ Мигель Леон вернул, маловат. Собор, сказал он, должен быть велик, как моя вера. Измерить веру епископа и перевести её в кирпичи поручили брату Хуану.\n\nУ нашего подозреваемого за плечами всего ничего. Начальная школа, потом ремесло плотника и кузнеца. Немецкие монахи отказали ему из-за нехватки образования, приняли французские. Зато после землетрясения 1886 года Куэнка водила его по домам, как врача по палатам: он смотрел стены и решал, можно ли за ними жить дальше. Прозвище получилось подходящее, Médico de las Casas, доктор домов. Диплома нет, а целые семьи ждут его приговора. Обвинению это нравится, защите тоже.",
++        "task": "Башни остались без макушек, зато место между ними не пустует. Что стоит на самом верху фасада, посередине? Хватит одного-двух слов.",
++        "hint": "Оставайся на аллее в парке. Найди круглое окно между башнями и веди взгляд от него вверх, до самой кромки крыши. Какой силуэт видишь на фоне неба?",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"скульптура святой\",\"статуя человека\",\"фигура человека\",\"человек\",\"темная фигура\",\"черная фигура\",\"святая анна и мария\",\"святая анна с марией\",\"святая анна с девочкой\",\"святая анна с ребенком\",\"статуи\",\"статуей\",\"статуе\",\"скульптуру\",\"фигуру\",\"темная скульптура\",\"фигура женщины с ребенком\",\"скульптура женщины с ребенком\",\"на крыше статуя\",\"наверху статуя\",\"стоит статуя\",\"статуя на постаменте\",\"женщину\",\"святую анну\",\"мать с дочерью\",\"силуэт женщины\",\"figura kobiety\",\"statua\",\"saint\",\"santa\",\"figure\",\"статуя\",\"статую\",\"статуя женщины\",\"женская статуя\",\"статуя святой\",\"статуя святой анны\",\"статуя анны\",\"статуя марии\",\"статуя с ребенком\",\"статуя женщины с ребенком\",\"скульптура\",\"скульптура женщины\",\"фигура\",\"фигура женщины\",\"женская фигура\",\"фигура святой\",\"памятник\",\"изваяние\",\"женщина\",\"женщина с ребенком\",\"женщина с девочкой\",\"мать с ребенком\",\"мать и дочь\",\"святая\",\"святая анна\",\"анна\",\"анна с марией\",\"анна и мария\",\"мария\",\"это статуя\",\"там статуя\",\"темная статуя\",\"черная статуя\",\"статуя святої анни\",\"свята анна\",\"жінка\",\"постать\",\"скульптура жінки\",\"статуя жінки\",\"жанчына\",\"святая ганна\",\"posąg\",\"posag\",\"figura\",\"rzeźba\",\"rzezba\",\"święta anna\",\"swieta anna\",\"kobieta\",\"statue\",\"a statue\",\"sculpture\",\"woman\",\"saint anne\",\"st anne\",\"mary\",\"estatua\",\"una estatua\",\"escultura\",\"santa ana\",\"mujer\",\"статуя анны с марией\",\"святая анна с дочерью\",\"анна с дочерью марией\",\"анна и маленькая мария\",\"святая анна с дочерью марией\",\"женщина и девочка\",\"две фигуры\",\"скульптурная группа\",\"скульптура святой анны\",\"свята ганна з марією\",\"свята анна з марією\",\"святая ганна з марыяй\",\"święta anna z maryją\",\"saint anne with mary\",\"santa ana y maría\",\"santa ana con la virgen niña\"]"
++        },
++        "lat": -2.897322,
++        "lng": -79.004807,
++        "mapsUrl": "https://maps.google.com/?q=-2.897322,-79.004807",
++        "point_role": "required"
++      },
++      {
++        "step_id": "3-old-cathedral",
++        "title": "Башня, по которой мерили Землю",
++        "location": "Старый собор (El Sagrario, Catedral Vieja), вид из парка через улицу Luis Cordero",
++        "story": "Пересеки парк и остановись на аллее напротив башни Старого собора. Этот невысокий белый храм начали строить в XVI веке, и камни для него брали из руин инкской Томебамбы. Сейчас здесь музей религиозного искусства. Оставайся в парке, с аллеи видна его единственная башня с балкончиками.\n\nВ XVIII веке сюда добралась французская экспедиция. Учёные измеряли дугу меридиана, чтобы узнать форму Земли, и башня старого собора стала для них опорной точкой. В 1804 году естествоиспытатель Кальдас объявил её знаменитее египетских пирамид, эти слова потом выбили на соборной доске. Ту башню уже сменила другая, из 1860-х.\n\nДля нового собора сравнение обидное. Старому хватило скромного роста, чтобы войти в историю точных измерений. Новый вырос великаном, а говорят о нём, что его неправильно посчитали.",
++        "task": "Посмотри на верхний ярус башни, в большую арку над балкончиком. Что там висит? Ответь одним словом.",
++        "hint": "Встань у края парка напротив башни. Предмет тёмный, его видно на просвет.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"два колокола\",\"2 колокола\",\"черный колокол\",\"старинный колокол\",\"маленький колокол\",\"железный колокол\",\"колоколом\",\"колокол в арке\",\"в арке колокол\",\"в арке висит колокол\",\"висят колокола\",\"висит большой колокол\",\"на башне колокол\",\"в башне колокол\",\"чугунный колокол\",\"колокол на башне\",\"соборный колокол\",\"великий дзвін\",\"вялікі звон\",\"duży dzwon\",\"big bell\",\"church bell\",\"campana grande\",\"колокол\",\"колокола\",\"колокольчик\",\"большой колокол\",\"это колокол\",\"там колокол\",\"висит колокол\",\"церковный колокол\",\"один колокол\",\"старый колокол\",\"темный колокол\",\"бронзовый колокол\",\"медный колокол\",\"дзвін\",\"дзвон\",\"дзвони\",\"звон\",\"званы\",\"dzwon\",\"dzwony\",\"bell\",\"a bell\",\"bells\",\"the bell\",\"campana\",\"una campana\",\"campanas\"]"
++        },
++        "lat": -2.897466,
++        "lng": -79.004136,
++        "mapsUrl": "https://maps.google.com/?q=-2.897466,-79.004136",
++        "point_role": "required",
++        "poi_info": {
++          "is_museum": true,
++          "website": "https://www.cuencaecuador.com.ec/sites/default/files/folleto%20turismo%20religioso.pdf#page=17"
++        }
++      },
++      {
++        "step_id": "4-bank-rotunda",
++        "title": "Шляпные деньги",
++        "location": "Мэрия (Alcaldía de Cuenca), угол Simón Bolívar и Presidente Borrero",
++        "story": "К углу бывшего банка пройди по улице Луис-Кордеро до Симон-Боливар. У этого здания круглый угол: внизу арки, над ними балкон, ещё выше каменная шляпа-купол. Его построили в 1922–1926 годах для банка Banco del Azuay, а мэрия въехала сюда в 2002-м.\n\nПомнишь соломенные шляпы? Их плетут в Эквадоре из волокон токильи, а мир знает их как панамы. Банк в 1913 году основал Федерико Мало. Он вывозил панамы и хинную кору и разбогател настолько, что первым выписал из Лондона автомобиль. В 1944 году шляпы из токильи занимали уже первую строку в эквадорском экспорте. Деньги в городе водились.\n\nА вот у собора их не хватало. В 1903 году стройка встала. Позже епископ Полит предложил вариант подешевле, но духовенство отказалось: раз уж велик, как вера, пусть таким и будет. Запиши ещё одного подозреваемого. Это пустой кошелёк.",
++        "task": "Каменная шляпа не лежит на стене: между ней и балконом просвет. На чём она держится? Ответь одним-двумя словами. Для следующего задания задержись на тротуаре у мэрии.",
++        "hint": "Посмотри с тротуара чуть в стороне от угла мэрии, не выходя на проезжую часть. Нужное место выше флагов, между перилами балкона и куполом. Считать ничего не надо.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"на мраморных колоннах\",\"столбики\",\"на столбиках\",\"пилоны\",\"на пилонах\",\"на белых колоннах\",\"белые колонны\",\"на розовых колоннах\",\"розовые колонны\",\"на колонне\",\"на колонны\",\"на круглой колоннаде\",\"на тонких колоннах\",\"тонкие колонны\",\"на античных колоннах\",\"на высоких каменных колоннах\",\"колоннами\",\"столбами\",\"пилястры\",\"на пилястрах\",\"на колонках\",\"колонки\",\"на столбе\",\"опирается на колонны\",\"на мраморных столбах\",\"на круглых столбах\",\"на стовпах\",\"на слупах\",\"na filarach\",\"filary\",\"stone columns\",\"marble columns\",\"columnas de piedra\",\"en pilares\",\"колонны\",\"колонна\",\"на колоннах\",\"колоннах\",\"колоннада\",\"на колоннаде\",\"каменные колонны\",\"на каменных колоннах\",\"на высоких колоннах\",\"высокие колонны\",\"это колонны\",\"на круглых колоннах\",\"круглые колонны\",\"мраморные колонны\",\"держится на колоннах\",\"купол держится на колоннах\",\"ротонда с колоннами\",\"на колонах\",\"колоны\",\"столбы\",\"на столбах\",\"столбах\",\"каменные столбы\",\"на каменных столбах\",\"опоры\",\"на опорах\",\"колони\",\"калоны\",\"на калонах\",\"слупы\",\"стовпи\",\"kolumny\",\"na kolumnach\",\"kolumnach\",\"columns\",\"on columns\",\"pillars\",\"on pillars\",\"columnas\",\"en columnas\",\"sobre columnas\",\"pilares\"]"
++        },
++        "lat": -2.89724,
++        "lng": -79.00298,
++        "mapsUrl": "https://maps.google.com/?q=-2.89724,-79.00298",
++        "point_role": "required"
++      },
++      {
++        "step_id": "5-san-alfonso",
++        "title": "Репетиция со шпилями",
++        "location": "Вид от мэрии на Сан-Альфонсо (Basílica y Santuario Nuestra Señora del Perpetuo Socorro), Simón Bolívar и Presidente Borrero",
++        "story": "По диагонали от мэрии стоит Сан-Альфонсо, церковь монашеского ордена, к которому принадлежал брат Хуан. Её башни почти близнецы, гранёные, и у обеих есть то, чего не досталось собору: острые шпили.\n\nСтроили её с середины 1870-х до 1888 года, и работами руководил он. Про чертежи источники спорят. Одни отдают их брату Хуану, другие считают чужими и оставляют ему стройку, алтари, двери и кафедру.\n\nДля защиты находка ценная. Монах, который будто бы не умел считать башни, уже провёл через стройку целую церковь с двумя. Правда, различить их всё-таки можно: одной из них добавили работы.",
++        "task": "С тротуара у мэрии сравни башни под самыми шпилями. Что есть на левой, чего нет на правой? Ответь одним словом. Потом по пешеходному переходу пройди на площадь у церкви.",
++        "hint": "На правой башне под шпилем сквозные круглые окошки, на левой те же места заняты.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"круглые белые часы\",\"белые круглые часы\",\"на левой башне есть часы\",\"слева часы\",\"слева есть часы\",\"часы с римскими цифрами\",\"круглый циферблат\",\"циферблат часов\",\"часами\",\"на башне часы\",\"на левой циферблат\",\"на левой башне циферблат\",\"большие круглые часы\",\"механические часы\",\"часы с белым циферблатом\",\"белые циферблаты\",\"двое часов\",\"на левой висят часы\",\"церковные часы\",\"баштовий годинник\",\"на лівій годинник\",\"вежавы гадзіннік\",\"zegar na wieży\",\"tower clock\",\"clock on the left\",\"white clock\",\"reloj de torre\",\"reloj blanco\",\"часы\",\"циферблат\",\"циферблаты\",\"башенные часы\",\"круглые часы\",\"это часы\",\"там часы\",\"на левой часы\",\"на левой башне часы\",\"часы с циферблатом\",\"белые часы\",\"белый циферблат\",\"часы со стрелками\",\"на левой есть часы\",\"куранты\",\"часики\",\"часы на башне\",\"есть часы\",\"большие часы\",\"настенные часы\",\"старые часы\",\"годинник\",\"годинники\",\"гадзіннік\",\"zegar\",\"zegary\",\"clock\",\"a clock\",\"clocks\",\"the clock\",\"clock face\",\"reloj\",\"un reloj\",\"relojes\",\"el reloj\"]"
++        },
++        "lat": -2.89729,
++        "lng": -79.00278,
++        "mapsUrl": "https://maps.google.com/?q=-2.89729,-79.00278",
++        "point_role": "required"
++      },
++      {
++        "step_id": "11-verdict",
++        "title": "Примерка",
++        "location": "Площадь у церкви Сан-Альфонсо (Plazoleta de San Alfonso)",
++        "story": "Останься на площади Сан-Альфонсо. Перед тобой два шпиля, которые брат Хуан успел увидеть. Вспомни, как у парка Кальдерон ровно срезаны верхушки обеих башен. Пора открыть папку с делом.\n\nВ ней стройка, которой не хватало денег. Над дверью Сан-Франсиско ты прочитал 1930 год. У соседей уже красовалась новая дверь, а стены и башни великана даже к 1933-му доросли всего до пяти метров. Проект 1970-х, для которого взялись укреплять основания. И два показания, которые не сходятся. Биограф Перес Пиментель уверяет, что после монаха от его планов отступили. Архиепископ Луис Альберто Луна, наоборот, писал о целой плеяде мастеров, продолживших рисунки и мысль учителя.\n\nПрежде чем вынести решение, закончим с гардеробом. В этом городе шляпу подбирают по голове: примеряют, поправляют поля, отходят на шаг. Собор на примерку пока никто не звал.",
++        "task": "Какую шляпу примеришь Новому собору теперь, когда перед глазами шпили Сан-Альфонсо? Напиши своё решение, хотя бы четыре буквы.",
++        "hint": "Правильного ответа нет, у города его тоже пока нет.",
++        "answer_pattern": {
++          "type": "any_text",
++          "value": "{\"min_length\":4}"
++        },
++        "lat": -2.897298,
++        "lng": -79.002696,
++        "mapsUrl": "https://maps.google.com/?q=-2.897298,-79.002696",
++        "point_role": "final"
++      }
++    ],
++    "finale": {
++      "text": "Свалить всё на брата Хуана у нас не получится. Он и до воротника-то не дошёл. Стены, которые остались после него, поднимались над задней улицей примерно на метр. Зрение уходило, а он всё чертил и рано утром отправлялся проверять свои стройки.\n\nОшибку в его расчётах повторяют путеводители, а показать её пока никто не показал, во всяком случае в источниках, которые удалось найти. Перес Пиментель винит мастеров, которые ушли от плана. Архиепископ Луна за тех же мастеров заступается. Спор о плане так и висит, зато о весе биограф и газета говорят одно: когда очередь дошла до верхушек, низ нового веса не принял. А до этого кончались деньги, сменялись поколения, и собор рос рывками. Для слуха это слишком длинно. Слуху нужен один виноватый, желательно с иностранной фамилией.\n\nУ дела есть свидетели, все трое из металла. В 1978 году для собора приготовили старинные немецкие колокола. Самый старший отлит в 1662-м, на нём просьба: «Дай нам мир». Весят они от 1,3 до 2,8 тонны, и собор их не принял. Колокола уехали на побережье, а через сорок с лишним лет вернулись в город и поселились в Старом соборе, напротив которого ты стоял в парке.\n\nМесто между башнями тоже не пропало. В 1967 году туда поднялась святая Анна с дочкой Марией, той самой, чьё имя носит святилище у цветочного рынка. Анна стоит под открытым небом, как и весь собор.\n\nА город, который одел в соломенные шляпы полмира, так и живёт рядом с великаном без головного убора. Впрочем, войди в любую церковь и посмотри на мужчин. Шляпу там снимают. Может, никакой ошибки и нет, а собор просто хорошо воспитан."
++    }
++  }
++];
+diff --git a/scripts/montreal-buried-city-quest-data.js b/scripts/montreal-buried-city-quest-data.js
+new file mode 100644
+index 000000000..9c9209e27
+--- /dev/null
++++ b/scripts/montreal-buried-city-quest-data.js
+@@ -0,0 +1,117 @@
++'use strict';
++
++const coordinates = [
++  [45.504822, -73.557906], [45.504797, -73.557256], [45.504853, -73.556966],
++  [45.503501, -73.554982], [45.503297, -73.554450], [45.503105, -73.554029],
++  [45.507504, -73.552126], [45.508912, -73.551384], [45.509793, -73.550800],
++];
++const at = index => {
++  const [lat, lng] = coordinates[index];
++  return { lat, lng, mapsUrl: 'https://maps.google.com/?q=' + lat.toFixed(6) + ',' + lng.toFixed(6) };
++};
++const words = values => ({ type: 'exact_any', value: JSON.stringify(values) });
++const free = { type: 'any_text', value: JSON.stringify({ min_length: 4 }) };
++const pass = { type: 'any', value: '' };
++const museum = { is_museum: true, website: 'https://pacmusee.qc.ca/en/' };
++
++module.exports = [{
++  quest_id: 'montreal-buried-city',
++  storage_key: 'quest_montreal_buried_city_v1',
++  title: 'Монреаль: город, который спрятался под мостовой',
++  city: { name: 'Монреаль', lat: 45.504822, lng: -73.557906, country: 10 },
++  meta: {
++    lat: 45.504822, lng: -73.557906, duration_min: 75, difficulty: 'easy',
++    tags: ['first-visit', 'citywalk', 'history', 'story', 'culture', 'architecture', 'public-walk'],
++  },
++  intro: {
++    step_id: 'intro', ...at(0), is_intro: true, point_role: 'start',
++    title: 'Лишняя речка',
++    location: 'Place d’Armes, напротив Banque de Montréal',
++    story: '«Кажется, я пририсовала Монреалю лишнюю речку. В моём плане форт Виль-Мари стоит у слияния рек. А из порта видна одна. Что стирать?»\n\nТакую записку оставила тебе археолог Элиза. Мы придумали Элизу и её беду с карандашом. А вот французский форт на мысу действительно был. Найди мыс, на котором стоял форт, и реши, куда на плане провести линию берега. По дороге реши, какие дома на рисунке Элизы могли застать первые жители Виль-Мари. Запомни, в каком году построили нынешнее здание банка. По дороге к порту мы встретим его ровесника.\n\nДлина прогулки до часовни у Старого порта около 1,3 км. Отведи час с четвертью при дневном свете. Всё видно с улицы, билеты не понадобятся. По пути можно заглянуть в кафе. На переходах убирай телефон, держись тротуаров и пешеходных площадок. Зимой на брусчатке скользко. При гололёде или перекрытом проходе отложи прогулку.',
++    task: 'На Place d’Armes найди дом с колоннами напротив базилики. Остановись на площади лицом к банку.',
++    hint: '', answer_pattern: pass,
++  },
++  steps: [
++    {
++      step_id: 'bank', ...at(0), point_role: 'required',
++      title: 'Дом с двумя датами', location: 'Siège social de la Banque de Montréal, Place d’Armes',
++      story: 'У здания Банка Монреаля есть две даты рождения, и Элиза уже успела подписать его на плане более ранней. Сам банк открылся в 1817 году, когда у него ещё не было этого парадного входа напротив церкви.\n\nНынешний дом по адресу Сен-Жак, 119, построили в 1847 году. В музее банка хранятся старинные деньги и механические копилки. Если бы Элиза нарисовала вход на плане 1817 года, первому клиенту пришлось бы ждать у дверей тридцать лет. Посреди площади стоит человек, с которым ещё легче ошибиться на целых два столетия.',
++      task: 'Помоги Элизе зарисовать вход. Сколько высоких отдельно стоящих колонн в переднем ряду прямо под рельефом? Считай только этот ряд, без выступов стены за ним. Введи цифру.',
++      hint: 'Посмотри с площади на промежутки между опорами от одного края рельефа до другого.',
++      answer_pattern: { type: 'range', value: JSON.stringify({ min: 5, max: 7 }) },
++      input_type: 'number', poi_info: { is_museum: true, website: 'https://ourheritagebmo.com/museum/' },
++    },
++    {
++      step_id: 'maisonneuve', ...at(1), point_role: 'required',
++      title: 'Человек, который опоздал на собственную карту', location: 'Monument à Maisonneuve, Place d’Armes',
++      story: 'Высоко над площадью стоит Поль де Шомеди, сеньор де Мезоннёв, один из основателей французского поселения Виль-Мари. Если поставить форт прямо под его сапогами, до воды окажется подозрительно далеко.\n\nПамятник поставили в 1895 году. Сам Мезоннёв вместе с Жанной Манс участвовал в основании поселения ещё в 1642-м. Скульптор показал человека той поры там, где горожане решили почтить его память гораздо позже. На рисунке Элизы за спиной у Мезоннёва видна церковь. Со стороны площади кажется, будто уж она-то никуда не двигалась.',
++      task: 'Посмотри на самого верхнего человека. Что прикреплено к длинному древку в его руке? Назови предмет одним словом.',
++      hint: 'Отыщи взглядом верхушку древка и проследи за складками у неё.',
++      answer_pattern: words(['флаг','знамя','стяг','штандарт','прапор','сцяг','полотнище','хоругв','знаме','хоругвь','хоругва','прапар','прапорець','flaga','sztandar','chorągiew','choragiew','flag','banner','standard','drapeau','étendard','etendard']),
++      poi_info: { is_museum: false, website: 'https://artpublic.ville.montreal.qc.ca/oeuvre/monument-a-paul-de-chomedey-sieur-de-maisonneuve/' },
++    },
++    {
++      step_id: 'basilica', ...at(2), point_role: 'required',
++      title: 'Соседка базилики', location: 'Place d’Armes, напротив Basilique Notre-Dame',
++      story: 'У нынешней базилики Нотр-Дам была соседка с тем же именем, и на старой картинке с площади художник мог уместить их рядом. Первая церковь стояла прямо на линии улицы Нотр-Дам.\n\nВ 1829 году открыли новую церковь, а старую разобрали следующим летом. От неё ещё надолго оставили колокольню. Её убрали только в 1843 году, когда здесь закончили строить ей замену. Вот откуда у Элизы на старой картинке лишнее здание. У реки подобная путаница случилась с целым рынком.',
++      task: 'Сверь нынешний фасад с рисунком Элизы. Сколько высоких квадратных башен видно по краям главного фасада с площади? Введи цифру. Мелкие шпили на верхушках в счёт не идут.',
++      hint: 'Отступи на площадь там, где открыт обзор всей крыши. Ориентируйся на крупные проёмы для колоколов.',
++      answer_pattern: { type: 'exact', value: '2' }, input_type: 'number',
++      poi_info: { is_museum: false, website: 'https://www.basiliquenotredame.ca/' },
++    },
++    {
++      step_id: 'pause', ...at(3), point_role: 'optional',
++      title: 'Перекус по желанию в Tommy Café', location: 'Tommy Café, 151 rue Saint-Paul Ouest',
++      story: 'На улице Сен-Поль у Tommy Café можно сделать перерыв за сэндвичем или взять к кофе омлет. У кафе в Старом Монреале есть ещё один адрес, но к Королевской площади ближе этот.\n\nЭту улицу проложили ещё в XVII веке. С улицы можно было свернуть к рыночным прилавкам у воды. На сегодняшней Королевской площади сохранился дом, по которому легко понять, почему со временем товар пришлось искать в другом месте.',
++      task: 'Если хочется, передохни здесь. Можно сразу идти на Place Royale, ничего покупать для квеста не нужно.',
++      hint: '', answer_pattern: pass,
++      poi_info: { is_museum: false, website: 'https://tommycafe.ca/succursales/saint-paul/' },
++    },
++    {
++      step_id: 'customs', ...at(4), point_role: 'required',
++      title: 'Куда делись торговцы', location: 'Pointe-à-Callière: Pavillon de l’Ancienne-Douane, Place Royale',
++      story: 'У Старой таможни на Королевской площади легко представить купца, который опоздал на рынок лет на сорок и нашёл вместо прилавков дом с парадным входом. Здесь шла торговля, пока в 1836 году не начали строить таможню.\n\nСо временем купцы стали жаловаться на тесноту и в новом доме. Около 1870 года таможенные служащие перебрались в соседнее здание страховой компании. У Элизы на плане стрелка от старого входа упирается в современный музей. Как раз на его месте и стоял дом страховщиков. «Тогда как мне закрасить этот угол?» — спрашивает Элиза. Оставь его пока свободным. На следующем листе сюда придётся вернуть воду.',
++      task: 'На площади у дома 150 по Сен-Поль встань лицом к входу под небольшим навесом. На рисунке Элизы над верхним рядом окон клякса. Какую геометрическую фигуру образуют края карниза в центре фасада вместе с горизонтальной линией под ними?',
++      hint: 'Начни от левого края выступающей части крыши. Обведи её контур взглядом до правого края и обратно вдоль основания.',
++      answer_pattern: words(['треугольник','равнобедренный треугольник','трикутник','рівнобедрений трикутник','трохвугольнік','трохкутнік','трыкутнік','трикутник рівнобедрений','trójkąt','trojkat','triangle','isosceles triangle']),
++      poi_info: museum,
++    },
++    {
++      step_id: 'point', ...at(5), point_role: 'required',
++      title: 'Мыс посреди улицы', location: 'Pointe-à-Callière, 350 place Royale',
++      story: 'Острый край музейного здания похож на нос корабля, а у самого носа вместо воды лежит мостовая. Здесь, у места впадения маленькой реки Сен-Пьер в реку Святого Лаврентия, и надо искать мыс с плана Элизы.\n\nЗадолго до появления форта у этого устья собирались и ловили рыбу коренные жители острова. В 1642 году французы начали строить на мысу форт Виль-Мари. В XIX веке маленькую речку заключили в подземный коллектор. Часть его свода сохранилась под музейным комплексом, и сегодня там проходит музейный маршрут. А остатки самого форта хранятся в другом павильоне музея, дальше вдоль площади Ювиль. Ластик Элизе больше не нужен. Осталось выяснить, как две линии берега связаны с портом.',
++      task: 'С дорожки на Королевской площади посмотри на острый нос павильона «Эперон». Представь, что под мостовой у края здания снова видна вода. Как бы ты подписал это место на чертеже, чтобы Элиза сохранила обе реки? Ответ свободный, от четырёх букв.',
++      hint: 'Вспомни, что было здесь задолго до таможни. Затем иди по тротуару вдоль rue de la Commune до площади Жака Картье.',
++      answer_pattern: free, poi_info: museum,
++    },
++    {
++      step_id: 'square', ...at(6), point_role: 'required',
++      title: 'Корзина яблок', location: 'Place Jacques-Cartier, angle rue de la Commune Est',
++      story: 'На площади Жака Картье из корзины выскочило яблоко и покатилось по камням. Элиза уже тянется за карандашом, чтобы нарисовать его путь. Здесь в 1804 году устроили ещё одну рыночную площадь.\n\nК тому времени возле будущей таможни тоже торговали. На плане Элизы оба рынка соединены ещё одной стрелкой, будто продавцы разом переехали с одного места на другое. А они успели побыть соседями. На её плане осталось ещё одно торговое место, куда можно было уйти с открытой площади от дождя.',
++      task: 'Встань у края площади спиной к порту. Представь, что несёшь корзину от причала к дальнему концу площади. Сравни высоту двух концов площади и одним словом закончи фразу грузчика. «От причала я всё время иду…»',
++      hint: 'Вспомни яблоко на мостовой. Тебе идти в сторону, противоположную той, куда оно покатилось бы само.',
++      answer_pattern: words(["вверх","в гору","вгору","наверх","кверху","выше","подъём","подъем","на подъём","на подъем","вверх по склону","вверх по площади","вверх в гору","подниматься","подниматься вверх","идти вверх","en haut","vers le haut","en montée","monter","uphill","up hill","up","upward","upwards","higher","ascending","an incline","incline","ascent","up the hill","up the slope","up a hill","climbing","going uphill","pod górę","pod gore","pod górkę","pod gorke","do góry","do gory","w górę","w gore","ku górze","ku gorze","wyżej","wyzej","w górę placu","pod górę placu","wznosi się","wznosi sie","w górkę","w gore placu","угору","догори","у гору","на гору","нагору","вище","підйом","підніматися","підійматися","йти вгору","іти вгору","вгору схилом","уверх","ўверх","угару","ўгару","ўгору","у гару","нагару","на гару","вышэй","пад’ём","пад'ём","падняцца","падымацца","ісці ўверх","ісці ўгару"]), poi_info: { is_museum: false, website: 'https://montreal.ca/lieux/place-jacques-cartier' },
++    },
++    {
++      step_id: 'market', ...at(7), point_role: 'required',
++      title: 'Два дела под одной крышей', location: 'Marché Bonsecours',
++      story: 'Вдоль порта тянется здание рынка Бонсекур, где покупатель мог встретить и человека с фермы, и члена городского совета. В 1847 году здесь открыли рынок, а позже под той же крышей работала мэрия.\n\nНынешнее здание банка с первой остановки и крытый рынок ровесники. От основания Виль-Мари до их постройки прошло больше двух веков. Теперь понятно, почему зарисовки Элизы так плохо сходились на одном листе. Со стороны порта крышу рынка видно издалека. А чуть дальше стоит часовня, в которой один из кораблей нашёл себе пристань под потолком.',
++      task: 'Ещё на подходе к рынку по тротуару со стороны порта посмотри на середину крыши. Что венчает высокую круглую часть с окнами? Назови эту часть крыши одним словом.',
++      hint: 'Смотри на изогнутый участок кровли над окнами, под маленькой надстройкой с тонким шпилем.',
++      answer_pattern: words(['купол','баня','купал','копула','купол крыши','купол даху','купол рынка','купол здания','the dome','kopuła','kopula','dome','dôme','cupola']),
++      poi_info: { is_museum: false, website: 'https://marchebonsecours.qc.ca/' },
++    },
++    {
++      step_id: 'chapel', ...at(8), point_role: 'final',
++      title: 'Кораблик под сводом', location: 'Chapelle Notre-Dame-de-Bon-Secours, rue de la Commune Est',
++      story: 'На обращённой к порту стороне часовни Нотр-Дам-де-Бон-Секур над крышей стоит Мария, которую хорошо видно с реки. Если бы Элиза могла заглянуть сквозь стену, она бы увидела маленький корабль под сводом часовни.\n\nВ 1870 году пассажиры судна «Айдахо» пережили опасную переправу через Атлантику. Спустя два года они подарили часовне модель своего корабля в благодарность за спасение. На плане Элизы как раз хватит места для крохотного «Айдахо». Осталось показать на рисунке жест, которым город встречает моряков.',
++      task: 'Как бы ты встретил пассажиров «Айдахо» на берегу? Придумай жест или несколько слов для последней зарисовки Элизы. Ответ свободный, от четырёх букв.',
++      hint: 'Представь, что с палубы уже различают твоё лицо. Можно остаться на тротуаре у рынка. Подходить к ограждениям и заходить в часовню не нужно.',
++      answer_pattern: free,
++      poi_info: { is_museum: true, website: 'https://margueritebourgeoys.org/' },
++    },
++  ],
++  finale: {
++    text: '«Элиза, оставь речку. А вот для домов возьми ещё один лист».\n\nНа плане Виль-Мари 1642 года не будет ни колонн банка, ни высоких башен Нотр-Дам. И человека со знаменем можно перенести поближе к воде. У самого края музейного здания сходились берега, знакомые рыбакам задолго до появления французского форта. Под мостовой остался свод старого коллектора. Вот куда пропала вторая линия на рисунке.\n\nА на другом листе можно снова нарисовать вход в банк. Над ним и над крытым рынком будет один год — 1847-й. У таможни дорисуем пропавший угол крыши. Дальше по берегу поместится и горка с корзинами, и круглая крыша рынка. А на сегодняшнем рисунке над портом останутся поднятые руки Марии.\n\nЕсли когда-нибудь захочешь показать кому-нибудь старый Монреаль, возьми у Элизы карандаш. Начни с маленькой речки, которой с улицы совсем не видно.',
++  },
++}];
+diff --git a/scripts/nafplio-three-fortresses-quest-data.js b/scripts/nafplio-three-fortresses-quest-data.js
+new file mode 100644
+index 000000000..7829c44b7
+--- /dev/null
++++ b/scripts/nafplio-three-fortresses-quest-data.js
+@@ -0,0 +1,212 @@
++module.exports = [
++  {
++    "quest_id": "nafplio-three-fortresses",
++    "title": "Нафплион: два отказа и три крепости",
++    "city": {
++      "name": "Нафплион",
++      "lat": 37.5659,
++      "lng": 22.7985,
++      "country": 71
++    },
++    "meta": {
++      "lat": 37.567257,
++      "lng": 22.796399,
++      "duration_min": 90,
++      "difficulty": "easy",
++      "tags": [
++        "first-visit",
++        "history",
++        "citywalk",
++        "public-walk",
++        "detective"
++      ]
++    },
++    "storage_key": "quest_nafplio_three_fortresses_v1",
++    "intro": {
++      "step_id": "intro",
++      "title": "Приговор старому генералу",
++      "location": "Площадь Филэллинов у набережной",
++      "story": "В парке Нафплиона сидит на бронзовом коне генерал Теодорос Колокотронис. На памятник ему собирали деньги по всей Греции, которую он помогал освобождать. А ведь здесь же, в Нафплионе, генерала однажды приговорили к смерти.\n\nБыло это весной 1834 года. Нафплион тогда был столицей молодой Греции, генералу исполнилось шестьдесят четыре, а на исполнение приговора отвели всего сутки. Что же случилось за эти сутки? Найди двоих, которые отказались подписать приговор, а заодно узнай, кому старик потом доверил рассказ о своей жизни.\n\nПройдём около километра по старому городу. Все задания можно выполнить с улицы, входные билеты не понадобятся. На три крепости посмотрим из города. Подъём на Паламиди и лодку к Бурдзи прибережём для другой прогулки.\n\nПриходи засветло, чтобы разглядеть рельефы. В узких переулках ездят машины. У суда держись со стороны площади, дорогу к парку переходи по разметке.",
++      "task": "Встань у серого обелиска на площади Филэллинов и жми «Начать квест».",
++      "hint": null,
++      "answer_pattern": {
++        "type": "any",
++        "value": ""
++      },
++      "lat": 37.567257,
++      "lng": 22.796399,
++      "mapsUrl": "https://maps.google.com/?q=37.567257,22.796399",
++      "point_role": "start"
++    },
++    "steps": [
++      {
++        "step_id": "1-philhellenes",
++        "title": "Друзья издалека",
++        "location": "Обелиск французским филэллинам, площадь Филэллинов",
++        "story": "Филэллинами называли чужеземцев, которые приехали помогать восставшей Греции. Обелиск поставили в начале XX века в память о французских солдатах, моряках и трёх их командирах. С набережной рядом видна первая из трёх крепостей, островная Бурдзи.\n\nМожет, и на этот раз генерала выручили друзья из Европы? На обелиске их дружба с Грецией вырезана в мраморе. Посмотри на два профиля в круглом медальоне. Ближняя к тебе женщина изображает Элладу, а дальняя — Галлию, то есть Францию.",
++        "task": "У дальней женщины, Галлии, на голове сидит птица. Какая?",
++        "hint": "Медальон на широком основании обелиска. Смотри на правый профиль, птица устроилась прямо надо лбом.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"петух\",\"петушок\",\"петуха\",\"петушка\",\"это петух\",\"галльский петух\",\"французский петух\",\"петух галльский\",\"кочет\",\"певень\",\"пеўнік\",\"певник\",\"півень\",\"півник\",\"когут\",\"курица\",\"kogut\",\"петел\",\"петух с крыльями\",\"кажется петух\",\"маленький петух\",\"петух с гребнем\",\"rooster\",\"cock\",\"cockerel\",\"gallic rooster\",\"petuh\",\"petukh\",\"κοκορας\",\"κόκορας\"]"
++        },
++        "lat": 37.567257,
++        "lng": 22.796399,
++        "mapsUrl": "https://maps.google.com/?q=37.567257,22.796399",
++        "point_role": "required"
++      },
++      {
++        "step_id": "2-syntagma",
++        "title": "Три дня как во сне",
++        "location": "Площадь Синтагма, у Археологического музея",
++        "story": "Видишь стену на гребне над крышами? Это Акронафплия, вторая из трёх крепостей. У Колокотрониса о ней остались странные воспоминания.\n\nКогда в 1833 году приехал король, генерал распустил своих людей по домам и ушёл возиться в саду под городом. Радовался, как подрастают саженцы. В сентябрьскую ночь туда явился комендант с сорока солдатами.\n\nСтарика увели в ту самую крепость. По его словам, шесть месяцев он видел одного тюремщика и не знал, в чём виноват. Первые три дня, вспоминал он, не верил, что вообще существует, всё казалось сном.\n\nА один из друзей Греции и правда явился на суд. Вон под стеной виден купол здания, где он выступал.",
++        "task": "Встань у того угла музея, который ближе к бывшей мечети, и найди её большой купол. Что стоит выше него, на краю крепостной стены?",
++        "hint": "Осмотри гребень холма над куполом и чуть левее. Тебе нужно узкое высокое сооружение. Приглядись к кругу у него под крышей.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"башня\",\"башня с часами\",\"часовая башня\",\"часы\",\"башенные часы\",\"башенка\",\"башенка с часами\",\"это башня\",\"это часы\",\"часы на башне\",\"городские часы\",\"старые часы\",\"башню\",\"башню с часами\",\"башня часов\",\"высокая башня\",\"старая башня\",\"старая башня с часами\",\"высокая башня с часами\",\"каменная башня с часами\",\"каменная башня\",\"куранты\",\"башня с курантами\",\"вежа з годинником\",\"годинник\",\"вежа з гадзіннікам\",\"гадзіннік\",\"гадзиннік\",\"wieza\",\"wieża\",\"zegar\",\"wieża zegarowa\",\"clock\",\"clock tower\",\"clocktower\",\"tower\",\"the clock tower\",\"a clock tower\",\"bashnya\",\"ρολοι\",\"ρολόι\"]"
++        },
++        "lat": 37.565925,
++        "lng": 22.79637,
++        "mapsUrl": "https://maps.google.com/?q=37.565925,22.79637",
++        "point_role": "required"
++      },
++      {
++        "step_id": "3-vouleftiko",
++        "title": "Пять судей и одно перо",
++        "location": "Вулефтико, бывшая мечеть у площади Синтагма",
++        "story": "Вот мы и под куполом. В бывшей мечети заседал парламент восставшей страны, а весной 1834 года здесь устроили зал суда. Генерала и его соратника Плапутаса обвинили в заговоре против регентов, которые правили за юного короля. Обвинял их шотландец Массон, тоже филэллин, приехавший в Грецию ещё в войну. Вот тебе и друзья издалека.\n\nСудей было пятеро. Трое высказались за казнь, двое против, и эти двое подписывать приговор отказались. Министр юстиции примчался лично и потребовал подписи именем короля.\n\n«Лучше отрубите мне руку!» — ответил один. Второй сказал, что не станет сообщником в убийстве двух невинных. Их силой вернули в зал, порвали одежду, но согласия так и не добились.",
++        "task": "Представь, что перо протягивают тебе. Что стоило бы ответить министру? Добавь короткое объяснение своего решения.",
++        "hint": "Правильного ответа нет. Можно коротко, можно дерзко, можно вежливо.",
++        "answer_pattern": {
++          "type": "any_text",
++          "value": "{\"min_length\":4}"
++        },
++        "lat": 37.56565,
++        "lng": 22.7965,
++        "mapsUrl": "https://maps.google.com/?q=37.56565,22.7965",
++        "point_role": "required"
++      },
++      {
++        "step_id": "4-agios-spyridon",
++        "title": "Газета, которая радовалась",
++        "location": "Церковь Святого Спиридона, со стороны маленькой площади",
++        "story": "Кто же эти двое? Может, в суде сидели тайные сторонники генерала? У дверей этой церкви у нас появится зацепка.\n\nОсенью 1831 года здесь убили Иоанниса Каподистрию, первого правителя страны. Колокотронис был его верным союзником. Одного из обвиняемых в убийстве потом горячо защищал в суде Массон, наш знакомый обвинитель.\n\nА на острове Идра выходила газета «Аполлон», и новость о гибели «тирана» она встретила как праздник. После этого издание закрылось, объявив, что цель достигнута.\n\nЗапомни издателя «Аполлона». Генерал для него был человеком из вражеского лагеря. А кого из своих старик мог позвать на помощь? У здания суда, на обелиске Никитараса, ты увидишь родственника Колокотрониса.",
++        "task": "Над белой стеной церкви поднимается надстройка со сквозными проёмами. Что самое большое висит внутри?",
++        "hint": "Останься на площади и посмотри на самый верх, туда, где сквозь проёмы видно небо. Рупоры сбоку не в счёт.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"колокол\",\"колокола\",\"это колокол\",\"один колокол\",\"колокольчик\",\"церковный колокол\",\"чёрный колокол\",\"черный колокол\",\"тёмный колокол\",\"темный колокол\",\"бронзовый колокол\",\"большой колокол\",\"большой тёмный колокол\",\"большой темный колокол\",\"маленький колокол\",\"самый большой колокол\",\"большой церковный колокол\",\"церковный большой колокол\",\"самый большой церковный колокол\",\"главный колокол\",\"старый колокол\",\"звон\",\"дзвін\",\"дзвин\",\"звін\",\"церковний дзвін\",\"dzwon\",\"bell\",\"a bell\",\"the bell\",\"church bell\",\"bells\",\"kolokol\",\"καμπανα\",\"καμπάνα\"]"
++        },
++        "lat": 37.56516,
++        "lng": 22.7983,
++        "mapsUrl": "https://maps.google.com/?q=37.56516,22.7983",
++        "point_role": "required"
++      },
++      {
++        "step_id": "snack-kastro-karima",
++        "title": "Перекус по желанию: Kastro Karima",
++        "location": "Улица Папаниколау, 32",
++        "story": "От церкви до таверны в переулке около сорока метров. К ней ведёт короткая лестница. Если зайти сюда по пути к обелиску, крюк составит всего двадцать метров, а по пути к королю — около тридцати. Гости хвалят местную мусаку. Если проголодаешься, уточни, когда сегодня открывают кухню, и закажи столик по телефону +30 2752 025279.",
++        "task": "Можно передохнуть здесь или сразу идти к обелиску Никитараса. Если захочешь заглянуть к королю, он на площади Трёх Адмиралов.",
++        "hint": null,
++        "answer_pattern": {
++          "type": "any",
++          "value": ""
++        },
++        "lat": 37.564978,
++        "lng": 22.798636,
++        "mapsUrl": "https://maps.google.com/?q=37.564978,22.798636",
++        "point_role": "optional",
++        "poi_info": {
++          "is_museum": false,
++          "opening_hours": "Перед визитом уточни часы работы по телефону +30 2752 025279."
++        }
++      },
++      {
++        "step_id": "5-king-otto",
++        "poi_info": { "is_museum": false },
++        "title": "Король, за которого решали (по желанию)",
++        "location": "Памятник королю Оттону, площадь Трёх Адмиралов",
++        "story": "К памятнику королю Оттону можно свернуть по дороге к Никитарасу. Так пройдёшь примерно на сто метров больше. Когда Оттон приехал из Баварии править Грецией, ему было семнадцать лет. Пока он не достиг совершеннолетия, за него решали регенты.\n\nПочему же генерал потом благодарил за спасение самого короля? Очень скоро Оттону предстояло принять решение самому.\n\nПамятник поставили в 1990-е годы. Многие горожане тогда возражали против такой чести для баварца. А ты посмотри, как по-гречески он одет. Отсюда до обелиска Никитараса у суда всего сто шестьдесят метров.",
++        "task": "Приглядись к наряду короля. Во что он одет ниже пояса?",
++        "hint": "Смотри между поясом и коленями. Ткань лежит глубокими складками.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"юбка\",\"юбку\",\"в юбку\",\"в юбке\",\"это юбка\",\"фустанелла\",\"фустанеллу\",\"в фустанеллу\",\"в фустанелле\",\"фустанела\",\"фустанелу\",\"в фустанелу\",\"греческая юбка\",\"в греческую юбку\",\"мужская юбка\",\"в мужскую юбку\",\"юбка в складку\",\"юбку в складку\",\"в юбку в складку\",\"складчатая юбка\",\"в складчатую юбку\",\"плиссированная юбка\",\"в плиссированную юбку\",\"юбка плиссе\",\"юбочка\",\"в юбочку\",\"национальная юбка\",\"белая юбка\",\"в белую юбку\",\"юбка до колен\",\"в юбку до колен\",\"длинная юбка\",\"короткая юбка\",\"пышная юбка\",\"в пышную юбку\",\"юбка со складками\",\"в юбку со складками\",\"килт\",\"в килт\",\"юбка и чулки\",\"юбка фустанелла\",\"юбка-фустанелла\",\"спідниця\",\"у спідницю\",\"в спідницю\",\"спадніца\",\"у спадніцу\",\"спідницю\",\"spodnica\",\"spódnica\",\"spodnice\",\"spódnicę\",\"skirt\",\"a skirt\",\"kilt\",\"fustanella\",\"foustanela\",\"foustanella\",\"pleated skirt\",\"yubka\",\"φουστανελα\",\"φουστανέλα\"]"
++        },
++        "lat": 37.565814,
++        "lng": 22.799458,
++        "mapsUrl": "https://maps.google.com/?q=37.565814,22.799458",
++        "point_role": "optional"
++      },
++      {
++        "step_id": "8-nikitaras",
++        "title": "Чужие слова о своей жизни",
++        "location": "Обелиск Никитараса рядом со зданием суда",
++        "story": "Вглядись в схватку на обелиске. Пеший боец, который бросился на всадника, и есть Никитарас, племянник жены Колокотрониса. После побед он не брал себе добычи. Однажды его всё же уговорили принять драгоценную саблю, да и ту он, как рассказывают, отдал на нужды войны.\n\nВот кому, кажется, можно доверить и жизнь, и рассказ о ней. Только в сентябре 1833 года Никитараса самого арестовали вместе с генералом. А за генерала в итоге вступились двое судей.\n\nПосмотри от обелиска в сторону здания суда. Два человека у боковой двери как раз и отказались поставить свои подписи. Прежде чем познакомиться с ними, прикинь, у кого ты попросил бы записать свою историю.",
++        "task": "Кому ты доверишь рассказ о своей жизни? Назови человека и объясни свой выбор в двух словах.",
++        "hint": "Верного ответа нет. Представь, что рассказ потом будут читать двести лет.",
++        "answer_pattern": {
++          "type": "any_text",
++          "value": "{\"min_length\":4}"
++        },
++        "lat": 37.56525,
++        "lng": 22.80061,
++        "mapsUrl": "https://maps.google.com/?q=37.56525,22.80061",
++        "point_role": "required"
++      },
++      {
++        "step_id": "7-two-judges",
++        "title": "Суд над судьями",
++        "location": "Площадь Никитараса, напротив бокового входа в суд, у пальм",
++        "story": "У боковой двери суда, со стороны пальм, стоят два бюста. Судья с пышными усами — председатель суда Анастасиос Полизоидис. Это он предпочёл бы лишиться руки, лишь бы не подписывать приговор. Рядом Георгиос Терцетис, юрист с острова Закинф. Это он отказался стать сообщником в убийстве двух невинных.\n\nОсенью 1834 года судьи сами оказались на скамье подсудимых. Обвинял их, представляешь, опять Массон. Терцетис выступил в свою защиту. Суд оправдал обоих, а публика захлопала.\n\nВзгляни, как они похожи в своих парадных костюмах. А ведь один из этих двоих издавал на Идре газету «Аполлон». Чтобы узнать, кто именно, пройдём от суда к памятнику человеку, с которым он так яростно спорил.",
++        "task": "Сравни оба бюста со стороны площади. Что завязано на шее у обоих судей?",
++        "hint": "Смотри туда, где сходятся углы воротника, чуть ниже подбородка. Если у здания идут работы, оставайся на площади. При закрытом обзоре выручат фотографии бюстов Полизоидиса и Терцетиса на сайте «История Нафплиона».",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"бабочка\",\"бабочки\",\"бабочку\",\"галстук-бабочка\",\"галстук бабочка\",\"галстуки-бабочки\",\"галстуки бабочки\",\"галстук\",\"галстуки\",\"это бабочка\",\"это галстук\",\"это галстук-бабочка\",\"бант\",\"бантик\",\"банты\",\"бантики\",\"галстук бантом\",\"галстук бантиком\",\"шейный платок\",\"платок\",\"бабочка галстук\",\"бабочка на шее\",\"по бабочке\",\"у обоих бабочка\",\"у них бабочки\",\"у обоих галстук-бабочка\",\"у обоих галстуки\",\"у обоих галстуки-бабочки\",\"у обоих бабочки\",\"метелик\",\"краватка-метелик\",\"краватка метелик\",\"краватка\",\"матылёк\",\"матылек\",\"гальштук\",\"гальштук-матылёк\",\"гальштук матылёк\",\"гальштук-матылек\",\"мушка\",\"muszka\",\"muszki\",\"krawat\",\"bow tie\",\"bowtie\",\"bow ties\",\"bowties\",\"bow\",\"a bow tie\",\"tie\",\"ties\",\"babochka\",\"παπιγιον\",\"παπιγιόν\"]"
++        },
++        "lat": 37.565385,
++        "lng": 22.80076,
++        "mapsUrl": "https://maps.google.com/?q=37.565385,22.80076",
++        "point_role": "required"
++      },
++      {
++        "step_id": "6-kapodistrias",
++        "title": "Издатель вернулся",
++        "location": "Памятник Иоаннису Каподистрии, площадь Каподистрии",
++        "story": "Узнаёшь имя на памятнике? Иоаннис Каподистрия, тот самый правитель, которого убили у церкви Святого Спиридона. Когда-то министр русского царя, он пытался собрать из разорённых земель государство и нажил врагов.\n\nГазету «Аполлон», которая так радовалась его гибели, издавал Анастасиос Полизоидис. Да, председатель суда. Перед ним стоял верный союзник Каподистрии. По одному из рассказов, Полизоидис поначалу и сам верил в вину подсудимых. Потом выслушал свидетелей.\n\nВот и разгадка. Человек, готовый лишиться руки ради генерала, был его политическим противником. Только трое судей всё равно проголосовали за казнь. Как же старик вышел на свободу? До него самого отсюда уже рукой подать. Ищи всадника в парке.",
++        "task": "У правой ноги правителя есть опора, над ней он держит ладонь. В виде чего скульптор вырезал опору?",
++        "hint": "Спереди опора кажется гладкой. Обойди памятник со стороны вытянутой ладони и рассмотри нижнюю часть опоры.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"дерево\",\"ствол\",\"ствол дерева\",\"пень\",\"пенёк\",\"пенек\",\"это пень\",\"это дерево\",\"это ствол\",\"обрубок\",\"обрубок дерева\",\"обрубок ствола\",\"срубленное дерево\",\"спиленное дерево\",\"спиленный ствол\",\"срубленный ствол\",\"срезанный ствол\",\"срезанное дерево\",\"дуб\",\"ствол дуба\",\"пень дуба\",\"дубовый пень\",\"дубовый ствол\",\"пень дерева\",\"пень от дерева\",\"часть дерева\",\"часть ствола\",\"пень с побегами\",\"дерево с листьями\",\"ствол с листьями\",\"пень с листьями\",\"дерево с плющом\",\"ствол с плющом\",\"пень с плющом\",\"ствол дерева с листьями\",\"в виде дерева\",\"в виде ствола\",\"в виде ствола дерева\",\"в виде пня\",\"в виде пенька\",\"в виде дуба\",\"в виде бревна\",\"в виде обрубка\",\"в виде обрубка дерева\",\"в форме дерева\",\"в форме ствола\",\"в форме ствола дерева\",\"в форме пня\",\"в форме пенька\",\"в форме дуба\",\"пень с ветками и листьями\",\"пенька\",\"пня\",\"ствола\",\"ствола дерева\",\"пень с ветками\",\"ствол с побегами\",\"ствол с ветками\",\"дерево с побегами\",\"дерева\",\"деревяшка\",\"бревно\",\"кусок дерева\",\"кусок ствола\",\"высокий пень\",\"старое дерево\",\"старый пень\",\"каменный пень\",\"мраморный пень\",\"дрэва\",\"ствол дрэва\",\"стовбур\",\"стовбур дерева\",\"камель\",\"drzewo\",\"pien\",\"pień\",\"pień drzewa\",\"pniak\",\"tree\",\"a tree\",\"trunk\",\"tree trunk\",\"a tree trunk\",\"stump\",\"tree stump\",\"a tree stump\",\"oak\",\"oak trunk\",\"oak tree\",\"log\",\"derevo\",\"κορμος\",\"κορμός\",\"δεντρο\",\"δέντρο\"]"
++        },
++        "lat": 37.566022,
++        "lng": 22.800813,
++        "mapsUrl": "https://maps.google.com/?q=37.566022,22.800813",
++        "point_role": "required"
++      },
++      {
++        "step_id": "10-kolokotronis",
++        "title": "От приговора до коня",
++        "location": "Конный памятник Теодоросу Колокотронису в парке",
++        "story": "Вот он, приговорённый. Генерал тянет руку в сторону ущелья Дервенакия, где одержал одну из самых громких своих побед. Деньги на памятник собирали по всей Греции с 1877 года, а открыли его весной 1901-го.\n\nКолокотронис вспоминал, как в вечер после приговора поужинал, а на рассвете составил завещание. Через два часа ему сказали, что жизнь ему оставляют. Регенты заменили казнь двадцатью годами заключения.\n\nНад городом на скале стоит Паламиди, третья из наших крепостей. Генерал провёл там одиннадцать месяцев. В 1835 году король Оттон стал совершеннолетним и велел его освободить. На выходе одни плакали, другие смеялись от радости.\n\nА в Афинах нашёлся человек, который стал уговаривать старика рассказать всё, что было. Генерал отмахивался, дескать, писать я не умею, только расписаться могу. Кто же взялся за перо? Вспомни Никитараса с саблей и двоих у дверей суда. Выбери одного про себя и подними глаза на всадника.",
++        "task": "Что у всадника на голове?",
++        "hint": "Отойди на несколько шагов, чтобы голова всадника оказалась на фоне неба.",
++        "answer_pattern": {
++          "type": "exact_any",
++          "value": "[\"шлем\",\"шлема\",\"шлем с гребнем\",\"шлем с перьями\",\"шлем с высоким гребнем\",\"шлем с большим гребнем\",\"шлем с пером\",\"шлем с кистью\",\"шлем с помпоном\",\"шлем с плюмажем\",\"шлем с султаном\",\"это шлем\",\"каска\",\"каску\",\"каска с гребнем\",\"военный шлем\",\"боевой шлем\",\"железный шлем\",\"бронзовый шлем\",\"старинный шлем\",\"греческий шлем\",\"древнегреческий шлем\",\"античный шлем\",\"рыцарский шлем\",\"римский шлем\",\"шлем воина\",\"шлем с хвостом\",\"шелом\",\"шолом\",\"шолам\",\"шалом\",\"hełm\",\"helm\",\"hełm z grzebieniem\",\"kask\",\"helmet\",\"a helmet\",\"the helmet\",\"helmet with crest\",\"helmet with a crest\",\"crested helmet\",\"shlem\",\"περικεφαλαια\",\"περικεφαλαία\",\"κρανοσ\",\"κράνος\"]"
++        },
++        "lat": 37.565874,
++        "lng": 22.802388,
++        "mapsUrl": "https://maps.google.com/?q=37.565874,22.802388",
++        "point_role": "final"
++      }
++    ],
++    "finale": {
++      "text": "Афины, лето 1836 года. В дверь к старому генералу опять стучит гость. Это Георгиос Терцетис, тот самый судья, который у нас в Нафплионе стоит рядом с издателем «Аполлона».\n\nУ Терцетиса наготове целая речь. Он сравнивает генерала с музыкальным инструментом, который все слушают, а сам он не знает цены своему голосу. Что с того, что старик не умеет писать? «Вы говорите, а я запишу».\n\nСтарик смотрит на него то дико, то ласково. «Приходи завтра». Судья уже уходит. «Приходи рано!» — кричит ему вслед генерал из окна.\n\nТерцетис потом вспоминал этот разговор. Тем летом Колокотронис рассказывал так, как говорил всегда, а судья едва успевал за ним. Два года назад Терцетис отказался вывести на бумаге одно слово — свою фамилию. Теперь исписал целую стопку листов. Через десять лет первые страницы воспоминаний вышли из печати.\n\nУ обелиска Никитараса ты выбирал, кому доверить свою историю. А чью историю хотелось бы услышать тебе? Если в семье есть такой человек, позвони и попроси рассказать. И приходи рано."
++    }
++  }
++];
