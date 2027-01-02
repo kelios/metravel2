@@ -205,6 +205,8 @@ export const createStyles = (colors: ThemedColors) =>
       textAlignVertical: 'top',
     },
     coordRow: { flexDirection: 'row', gap: 8 },
+    // Шаг `editForm`: поле с панелью оформления под ним стоят как прежде.
+    fieldWithTools: { gap: 8 },
     coordInput: { flex: 1 },
     dayGroupHeader: {
       gap: 2,

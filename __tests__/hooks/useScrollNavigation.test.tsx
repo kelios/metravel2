@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 import { useScrollNavigation } from '@/hooks/useScrollNavigationNative';
 import { useScrollNavigation as iosScrollNavigation } from '@/hooks/useScrollNavigation.ios';
 import { useScrollNavigation as androidScrollNavigation } from '@/hooks/useScrollNavigation.android';
@@ -50,11 +51,15 @@ describe('useScrollNavigation', () => {
 
     (result.current as any).anchors['map'] = anchor;
 
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
     await act(() => {
       result.current.scrollTo('map');
     });
 
     expect(fakeScrollRef.current.scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
+    // #5557: an open keyboard would pull the page back to the focused comment field.
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(fakeScrollRef.current.scrollTo.mock.invocationCallOrder[0]);
+    dismiss.mockRestore();
   });
 
   it('measureLayout uses native scroll ref, not a node-handle number (Android-bug 95)', async () => {

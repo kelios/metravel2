@@ -71,6 +71,7 @@ jest.mock('@/components/settings/ThemeSection', () => mockSection('section-theme
 jest.mock('@/components/settings/AppVersionSection', () => mockSection('section-app-version'))
 jest.mock('@/components/layout/SeasonalThemeStatus', () => mockSection('seasonal-theme-status'))
 
+import { keyboardScrollOf } from '@/__tests__/helpers/keyboardForm'
 import SettingsScreen from '@/components/screens/settings/SettingsScreen'
 import { translate as i18nT } from '@/i18n'
 import { __resetAppTelemetry, APP_TELEMETRY_CONSENT_KEY } from '@/utils/appTelemetry'
@@ -150,6 +151,8 @@ describe('гостевые «Настройки» приложения (#3530)',
       expect(screen.getByTestId(testID)).toBeTruthy()
     }
     expect(screen.getAllByTestId('app-telemetry-toggle')).toHaveLength(1)
+    // #5557: поля профиля прокручиваются над клавиатурой общим правилом.
+    expect(keyboardScrollOf(screen.getByTestId('section-profile'))).toBeTruthy()
   })
   it('keys the form subtree by the authenticated owner, not ordinary renders (#4807)', async () => {
     Object.assign(mockAuth, { isAuthenticated: true, username: 'Synthetic A', userId: '7' })

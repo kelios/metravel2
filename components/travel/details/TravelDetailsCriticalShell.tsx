@@ -38,6 +38,7 @@ import TravelHeroStickyNavNative from './TravelHeroStickyNavNative';
 import { getActiveHeroQuickJumpKey, useTravelHeroExtrasModel } from './hooks/useTravelHeroExtrasModel';
 import { TravelHeroFavoriteToggleSlot } from './TravelHeroSlots';
 import { TravelArticleAnswer } from './TravelArticleAnswer';
+import TravelDetailsScrollView from './TravelDetailsScrollView';
 import {
   TravelArticleAnswerBodyContext,
   type ArticleChoiceTarget,
@@ -491,7 +492,7 @@ export default function TravelDetailsCriticalShell({
             />
           )}
 
-          <Animated.ScrollView
+          <TravelDetailsScrollView
             testID="travel-details-scroll"
             ref={scrollRef as any}
             contentContainerStyle={scrollContentStyle}
@@ -501,7 +502,8 @@ export default function TravelDetailsCriticalShell({
             onScrollBeginDrag={Platform.OS !== 'web' ? cancelNativeScroll : undefined}
             onScrollEndDrag={nativeScrollDepthHandler}
             onMomentumScrollEnd={nativeScrollDepthHandler}
-            scrollEventThrottle={Platform.OS === 'web' ? 64 : 48}
+            // Web only: on native the keyboard scroll view sets its own event rate.
+            scrollEventThrottle={64}
             style={scrollViewStyle}
             nestedScrollEnabled
             stickyHeaderIndices={useNativeStickyNav ? STICKY_NAV_INDICES : undefined}
@@ -551,7 +553,7 @@ export default function TravelDetailsCriticalShell({
                 </View>
               </View>
             )}
-          </Animated.ScrollView>
+          </TravelDetailsScrollView>
           {viewportOverlay ? (
             // #2118: слой окна — сосед ScrollView внутри безопасной зоны
             // (как оверлей скелетона): `bottom: 0` бара = верх home indicator,

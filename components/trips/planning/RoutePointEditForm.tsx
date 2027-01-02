@@ -15,6 +15,7 @@ import {
 import { scrollPlannerNodeIntoView } from '@/components/trips/planning/scrollPlannerNodeIntoView';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
 import { isOvernightPoint } from '@/utils/overnightBooking';
@@ -183,24 +184,26 @@ export default function RoutePointEditForm({
           testID="route-builder-edit-lng"
         />
       </View>
-      <TextInput
-        ref={descriptionFormatting.inputRef}
-        value={editDescription}
-        onChangeText={descriptionFormatting.onChangeText}
-        onSelectionChange={descriptionFormatting.onSelectionChange}
-        selection={descriptionFormatting.selection}
-        placeholder={i18nT('trips:components.trips.planning.RouteBuilder.opisanie_ili_ssylka_po_zhelaniyu_2a1ab272')}
-        placeholderTextColor={colors.textMuted}
-        multiline
-        numberOfLines={3}
-        style={[styles.input, styles.textArea]}
-        testID="route-builder-edit-description"
-      />
-      {/* Панель под полем: меню выделения на телефоне закрыло бы её сверху. */}
-      <TripPlanFormatToolbar
-        onAction={descriptionFormatting.applyFormat}
-        testIDPrefix="route-builder-edit-description"
-      />
+      <KeyboardFieldGroup style={styles.fieldWithTools}>
+        <TextInput
+          ref={descriptionFormatting.inputRef}
+          value={editDescription}
+          onChangeText={descriptionFormatting.onChangeText}
+          onSelectionChange={descriptionFormatting.onSelectionChange}
+          selection={descriptionFormatting.selection}
+          placeholder={i18nT('trips:components.trips.planning.RouteBuilder.opisanie_ili_ssylka_po_zhelaniyu_2a1ab272')}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          numberOfLines={3}
+          style={[styles.input, styles.textArea]}
+          testID="route-builder-edit-description"
+        />
+        {/* Панель под полем: меню выделения на телефоне закрыло бы её сверху. */}
+        <TripPlanFormatToolbar
+          onAction={descriptionFormatting.applyFormat}
+          testIDPrefix="route-builder-edit-description"
+        />
+      </KeyboardFieldGroup>
       {/* #1843: адрес жилья, ссылка на бронь, цена и время заезда — поля
           единственного типа точки. Раньше всё это уходило в описание одной
           строкой, и отдельно кликнуть по ссылке брони было нечем. */}

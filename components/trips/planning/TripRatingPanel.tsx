@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import StarRating from '@/components/ui/StarRating'
 import Button from '@/components/ui/Button'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import type { PlannedTrip, TripParticipant } from '@/api/plannedTrips'
 import type { ParticipantRatingValue } from '@/api/participantRating'
 import { ApiError } from '@/api/client'
@@ -99,44 +100,46 @@ function ParticipantRatingRow({ owner, tripId, participant, colors, styles }: Ro
         testID={`participant-stars-${participant.id}`}
       />
 
-      <TextInput
-        value={reviewValue}
-        onChangeText={(t) => {
-          setReviewDirty(true)
-          setReview(t.slice(0, REVIEW_MAX))
-        }}
-        placeholder={i18nT('trips:components.trips.planning.TripRatingPanel.otzyv_neobyazatelno_0956b79c')}
-        placeholderTextColor={colors.textMuted}
-        multiline
-        style={styles.reviewInput}
-        editable={!!currentRating && canEdit}
-        testID={`participant-review-${participant.id}`}
-      />
-      {errorMessage ? (
-        <View
-          style={styles.errorState}
-          accessibilityRole="alert"
-          testID={`participant-rating-error-${participant.id}`}
-        >
-          <View style={styles.errorTextRow}>
-            <Feather name="alert-circle" size={16} color={colors.danger} />
-            <Text style={styles.errorText}>{errorMessage}</Text>
+      <KeyboardFieldGroup style={styles.reviewGroup}>
+        <TextInput
+          value={reviewValue}
+          onChangeText={(t) => {
+            setReviewDirty(true)
+            setReview(t.slice(0, REVIEW_MAX))
+          }}
+          placeholder={i18nT('trips:components.trips.planning.TripRatingPanel.otzyv_neobyazatelno_0956b79c')}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          style={styles.reviewInput}
+          editable={!!currentRating && canEdit}
+          testID={`participant-review-${participant.id}`}
+        />
+        {errorMessage ? (
+          <View
+            style={styles.errorState}
+            accessibilityRole="alert"
+            testID={`participant-rating-error-${participant.id}`}
+          >
+            <View style={styles.errorTextRow}>
+              <Feather name="alert-circle" size={16} color={colors.danger} />
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            </View>
+            {isRetryableLoadError ? (
+              <Button
+                label={i18nT('trips:components.trips.planning.TripRatingPanel.povtorit_9df6f43f')}
+                variant="outline"
+                size="md"
+                loading={ratingQuery.isFetching}
+                onPress={() => {
+                  void ratingQuery.refetch()
+                }}
+                icon={<Feather name="refresh-cw" size={16} color={colors.primaryDark} />}
+                testID={`participant-rating-retry-${participant.id}`}
+              />
+            ) : null}
           </View>
-          {isRetryableLoadError ? (
-            <Button
-              label={i18nT('trips:components.trips.planning.TripRatingPanel.povtorit_9df6f43f')}
-              variant="outline"
-              size="md"
-              loading={ratingQuery.isFetching}
-              onPress={() => {
-                void ratingQuery.refetch()
-              }}
-              icon={<Feather name="refresh-cw" size={16} color={colors.primaryDark} />}
-              testID={`participant-rating-retry-${participant.id}`}
-            />
-          ) : null}
-        </View>
-      ) : null}
+        ) : null}
+      </KeyboardFieldGroup>
       {currentRating && reviewDirty ? (
         <Pressable
           style={styles.saveReview}
@@ -218,6 +221,8 @@ const createStyles = (colors: ThemedColors) =>
       padding: 12,
       backgroundColor: colors.surface,
     },
+    // Тот же шаг, что у `row`: группа отзыва с ошибкой не меняет раскладку.
+    reviewGroup: { gap: 8 },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     participantName: { fontSize: 15, fontWeight: '700', color: colors.text, flexShrink: 1 },
     organizerTag: {

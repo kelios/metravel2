@@ -19,6 +19,7 @@ import type { LatLng } from '@/types/coordinates'
 import { CoordinateConverter } from '@/utils/coordinateConverter'
 import MapIcon from './MapIcon'
 import IconButton from '@/components/ui/IconButton'
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView'
 import { translatePlural, translate as i18nT } from '@/i18n'
 import { addressSearchKindLabel } from './addressSearchKind'
 import {
@@ -285,7 +286,9 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
   const showSubmitButton = searchEnabled && lookup.canSubmit && !loading && !searchShown
 
   return (
-    <View
+    // `start`: результаты открываются под полем и занимают место до клавиатуры (#5557).
+    <KeyboardFieldGroup
+      align="start"
       style={styles.container}
       {...webViewKeyboardProps({ onKeyDownCapture: handleWebKeyDown })}
     >
@@ -429,7 +432,7 @@ const AddressSearch: React.FC<AddressSearchProps> = ({
         <Text style={styles.minCharsHint}>
           {translatePlural('map:components.MapPage.AddressSearch.vvedite_minimum_b27f28ab', MIN_QUERY_LENGTH, { value1: MIN_QUERY_LENGTH })}</Text>
       )}
-    </View>
+    </KeyboardFieldGroup>
   )
 }
 

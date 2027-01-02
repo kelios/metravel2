@@ -13,6 +13,7 @@ import Feather from '@expo/vector-icons/Feather';
 
 import { fetchPlacesCatalog } from '@/api/places';
 import Button from '@/components/ui/Button';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import type { PlannedTrip, SubmitReportInput } from '@/api/plannedTrips';
 import { useSubmitTripReport } from '@/hooks/usePlannedTripsApi';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
@@ -209,20 +210,22 @@ function TripReportForm({ trip }: Props) {
     <View style={styles.wrap} testID="trip-report-form">
       <Text style={styles.heading}>{i18nT('trips:components.trips.planning.TripReportForm.otchet_o_poezdke_78b8bc4f')}</Text>
 
-      <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripReportForm.kak_vse_proshlo_203d70b5')}</Text>
-      <TextInput
-        value={summary}
-        onChangeText={setSummary}
-        placeholder={i18nT('trips:components.trips.planning.TripReportForm.rasskazhite_kak_proshla_poezdka_chto_zapomni_9974174e')}
-        placeholderTextColor={colors.textMuted}
-        multiline
-        style={styles.textArea}
-        testID="trip-report-summary"
-      />
-      {touched && summaryTooShort ? (
-        <Text style={styles.error}>
-          {translatePlural('trips:components.trips.planning.TripReportForm.opishite_poezdku_ne_koroche_fcdd6901', SUMMARY_MIN, { value1: SUMMARY_MIN })}</Text>
-      ) : null}
+      <KeyboardFieldGroup style={styles.wrap}>
+        <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripReportForm.kak_vse_proshlo_203d70b5')}</Text>
+        <TextInput
+          value={summary}
+          onChangeText={setSummary}
+          placeholder={i18nT('trips:components.trips.planning.TripReportForm.rasskazhite_kak_proshla_poezdka_chto_zapomni_9974174e')}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          style={styles.textArea}
+          testID="trip-report-summary"
+        />
+        {touched && summaryTooShort ? (
+          <Text style={styles.error}>
+            {translatePlural('trips:components.trips.planning.TripReportForm.opishite_poezdku_ne_koroche_fcdd6901', SUMMARY_MIN, { value1: SUMMARY_MIN })}</Text>
+        ) : null}
+      </KeyboardFieldGroup>
 
       <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripReportForm.poseschennye_mesta_metravel_c389926f')}</Text>
       {selectedPlaces.length > 0 ? (
@@ -246,59 +249,61 @@ function TripReportForm({ trip }: Props) {
       ) : (
         <Text style={styles.hint}>{i18nT('trips:components.trips.planning.TripReportForm.dobavte_mesta_kotorye_realno_posetili_v_etoy_c911cba7')}</Text>
       )}
-      <TextInput
-        value={placeQuery}
-        onChangeText={setPlaceQuery}
-        placeholder={i18nT('trips:components.trips.planning.TripReportForm.nayti_mesto_po_nazvaniyu_ili_adresu_9c08a100')}
-        placeholderTextColor={colors.textMuted}
-        autoCapitalize="sentences"
-        style={styles.input}
-        testID="trip-report-place-search"
-      />
-      {placeQuery.trim().length > 0 ? (
-        <View style={styles.placeResults} testID="trip-report-place-results">
-          {placeQuery.trim().length < PLACE_SEARCH_MIN ? (
-            <Text style={styles.hint}>{translatePlural('trips:components.trips.planning.TripReportForm.vvedite_minimum_f0e4805a', PLACE_SEARCH_MIN, { value1: PLACE_SEARCH_MIN })}</Text>
-          ) : placesLoading ? (
-            <Text style={styles.hint}>{i18nT('trips:components.trips.planning.TripReportForm.ischem_mesta_d6e33a69')}</Text>
-          ) : placesError ? (
-            <Text style={styles.error}>{placesError}</Text>
-          ) : placeResults.length === 0 ? (
-            <Text style={styles.hint}>{i18nT('trips:components.trips.planning.TripReportForm.mesta_ne_naydeny_24356913')}</Text>
-          ) : (
-            placeResults.map((place) => {
-              const selected = selectedPlaceIds.has(place.id);
-              return (
-                <Pressable
-                  key={place.id}
-                  onPress={() => addPlace(place)}
-                  disabled={selected}
-                  style={[styles.placeOption, selected && styles.placeOptionSelected]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected, disabled: selected }}
-                  testID={`trip-report-place-option-${place.id}`}
-                >
-                  <Feather
-                    name={selected ? 'check-circle' : 'plus-circle'}
-                    size={16}
-                    color={selected ? colors.primaryDark : colors.textSecondary}
-                  />
-                  <View style={styles.placeOptionText}>
-                    <Text style={styles.placeOptionTitle} numberOfLines={1}>
-                      {place.title}
-                    </Text>
-                    {place.meta ? (
-                      <Text style={styles.placeOptionMeta} numberOfLines={1}>
-                        {place.meta}
+      <KeyboardFieldGroup align="start" style={styles.wrap}>
+        <TextInput
+          value={placeQuery}
+          onChangeText={setPlaceQuery}
+          placeholder={i18nT('trips:components.trips.planning.TripReportForm.nayti_mesto_po_nazvaniyu_ili_adresu_9c08a100')}
+          placeholderTextColor={colors.textMuted}
+          autoCapitalize="sentences"
+          style={styles.input}
+          testID="trip-report-place-search"
+        />
+        {placeQuery.trim().length > 0 ? (
+          <View style={styles.placeResults} testID="trip-report-place-results">
+            {placeQuery.trim().length < PLACE_SEARCH_MIN ? (
+              <Text style={styles.hint}>{translatePlural('trips:components.trips.planning.TripReportForm.vvedite_minimum_f0e4805a', PLACE_SEARCH_MIN, { value1: PLACE_SEARCH_MIN })}</Text>
+            ) : placesLoading ? (
+              <Text style={styles.hint}>{i18nT('trips:components.trips.planning.TripReportForm.ischem_mesta_d6e33a69')}</Text>
+            ) : placesError ? (
+              <Text style={styles.error}>{placesError}</Text>
+            ) : placeResults.length === 0 ? (
+              <Text style={styles.hint}>{i18nT('trips:components.trips.planning.TripReportForm.mesta_ne_naydeny_24356913')}</Text>
+            ) : (
+              placeResults.map((place) => {
+                const selected = selectedPlaceIds.has(place.id);
+                return (
+                  <Pressable
+                    key={place.id}
+                    onPress={() => addPlace(place)}
+                    disabled={selected}
+                    style={[styles.placeOption, selected && styles.placeOptionSelected]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected, disabled: selected }}
+                    testID={`trip-report-place-option-${place.id}`}
+                  >
+                    <Feather
+                      name={selected ? 'check-circle' : 'plus-circle'}
+                      size={16}
+                      color={selected ? colors.primaryDark : colors.textSecondary}
+                    />
+                    <View style={styles.placeOptionText}>
+                      <Text style={styles.placeOptionTitle} numberOfLines={1}>
+                        {place.title}
                       </Text>
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })
-          )}
-        </View>
-      ) : null}
+                      {place.meta ? (
+                        <Text style={styles.placeOptionMeta} numberOfLines={1}>
+                          {place.meta}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
+          </View>
+        ) : null}
+      </KeyboardFieldGroup>
 
       <Pressable
         onPress={() => setPublishToCommunity((prev) => !prev)}

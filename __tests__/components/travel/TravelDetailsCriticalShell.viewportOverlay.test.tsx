@@ -20,6 +20,7 @@ jest.mock('@/components/travel/details/TravelDetailsHeroDeferredColumn', () => {
   }
 })
 
+import { keyboardScrollOf } from '@/__tests__/helpers/keyboardForm'
 import TravelDetailsCriticalShell from '@/components/travel/details/TravelDetailsCriticalShell'
 
 describe('TravelDetailsCriticalShell viewport overlay (#2118)', () => {
@@ -70,10 +71,12 @@ describe('TravelDetailsCriticalShell viewport overlay (#2118)', () => {
     )
 
     const scroll = screen.getByTestId('travel-details-scroll')
-    await fireEvent(scroll, 'touchStart')
+    await fireEvent(scroll, 'touchStart', { nativeEvent: { pageY: 0 } })
     await fireEvent(scroll, 'scrollBeginDrag')
     expect(cancelNativeScroll).toHaveBeenCalledTimes(2)
     expect(within(scroll).getByTestId('scroll-layer')).toBeTruthy()
+    // #5557: the comment field at the end of the article is scrolled above the keyboard.
+    expect(keyboardScrollOf(screen.getByTestId('scroll-layer'))).toBe(scroll)
     expect(within(scroll).queryByTestId('viewport-layer')).toBeNull()
 
     const overlay = screen.getByTestId('travel-details-viewport-overlay')

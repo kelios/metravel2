@@ -1,6 +1,6 @@
 /** Native route scrolling: retain the Fabric measureLayout transaction isolated from DOM code. */
 import { useMemo, useRef, useCallback, useEffect } from 'react';
-import type { ViewInstance, ScrollViewInstance } from 'react-native';
+import { Keyboard, type ViewInstance, type ScrollViewInstance } from 'react-native';
 import React from 'react';
 import type { UseScrollNavigationReturn } from './useScrollNavigation';
 export type { UseScrollNavigationReturn } from './useScrollNavigation';
@@ -107,6 +107,9 @@ export function useScrollNavigation(): UseScrollNavigationReturn {
       // одноразовый scrollTo молча ничего не делает. Ретраим, пока секция не
       // смонтируется и не измерится — иначе тап по липкой навигации к «Точкам»/
       // «Карте маршрута» не приводит к скроллу.
+      // #5557: an open keyboard keeps the focused comment field in view and would pull the page
+      // back from the chosen section.
+      Keyboard.dismiss();
       const request = ++latestNativeRequest.current;
       // A lazy map/points anchor can measure successfully BEFORE excursions or
       // preceding content finishes expanding. Recheck that particular target

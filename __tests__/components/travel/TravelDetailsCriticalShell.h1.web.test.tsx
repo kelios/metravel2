@@ -9,6 +9,7 @@ beforeAll(() => {
   // Same isolated RN-web recipe as the other real-DOM travel regressions.
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('@/components/travel/details/TravelDetailsScrollView', () => jest.requireActual('@/components/travel/details/TravelDetailsScrollView.tsx'))
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
 })

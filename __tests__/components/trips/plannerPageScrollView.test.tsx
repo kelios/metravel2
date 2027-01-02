@@ -3,7 +3,7 @@ import { getOnlyHost } from '@/__tests__/helpers/hostQueries'
 // карте — `measureLayout` узла относительно содержимого ScrollView → `scrollTo`.
 import React from 'react'
 import { render } from '@testing-library/react-native'
-import { ScrollView, type View } from 'react-native'
+import { Keyboard, ScrollView, type View } from 'react-native'
 
 import PlannerPageScrollView, {
   usePlannerPageScrollTo,
@@ -23,6 +23,7 @@ describe('PlannerPageScrollView', () => {
     )
     const scrollViewNode = getOnlyHost(hostContainer, node => node.type === "RCTScrollView")
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined)
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined)
     // Jest-мок ScrollView не монтирует внутренний View — ref содержимого
     // заполняется руками тем, что на устройстве отдаёт RN.
     const innerViewRef = scrollViewNode.props.innerViewRef as React.MutableRefObject<unknown>
@@ -36,6 +37,9 @@ describe('PlannerPageScrollView', () => {
 
     expect(node.measureLayout).toHaveBeenCalledWith(inner, expect.any(Function), expect.any(Function))
     expect(scrollTo).toHaveBeenCalledWith({ y: 1480, animated: true })
+    // #5557: открытая клавиатура вернула бы страницу к полю в фокусе.
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(scrollTo.mock.invocationCallOrder[0])
+    dismiss.mockRestore()
     scrollTo.mockRestore()
   })
 

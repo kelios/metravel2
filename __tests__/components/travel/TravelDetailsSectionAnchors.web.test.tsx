@@ -15,6 +15,7 @@ import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 const WEB_VARIANT_MODULES = [
   '@/components/travel/details/TravelDetailsDeferred',
   '@/components/travel/details/TravelDetailsDeferredRuntimeSlot',
+  '@/components/travel/details/TravelDetailsScrollView',
   '@/components/travel/details/sections/TravelRouteMapBlock',
 ]
 let act: typeof import('react').act

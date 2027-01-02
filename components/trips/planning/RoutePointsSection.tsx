@@ -15,6 +15,7 @@ import RoutePointAddForm, {
   type SiteSearchStatus,
 } from '@/components/trips/planning/RoutePointAddForm';
 import { RouteDayGroups } from '@/components/trips/planning/RouteDayGroupHeader';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import { routeDayKey, type RouteDayCollapseView } from '@/components/trips/planning/routeDayCollapse';
 import { groupRoutePointsByDay, shouldGroupRouteByDay, hikeDayDate, type RouteDayGroup } from '@/components/trips/planning/routePointDays';
 import { formatTripDayMonth } from '@/utils/tripDateTime';
@@ -283,7 +284,7 @@ export default function RoutePointsSection({
         </View>
       ) : null}
       {groups.length > 0 && route.length > 1 ? (
-        <View style={jumpStyles.wrap}>
+        <KeyboardFieldGroup align="start" style={jumpStyles.wrap}>
           <TextInput value={stopQuery} onChangeText={setStopQuery} maxLength={255}
             accessibilityLabel={i18nT('tripsStatic:plan.routeDay.findStop')}
             placeholder={i18nT('tripsStatic:plan.routeDay.findStop')}
@@ -303,7 +304,7 @@ export default function RoutePointsSection({
               ))}
             </View> : <Text style={{ color: colors.textMuted }} accessibilityLiveRegion="polite" testID="route-builder-no-stop-results">{i18nT('tripsStatic:plan.routeDay.noStops')}</Text>}
           </> : null}
-        </View>
+        </KeyboardFieldGroup>
       ) : null}
       {route.length ? (
         isMapFirst ? (

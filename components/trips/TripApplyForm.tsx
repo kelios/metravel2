@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link } from 'expo-router';
 
 import Button from '@/components/ui/Button';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox';
 import SafetyNotice from '@/components/ui/SafetyNotice';
 import { isDuplicateTripApplicationError, type PublicTrip } from '@/api/publicTrips';
@@ -93,46 +94,50 @@ function TripApplyForm({ trip, onSubmitted }: Props) {
     <View style={styles.wrap} testID="trip-apply-form">
       <Text style={styles.heading}>{i18nT('trips:components.trips.TripApplyForm.hochu_poehat_4a92c1e8')}</Text>
 
-      <Text style={styles.label}>{i18nT('trips:components.trips.TripApplyForm.soobschenie_organizatoru_ee7cee00')}</Text>
-      <TextInput
-        ref={messageRef}
-        value={message}
-        onChangeText={(value) => {
-          setMessage(value);
-          if (messageError && value.trim().length >= 10) setMessageError(null);
-        }}
-        accessibilityLabel={i18nT('trips:components.trips.TripApplyForm.soobschenie_organizatoru_ee7cee00')}
-        accessibilityHint={Platform.OS === 'web' ? undefined : messageError ?? undefined}
-        {...(Platform.OS === 'web' ? webAccessibilityProps({
-          'aria-invalid': Boolean(messageError),
-          'aria-describedby': messageError ? errorId : undefined,
-        }) : {})}
-        placeholder={i18nT('trips:components.trips.TripApplyForm.rasskazhite_o_sebe_opyt_chem_budete_polezny__03fac933')}
-        placeholderTextColor={colors.textMuted}
-        multiline
-        style={[styles.textArea, messageError ? { borderColor: colors.danger } : null]}
-        testID="trip-apply-message"
-      />
-      {messageError ? (
-        <Text style={styles.error} nativeID={errorId} accessibilityRole="alert"
-          accessibilityLiveRegion="polite" testID="trip-apply-error">
-          {messageError}
-        </Text>
-      ) : null}
+      <KeyboardFieldGroup style={styles.wrap}>
+        <Text style={styles.label}>{i18nT('trips:components.trips.TripApplyForm.soobschenie_organizatoru_ee7cee00')}</Text>
+        <TextInput
+          ref={messageRef}
+          value={message}
+          onChangeText={(value) => {
+            setMessage(value);
+            if (messageError && value.trim().length >= 10) setMessageError(null);
+          }}
+          accessibilityLabel={i18nT('trips:components.trips.TripApplyForm.soobschenie_organizatoru_ee7cee00')}
+          accessibilityHint={Platform.OS === 'web' ? undefined : messageError ?? undefined}
+          {...(Platform.OS === 'web' ? webAccessibilityProps({
+            'aria-invalid': Boolean(messageError),
+            'aria-describedby': messageError ? errorId : undefined,
+          }) : {})}
+          placeholder={i18nT('trips:components.trips.TripApplyForm.rasskazhite_o_sebe_opyt_chem_budete_polezny__03fac933')}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          style={[styles.textArea, messageError ? { borderColor: colors.danger } : null]}
+          testID="trip-apply-message"
+        />
+        {messageError ? (
+          <Text style={styles.error} nativeID={errorId} accessibilityRole="alert"
+            accessibilityLiveRegion="polite" testID="trip-apply-error">
+            {messageError}
+          </Text>
+        ) : null}
+      </KeyboardFieldGroup>
 
-      <Text style={styles.label}>{i18nT('trips:components.trips.TripApplyForm.ssylki_na_sotsseti_po_zhelaniyu_09a87889')}</Text>
-      <TextInput
-        value={links}
-        onChangeText={setLinks}
-        accessibilityLabel={i18nT('trips:components.trips.TripApplyForm.ssylki_na_sotsseti_po_zhelaniyu_09a87889')}
-        placeholder={i18nT('trips:components.trips.TripApplyForm.instagram_strava_telegram_po_odnoy_na_stroku_48adfb4b')}
-        placeholderTextColor={colors.textMuted}
-        autoCapitalize="none"
-        style={styles.input}
-        testID="trip-apply-links"
-      />
-      <Text style={styles.hint}>
-        {i18nT('trips:components.trips.TripApplyForm.ssylki_pomogut_organizatoru_poznakomitsya_s__b5b89f75')}</Text>
+      <KeyboardFieldGroup style={styles.wrap}>
+        <Text style={styles.label}>{i18nT('trips:components.trips.TripApplyForm.ssylki_na_sotsseti_po_zhelaniyu_09a87889')}</Text>
+        <TextInput
+          value={links}
+          onChangeText={setLinks}
+          accessibilityLabel={i18nT('trips:components.trips.TripApplyForm.ssylki_na_sotsseti_po_zhelaniyu_09a87889')}
+          placeholder={i18nT('trips:components.trips.TripApplyForm.instagram_strava_telegram_po_odnoy_na_stroku_48adfb4b')}
+          placeholderTextColor={colors.textMuted}
+          autoCapitalize="none"
+          style={styles.input}
+          testID="trip-apply-links"
+        />
+        <Text style={styles.hint}>
+          {i18nT('trips:components.trips.TripApplyForm.ssylki_pomogut_organizatoru_poznakomitsya_s__b5b89f75')}</Text>
+      </KeyboardFieldGroup>
 
       <View style={styles.consentBlock}>
         <ConsentCheckbox

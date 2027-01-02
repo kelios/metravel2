@@ -7,6 +7,7 @@ import { Link } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import MiniCalendar from '@/components/calendar/MiniCalendar';
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox';
 import { useActionConsent } from '@/hooks/useActionConsent';
@@ -318,18 +319,20 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
 
   return (
     <View style={styles.wrap} testID="trip-create-form">
-      <Text nativeID={labelId + "-title"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}</Text>
-      <TextInput
-        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}
-        accessibilityLabelledBy={labelId + "-title"}
-        value={values.title}
-        onChangeText={(t) => setField('title', t)}
-        placeholder={i18nT('trips:components.trips.planning.TripCreateForm.naprimer_ozera_braslavschiny_na_vyhodnye_b602de55')}
-        placeholderTextColor={colors.textMuted}
-        style={styles.input}
-        testID="trip-create-title"
-      />
-      {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
+      <KeyboardFieldGroup style={styles.wrap}>
+        <Text nativeID={labelId + "-title"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}</Text>
+        <TextInput
+          accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.nazvanie_1cff860a')}
+          accessibilityLabelledBy={labelId + "-title"}
+          value={values.title}
+          onChangeText={(t) => setField('title', t)}
+          placeholder={i18nT('trips:components.trips.planning.TripCreateForm.naprimer_ozera_braslavschiny_na_vyhodnye_b602de55')}
+          placeholderTextColor={colors.textMuted}
+          style={styles.input}
+          testID="trip-create-title"
+        />
+        {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
+      </KeyboardFieldGroup>
 
       <Text nativeID={labelId + "-description"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.opisanie_po_zhelaniyu_ca092e13')}</Text>
       <TextInput
@@ -433,11 +436,9 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
               {i18nT('tripsStatic:tripCreate.suggestedStartDate')}
             </Text>
           ) : null}
-          {errors.startDate ? (
-            <Text style={styles.error}>{errors.startDate}</Text>
-          ) : null}
+          {errors.startDate ? <Text style={styles.error}>{errors.startDate}</Text> : null}
         </View>
-        <View style={styles.col}>
+        <KeyboardFieldGroup style={styles.col}>
           <Text nativeID={labelId + "-startTime"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.vremya_po_zhelaniyu_681acf37')}</Text>
           <TextInput
             accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.vremya_po_zhelaniyu_681acf37')}
@@ -464,7 +465,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
           {errors.startTime ? (
             <Text style={styles.error} nativeID={labelId + '-time-error'} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="trip-create-time-error">{errors.startTime}</Text>
           ) : null}
-        </View>
+        </KeyboardFieldGroup>
       </View>
 
       {/*
@@ -704,34 +705,36 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       </View>
       <Text style={styles.hint}>{VISIBILITY_HINT[values.visibility]}</Text>
 
-      <Text nativeID={labelId + "-seatsTotal"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}</Text>
-      <TextInput
-        accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}
-        accessibilityLabelledBy={labelId + "-seatsTotal"}
-        value={values.seatsTotal}
-        onChangeText={(t) => {
-          setField('seatsTotal', t);
-          if (errors.seatsTotal && isValidSeats(t)) setErrors(current => ({ ...current, seatsTotal: undefined }));
-        }}
-        onBlur={() => {
-          const message = !values.seatsTotal.trim() ? i18nT('tripsStatic:tripCreate.validation.seatsRequired')
-            : !isValidSeats(values.seatsTotal) ? i18nT('tripsStatic:tripCreate.validation.seatsRange') : undefined;
-          setErrors(current => ({ ...current, seatsTotal: message }));
-        }}
-        accessibilityHint={Platform.OS === 'web' ? undefined : errors.seatsTotal}
-        {...(Platform.OS === 'web' ? webAccessibilityProps({
-          'aria-invalid': Boolean(errors.seatsTotal),
-          'aria-describedby': errors.seatsTotal ? labelId + '-seats-error' : undefined,
-        }) : {})}
-        placeholder="4"
-        placeholderTextColor={colors.textMuted}
-        keyboardType="number-pad"
-        style={styles.input}
-        testID="trip-create-seats"
-      />
-      {errors.seatsTotal ? (
-        <Text style={styles.error} nativeID={labelId + '-seats-error'} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="trip-create-seats-error">{errors.seatsTotal}</Text>
-      ) : null}
+      <KeyboardFieldGroup style={styles.wrap}>
+        <Text nativeID={labelId + "-seatsTotal"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}</Text>
+        <TextInput
+          accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}
+          accessibilityLabelledBy={labelId + "-seatsTotal"}
+          value={values.seatsTotal}
+          onChangeText={(t) => {
+            setField('seatsTotal', t);
+            if (errors.seatsTotal && isValidSeats(t)) setErrors(current => ({ ...current, seatsTotal: undefined }));
+          }}
+          onBlur={() => {
+            const message = !values.seatsTotal.trim() ? i18nT('tripsStatic:tripCreate.validation.seatsRequired')
+              : !isValidSeats(values.seatsTotal) ? i18nT('tripsStatic:tripCreate.validation.seatsRange') : undefined;
+            setErrors(current => ({ ...current, seatsTotal: message }));
+          }}
+          accessibilityHint={Platform.OS === 'web' ? undefined : errors.seatsTotal}
+          {...(Platform.OS === 'web' ? webAccessibilityProps({
+            'aria-invalid': Boolean(errors.seatsTotal),
+            'aria-describedby': errors.seatsTotal ? labelId + '-seats-error' : undefined,
+          }) : {})}
+          placeholder="4"
+          placeholderTextColor={colors.textMuted}
+          keyboardType="number-pad"
+          style={styles.input}
+          testID="trip-create-seats"
+        />
+        {errors.seatsTotal ? (
+          <Text style={styles.error} nativeID={labelId + '-seats-error'} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="trip-create-seats-error">{errors.seatsTotal}</Text>
+        ) : null}
+      </KeyboardFieldGroup>
 
       <Text nativeID={labelId + "-startPointName"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.tochka_starta_po_zhelaniyu_f2b51d15')}</Text>
       <TextInput
@@ -745,7 +748,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
         testID="trip-create-start-point-name"
       />
       <View style={styles.row}>
-        <View style={styles.col}>
+        <KeyboardFieldGroup style={styles.col}>
           <Text nativeID={labelId + "-startLat"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.shirota_1d753d15')}</Text>
           <TextInput
             accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.shirota_1d753d15')}
@@ -758,11 +761,9 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
             style={styles.input}
             testID="trip-create-start-lat"
           />
-          {errors.startLat ? (
-            <Text style={styles.error}>{errors.startLat}</Text>
-          ) : null}
-        </View>
-        <View style={styles.col}>
+          {errors.startLat ? <Text style={styles.error}>{errors.startLat}</Text> : null}
+        </KeyboardFieldGroup>
+        <KeyboardFieldGroup style={styles.col}>
           <Text nativeID={labelId + "-startLng"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.dolgota_e82f7abe')}</Text>
           <TextInput
             accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.dolgota_e82f7abe')}
@@ -775,10 +776,8 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
             style={styles.input}
             testID="trip-create-start-lng"
           />
-          {errors.startLng ? (
-            <Text style={styles.error}>{errors.startLng}</Text>
-          ) : null}
-        </View>
+          {errors.startLng ? <Text style={styles.error}>{errors.startLng}</Text> : null}
+        </KeyboardFieldGroup>
       </View>
 
       <View style={styles.disabledNotice} testID="trip-create-telegram-unavailable">

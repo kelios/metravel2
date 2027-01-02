@@ -10,6 +10,7 @@ import {
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
 import type { createStyles } from './RouteBuilder.styles';
@@ -114,7 +115,8 @@ export default function RoutePointAddForm({
       </View>
 
       {type === 'place' ? (
-        <View style={localStyles.siteSearch}>
+        // `start`: совпадения открываются под полем и занимают место до клавиатуры.
+        <KeyboardFieldGroup align="start" style={localStyles.siteSearch}>
           <TextInput
             value={siteQuery}
             onChangeText={onSiteQueryChange}
@@ -170,7 +172,7 @@ export default function RoutePointAddForm({
               ))}
             </View>
           ) : null}
-        </View>
+        </KeyboardFieldGroup>
       ) : (
         <>
           <TextInput

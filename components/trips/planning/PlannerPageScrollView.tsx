@@ -3,8 +3,10 @@
 // узел сам делает `scrollIntoView`; у native `View` его нет, и `[⌖]` дня в
 // мобильном списке поднимает страницу к карте через этот контекст:
 // `measureLayout` относительно содержимого ScrollView → `scrollTo`.
-import React, { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
-import { type ScrollViewInstance, Platform, ScrollView, type ScrollViewProps, type ViewInstance } from 'react-native';
+import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
+import { type ScrollViewInstance, Keyboard, Platform, type ScrollViewProps, type ViewInstance } from 'react-native';
+
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 
 type ScrollToNode = (node: ViewInstance | null, current?: () => boolean) => void;
 
@@ -40,11 +42,16 @@ export default function PlannerPageScrollView({ children, ...props }: ScrollView
   const innerRef = useRef<ViewInstance>(null);
   const controller = useMemo(() => createPlannerPageScrollController(() => scrollRef.current, () => innerRef.current), []);
   useLayoutEffect(() => controller.cancel, [controller]);
-  const scrollToNode = controller.scrollToNode;
+  const scrollToNode = useCallback<ScrollToNode>((node, current) => {
+    // #5557: пока клавиатура открыта, страница держит над ней поле в фокусе и
+    // вернулась бы к нему от карты или дня. Переход к узлу ввод заканчивает.
+    if (Platform.OS !== 'web') Keyboard.dismiss();
+    controller.scrollToNode(node, current);
+  }, [controller]);
 
   return (
     <PlannerPageScrollContext.Provider value={scrollToNode}>
-      <ScrollView
+      <KeyboardFormScrollView
         ref={scrollRef}
         // RN-Web этот проп не знает и отдал бы его в DOM; web скроллит сам узел.
         {...(Platform.OS === 'web' ? {} : { innerViewRef: innerRef })}
@@ -56,7 +63,7 @@ export default function PlannerPageScrollView({ children, ...props }: ScrollView
         {...props}
       >
         {children}
-      </ScrollView>
+      </KeyboardFormScrollView>
     </PlannerPageScrollContext.Provider>
   );
 }

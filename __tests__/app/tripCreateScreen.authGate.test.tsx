@@ -1,6 +1,8 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
+import { keyboardScrollOf } from '@/__tests__/helpers/keyboardForm';
+
 const mockPush = jest.fn();
 const mockAnalytics = jest.fn();
 let mockSearchParams: Record<string, string> = { title: 'prefill' };
@@ -82,7 +84,8 @@ describe('CreateTripScreen auth gate', () => {
 
     expect(queryByTestId('trip-create-auth-gate')).toBeNull();
     expect(queryByTestId('trip-create-registration-link')).toBeNull();
-    expect(getByTestId('trip-create-form')).toBeTruthy();
+    // #5557: поля формы прокручиваются над клавиатурой общим правилом.
+    expect(keyboardScrollOf(getByTestId('trip-create-form'))).toBeTruthy();
   });
 
   it('does not render form before auth state is ready', async () => {

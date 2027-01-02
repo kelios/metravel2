@@ -15,6 +15,7 @@ import { useTripPlannerAnalytics } from '@/hooks/useTripPlannerAnalytics';
 import { buildTripPlanPrefill } from '@/utils/tripPlanLinks';
 import { clearTripPlanDraft, loadTripPlanDraft, TRIP_PLAN_DRAFT_SOURCE, TRIP_PLAN_MAP_DRAFT_SOURCE, type TripPlanDraft } from '@/utils/tripPlanDraft';
 import { buildTripPlanPrefillFromDraft, buildTripPlanRoutePrefill, draftRoutePoints } from '@/utils/tripPlanDraftIntake';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset';
@@ -202,7 +203,7 @@ function CreateTripScreenContent() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <KeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.inner}>
         <ScreenHeader header={header} />
         <TripCreateForm
@@ -224,7 +225,7 @@ function CreateTripScreenContent() {
           }}
         />
       </View>
-    </ScrollView>
+    </KeyboardFormScrollView>
   );
 }
 

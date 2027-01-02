@@ -2,8 +2,9 @@
 // (на web он пуст) — причину отказа возвращает экрану, и форма показывает её,
 // а не общий «Не удалось изменить пароль».
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
+import { keyboardScrollOf } from '@/__tests__/helpers/keyboardForm';
 import { setNewPasswordApi } from '@/api/auth';
 import SetPasswordForm from '@/components/auth/SetPasswordForm';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
@@ -56,6 +57,23 @@ describe('SetPasswordForm — причина отказа из слоя api (#21
   afterEach(() => {
     expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();
+  });
+
+  it('в приложении поля стоят в общей прокрутке над клавиатурой, на web — в обычном блоке (#5557)', async () => {
+    const os = Platform.OS;
+    try {
+      Platform.OS = 'ios';
+      const app = await render(<SetPasswordForm />);
+      for (const name of ['Новый пароль', 'Подтвердите пароль']) {
+        expect(keyboardScrollOf(app.getByPlaceholderText(name))).toBeTruthy();
+      }
+      await app.unmount();
+      Platform.OS = 'web';
+      const web = await render(<SetPasswordForm />);
+      expect(() => keyboardScrollOf(web.getByPlaceholderText('Новый пароль'))).toThrow();
+    } finally {
+      Platform.OS = os;
+    }
   });
 
   it('показывает причину отказа сервера, а не общий текст', async () => {

@@ -37,6 +37,7 @@ const savedGlobals = new Map<string, unknown>()
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('@/components/travel/details/TravelDetailsScrollView', () => jest.requireActual('@/components/travel/details/TravelDetailsScrollView.tsx'))
   jest.doMock('expo-router', () => ({
     useLocalSearchParams: () => ({ param: slug }),
     useIsFocused: () => true,

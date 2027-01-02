@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { KeyboardFieldGroup } from '@/components/ui/KeyboardFormScrollView';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import type { TravelComment } from '../../types/comments';
@@ -107,7 +108,8 @@ export function CommentForm({
   const showCancel = replyTo || editComment;
 
   return (
-    <View style={styles.container}>
+    // Поле, кнопка отправки и счётчик символов показываются над клавиатурой вместе.
+    <KeyboardFieldGroup style={styles.container}>
       {replyTo && (
         <View style={styles.replyBanner}>
           <Feather name="corner-down-right" size={14} color={colors.info} />
@@ -165,7 +167,7 @@ export function CommentForm({
           {formatInteger(text.length)} / {formatInteger(maxLength)}
         </Text>
       )}
-    </View>
+    </KeyboardFieldGroup>
   );
 }
 

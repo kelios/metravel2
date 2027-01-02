@@ -1,6 +1,7 @@
-import { render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, render } from '@testing-library/react-native';
+import { Keyboard, ScrollView, StyleSheet } from 'react-native';
 
+import { keyboardScrollOf } from '@/__tests__/helpers/keyboardForm';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { LAYOUT } from '@/constants/layout';
 
@@ -21,7 +22,6 @@ jest.mock('@/hooks/useTheme', () => ({
 
 jest.mock('@/hooks/useSoftKeyboardInset', () => ({
   useSoftKeyboardInset: () => ({
-    contentViewportInset: 0,
     rootBottomOverlap: mockRootBottomOverlap,
   }),
 }));
@@ -49,15 +49,30 @@ describe('TripDetailScreen (native) bottom dock reserve', () => {
     expect(reserveStyle.height).toBeGreaterThan(LAYOUT.tabBarHeight + SAFE_AREA_BOTTOM);
   });
 
-  it('uses the real IME overlap as the reachable footer while the keyboard is open', async () => {
-    mockRootBottomOverlap = 320;
+  // #5557: место под клавиатурой даёт общая прокрутка; второй резерв в footer удвоил бы его.
+  it('leaves the keyboard to the shared form scroll and keeps the footer unchanged', async () => {
+    // Второй счёт той же клавиатуры, если он вернётся на экран, изменит footer.
+    mockRootBottomOverlap = 300;
+    const listeners: Record<string, (event: unknown) => void> = {};
+    jest.spyOn(Keyboard, 'metrics').mockReturnValue(undefined);
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, listener: () => void) => {
+      listeners[name] = listener;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    Object.assign(ScrollView.prototype, {
+      measureInWindow: (answer: (...rect: number[]) => void) => answer(0, 0, 375, 667),
+    });
 
     const TripDetailScreen = require('@/app/(tabs)/trips/[id].native').default;
     const { getByTestId } = await render(<TripDetailScreen />);
+    const footer = () => StyleSheet.flatten(getByTestId('trip-detail-bottom-reserve').props.style).height;
+    await act(async () => listeners.keyboardDidShow({ endCoordinates: { screenY: 367, height: 300 } }));
 
-    const reserveStyle = StyleSheet.flatten(getByTestId('trip-detail-bottom-reserve').props.style);
-    expect(reserveStyle.height).toBe(320 + DESIGN_TOKENS.spacing.xl);
-
+    const scroll = keyboardScrollOf(getByTestId('trip-detail-stub'));
+    // Отступ содержимого экрана (16) и 300 pt, которые закрыла клавиатура.
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(316);
+    expect(footer()).toBe(LAYOUT.tabBarHeight + SAFE_AREA_BOTTOM + DESIGN_TOKENS.spacing.xl);
     mockRootBottomOverlap = 0;
+    jest.restoreAllMocks();
   });
 });

@@ -6,6 +6,7 @@ import {useNavigation, useRouter} from 'expo-router'
 import {useAuth} from "@/context/AuthContext";
 import { useYupForm } from '@/hooks/useYupForm';
 import {setNewPasswordSchema} from '@/utils/validation';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation'; // ✅ ИСПРАВЛЕНИЕ: Импорт улучшенного компонента
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ✅ ИСПРАВЛЕНИЕ: Импорт focus-стилей
@@ -95,8 +96,8 @@ export default function SetPassword() {
         onSubmit: handleResetPassword,
     });
 
-    return (
-        <View style={styles.container}>
+    const content = (
+        <>
             {isFocused && (
                 <InstantSEO
                     headKey="set-password"
@@ -194,7 +195,21 @@ export default function SetPassword() {
                                 />
                     </> : null}
             </View>
-        </View>
+        </>
+    )
+
+    // #5557: в приложении экран прокручивается к полю над клавиатурой. В браузере
+    // страница остаётся обычным блоком: поле в фокусе он показывает сам.
+    return Platform.OS === 'web' ? (
+        <View style={styles.container}>{content}</View>
+    ) : (
+        <KeyboardFormScrollView
+            style={styles.screen}
+            contentContainerStyle={styles.screenContent}
+            testID="set-password-scroll"
+        >
+            {content}
+        </KeyboardFormScrollView>
     )
 }
 
@@ -262,6 +277,15 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         alignItems: 'center',
         width: '100%',
         backgroundColor: colors.background,
+        paddingBottom: 40,
+    },
+    screen: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    screenContent: {
+        flexGrow: 1,
+        alignItems: 'center',
         paddingBottom: 40,
     },
     applyButton: {

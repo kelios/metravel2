@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
 import { useFavorites } from '@/context/FavoritesContext';
 import EmptyState from '@/components/ui/EmptyState';
+import KeyboardFormScrollView from '@/components/ui/KeyboardFormScrollView';
 import ScreenHeader from '@/components/ui/ScreenHeader';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { Heading } from '@/components/ui/Typography';
@@ -363,7 +364,7 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                     robots="noindex, nofollow"
                 />
             )}
-            <ScrollView ref={scrollRef} style={webTouchScrollStyle} contentContainerStyle={styles.scrollContent}>
+            <KeyboardFormScrollView ref={scrollRef} style={webTouchScrollStyle} contentContainerStyle={styles.scrollContent}>
                 <View style={styles.pageContainer} onLayout={recordOffset('page')} testID="settings-anchor-page">
                     {isWeb ? <ScreenHeader header={header} /> : null}
 
@@ -548,7 +549,7 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                     />
                     </View>
                 </View>
-            </ScrollView>
+            </KeyboardFormScrollView>
         </SafeAreaView>
     );
 }
