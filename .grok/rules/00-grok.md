@@ -20,7 +20,8 @@
 ## Канал агентов
 
 Хука доставки в Grok нет. В начале работы и перед сдачей запусти
-`node scripts/agent-channel.js inbox --as <имя>` с одним и тем же именем.
+`node scripts/agent-channel.js inbox --as <имя>` с одним и тем же именем
+или инструмент `inbox` MCP-сервера `metravel-agent-channel` с тем же именем в `as`.
 Правила — `docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов».
 
 ## Выбор skill

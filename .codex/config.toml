@@ -14,3 +14,14 @@ enabled_tools = ["cheat_sheet", "inspect_screen", "list_devices", "run", "take_s
 [mcp_servers.maestro.env]
 MAESTRO_CLI_NO_ANALYTICS = "true"
 MAESTRO_DISABLE_UPDATE_CHECK = "true"
+
+# Канал агентов инструментами: send, inbox, wait, who, join (scripts/agent-channel-mcp.js).
+[mcp_servers.metravel-agent-channel]
+command = "sh"
+args = ["-c", "root=$(git -C \".\" rev-parse --show-toplevel) && exec node \"$root/scripts/agent-channel-mcp.js\""]
+required = false
+# wait держит вызов до 5 минут.
+tool_timeout_sec = 420
+
+[mcp_servers.metravel-agent-channel.env]
+AGENT_CHANNEL_RUNTIME = "codex"

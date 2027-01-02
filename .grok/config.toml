@@ -3,3 +3,11 @@
 [mcp_servers.metravel-task-board]
 command = "sh"
 args = ["-c", "root=$(git -C \"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel) && exec sh \"$root/scripts/launch-task-board-mcp.sh\" \"$root\""]
+
+# Канал агентов инструментами; id сессии Grok не даёт — в каждом вызове называй себя параметром as.
+[mcp_servers.metravel-agent-channel]
+command = "sh"
+args = ["-c", "root=$(git -C \"${GROK_WORKSPACE_ROOT:-${CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel) && exec node \"$root/scripts/agent-channel-mcp.js\""]
+
+[mcp_servers.metravel-agent-channel.env]
+AGENT_CHANNEL_RUNTIME = "grok"

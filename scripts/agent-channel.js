@@ -138,10 +138,15 @@ const writeJson = (file, value) => {
 const checkFile = (channel) => path.join(channel.stateDir, 'last-check.json')
 const stateFile = (channel, me) => path.join(channel.stateDir, `${me.key}.json`)
 
-/** Кто пишет: id сессии даёт среда или хук; `--as` — отдельный участник со своим курсором, даже внутри сессии. */
+/**
+ * Кто пишет: id сессии даёт среда или хук; `--as` — отдельный участник со своим курсором, даже внутри сессии.
+ * Среду называет хук или `AGENT_CHANNEL_RUNTIME` (MCP-сервер канала получает её из своей записи в конфиге);
+ * без них она угадывается по переменным окружения.
+ */
 const identify = (channel, { as, runtime, session, env = process.env } = {}) => {
   const id = as ? '' : String(session || env.CODEX_THREAD_ID || env.CLAUDE_CODE_SESSION_ID || '').replace(/[^a-z0-9-]/gi, '')
-  const kind = runtime || (env.CODEX_THREAD_ID && 'codex') || (env.CLAUDE_CODE_SESSION_ID && 'claude')
+  const declared = RUNTIMES.includes(env.AGENT_CHANNEL_RUNTIME) ? env.AGENT_CHANNEL_RUNTIME : ''
+  const kind = runtime || declared || (env.CODEX_THREAD_ID && 'codex') || (env.CLAUDE_CODE_SESSION_ID && 'claude')
     || (Object.keys(env).some((key) => key.startsWith('GROK_')) ? 'grok' : 'agent')
   if (as !== undefined) requireOwnName(as)
   if (!id && !as) throw new UsageError('среда не дала id сессии: назови себя флагом --as <имя>')
@@ -418,6 +423,6 @@ const pendingForHook = ({ session, runtime, maxAgeMs, timeout }) => {
   return { text: text || '', commit: () => saveState(channel, me, { cursor: cursorAt(rest ? shown : entries, tip), ...shownMark(shown) }) }
 }
 
-module.exports = { pendingForHook }
+module.exports = { gitCommonDir, pendingForHook }
 
 if (require.main === module) runCli(main, { name: NAME, usage: USAGE })

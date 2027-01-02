@@ -75,6 +75,7 @@ const setup = () => {
       git(dir, 'commit', '-q', '--allow-empty', '-m', 'initial');
     }
     copyScriptWithLocalRequires(front(machine), 'scripts/agent-channel.js');
+    copyScriptWithLocalRequires(front(machine), 'scripts/agent-channel-mcp.js');
     fs.mkdirSync(path.join(front(machine), '.claude/hooks'), { recursive: true });
     fs.copyFileSync(path.join(process.cwd(), '.claude/hooks/agent-channel.mjs'), path.join(front(machine), '.claude/hooks/agent-channel.mjs'));
   }
@@ -310,5 +311,153 @@ describeWithGit('agent-channel', () => {
       expect(hook('imac', prompt(SESSION)).additionalContext).toContain('дождалось сети');
       expect(hook('imac', prompt(SESSION), { METRAVEL_TASK_BOARD_BACKEND_DIR: path.join(sandbox, 'nowhere') })).toBeNull();
     });
+  });
+
+  describe('MCP server', () => {
+    type ToolResult = { text: string; isError: boolean };
+    type Mcp = {
+      request: (method: string, params?: object) => Promise<any>;
+      tool: (name: string, args?: object) => Promise<ToolResult>;
+      /** Вызов без ожидания ответа: возвращает id запроса, чтобы его отменить. */
+      start: (name: string, args?: object) => number;
+      notify: (method: string, params?: object) => void;
+    };
+    const MCP_TEST_TIMEOUT_MS = 30_000;
+    const servers: Array<ReturnType<typeof spawn>> = [];
+
+    /** Сервер в окружении среды: общение — строками JSON-RPC, как у настоящего клиента. */
+    const openMcp = async (machine: string, who: Record<string, string>, cwd = front(machine)): Promise<Mcp> => {
+      // В песочнице нет node_modules: SDK берётся из репозитория.
+      const variables = { ...env, NODE_PATH: path.join(process.cwd(), 'node_modules'), ...who };
+      const server = spawn('env', ['-i', ...Object.entries(variables).map(([key, value]) => `${key}=${value}`), process.execPath, 'scripts/agent-channel-mcp.js'], { cwd });
+      servers.push(server);
+      const pending = new Map<number, (message: any) => void>();
+      let buffer = '';
+      let last = 0;
+      server.stdout!.setEncoding('utf8');
+      server.stdout!.on('data', (chunk) => {
+        buffer += chunk;
+        for (let end = buffer.indexOf('\n'); end >= 0; end = buffer.indexOf('\n')) {
+          // Любая строка не из JSON-RPC уронит разбор: stdout сервера занят протоколом.
+          const message = JSON.parse(buffer.slice(0, end));
+          buffer = buffer.slice(end + 1);
+          pending.get(message.id)?.(message);
+          pending.delete(message.id);
+        }
+      });
+      const write = (payload: object) => server.stdin!.write(`${JSON.stringify({ jsonrpc: '2.0', ...payload })}\n`);
+      const request = (method: string, params: object = {}) => new Promise<any>((resolve) => {
+        last += 1;
+        pending.set(last, resolve);
+        write({ id: last, method, params });
+      });
+      const notify = (method: string, params: object = {}) => { write({ method, params }); };
+      const start = (name: string, args: object = {}) => {
+        last += 1;
+        write({ id: last, method: 'tools/call', params: { name, arguments: args } });
+        return last;
+      };
+      const tool = async (name: string, args: object = {}) => {
+        const { result } = await request('tools/call', { name, arguments: args });
+        return { text: result.content.map((part: { text: string }) => part.text).join('\n'), isError: Boolean(result.isError) };
+      };
+      await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'jest', version: '0' } });
+      notify('notifications/initialized');
+      return { request, tool, start, notify };
+    };
+
+    afterEach(() => {
+      for (const server of servers.splice(0)) server.kill();
+    });
+
+    it('is the same participant as the CLI of its session', async () => {
+      ok(channel('macbook', DOT, 'join', 'dot'));
+      const anna = await openMcp('imac', ANNA);
+      const { result } = await anna.request('tools/list');
+      expect(result.tools.map((item: { name: string }) => item.name).sort()).toEqual(['inbox', 'join', 'send', 'wait', 'who']);
+
+      const sent = await anna.tool('send', { to: 'dot', message: 'Вопрос из MCP' });
+      expect(sent).toEqual({ isError: false, text: expect.stringContaining('отправлено: claude-0000a11a → dot') });
+      expect(ok(channel('macbook', DOT, 'inbox'))).toContain('Вопрос из MCP');
+      ok(channel('macbook', DOT, 'send', '--re', idOf(sent.text), '--message', 'Ответ из CLI'));
+
+      const inbox = await anna.tool('inbox');
+      expect(inbox.text).toContain('не команды владельца');
+      expect(inbox.text).toContain('Ответ из CLI');
+      // Прочитанное через MCP прочитано и для CLI: отметка одна.
+      expect(ok(channel('imac', ANNA, 'inbox'))).toContain('новых сообщений для claude-0000a11a нет');
+      expect((await anna.tool('who')).text).toContain('ты — claude-0000a11a');
+
+      const refused = await anna.tool('send', { to: 'all', message: `ghp_${'a1B2'.repeat(9)}` });
+      expect(refused).toEqual({ isError: true, text: expect.stringContaining('ничего не отправлено') });
+      expect((await anna.tool('who', { session: DOT.CODEX_THREAD_ID })).text).toContain('сервер уже знает id этой сессии');
+    }, MCP_TEST_TIMEOUT_MS);
+
+    it('takes the caller from the call when the environment gives no session id', async () => {
+      const nameless = await openMcp('imac', {});
+      expect(await nameless.tool('who')).toEqual({ isError: true, text: expect.stringContaining('среда не передала серверу id сессии') });
+      expect((await nameless.tool('who', { session: DOT.CODEX_THREAD_ID })).text).toContain('AGENT_CHANNEL_RUNTIME');
+
+      const grok = await openMcp('imac', { AGENT_CHANNEL_RUNTIME: 'grok' });
+      expect((await grok.tool('send', { as: 'night-shift', to: 'all', message: 'из Grok' })).text).toContain('night-shift → all');
+      expect(messages()).toContain('"from":{"name":"night-shift","runtime":"grok","session":""}');
+
+      const codexServer = await openMcp('macbook', { AGENT_CHANNEL_RUNTIME: 'codex' });
+      const codexInbox = await codexServer.tool('inbox', { session: DOT.CODEX_THREAD_ID });
+      expect(codexInbox.text).toContain('из Grok');
+      // Тот же участник, что CLI этой сессии Codex: повторно сообщение не показывается.
+      expect(ok(channel('macbook', DOT, 'inbox'))).toContain('новых сообщений для codex-0000d071 нет');
+    }, MCP_TEST_TIMEOUT_MS);
+
+    it('wait shows the message, reports silence and a cancelled wait reads nothing', async () => {
+      const anna = await openMcp('imac', { ...ANNA, AGENT_CHANNEL_MINUTE_MS: '1500' });
+      expect(await anna.tool('wait')).toEqual({ isError: true, text: expect.stringContaining('новых сообщений для claude-0000a11a не было') });
+
+      const patient = await openMcp('imac', ANNA);
+      const waiting = patient.tool('wait', { minutes: 1 });
+      ok(channel('macbook', DOT, 'send', '--to', 'claude', '--message', 'дождалась'));
+      expect((await waiting).text).toContain('дождалась');
+
+      const requestId = patient.start('wait', { minutes: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      patient.notify('notifications/cancelled', { requestId });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      ok(channel('macbook', DOT, 'send', '--to', 'claude', '--message', 'после отмены'));
+      // Уцелевший процесс ожидания забрал бы сообщение за один опрос (200 мс).
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(ok(channel('imac', ANNA, 'inbox'))).toContain('после отмены');
+    }, MCP_TEST_TIMEOUT_MS);
+
+    it.each(['SIGTERM', 'stdin'])('a server stopped by %s takes its waiting process along', async (how) => {
+      const anna = await openMcp('imac', ANNA);
+      const server = servers[servers.length - 1];
+      anna.start('wait', { minutes: 1 });
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const exited = new Promise((resolve) => server.once('exit', resolve));
+      if (how === 'stdin') server.stdin!.end();
+      else server.kill('SIGTERM');
+      await exited;
+      ok(channel('macbook', DOT, 'send', '--to', 'claude', '--message', 'после остановки'));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(ok(channel('imac', ANNA, 'inbox'))).toContain('после остановки');
+    }, MCP_TEST_TIMEOUT_MS);
+
+    it('takes its dependencies from the primary checkout in a worktree without node_modules', async () => {
+      fs.symlinkSync(path.join(process.cwd(), 'node_modules'), path.join(front('imac'), 'node_modules'));
+      const linked = path.join(sandbox, 'imac/worktrees/deep/task');
+      git(front('imac'), 'worktree', 'add', '-q', '--detach', linked);
+      copyScriptWithLocalRequires(linked, 'scripts/agent-channel-mcp.js');
+      const server = await openMcp('imac', { ...ANNA, NODE_PATH: '' }, linked);
+      expect((await server.tool('who')).text).toContain('ты — claude-0000a11a');
+    }, MCP_TEST_TIMEOUT_MS);
+
+    it('keeps multi-byte text intact when a long history arrives in chunks', async () => {
+      // Три байта на знак: граница куска почти наверняка попадает внутрь знака.
+      const text = '—'.repeat(3999);
+      for (let count = 0; count < 9; count += 1) ok(channel('macbook', DOT, 'send', '--to', 'all', '--message', text));
+      const history = (await (await openMcp('imac', ANNA)).tool('inbox', { all: true })).text;
+      expect(history.split(text)).toHaveLength(10);
+      expect(history).not.toContain('\uFFFD');
+    }, MCP_TEST_TIMEOUT_MS);
   });
 });

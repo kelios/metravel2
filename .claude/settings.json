@@ -108,7 +108,8 @@
     ]
   },
   "enabledMcpjsonServers": [
-    "metravel-task-board"
+    "metravel-task-board",
+    "metravel-agent-channel"
   ],
   "permissions": {
     "allow": [
