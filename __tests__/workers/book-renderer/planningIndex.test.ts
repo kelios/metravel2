@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { isUtf8 } from 'node:buffer'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { BookDocument } from '@/types/bookDocument'
@@ -12,11 +13,11 @@ const RENDERER = 'a'.repeat(64)
 describe('durable bounded frozen snapshot indexing', () => {
   let scratch: string
   let committed: Map<string, Map<string, PlanningFile>>
-  async function preparePlanningStep(job: string, out: string, document: BookDocument, request: PlanningRequest) {
+  async function preparePlanningStep(job: string, out: string, document: BookDocument, request: PlanningRequest, transitions = 1) {
     let receipts = committed.get(out)
     if (!receipts) { receipts = new Map(); committed.set(out, receipts) }
     // Index transition protocol: one transition per generation (pre-#2384 shape); batching is covered in planningStep.test.
-    const result = await prepareStep(job, out, document, request, { committed: async ref => receipts!.get(ref) ?? null, max_transitions: 1 })
+    const result = await prepareStep(job, out, document, request, { committed: async ref => receipts!.get(ref) ?? null, max_transitions: transitions })
     // A failed candidate is deliberately never committed.
     for (const file of result.outputs) receipts.set(file.ref, { ...file })
     return result
@@ -29,31 +30,37 @@ describe('durable bounded frozen snapshot indexing', () => {
   })
   afterEach(async () => { jest.restoreAllMocks(); await rm(scratch, { recursive: true, force: true }) })
 
-  async function index(job: string, out: string, document: BookDocument, bytes: number) {
+  async function index(job: string, out: string, document: BookDocument, bytes: number, transitions = 1) {
     let checkpoint: PlanningFile | undefined
     let result: PlanningStepResult
+    let state: PlanningCheckpoint
     const totals = { sources: 0, travels: 0, included_media_occurrences: 0 }
     let calls = 0
+    let utf8Splits = 0
     do {
-      result = await preparePlanningStep(job, out, document, { renderer_content_hash: RENDERER, generation: ++calls, checkpoint, limits: { input_bytes: bytes } })
+      result = await preparePlanningStep(job, out, document, { renderer_content_hash: RENDERER, generation: ++calls, checkpoint, limits: { input_bytes: bytes } }, transitions)
       checkpoint = JSON.parse(JSON.stringify(result.checkpoint)) as PlanningFile
-      expect(result.consumed_bytes).toBeLessThanOrEqual(bytes)
-      expect(result.outputs.length).toBeLessThanOrEqual(24)
+      expect(result.consumed_bytes).toBeLessThanOrEqual(Math.min(bytes * transitions, 1_048_576))
+      expect(result.outputs.length).toBeLessThanOrEqual(transitions === 1 ? 24 : 128)
       expect(result.outputs.reduce((sum, file) => sum + file.size_bytes, 0)).toBeLessThanOrEqual(4_194_304)
       for (const key of Object.keys(totals) as Array<keyof typeof totals>) totals[key] += result.deltas[key]
+      state = JSON.parse(await readFile(path.join(out, checkpoint.ref), 'utf8')) as PlanningCheckpoint
+      if (!isUtf8(Buffer.from(state.index.manifest?.carry_base64 ?? '', 'base64'))) utf8Splits++
       expect(calls).toBeLessThan(10_000)
     } while (result.phase !== 'indexed')
-    const state = JSON.parse(await readFile(path.join(out, checkpoint.ref), 'utf8')) as PlanningCheckpoint
-    return { result, state, totals, calls }
+    return { result, state, totals, calls, utf8Splits }
   }
 
   it('retains exact B1 hash, media occurrences and summaries across UTF8 splits and fresh checkpoints', async () => {
+    // Every step fsyncs its outputs and directories, so the snapshot stays small: each row costs several steps.
+    // Only manifest bytes are decoded across portions; the multibyte caption spans several 257-byte portions.
     const fixture = await buildSnapshotFixture(path.join(scratch, 'input'), { travels: [
-      { id: 11, title: 'Ёжик 😀', description: '<p>ёжик😀 &amp; text</p>'.repeat(100), photos: 2, points: 2, routeThumbnails: true },
+      { id: 11, title: 'Ёжик 😀', description: '<p>ёжик😀 &amp; text</p>'.repeat(3), photos: 2, captions: ['ё😀'.repeat(100)], points: 2, routeThumbnails: true },
       { id: 12, title: 'Repeat resources', description: '<p>same bytes</p>', photos: 1 },
     ], durableTextWindow: 31 })
     const slow = await index(fixture.jobDir, path.join(scratch, 'slow'), fixture.document, 257)
-    const fast = await index(fixture.jobDir, path.join(scratch, 'fast'), fixture.document, 65_536)
+    const fast = await index(fixture.jobDir, path.join(scratch, 'fast'), fixture.document, 65_536, 512)
+    expect(slow.utf8Splits).toBeGreaterThan(0)
     expect(slow.state.index.summary).toEqual(fast.state.index.summary)
     expect(slow.totals).toEqual({ sources: fixture.manifest.length, travels: 2, included_media_occurrences: fixture.expected.media_occurrence_keys.length })
     expect(slow.state.index.summary).toMatchObject({ travels: 2, countries: 1, days: 4, photos: 3, points: 2, mapped_travels: 1 })
