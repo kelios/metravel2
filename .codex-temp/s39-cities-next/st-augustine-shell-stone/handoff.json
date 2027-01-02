@@ -1,0 +1,17 @@
+{
+ "score": "9,5/10, рассказ человека 8/10, допуск",
+ "scenes": {
+  "scene-cattle.png": "1-castillo-de-san-marcos",
+  "scene-dig.png": "8-aviles-street"
+ },
+ "route": "около 1,30 км, самый длинный перегон 301 м",
+ "snack": "Columbia, 98 St George St",
+ "notes": [
+  "Город назван в quest_id `saint-augustine`: с прежним `st-…` alias получался `/quests/st`"
+ ],
+ "unchecked": [
+  "адрес города и sitemap на проде",
+  "серверный пеший маршрут",
+  "полный geocheck"
+ ]
+}

@@ -1,0 +1,24 @@
+ok   :: migrate --dry-run :: ✅ Миграция завершена
+ok   :: scan-quest-answer-reachability :: Недостижимых вариантов нет.
+ok   :: scan-quest-anytext-minlen :: Свободных шагов с порогом выше перечисленного или мимо value нет.
+ok   :: scan-quest-button-labels :: Обращений к несуществующей кнопке нет.
+ok   :: scan-quest-city-walk :: Все квесты выборки берут порог: и посадочная города, и детальная не тоньше порога.
+ok   :: scan-quest-compound-spelling-gap :: дефект есть: 0 | контроль чист: 0
+ok   :: scan-quest-count-steps :: Счётных шагов без границы нет.
+ok   :: scan-quest-hint-leak :: Утечек нет.
+ok   :: scan-quest-mixed-script-text :: Смешанных слов нет.
+ok   :: scan-quest-point-roles :: ✅ Необязательные точки названы необязательными в заголовке
+SKIP :: scan-quest-prod-drift :: нужна сеть (--offline)
+ok   :: scan-quest-skip-promise :: Ложных обещаний нет.
+ok   :: scan-quest-step-numbering :: ✅ Номера в названиях точек нет — его рисует интерфейс
+ok   :: scan-quest-story-thread :: Новых находок нет: дублей объекта подряд, story без нити и шаблонной «воды» не найдено.
+ok   :: scan-quest-surface-answer :: Неразобранных шагов нет.
+ok   :: scan-quest-ticket-candidates ::     - 9-menendez-statue (required) Человек, с которого всё началось — билет: 20 долларов для взрослых, до 11 лет бесплатно; часы: Музей Лайтнера: ежедневно 9:00
+ok   :: scan-content-sources :: content-sources: 0 попаданий
+ok   :: geocheck --route-only
+ok   :: saint-augustine-shell-stone: самоутечка в story/task
+ok   :: saint-augustine-shell-stone: доля проверяемых :: точек 10, проверяемых 7, any_text 2
+ok   :: saint-augustine-shell-stone: короткие ответы-подстроки
+ok   :: saint-augustine-shell-stone: alias города :: /quests/saint-augustine (offline: прод и sitemap не сверены)
+
+quest-gates: 22 из 22 зелёные.
