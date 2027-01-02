@@ -236,6 +236,30 @@ describe('createQuestCatalogSearch — слова темы и вопрос фр�
       expect(find(term)).toEqual({ ids: ['minsk-kids'], approximate: true })
     })
 
+  // Прод 02.01.2027, PL: слово вопроса стояло в названии чужого квеста и обнуляло выдачу.
+  describe('слово вопроса есть в названии чужого квеста', () => {
+    const sarajevo = quest({ id: 'sarajevo', title: 'Quest po Sarajewie: tam, gdzie spotykają się Wschód i Zachód', cityId: '12', cityName: 'Sarajewo' })
+    const view = quest({ id: 'view', title: 'Quest po Mostarze: zobaczyć most', cityId: '13', cityName: 'Mostar' })
+    const findPl = searchIn([polotsk, krakowStar, sarajevo, view, castle])
+
+    it.each([
+      ['gdzie spotykają się wigilie', christmas],
+      ['gdzie zobaczyć zamek', ['mir']],
+      ['gdzie spotykają się wigilie w krakowie', ['krakow-szopka']],
+    ])('«%s» отвечает по признаку квеста', (term, ids) => {
+      expect(findPl(term)).toEqual({ ids, approximate: true })
+    })
+
+    it('слова названия остаются обязательными, пока такой квест есть', () => {
+      expect(findPl('gdzie spotykają się wschód i zachód')).toEqual({ ids: ['sarajevo'], approximate: false })
+      expect(findPl('gdzie dziś spotykają się kultury sarajewo')).toEqual({ ids: ['sarajevo'], approximate: true })
+    })
+
+    it('слова из разных названий без признака ничего не находят', () => {
+      expect(findPl('gdzie zobaczyć zachód')).toEqual({ ids: [], approximate: false })
+    })
+  })
+
   it('без вопросительного слова неизвестный город не отбрасывается', () => {
     expect(find('замок воронеж')).toEqual({ ids: [], approximate: false })
     expect(find('рождество воронеж')).toEqual({ ids: [], approximate: false })

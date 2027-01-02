@@ -180,9 +180,18 @@ type SearchDocument = {
     tokens: string[];
 };
 
+/** `attributes` — тот же квест без названия: город, страна, теги и слова темы. */
+type QuestDocument = SearchDocument & { attributes: SearchDocument };
+
 function buildDocument(parts: (string | undefined | null)[]): SearchDocument {
     const text = normalizeQuestSearchText(parts.filter(Boolean).join(' '));
     return { text, tokens: [...new Set(text.split(' ').filter(Boolean))] };
+}
+
+function buildQuestDocument(title: string, attributeParts: (string | undefined | null)[]): QuestDocument {
+    const attributes = buildDocument(attributeParts);
+    const { text, tokens } = buildDocument([title]);
+    return { text: `${text} ${attributes.text}`, tokens: [...new Set([...tokens, ...attributes.tokens])], attributes };
 }
 
 function parseQuery(searchTerm: string): { text: string; tokens: QueryToken[] } {
@@ -264,13 +273,17 @@ function fuzzyScore(
 }
 
 /**
- * Вопрос фразой: слова, известные хотя бы одному квесту, остаются обязательными,
- * остальные отбрасываются. `null` — запрос не вопрос или известных слов нет.
+ * Вопрос фразой: наборы обязательных слов от строгого к мягкому, остальные слова
+ * отбрасываются. Сначала обязательны все слова, известные хотя бы одному квесту,
+ * затем только те, что называют признак квеста. Слово из одного лишь названия
+ * случайно: «Sarajewo: tam, gdzie spotykają się…» не должен обнулять «gdzie
+ * spotykają się wigilie» (#5535). Пусто — запрос не вопрос или известных слов нет.
  */
-function parseKnownPhrase(query: ReturnType<typeof parseQuery>, documents: SearchDocument[]): ReturnType<typeof parseQuery> | null {
-    if (!QUESTION_WORDS.has(query.tokens[0]?.token)) return null;
-    const tokens = query.tokens.slice(1).filter((word) => word.token.length >= MIN_PHRASE_TOKEN && documents.some((doc) => tokenMatchesStrict(word, doc)));
-    return tokens.length ? { text: query.text, tokens } : null;
+function parseKnownPhrases(query: ReturnType<typeof parseQuery>, documents: QuestDocument[]): ReturnType<typeof parseQuery>[] {
+    if (!QUESTION_WORDS.has(query.tokens[0]?.token)) return [];
+    const known = query.tokens.slice(1).filter((word) => word.token.length >= MIN_PHRASE_TOKEN && documents.some((doc) => tokenMatchesStrict(word, doc)));
+    const attributes = known.filter((word) => documents.some((doc) => tokenMatchesStrict(word, doc.attributes)));
+    return [known, attributes].filter((tokens) => tokens.length).map((tokens) => ({ text: query.text, tokens }));
 }
 
 export type QuestCatalogSearchResult<T extends QuestMeta> = {
@@ -301,8 +314,7 @@ export function createQuestCatalogSearch<T extends QuestMeta>(
         }
         namesByCity.set(cityKey(quest), names);
     }
-    const documents = quests.map((quest) => buildDocument([
-        quest.title,
+    const documents = quests.map((quest) => buildQuestDocument(quest.title, [
         quest.countryName,
         ...(namesByCity.get(cityKey(quest)) ?? []),
         ...(quest.tags || []),
@@ -317,8 +329,7 @@ export function createQuestCatalogSearch<T extends QuestMeta>(
         if (!query.text) return { quests: [], approximate: false };
         const strict = quests.filter((_, index) => matchesStrict(query, documents[index]));
         if (strict.length) return { quests: strict, approximate: false };
-        const phrase = parseKnownPhrase(query, documents);
-        if (phrase) {
+        for (const phrase of parseKnownPhrases(query, documents)) {
             const related = quests.filter((_, index) => matchesStrict(phrase, documents[index]));
             if (related.length) return { quests: related, approximate: true };
         }
