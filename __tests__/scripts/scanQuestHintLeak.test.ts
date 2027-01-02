@@ -70,6 +70,13 @@ describe('findLeaks — совпадение ответа с текстом по
     expect(leaks).toEqual([{ kind: 'dictionary', value: 'круг' }])
   })
 
+  it.each(['1980/81', 'мост(арка)', 'письмо…конверт'])('видит вариант со знаком внутри, напечатанный буквально: %s (#5561)', (value) => {
+    const answer_pattern = { type: 'exact_any', value: JSON.stringify([value]) }
+    expect(findLeaks(step({ hint: `На табличке ${value}.`, answer_pattern }), 'hint')).toEqual([{ kind: 'dictionary', value }])
+    const quest = { id: 1, quest_id: 'q', title: `Загадка ${value}`, steps: [step({ answer_pattern })] }
+    expect(scanQuests([quest], ['hint'], ['quest_title']).findings[0]?.leaks).toMatchObject([{ kind: 'dictionary', value }])
+  })
+
   it('сравнивает нормализованно, как сервер засчитывает ответ: ё/регистр/дефис не прячут утечку', () => {
     const leaks = findLeaks(
       step({ hint: 'Ищи ОРЁЛ-а на фасаде', answer_pattern: { type: 'exact_any', value: JSON.stringify(['орел']) } }),

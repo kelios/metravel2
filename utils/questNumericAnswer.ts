@@ -1,6 +1,9 @@
+import { ANSWER_APOSTROPHES } from '@/utils/questAnswerNormalization';
+
 /** Cardinal quantities only: each compound must follow one language's grammar. */
 type Lexicon = {small: Record<string, number>; tens: Record<string, number>; hundreds: Record<string, number>; zero: string};
-const entries = (source: string): Record<string, number> => Object.assign(Object.create(null), Object.fromEntries(source.split('|').map(item => {
+// Apostrophes are dropped from the keys and from the typed words alike (#5560).
+const entries = (source: string): Record<string, number> => Object.assign(Object.create(null), Object.fromEntries(source.replace(ANSWER_APOSTROPHES, '').split('|').map(item => {
   const [word, value] = item.split(':');
   return [word, Number(value)];
 })));
@@ -51,10 +54,10 @@ export function isQuestNumericLiteral(input: string): boolean {
   return numericLiteral.test(input.trim());
 }
 
-/** No prefix parsing, punctuation deletion, morphology or cross-language mixing. */
+/** No prefix parsing, punctuation deletion (words lose only apostrophes), morphology or cross-language mixing. */
 export function parseQuestNumber(input: string): number | null {
   if (input.length > 256) return null;
-  const value = input.trim().normalize('NFC').toLowerCase().replace(/ё/g, 'е').replace(/[’ʼ]/g, "'").replace(/\s+/g, ' ');
+  const value = input.trim().normalize('NFC').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
   if (numericLiteral.test(value)) {
     const number = Number(value.replace(',', '.'));
     // Number can round a real fraction to an integer at any magnitude (for
@@ -62,7 +65,7 @@ export function parseQuestNumber(input: string): number | null {
     if (Number.isInteger(number) && /[.,]\d*[1-9]/.test(value)) return null;
     return Number.isFinite(number) && Math.abs(number) <= Number.MAX_SAFE_INTEGER ? number : null;
   }
-  const words = value.split(' ');
+  const words = value.replace(ANSWER_APOSTROPHES, '').split(' ');
   for (const language of lexicons) {
     if (value === language.zero || value === 'нуль' && language === lexicons[0]) return 0;
     const hundred = language.hundreds[words[0]];

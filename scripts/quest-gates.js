@@ -66,7 +66,7 @@ const {
   requireNonEmptySelection,
   runCli,
 } = require('./lib/cli-contract')
-const { normalizeAnswer } = require('./lib/questAnswerNormalize')
+const { normalizeProse } = require('./lib/questAnswerNormalize')
 const { loadBaseline } = require('./lib/scanBaseline')
 const { buildQuestCityAliasMap } = require('../utils/questCityAlias')
 
@@ -155,10 +155,10 @@ function buildCommands(source, { offline = false, routeArgs = [], scanFiles, pre
 // ===================== Проверки по тексту квеста =====================
 
 // Нормализация та же, по которой засчитывает ответ рантайм и сравнивает скан
-// утечек (ё/і/э, пунктуация); дефис и тире — граница слова, а не склейка, чтобы
+// утечек (ё/і/э, пунктуация, границы слов прозы); дефис и тире — граница слова, а не склейка, чтобы
 // «Санкт-Петербург» в тексте совпал с вариантом «санкт петербург».
 const normText = (text) =>
-  normalizeAnswer(String(text ?? '').replace(/[-–—]/g, ' '))
+  normalizeProse(String(text ?? '').replace(/[-–—]/g, ' '))
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 

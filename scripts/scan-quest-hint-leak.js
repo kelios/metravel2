@@ -50,7 +50,9 @@ const { QUEST_DATA_FILE_PATTERN } = require('./scan-quest-answer-reachability')
 // Нормализация — общая с рантаймом и со сканом достижимости (#1450): собственная
 // копия правил разошлась бы с `utils/questAdapters.normalize` и молча изменила
 // бы ответ «утечек нет».
-const { normalizeAnswer: normalize } = require('./lib/questAnswerNormalize')
+// Правило прозы — для обеих сторон: вариант «1980/81» иначе стал бы «198081»
+// и не нашёлся бы в тексте, где он напечатан буквально (#5561).
+const { normalizeProse: normalize } = require('./lib/questAnswerNormalize')
 const {
   parseCliArgs,
   parseCliTokens,

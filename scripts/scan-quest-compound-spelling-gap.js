@@ -103,7 +103,7 @@ const {
 } = require('./scan-quest-answer-reachability')
 const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
 const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles, hideRuleValues } = require('./lib/questEditorBundles')
-const { normalizeAnswer } = require('./lib/questAnswerNormalize')
+const { normalizeAnswer, normalizeProse } = require('./lib/questAnswerNormalize')
 const { matchesAnyWordForm } = require('./lib/questAnswerMorphology')
 // Baseline — общий механизм аудит-сканов квестов (#1450, #1488): загрузка,
 // вычитание и запись живут в `scripts/lib/scanBaseline`, здесь только свои путь,
@@ -220,7 +220,7 @@ const SPLIT_MIN_LENGTH = 6
 
 /** Текст шага в той же нормализации, что и словарь: иначе «Bel Vedere» и «bel vedere» разойдутся. */
 function stepText(step) {
-  return normalizeAnswer(SPLIT_FIELDS.map((field) => step?.[field] ?? '').join(' '))
+  return normalizeProse(SPLIT_FIELDS.map((field) => step?.[field] ?? '').join(' '))
 }
 
 function escapeRegExp(value) {

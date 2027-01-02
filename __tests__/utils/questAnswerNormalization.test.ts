@@ -7,7 +7,10 @@ import path from 'path'
 import { SUPPORTED_LOCALES } from '@/i18n/config'
 import { buildAnswerChecker } from '@/utils/questAdapters'
 import { evaluateQuestAnswer } from '@/utils/questAnswerEvaluation'
+import punctuation from '@/__tests__/fixtures/questAnswerPunctuationCases.json'
 import {
+  ANSWER_APOSTROPHES,
+  ANSWER_PUNCTUATION,
   QUEST_ANSWER_NORMALIZERS,
   UNIVERSAL_QUEST_ANSWER_NORMALIZER,
   normalize,
@@ -183,6 +186,86 @@ describe('буквы-подменыши в слове смешанного ал�
 
   it('украинский квест принимает «мiсто» с латинской i через правило источника', () => {
     expect(exactAny('місто')('мiсто', 'uk')).toBe(true)
+  })
+})
+
+// #5560: iPhone ставит «’», другие клавиатуры — «ʼ», «`» или «´».
+describe('вид апострофа не влияет на ответ', () => {
+  const forms = ['', "'", '’', '‘', 'ʼ', '`', '´']
+  const words: ((mark: string) => string)[] = [
+    (mark) => `коп${mark}е`,
+    (mark) => `кам${mark}яні леви`,
+    (mark) => `king${mark}s`,
+    (mark) => `d${mark}Artagnan`,
+    (mark) => `д${mark}Артаньян`,
+    (mark) => `п${mark}ять`,
+  ]
+
+  it.each([...SUPPORTED_LOCALES, 'de'])('%s: любая форма в словаре и во вводе — один ответ', (locale) => {
+    for (const word of words) {
+      const normalized = new Set(forms.map((mark) => normalizeQuestAnswer(word(mark), locale)))
+      expect(normalized.size).toBe(1)
+      for (const stored of forms) {
+        const checker = exactAny(word(stored))
+        for (const typed of forms) expect(checker(word(typed), locale)).toBe(true)
+        expect(checker('лук', locale)).toBe(false)
+      }
+    }
+  })
+
+  it('белорусский шаг с «коп\'е» принимает ввод с iPhone, но не другое слово', () => {
+    const step = { answer: exactAny('страла', "коп'е"), inputType: 'text' as const, contentLocale: 'be' as const }
+    expect(evaluateQuestAnswer(step, 'Коп’е').ok).toBe(true)
+    expect(evaluateQuestAnswer(step, 'коп е').ok).toBe(false)
+    expect(evaluateQuestAnswer(step, 'меч').ok).toBe(false)
+  })
+
+  it('ввод и вариант из одного апострофа ответом не становятся', () => {
+    for (const mark of forms.slice(1)) {
+      for (const locale of SUPPORTED_LOCALES) {
+        expect(exactAny(mark, 'страла')(mark, locale)).toBe(false)
+      }
+    }
+  })
+})
+
+// #5561: телефон сам ставит «ёлочки» и “лапки”; знак вокруг ответа не значим.
+// Таблица общая с сервером (#5562): `{m}` — каждый знак набора по очереди.
+describe('пунктуация не влияет на ответ', () => {
+  const cases = punctuation.cases.flatMap((row) => {
+    const marks = `${row.answer}${row.variant}`.includes('{m}') ? punctuation.marks : ['']
+    return marks.map((mark) => ({
+      answer: row.answer.replaceAll('{m}', mark),
+      variant: row.variant.replaceAll('{m}', mark),
+      correct: row.correct,
+    }))
+  })
+
+  it.each([...SUPPORTED_LOCALES, 'de'])('%s: общая таблица случаев', (locale) => {
+    const mismatched = cases.filter(({ answer, variant, correct }) => exactAny(variant)(answer, locale) !== correct)
+    expect(mismatched).toEqual([])
+  })
+
+  it('каждый знак из правил языков есть в таблице', () => {
+    const listed = [ANSWER_APOSTROPHES, ANSWER_PUNCTUATION]
+      .flatMap((set) => [...set.source.slice(1, -1).replace('\\]', ']')])
+    expect([...listed].sort()).toEqual([...punctuation.marks].sort())
+  })
+
+  it('косая черта удаляется, а не разделяет слова', () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(exactAny('1961 / 1989')('1961 1989', locale)).toBe(true)
+      expect(exactAny('1961 / 1989')('1961/1989', locale)).toBe(false)
+      expect(exactAny('1961 / 1989')('1961 / 1990', locale)).toBe(false)
+    }
+  })
+
+  it('оценка русского шага: кавычки не мешают верному и не спасают неверное', () => {
+    const step = { answer: exactAny('скрытый народ'), inputType: 'text' as const, contentLocale: 'ru' as const }
+    for (const typed of ['«Скрытый народ»', '“скрытый народ”', '„скрытый народ“']) {
+      expect(evaluateQuestAnswer(step, typed).ok).toBe(true)
+    }
+    expect(evaluateQuestAnswer(step, '«тролли»').ok).toBe(false)
   })
 })
 

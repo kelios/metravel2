@@ -18,6 +18,11 @@
 
 const { CYRILLIC, LATIN } = require('./questScriptMixing')
 
+// Копия набора апострофов рантайма (#5560).
+const ANSWER_APOSTROPHES = /['’‘ʼ`´]/g
+// Копия набора остальной пунктуации рантайма (#5561).
+const ANSWER_PUNCTUATION = /[.,;:!?…"„“”«»‹›‚()[\]/]/g
+
 // Копия сведения букв-подменышей из `utils/questAnswerNormalization.ts` (#3191);
 // поведение сверяет корпус теста паритета.
 const LATIN_TO_CYRILLIC = {
@@ -66,12 +71,13 @@ function foldToMajorityScript(word) {
  */
 function normalizeRuntime(s) {
   return s
+    .replace(ANSWER_APOSTROPHES, '')
     .replace(MIXED_SCRIPT_WORD, foldToMajorityScript)
     .toLowerCase()
     .replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics)
     .replace(/[–—]/g, ' ')
     .replace(/-/g, /\S\s+\S/.test(s) ? ' ' : '')
-    .replace(/[.,;:!?'„""]/g, '')
+    .replace(ANSWER_PUNCTUATION, '')
     .replace(/\s+/g, ' ')
     .replace(/ё/g, 'е')
     .replace(/і/g, 'и')
@@ -89,6 +95,16 @@ function normalizeAnswer(value) {
 }
 
 /**
+ * Текст квеста (сюжет, задание, подсказка) для поиска в нём вариантов ответа.
+ * Рантайм вырезает знаки внутри ответа, а в прозе скобка, косая черта и
+ * многоточие часто стоят без пробелов и разделяют слова: «мост/арка» обязано
+ * остаться двумя словами, иначе скан не увидит в тексте ни одного (#5561).
+ */
+function normalizeProse(value) {
+  return normalizeAnswer(String(value == null ? '' : value).replace(/[…()[\]/]/g, ' '))
+}
+
+/**
  * Только сведение подменышей, без остальной косметики: скан ищет смешанные
  * алфавиты по СЫРОМУ тексту (дефис значим), но после этого шага рантайма.
  */
@@ -96,4 +112,4 @@ function foldMixedScriptWords(value) {
   return String(value == null ? '' : value).replace(MIXED_SCRIPT_WORD, foldToMajorityScript)
 }
 
-module.exports = { normalizeRuntime, normalizeAnswer, foldMixedScriptWords }
+module.exports = { normalizeRuntime, normalizeAnswer, normalizeProse, foldMixedScriptWords }

@@ -1,0 +1,19 @@
+{
+  "description": "Quest answer punctuation cases shared by the backend and the client (#5561, #5562). {m} stands for each mark in turn. Keep both copies identical.",
+  "marks": [".", ",", ";", ":", "!", "?", "…", "\"", "„", "“", "”", "«", "»", "‹", "›", "‚", "(", ")", "[", "]", "/", "'", "’", "‘", "ʼ", "`", "´"],
+  "cases": [
+    {"answer": "{m}скрытый народ{m}", "variant": "скрытый народ", "correct": true},
+    {"answer": "скрытый народ", "variant": "{m}скрытый народ{m}", "correct": true},
+    {"answer": "скрытый{m} народ", "variant": "скрытый народ", "correct": true},
+    {"answer": "скрытый {m} народ", "variant": "скрытый народ", "correct": true},
+    {"answer": "на{m}род", "variant": "народ", "correct": true},
+    {"answer": "{m}hidden people{m}", "variant": "hidden people", "correct": true},
+    {"answer": "{m}дракон{m}", "variant": "скрытый народ", "correct": false},
+    {"answer": "{m}", "variant": "народ", "correct": false},
+    {"answer": "(скрытый народ)", "variant": "скрытый народ", "correct": true},
+    {"answer": "[скрытый народ]", "variant": "«скрытый народ»", "correct": true},
+    {"answer": "‹скрытый народ›", "variant": "„скрытый народ“", "correct": true},
+    {"answer": "“Hidden people…”", "variant": "hidden people", "correct": true},
+    {"answer": "(дракон)", "variant": "(скрытый народ)", "correct": false}
+  ]
+}

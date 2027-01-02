@@ -8,7 +8,8 @@
 const fs = require('fs')
 const path = require('path')
 
-const { normalizeRuntime, normalizeAnswer } = require('@/scripts/lib/questAnswerNormalize')
+const { normalizeRuntime, normalizeAnswer, normalizeProse } = require('@/scripts/lib/questAnswerNormalize')
+const punctuation = require('@/__tests__/fixtures/questAnswerPunctuationCases.json')
 const {
   parseDictionary,
   mixedScriptWords,
@@ -72,6 +73,12 @@ describe('паритет нормализации со средой выполн
     'chuyến',
     'Café Й Ё Ў Ї',
     'flеur café',
+    // Все виды апострофа (#5560): набор в двух копиях обязан совпадать.
+    "а'б’в‘гʼд`е´ж",
+    'king´s',
+    // Вся пунктуация общего набора (#5561).
+    `а${punctuation.marks.join('б')}в`,
+    ...punctuation.marks,
     // Вся таблица двойников в обе стороны: правка таблицы в одной копии
     // цепочку не меняет, и сверка вызовов ниже её не заметит.
     `${'ж'.repeat(30)}aceiopxyABCEHIKMOPTXY`,
@@ -126,6 +133,12 @@ describe('паритет нормализации со средой выполн
       ".replaceAll('ў', 'у')",
       '.trim()',
     ])
+  })
+
+  it('в прозе скобка, косая черта и многоточие разделяют слова, в ответе — нет (#5561)', () => {
+    expect(normalizeProse('Мост/арка…«вал»(ров)')).toBe('мост арка вал ров')
+    expect(normalizeProse(null)).toBe('')
+    expect(normalizeAnswer('мост/арка')).toBe('мостарка')
   })
 
   it('терпит пустые поля бандла, которых у рантайма не бывает', () => {
