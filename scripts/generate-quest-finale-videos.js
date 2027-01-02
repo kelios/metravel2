@@ -486,6 +486,8 @@ const QUESTS = [
     { questId: 'galle-fort-rooster-watch', dir: 'galleFortRoosterWatch', finaleId: 442 },
     { questId: 'sousse-medina-ribat', dir: 'sousseMedinaRibat', finaleId: 443 },
     { questId: 'buenos-aires-lost-tower', dir: 'buenosAiresLostTower', finaleId: 444 },
+    // #5041: finaleId сверен по тексту финала 02.01.2027.
+    { questId: 'ankara-citadel-time-layers', dir: 'ankaraCitadelTimeLayers', finaleId: 500 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
