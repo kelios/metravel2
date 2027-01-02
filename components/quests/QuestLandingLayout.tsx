@@ -37,6 +37,18 @@ export const QUEST_LIST_ROUTE = '/quests'
 
 const { spacing } = DESIGN_TOKENS
 
+/**
+ * #5553: колонка секций лендинга. Отступ между заголовком секции и сеткой под ним
+ * живёт здесь, а не в `QuestLandingSectionTitle`: у родителей с `gap` он бы удвоился.
+ */
+export const QUEST_LANDING_STACK_STYLE = { gap: spacing.md, minWidth: 0 } as const
+
+/** Вступление перед сеткой чужого экрана (`introSlot` каталога): тот же отступ и снизу. */
+export const QUEST_LANDING_INTRO_STYLE = {
+  ...QUEST_LANDING_STACK_STYLE,
+  paddingBottom: QUEST_LANDING_STACK_STYLE.gap,
+} as const
+
 export const getQuestLandingRouteParam = (value: string | string[] | undefined): string => {
   if (Array.isArray(value)) return value[0] ?? ''
   return value ?? ''

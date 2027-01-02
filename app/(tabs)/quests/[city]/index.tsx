@@ -9,6 +9,7 @@ import InstantSEO from '@/components/seo/LazyInstantSEO'
 import {
   getQuestLandingRouteParam,
   QUEST_LANDING_DESCRIPTION_META_TARGETS,
+  QUEST_LANDING_INTRO_STYLE,
   QuestLandingLoading,
   renderQuestLandingStructuredData,
   useQuestLandingHeadMeta,
@@ -287,13 +288,13 @@ export default function QuestsByCityScreen({ notFound: loaderNotFound = false, p
   ) : null), [cityCoords, cityGroup, nearbyCities, selectionId, walk, walkSettled])
 
   const intro = useMemo(() => (cityGroup ? (
-    <>
+    <View style={QUEST_LANDING_INTRO_STYLE}>
       <QuestCityPicker city={cityGroup} formatDuration={formatQuestDuration}
         showWalkIntent={Boolean(walkIntentSegment)} showApprovedFirstChoices={isRuWeb} />
       <QuestLandingSectionTitle colors={colors}>
         {t('quests:app.tabs.quests.city.index.allCityQuests')}
       </QuestLandingSectionTitle>
-    </>
+    </View>
   ) : null), [cityGroup, colors, isRuWeb, t, walkIntentSegment])
 
   const route = useMemo<QuestsCatalogRoute>(

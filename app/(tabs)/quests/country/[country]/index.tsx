@@ -6,10 +6,10 @@ import QuestCountryLandingSections from '@/components/quests/QuestCountryLanding
 import QuestPublicPageFrame from '@/components/quests/QuestPublicPageFrame'
 import { toCountrySelectionId } from '@/utils/questCatalogSelection'
 import { QuestPageColumns } from '@/components/quests/QuestPageColumns'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
 import {
   getQuestLandingRouteParam,
   QUEST_LANDING_DESCRIPTION_META_TARGETS,
+  QUEST_LANDING_STACK_STYLE,
   QuestLandingGrid,
   QuestLandingHeader,
   QuestLandingLoading,
@@ -161,7 +161,7 @@ export default function QuestsByCountryScreen({ notFound: loaderNotFound = false
     <QuestPublicPageFrame selectedCityId={toCountrySelectionId(country.countryCode)}>
     <QuestLandingScroll styles={s} isMobile={isMobile}>
       <QuestPageColumns>
-      <View style={{ gap: DESIGN_TOKENS.spacing.md, minWidth: 0 }}>
+      <View style={QUEST_LANDING_STACK_STYLE}>
       {isFocused ? (
         <InstantSEO
           headKey={`quests-country-${country.countryAlias}`}

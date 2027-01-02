@@ -7,7 +7,7 @@
  * без записи в реестре показывает раздел целиком. Id и slug берутся из реестра.
  */
 import React from 'react'
-import { Platform } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 import { render } from '@testing-library/react-native'
 
 import { QUEST_CITY_ROUTE_ARTICLES } from '@/utils/questCityRouteArticles'
@@ -62,6 +62,7 @@ jest.mock('@/components/ui/UnifiedTravelCard', () => {
 })
 
 import QuestsByCityScreen from '@/app/(tabs)/quests/[city]/index'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 
 const quest = (id: string, cityId: string, cityName: string) => ({
   id, numericId: 1, title: `Квест ${id}`, cityId, cityName, countryCode: 'BY', countryName: 'Беларусь',
@@ -146,4 +147,22 @@ describe('#3524 статья-маршрут на хабе города — од�
     expect(screen.getByTestId('quest-travel-card-9002')).toBeTruthy()
     expect(mockTravelsLimits.at(-1)).toBe(4)
   })
+})
+
+// #5553: вступление — последний блок перед сеткой каталога (`introSlot`), своего
+// отступа у сетки нет. Без обёртки заголовок стоял вплотную к карточке (0 px).
+it('#5553 между заголовком «Все квесты города» и сеткой есть отступ, и он один', async () => {
+  mockCityParam = 'orsha'
+  mockQuests = [quest('orsha-old-town', '30', 'Орша'), quest('orsha-park', '30', 'Орша')]
+  mockTravels = []
+
+  const screen = await render(<QuestsByCityScreen />)
+  await screen.findByTestId('quest-city-picker')
+  const heading = screen.getByRole('header', { name: 'Все квесты города' })
+  const intro = StyleSheet.flatten(heading.parent?.props.style)
+
+  expect(intro).toMatchObject({ gap: DESIGN_TOKENS.spacing.md, paddingBottom: DESIGN_TOKENS.spacing.md })
+  // Отступ держит колонка: свой у заголовка удвоил бы его на странице страны и «не найдено».
+  const own = StyleSheet.flatten(heading.props.style) as Record<string, unknown>
+  expect(Object.keys(own).filter((key) => /^(margin|padding)/.test(key))).toEqual([])
 })
