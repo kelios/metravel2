@@ -37,9 +37,6 @@
       "intro|brest-lantern||title|фонари",
       "quest_title|brest-lantern||title|фонари"
     ],
-    "scripts/chisinau-quest-data.js": [
-      "intro|chisinau-white-stone||story|льва"
-    ],
     "scripts/gervyaty-quest-data.js": [
       "intro|gervyaty-kostel||story|башня",
       "intro|gervyaty-kostel||story|дерева",

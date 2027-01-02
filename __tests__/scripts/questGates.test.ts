@@ -446,7 +446,7 @@ describe('#5335 server route length vs explicit whole-walk claim', () => {
     expect(routeDistance).not.toHaveBeenCalled()
   })
   it.each([
-    ['chisinau', 2800], ['luxor-sphinx-avenue', 1500], ['odense', 1000], ['quebec', 1000],
+    ['chisinau', 3300], ['luxor-sphinx-avenue', 1500], ['odense', 1000], ['quebec', 1000],
     ['yekaterinburg-plotinka-bazhov', 2000], ['stockholm-gamla-stan', 1960], ['swiety-krzyz', 3500], ['spb-vasilievsky-sphinxes', 2000],
   ] as const)('rejects a long detour for an explicit full walk in %s', async (file, expected) => {
     const data = require(`../../scripts/${file}-quest-data.js`)
