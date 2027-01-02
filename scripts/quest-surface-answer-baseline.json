@@ -576,6 +576,24 @@
     "scripts/sleza-quest-data.js": [
       "sleza-swieta-gora|5-dom-pod-wiezyca|task-color-word|красный"
     ],
+    "scripts/sochi-quest-data.js": [
+      "sochi-prometheus-riviera|8-art-museum|dict-color|красный кирпич",
+      "sochi-prometheus-riviera|8-art-museum|dict-color|красным кирпичом",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|держит кирпич",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпич",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпич и молоток",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпича",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпичи",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпичик",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпичики",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпичом",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|кирпичу",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|красный кирпич",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|красным кирпичом",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|молоток и кирпич",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|один кирпич",
+      "sochi-prometheus-riviera|8-art-museum|dict-material-surface|это кирпич"
+    ],
     "scripts/sofia-quest-data.js": [
       "sofia-serdica-underfoot|10-sveta-sofia|dict-color|из красного кирпича",
       "sofia-serdica-underfoot|10-sveta-sofia|dict-color|красные кирпичи",
@@ -646,17 +664,6 @@
       "sofia-serdica-underfoot|11-alexander-nevsky|dict-material-surface|позолоченная медь",
       "sofia-serdica-underfoot|11-alexander-nevsky|dict-material-surface|позолоченное покрытие",
       "sofia-serdica-underfoot|11-alexander-nevsky|dict-material-surface|позолоченный"
-    ],
-    "scripts/spb-quest-data.js": [
-      "spb-guardians|2-isaac-cathedral|dict-color|золото",
-      "spb-guardians|2-isaac-cathedral|dict-color|золотое покрытие",
-      "spb-guardians|2-isaac-cathedral|dict-color|золотом",
-      "spb-guardians|2-isaac-cathedral|dict-color|настоящее золото",
-      "spb-guardians|2-isaac-cathedral|dict-color|позолота",
-      "spb-guardians|2-isaac-cathedral|dict-color|сусальное золото",
-      "spb-guardians|2-isaac-cathedral|dict-color|чистое золото",
-      "spb-guardians|2-isaac-cathedral|dict-material-surface|позолота",
-      "spb-guardians|7-kazan-cathedral|task-color-word|золотыми"
     ],
     "scripts/split-quest-data.js": [
       "split-dioklecijanova-palaca|4-srebrena-vrata|dict-color|зеленый рынок",
