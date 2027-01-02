@@ -1,0 +1,786 @@
+diff --git a/__tests__/components/quests/QuestWizard.gpxHint.test.tsx b/__tests__/components/quests/QuestWizard.gpxHint.test.tsx
+index 4bc3b95e3de0e83c0ce48a0d3fd7a150a4cad6bb..17cf9bef2139d0bcef80d2568a4227d0762e447d 100644
+--- a/__tests__/components/quests/QuestWizard.gpxHint.test.tsx
++++ b/__tests__/components/quests/QuestWizard.gpxHint.test.tsx
+@@ -3,7 +3,26 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
+ import { Platform } from 'react-native'
+ 
+ const mockShowToast = jest.fn()
+-const mockExport = jest.fn()
++jest.mock('@/components/layout/ScreenHeaderContext', () => ({
++  ...jest.requireActual('@/components/layout/ScreenHeaderContext'),
++  useScreenHeader: jest.fn(),
++}))
++jest.mock('@/utils/fileTransfer', () => ({
++  resolveCacheDirectory: () => 'file:///cache/',
++  isShareAvailable: jest.fn(async () => true),
++  writeAsStringAsync: jest.fn(async () => undefined),
++  shareAsync: jest.fn(async () => undefined),
++}))
++jest.mock('@/utils/routeExport', () => ({
++  ...jest.requireActual('@/utils/routeExport'),
++  downloadTextFileWeb: jest.fn(),
++}))
++jest.mock('@/components/quests/questRouteGeometry', () => ({
++  ...jest.requireActual('@/components/quests/questRouteGeometry'),
++  buildQuestRouteGeometry: jest.fn(async () => ({
++    track: [[27.56, 53.9], [27.58, 53.91]], source: 'routed', distanceM: 1200, durationS: 600,
++  })),
++}))
+ jest.mock('@/utils/toast', () => ({
+   ...jest.requireActual('@/utils/toast'),
+   showToastMessage: (...args: unknown[]) => mockShowToast(...args),
+@@ -47,12 +66,10 @@ jest.mock('@/components/quests/useQuestFinaleMedia', () => ({
+ }))
+ jest.mock('@/components/quests/useQuestReminder', () => ({ useQuestReminder: jest.fn() }))
+ jest.mock('@/components/quests/QuestPrintable', () => ({ generatePrintableQuest: jest.fn() }))
+-jest.mock('@/components/quests/questOfflineMapExport', () => ({
+-  exportQuestOfflineMap: (...args: unknown[]) => mockExport(...args),
+-  getQuestOfflineMapPoints: () => [{}, {}],
+-  openQuestOfflineMapInApp: jest.fn(),
+-}))
+ 
++import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
++import { isShareAvailable, shareAsync, writeAsStringAsync } from '@/utils/fileTransfer'
++import { downloadTextFileWeb } from '@/utils/routeExport'
+ import { QuestWizard } from '@/components/quests/QuestWizard'
+ import { translate as i18nT } from '@/i18n'
+ 
+@@ -60,18 +77,33 @@ const makeStep = (id: string) => ({
+   id, title: `Точка ${id}`, location: '', story: '', task: 'Задание', lat: 53.9, lng: 27.56, answer: () => true,
+ })
+ 
+-const pressDownload = async (tags: string[]) => {
++const renderQuest = async (tags: string[]) => {
++  const transportMode = tags.includes('roadtrip') ? 'car' as const : 'foot' as const
++  const steps = [makeStep('s1'), { ...makeStep('s2'), lat: 53.91, lng: 27.58, transportMode }]
+   const view = await render(
+-    <QuestWizard title="Test" steps={[makeStep('s1')]} finale={{ text: 'Конец' }} tags={tags}
++    <QuestWizard title="Test" steps={steps} finale={{ text: 'Конец' }} tags={tags}
+       intro={{ ...makeStep('intro'), title: 'Intro' }} storageKey="gpx-hint" questId="test-quest" cityId="minsk" />,
+   )
+   await act(async () => { await Promise.resolve() })
++  return view
++}
++
++const pressDownload = async (tags: string[]) => {
++  const view = await renderQuest(tags)
+   await fireEvent.press(view.getAllByLabelText(/^Скачать GPX/)[0])
+   await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(1))
+   return mockShowToast.mock.calls[0][0]
+ }
+ 
+-describe('«Скачать GPX» на iPhone', () => {
++const pressMaps = async (tags: string[]) => {
++  await renderQuest(tags)
++  const header = jest.mocked(useScreenHeader).mock.calls.at(-1)?.[0]
++  const maps = header?.overflow?.find(item => item.testID === 'quest-menu-maps')
++  if (!maps) throw new Error('Missing quest-menu-maps')
++  await act(async () => { maps.onPress() })
++}
++
++describe('GPX из меню квеста', () => {
+   beforeEach(() => {
+     jest.clearAllMocks()
+     jest.replaceProperty(Platform, 'OS', 'ios')
+@@ -80,18 +112,53 @@ describe('«Скачать GPX» на iPhone', () => {
+   afterEach(() => jest.restoreAllMocks())
+ 
+   it.each([
+-    ['пеший квест', [], undefined],
++    ['пеший квест', [], false],
+     ['автоквест', ['roadtrip'], true],
+-  ])('%s: после меню есть подсказка про «Файлы»', async (_name, tags, pointsOnly) => {
+-    mockExport.mockResolvedValue(true)
+-    expect(await pressDownload(tags)).toMatchObject({
+-      text2: i18nT('quests:components.quests.questWizardHelpers.gpxFilesHint'),
++  ] as const)('%s: после меню есть подсказка про «Файлы»', async (_name, tags, pointsOnly) => {
++    expect(await pressDownload([...tags])).toMatchObject({
++      text2: i18nT('export:utils.routeExport.filesHint'),
+     })
+-    expect(mockExport.mock.calls[0][0].pointsOnly).toBe(pointsOnly)
++    expect(shareAsync).toHaveBeenCalledTimes(1)
++    expect(jest.mocked(writeAsStringAsync).mock.calls[0][1].includes('<trkpt ')).toBe(!pointsOnly)
+   })
+ 
+-  it('файл не построен: подсказки нет', async () => {
+-    mockExport.mockResolvedValue(false)
++  it('системное меню недоступно: подсказки нет', async () => {
++    jest.mocked(isShareAvailable).mockResolvedValueOnce(false)
+     expect(await pressDownload([])).not.toHaveProperty('text2')
+   })
++
++  it.each([
++    ['пеший маршрут', [], true],
++    ['точки', ['roadtrip'], false],
++  ] as const)('quest-menu-maps: %s — одна подсказка после закрытия меню', async (_title, tags, track) => {
++    jest.mocked(shareAsync).mockImplementationOnce(async () => {
++      expect(mockShowToast).not.toHaveBeenCalled()
++    })
++    await pressMaps([...tags])
++    expect(shareAsync).toHaveBeenCalledTimes(1)
++    expect(jest.mocked(writeAsStringAsync).mock.calls[0][1].includes('<trkpt ')).toBe(track)
++    expect(mockShowToast).toHaveBeenCalledTimes(1)
++    expect(mockShowToast).toHaveBeenCalledWith({
++      text1: i18nT('export:utils.routeExport.filesHint'), type: 'info', visibilityTime: 8000,
++    })
++  })
++
++  it.each(['unavailable', 'write', 'share'])('quest-menu-maps: %s — только сообщение об ошибке', async reason => {
++    if (reason === 'unavailable') jest.mocked(isShareAvailable).mockResolvedValueOnce(false)
++    if (reason === 'write') jest.mocked(writeAsStringAsync).mockRejectedValueOnce(new Error(reason))
++    if (reason === 'share') jest.mocked(shareAsync).mockRejectedValueOnce(new Error(reason))
++    await pressMaps(['roadtrip'])
++    expect(shareAsync).toHaveBeenCalledTimes(reason === 'share' ? 1 : 0)
++    expect(mockShowToast).toHaveBeenCalledTimes(1)
++    expect(mockShowToast.mock.calls[0][0]).toMatchObject({ visibilityTime: 2500 })
++  })
++
++  it.each(['web', 'android', 'ios'] as const)('quest-menu-maps: %s — нет подсказки вне iOS 26+', async os => {
++    jest.replaceProperty(Platform, 'OS', os)
++    jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.6')
++    await pressMaps([])
++    expect(shareAsync).toHaveBeenCalledTimes(os === 'web' ? 0 : 1)
++    expect(downloadTextFileWeb).toHaveBeenCalledTimes(os === 'web' ? 1 : 0)
++    expect(mockShowToast).not.toHaveBeenCalled()
++  })
+ })
+diff --git a/__tests__/components/travel/TravelPointsBlock.test.tsx b/__tests__/components/travel/TravelPointsBlock.test.tsx
+index 4a63eae7e194aa11493417a28967942b73f8f7bc..d3a6e4a3c046f828d3887624277c7952073ed745 100644
+--- a/__tests__/components/travel/TravelPointsBlock.test.tsx
++++ b/__tests__/components/travel/TravelPointsBlock.test.tsx
+@@ -102,9 +102,30 @@ describe('TravelPointsBlock', () => {
+   });
+ 
+   afterEach(() => {
++    jest.restoreAllMocks();
+     (Platform as { OS: string }).OS = originalOS;
+   });
+ 
++  it.each([['26.0', 0], ['18.6', 1]] as const)('iOS %s: preserves the Files hint or shows the original success', async (version, count) => {
++    (Platform as { OS: string }).OS = 'ios';
++    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
++    const { showToast } = require('@/utils/toast');
++    const view = await render(<TravelPointsBlock
++      anchors={{
++        gallery: createRef(), video: createRef(), description: createRef(), recommendation: createRef(),
++        plus: createRef(), minus: createRef(), map: createRef(), points: createRef(),
++        near: createRef(), popular: createRef(), similar: createRef(), excursions: createRef(), comments: createRef(),
++      }}
++      handlePointCardPress={jest.fn()}
++      styles={styles}
++      travel={travel}
++    />);
++    await fireEvent.press(view.getByLabelText('Скачать все точки в GPX'));
++    expect(saveRouteExportFile).toHaveBeenCalledTimes(1);
++    expect(showToast).toHaveBeenCalledTimes(count);
++    if (count) expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
++  });
++
+   it('shows all route-point export actions on native and shares KML with MeTravel source styling', async () => {
+     const { getByLabelText } = await render(
+       <TravelPointsBlock
+diff --git a/__tests__/components/trips/tripRouteExportMenu.test.tsx b/__tests__/components/trips/tripRouteExportMenu.test.tsx
+index 5c17fe090a1f4451c4d0957d230e56d8ba87e3da..fd11396709fc89c405189894eb762bf3358b0efe 100644
+--- a/__tests__/components/trips/tripRouteExportMenu.test.tsx
++++ b/__tests__/components/trips/tripRouteExportMenu.test.tsx
+@@ -362,6 +362,20 @@ describe('TripRouteExportMenu', () => {
+     expect(queryByTestId('trip-route-original-download-block')).toBeNull();
+   });
+ 
++  it.each(['ios', 'android', 'web'] as const)('%s: only Garmin and Komoot skip the Files hint', async os => {
++    setPlatformOS(os);
++    const { getByTestId } = await render(<TripRouteExportMenu trip={trip} />);
++    for (const target of ['garmin', 'komoot', 'gpx', 'kml']) {
++      mockSaveRouteExportFile.mockClear();
++      await fireEvent.press(getByTestId('trip-route-export-' + target));
++      await waitFor(() => expect(mockSaveRouteExportFile).toHaveBeenCalledTimes(1));
++      const options = mockSaveRouteExportFile.mock.calls[0][3];
++      if (target === 'garmin' || target === 'komoot') expect(options).toEqual({ showFilesHint: false });
++      else expect(options?.showFilesHint).not.toBe(false);
++    }
++    expect(mockOpenExternalUrl).toHaveBeenCalledTimes(2);
++  });
++
+   it('creates and shares a real GPX before opening Garmin import on Android', async () => {
+     setPlatformOS('android');
+     const { getByTestId } = await render(<TripRouteExportMenu trip={trip} />);
+diff --git a/__tests__/utils/routeFilesHint.test.ts b/__tests__/utils/routeFilesHint.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..9735ab0d69b15c905b85836bfc1eefaa4ae10e41
+--- /dev/null
++++ b/__tests__/utils/routeFilesHint.test.ts
+@@ -0,0 +1,136 @@
++import { act, renderHook } from '@testing-library/react-native'
++import { Platform } from 'react-native'
++
++import { useTravelDetailsMapSectionModel } from '@/components/travel/details/hooks/useTravelDetailsMapSectionModel'
++import type { Travel } from '@/types/types'
++import { beginAuthPublication } from '@/utils/authTransition'
++import { deleteAsync, isShareAvailable, shareAsync, writeAsStringAsync } from '@/utils/fileTransfer'
++import { saveRouteExportFile } from '@/utils/routeExport/save'
++import { showToastMessage } from '@/utils/toast'
++import { downloadPlannedTripRouteFile, downloadTravelRouteFile } from '@/utils/travelRouteDownload'
++
++let mockGeneration = 0
++jest.mock('@/stores/authStore', () => ({
++  getAuthSessionGeneration: () => mockGeneration,
++  useAuthStore: { getState: () => ({ authReady: true, userId: 'owner', isAuthenticated: true }) },
++}))
++jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => 1 }))
++jest.mock('@/api/plannedTripRoutes', () => ({
++  downloadPlannedTripRouteFileBlob: async () => ({ text: '<gpx/>', filename: 'original.gpx' }),
++}))
++jest.mock('@/api/travelRoutes', () => ({
++  downloadTravelRouteFileBlob: async () => ({ text: '<gpx/>', filename: 'trip.gpx' }),
++}))
++jest.mock('@/components/travel/details/hooks/useTravelDetailsMapSectionHintsModel', () => ({
++  useTravelDetailsMapSectionHintsModel: () => ({}),
++}))
++jest.mock('@/utils/toast', () => ({ showToast: jest.fn(), showToastMessage: jest.fn() }))
++jest.mock('@/utils/downloadUrlOnWeb', () => ({ downloadBlobOnWeb: () => true }))
++jest.mock('@/utils/routeExport/download', () => ({ downloadTextFileWeb: () => true }))
++jest.mock('@/utils/fileTransfer', () => ({
++  resolveCacheDirectory: () => 'file:///cache/',
++  isShareAvailable: jest.fn(async () => true),
++  shareAsync: jest.fn(async () => undefined),
++  writeAsStringAsync: jest.fn(async () => undefined),
++  createDirectoryAsync: jest.fn(async () => undefined),
++  inspectCacheEntry: async () => ({ exists: false }),
++  listCacheDirectory: async () => [],
++  deleteAsync: jest.fn(async () => undefined),
++}))
++
++const file = { id: 1, ext: 'gpx', original_name: 'trip.gpx' }
++const generated = { filename: 'trip.kml', content: '<kml/>', mimeType: 'application/vnd.google-earth.kml+xml' }
++const downloads = {
++  export: () => saveRouteExportFile(generated),
++  original: () => downloadTravelRouteFile(123, file),
++  tripOriginal: () => downloadPlannedTripRouteFile(456, file),
++  articleMap: async () => {
++    const { result } = await renderHook(() => useTravelDetailsMapSectionModel({
++      travel: { id: 123 } as Travel, scrollToMapSection: jest.fn(), forceOpenKey: null, width: 390,
++    }))
++    await act(async () => { await result.current.handleDownloadRoute(file) })
++  },
++}
++
++beforeEach(() => {
++  jest.clearAllMocks()
++  mockGeneration = 0
++  jest.replaceProperty(Platform, 'OS', 'ios')
++  jest.spyOn(Platform, 'Version', 'get').mockReturnValue('26.0')
++})
++afterEach(() => jest.restoreAllMocks())
++
++describe.each(Object.entries(downloads))('Files hint after %s', (source, download) => {
++  it('explains Open With once after dismissal, even when saving is unconfirmed', async () => {
++    jest.mocked(shareAsync).mockImplementationOnce(async () => {
++      expect(showToastMessage).not.toHaveBeenCalled()
++    })
++    await download()
++    expect(shareAsync).toHaveBeenCalledTimes(1)
++    expect(showToastMessage).toHaveBeenCalledTimes(1)
++    expect(showToastMessage).toHaveBeenCalledWith({
++      text1: expect.stringMatching(/^Сохранили в «Файлы»\?.+«Открыть в приложении»/),
++      type: 'info', visibilityTime: 8000,
++    })
++  })
++
++  it.each(['web', 'android'] as const)('leaves %s unchanged', async os => {
++    jest.replaceProperty(Platform, 'OS', os)
++    await download()
++    expect(shareAsync).toHaveBeenCalledTimes(os === 'web' ? 0 : 1)
++    expect(showToastMessage).not.toHaveBeenCalled()
++  })
++
++  it('does not hint if sharing is unavailable', async () => {
++    jest.mocked(isShareAvailable).mockResolvedValueOnce(false)
++    await download()
++    expect(shareAsync).not.toHaveBeenCalled()
++    expect(showToastMessage).not.toHaveBeenCalled()
++  })
++
++  it.each(['write', 'share'])('does not hint on %s failure', async step => {
++    const error = new Error(step)
++    if (step === 'write') jest.mocked(writeAsStringAsync).mockRejectedValueOnce(error)
++    else jest.mocked(shareAsync).mockRejectedValueOnce(error)
++    if (source === 'articleMap') await download()
++    else await expect(download()).rejects.toBe(error)
++    expect(shareAsync).toHaveBeenCalledTimes(step === 'write' ? 0 : 1)
++    expect(showToastMessage).not.toHaveBeenCalled()
++  })
++})
++
++it('skips the hint after a session change during share', async () => {
++  jest.mocked(shareAsync).mockImplementationOnce(async () => { mockGeneration++ })
++  await expect(downloads.original()).resolves.toBe(true)
++  expect(shareAsync).toHaveBeenCalledTimes(1)
++  expect(showToastMessage).not.toHaveBeenCalled()
++})
++
++it.each(['export', 'tripOriginal'] as const)('checks the %s owner again after cleanup', async source => {
++  // Revoking and restoring credentials can leave the same owner and generation.
++  jest.mocked(deleteAsync).mockImplementationOnce(async () => { beginAuthPublication()?.finish(true) })
++  await expect(downloads[source]()).resolves.toBe(source === 'tripOriginal')
++  expect(shareAsync).toHaveBeenCalledTimes(1)
++  expect(deleteAsync).toHaveBeenCalledTimes(1)
++  expect(showToastMessage).not.toHaveBeenCalled()
++})
++
++it('drops the hint and result after map invalidation while sharing', async () => {
++  let current = true
++  jest.mocked(shareAsync).mockImplementationOnce(async () => { current = false })
++  await expect(saveRouteExportFile(generated, 'Map', () => current)).resolves.toBe(false)
++  expect(shareAsync).toHaveBeenCalledTimes(1)
++  expect(showToastMessage).not.toHaveBeenCalled()
++})
++
++it('skips the hint for provider imports', async () => {
++  await expect(saveRouteExportFile(generated, 'Garmin', undefined, { showFilesHint: false })).resolves.toBe(true)
++  expect(shareAsync).toHaveBeenCalledTimes(1)
++  expect(showToastMessage).not.toHaveBeenCalled()
++})
++
++it.each(['18.6', 'unknown'])('keeps the previous behavior on iOS %s', async version => {
++  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version)
++  await expect(downloads.export()).resolves.toBe(true)
++  expect(showToastMessage).not.toHaveBeenCalled()
++})
+diff --git a/components/quests/questOfflineMapExport.ts b/components/quests/questOfflineMapExport.ts
+index aec70300058fedaad31a032db84eda0b58af5694..6b0d60c0ed5d4b6f225978e319f50b77f269472a 100644
+--- a/components/quests/questOfflineMapExport.ts
++++ b/components/quests/questOfflineMapExport.ts
+@@ -7,6 +7,7 @@ import {
+   shareAsync,
+   writeAsStringAsync,
+ } from '@/utils/fileTransfer';
++import { notifyRouteFilesHint } from '@/utils/routeExport/filesHint';
+ import { transliterate } from '@/utils/routeExport/normalize';
+ import type { LngLat } from '@/utils/routeExport';
+ 
+@@ -225,7 +226,10 @@ export async function openQuestOfflineMapInApp(options: QuestOfflineMapExportOpt
+   const file = buildQuestOfflineMapGpx({ ...options, ...(routed ?? {}) });
+ 
+   if (Platform.OS !== 'web') {
+-    return exportQuestOfflineMap({ ...options, ...(routed ?? {}) });
++    const opened = await exportQuestOfflineMap({ ...options, ...(routed ?? {}) });
++    // «Скачать GPX» показывает свой тост в QuestWizard, здесь — только «Открыть в приложении».
++    if (opened) notifyRouteFilesHint();
++    return opened;
+   }
+ 
+   if (typeof navigator !== 'undefined' && typeof File !== 'undefined') {
+diff --git a/components/quests/questWizardHelpers.ts b/components/quests/questWizardHelpers.ts
+index 9556d1552dbccbd3e46bf1c266c55e6f9299abf9..8f45cf663428b20596e38d2b277fe22cdb70ef4f 100644
+--- a/components/quests/questWizardHelpers.ts
++++ b/components/quests/questWizardHelpers.ts
+@@ -1,6 +1,7 @@
+ import { Image, Linking, Platform } from 'react-native'
+ 
+ import { openExternalUrl } from '@/utils/externalLinks'
++import { notifyRouteFilesHint } from '@/utils/routeExport/filesHint'
+ import { showToastMessage } from '@/utils/toast'
+ import {
+   buildGoogleMapsUrl,
+@@ -39,25 +40,8 @@ export const notifyQuest = (message: string) => {
+   void showToastMessage({ text1: message, type: 'info', visibilityTime: 2500 })
+ }
+ 
+-const FILES_OPEN_WITH_MIN_IOS = 26
+-
+-/**
+- * После системного меню GPX. «Файлы» на iOS 26+ по нажатию предлагают одно
+- * приложение, а список открывается только удержанием файла. На более старых iOS
+- * (приложение ставится с 16.4) такого пункта меню нет, поэтому нет и подсказки.
+- * `shareAsync` не сообщает, что выбрали в меню, поэтому подсказка начинается с условия.
+- */
+ export const notifyQuestGpxReady = (message: string) => {
+-  if (Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= FILES_OPEN_WITH_MIN_IOS) {
+-    void showToastMessage({
+-      text1: message,
+-      text2: i18nT('quests:components.quests.questWizardHelpers.gpxFilesHint'),
+-      type: 'info',
+-      visibilityTime: 8000,
+-    })
+-    return
+-  }
+-  notifyQuest(message)
++  if (!notifyRouteFilesHint(message)) notifyQuest(message)
+ }
+ 
+ // #1555/#2127: подтверждение квеста — общий `confirmAction` (web `ConfirmDialog`,
+diff --git a/components/travel/details/sections/TravelPointsBlock.tsx b/components/travel/details/sections/TravelPointsBlock.tsx
+index 62aabd0d9b18f237a57e678436b7f2801ed9f5ff..aab6801edeab5bed16e70028ea586e8b4bf090c7 100644
+--- a/components/travel/details/sections/TravelPointsBlock.tsx
++++ b/components/travel/details/sections/TravelPointsBlock.tsx
+@@ -13,6 +13,7 @@ import type { TravelMapPointId } from '@/components/MapPage/Map/travelMapSelecti
+ import { openExternalUrlInNewTab } from '@/utils/externalLinks'
+ import { skippedCoordinateNotice } from '@/utils/routeExport/normalize'
+ import { buildKml, saveRouteExportFile } from '@/utils/routeExport'
++import { isRouteFilesHintSupported } from '@/utils/routeExport/filesHint'
+ import { showToast } from '@/utils/toast'
+ import { isTravelPointCollection } from '@/utils/travelPointCollection'
+ import { buildTravelRouteGpx } from '@/utils/travelRouteGpx'
+@@ -168,6 +169,7 @@ export const TravelPointsBlock: React.FC<{
+         format === 'kml' ? i18nT('travel:components.travel.details.sections.TravelPointsBlock.sohranit_tochki_dlya_oflayn_kart_8c53aa7a') : i18nT('travel:components.travel.details.sections.TravelPointsBlock.sohranit_tochki_marshruta_e800918a'),
+       )
+       if (!saved) throw new Error('save-unavailable')
++      if (isRouteFilesHintSupported()) return // Сохраняем подсказку из saveRouteExportFile.
+       showToast({
+         type: 'success',
+         text1: Platform.OS === 'web'
+diff --git a/components/trips/planning/TripRouteExportMenu.tsx b/components/trips/planning/TripRouteExportMenu.tsx
+index f9056d8e98604def31f25e9dfcfb0ac8b907f516..ea6e480a18ef462c850f044d4bc97714274c2698 100644
+--- a/components/trips/planning/TripRouteExportMenu.tsx
++++ b/components/trips/planning/TripRouteExportMenu.tsx
+@@ -115,6 +115,8 @@ function TripRouteExportMenu({ trip }: Props) {
+       const saved = await saveRouteExportFile(
+         buildGpx(input),
+         i18nT('trips:components.trips.planning.TripRouteExportMenu.sohranit_gpx_dlya_value1_4b3e9e5c', { value1: descriptor.label }),
++        undefined,
++        { showFilesHint: false },
+       );
+       if (!saved) {
+         setExportError(i18nT('trips:components.trips.planning.TripRouteExportMenu.ne_udalos_podgotovit_gpx_dlya_value1_97c06ef1', { value1: descriptor.label }));
+diff --git a/docs/features/quests.md b/docs/features/quests.md
+index e2d448901f5b7769b2fab87425b72fc28710d50c..013173c1d976ed09a435dedb527a4b403ad56a3c 100644
+--- a/docs/features/quests.md
++++ b/docs/features/quests.md
+@@ -1290,11 +1290,14 @@ SSR-кадр нейтрален, скрипт головы прячет ввод
+    На iPhone обе кнопки и «Поделиться GPX» на карте открывают системное меню.
+    После «Сохранить в Файлах» нажатие на файл предлагает одно приложение, а
+    список открывается удержанием: «Открыть в приложении» (проверено в «Файлах»
+-   iOS 27.3). Поэтому после меню скачивания `notifyQuestGpxReady` 8 секунд
+-   показывает эту подсказку; что выбрали в меню, `shareAsync` не сообщает.
+-   На web, Android и iOS до 26 (такого пункта в «Файлах» нет) остаётся короткий
+-   текст о готовности. В be пункт меню описан без цитаты: белорусского языка в
+-   iOS нет.
++   iOS 27.3). После меню скачивания `notifyQuestGpxReady` вызывает общий
++   `notifyRouteFilesHint` с текстом о готовности и подсказкой на 8 секунд.
++   Для «Открыть в приложении» общий вызов делает `openQuestOfflineMapInApp`
++   после передачи точек или маршрута. Там показывается только подсказка.
++   `shareAsync` не сообщает, что выбрали в меню.
++   На web, Android и iOS до 26 подсказки нет. При скачивании остаётся
++   короткий текст о готовности. В be пункт меню описан без цитаты, поскольку
++   в iOS нет белорусского языка.
+    **Ссылка на квест до старта (#3650).** Пока открыт `intro`
+    (`isQuestIntroActive`), действие «Поделиться квестом» (системный лист;
+    в браузере — Web Share, если `navigator.canShare` принимает данные) или
+diff --git a/i18n/locales/be/generated/export_01.ts b/i18n/locales/be/generated/export_01.ts
+index 6851f6a6d323247b46cecd4aec09cafbc7aefb5e..2826ca87fe4ce24b70fc0a45093eccfda76f6502 100644
+--- a/i18n/locales/be/generated/export_01.ts
++++ b/i18n/locales/be/generated/export_01.ts
+@@ -128,6 +128,7 @@ export const exportGenerated1 = {
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_few": "Занадта шмат тэксту ў выбраных падарожжах ({{count}} знакі). Максімум {{value2}} знакаў для аднаго экспарту.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "Занадта шмат тэксту ў выбраных падарожжах ({{count}} знакаў). Максімум {{value2}} знакаў для аднаго экспарту.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "Занадта шмат тэксту ў выбраных падарожжах ({{count}} знакаў). Максімум {{value2}} знакаў для аднаго экспарту.",
++  "utils.routeExport.filesHint": "Захавалі ў «Файлы»? Утрымайце файл, у меню выберыце адкрыццё ў дадатку, а потым карты.",
+   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Захаваць файл маршруту",
+   "utils.routeExport.reducedTrack": "Колькасць кропак трэка паменшана: {{original}} → {{exported}}. Пачатак і канец захаваны.",
+   "utils.routeExport.skippedInvalidPoints": "Прапушчана кропак з некарэктнымі каардынатамі: {{count}}",
+diff --git a/i18n/locales/be/generated/quests_01.ts b/i18n/locales/be/generated/quests_01.ts
+index 561bea4bfb8b52b0d41eb26ac5fe4c025ea0cff1..2eaeb37765decdb6d26dadf66cfc6c142b627537 100644
+--- a/i18n/locales/be/generated/quests_01.ts
++++ b/i18n/locales/be/generated/quests_01.ts
+@@ -45,7 +45,6 @@ export const questsGenerated1 = {
+   "components.quests.QuestIntroSummary.pointsOnly": "Толькі кропкі, без пешага маршруту",
+   "components.quests.QuestIntroSummary.drivePointsWalkTail": "На машыне: кропкі. Пешы ўчастак: {{value1}}",
+   "components.quests.QuestWizard.pointsGpxReady": "Файл з кропкамі гатовы. Аўтамабільнага трэка ў файле няма; лінія, калі ёсць, адносіцца толькі да пешага ўчастка.",
+-  "components.quests.questWizardHelpers.gpxFilesHint": "Захавалі ў «Файлы»? Утрымайце файл, у меню выберыце адкрыццё ў дадатку, а потым карты.",
+   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Лінія, калі ёсць, паказвае толькі пешы ўчастак.",
+   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Гатовім маршрут і заданні.",
+   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "Да спісу квэстаў",
+diff --git a/i18n/locales/en/generated/export_01.ts b/i18n/locales/en/generated/export_01.ts
+index 52cafc79db4009d6ddbee29ed097973cbcc96dc7..2477a8864c8f6cf270a9c8e4043cad92970625ff 100644
+--- a/i18n/locales/en/generated/export_01.ts
++++ b/i18n/locales/en/generated/export_01.ts
+@@ -128,6 +128,7 @@ export const exportGenerated1 = {
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_few": "There is too much text in the selected trips ({{count}} characters). Maximum {{value2}} characters per export.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "There is too much text in the selected trips ({{count}} characters). Maximum {{value2}} characters per export.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "There is too much text in the selected trips ({{count}} characters). Maximum {{value2}} characters per export.",
++  "utils.routeExport.filesHint": "Saved to Files? Touch and hold the file, tap “Open With” and choose your maps app.",
+   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Save route file",
+   "utils.routeExport.reducedTrack": "Track point count reduced: {{original}} → {{exported}}. Start and finish preserved.",
+   "utils.routeExport.skippedInvalidPoints": "Points skipped due to invalid coordinates: {{count}}",
+diff --git a/i18n/locales/en/generated/quests_01.ts b/i18n/locales/en/generated/quests_01.ts
+index c24a772d36f33741f6fc637eeef579f006811dd1..d6eab0a6153863afdd0f6b92f731b7ca0269f44b 100644
+--- a/i18n/locales/en/generated/quests_01.ts
++++ b/i18n/locales/en/generated/quests_01.ts
+@@ -45,7 +45,6 @@ export const questsGenerated1 = {
+   "components.quests.QuestIntroSummary.pointsOnly": "Points only, no walking route",
+   "components.quests.QuestIntroSummary.drivePointsWalkTail": "Driving: stops. Walking section: {{value1}}",
+   "components.quests.QuestWizard.pointsGpxReady": "The points file is ready. It contains no driving track; the line, if shown, covers only the walking section.",
+-  "components.quests.questWizardHelpers.gpxFilesHint": "Saved to Files? Touch and hold the file, tap “Open With” and choose your maps app.",
+   "components.quests.questOfflineMapExport.pointsOnlyDescription": "The line, if shown, covers only the walking section.",
+   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "We are preparing the route and tasks.",
+   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "To the list of quests",
+diff --git a/i18n/locales/pl/generated/export_01.ts b/i18n/locales/pl/generated/export_01.ts
+index d7bf7ad47dbd20263b1f83a95e5cb8d53f9f375d..c870389a1d004b4dddc543b4328f8bc65114c78c 100644
+--- a/i18n/locales/pl/generated/export_01.ts
++++ b/i18n/locales/pl/generated/export_01.ts
+@@ -128,6 +128,7 @@ export const exportGenerated1 = {
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_few": "W wybranych podróżach jest za dużo tekstu ({{count}} znaki). Maksymalnie {{value2}} znaków na eksport.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "W wybranych podróżach jest za dużo tekstu ({{count}} znaków). Maksymalnie {{value2}} znaków na eksport.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "W wybranych podróżach jest za dużo tekstu ({{count}} znaków). Maksymalnie {{value2}} znaków na eksport.",
++  "utils.routeExport.filesHint": "Plik zapisany w aplikacji Pliki? Przytrzymaj go, stuknij „Otwórz w” i wybierz mapy.",
+   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Zapisz plik trasy",
+   "utils.routeExport.reducedTrack": "Zmniejszono liczbę punktów śladu: {{original}} → {{exported}}. Początek i koniec zachowano.",
+   "utils.routeExport.skippedInvalidPoints": "Pominięte punkty z nieprawidłowymi współrzędnymi: {{count}}",
+diff --git a/i18n/locales/pl/generated/quests_01.ts b/i18n/locales/pl/generated/quests_01.ts
+index 83aeaa8116c18fdaf5039ee70c58efea9b76a688..b1dadf599418e53bbb4a0134b017ff97c74293d5 100644
+--- a/i18n/locales/pl/generated/quests_01.ts
++++ b/i18n/locales/pl/generated/quests_01.ts
+@@ -45,7 +45,6 @@ export const questsGenerated1 = {
+   "components.quests.QuestIntroSummary.pointsOnly": "Tylko punkty, bez trasy pieszej",
+   "components.quests.QuestIntroSummary.drivePointsWalkTail": "Samochodem: punkty. Odcinek pieszy: {{value1}}",
+   "components.quests.QuestWizard.pointsGpxReady": "Plik z punktami jest gotowy. Nie zawiera trasy samochodowej; linia, jeśli jest, pokazuje tylko odcinek pieszy.",
+-  "components.quests.questWizardHelpers.gpxFilesHint": "Plik zapisany w aplikacji Pliki? Przytrzymaj go, stuknij „Otwórz w” i wybierz mapy.",
+   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Linia, jeśli jest, pokazuje tylko odcinek pieszy.",
+   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Przygotowujemy trasę i zadania.",
+   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "Do listy questów",
+diff --git a/i18n/locales/ru/generated/export_01.ts b/i18n/locales/ru/generated/export_01.ts
+index 9a4f64cc6b4a4974783620799cd123b85f220247..86a16463da47632fe5e7ecffb575f6b12b452f70 100644
+--- a/i18n/locales/ru/generated/export_01.ts
++++ b/i18n/locales/ru/generated/export_01.ts
+@@ -128,6 +128,7 @@ export const exportGenerated1 = {
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_few": "Слишком много текста в выбранных путешествиях ({{count}} символа). Максимум {{value2}} символов для одного экспорта.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "Слишком много текста в выбранных путешествиях ({{count}} символов). Максимум {{value2}} символов для одного экспорта.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "Слишком много текста в выбранных путешествиях ({{count}} символов). Максимум {{value2}} символов для одного экспорта.",
++  "utils.routeExport.filesHint": "Сохранили в «Файлы»? Удержите файл, нажмите «Открыть в приложении» и выберите карты.",
+   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Сохранить файл маршрута",
+   "utils.routeExport.reducedTrack": "Количество точек трека уменьшено: {{original}} → {{exported}}. Начало и конец сохранены.",
+   "utils.routeExport.skippedInvalidPoints": "Пропущено точек с некорректными координатами: {{count}}",
+diff --git a/i18n/locales/ru/generated/quests_01.ts b/i18n/locales/ru/generated/quests_01.ts
+index bc987f1ba9ed95385a61d5290c20bd2fa0d65f2f..96a8544e746830215f2ca89eade943627761058a 100644
+--- a/i18n/locales/ru/generated/quests_01.ts
++++ b/i18n/locales/ru/generated/quests_01.ts
+@@ -45,7 +45,6 @@ export const questsGenerated1 = {
+   "components.quests.QuestIntroSummary.pointsOnly": "Только точки, без пешего маршрута",
+   "components.quests.QuestIntroSummary.drivePointsWalkTail": "На машине: точки. Пеший участок: {{value1}}",
+   "components.quests.QuestWizard.pointsGpxReady": "Файл с точками готов. Автомобильного трека в файле нет; линия, если есть, относится только к пешему участку.",
+-  "components.quests.questWizardHelpers.gpxFilesHint": "Сохранили в «Файлы»? Удержите файл, нажмите «Открыть в приложении» и выберите карты.",
+   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Линия, если есть, показывает только пеший участок.",
+   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Готовим маршрут и задания.",
+   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "К списку квестов",
+diff --git a/i18n/locales/uk/generated/export_01.ts b/i18n/locales/uk/generated/export_01.ts
+index 8eaed95a4f823156b47a8d5e9af01c50caca5907..84d3e805878190895e186ee87aec899f09be07a5 100644
+--- a/i18n/locales/uk/generated/export_01.ts
++++ b/i18n/locales/uk/generated/export_01.ts
+@@ -128,6 +128,7 @@ export const exportGenerated1 = {
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_few": "Занадто багато тексту у вибраних подорожах ({{count}} символи). Максимум {{value2}} символів для одного експорту.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "Занадто багато тексту у вибраних подорожах ({{count}} символів). Максимум {{value2}} символів для одного експорту.",
+   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "Занадто багато тексту у вибраних подорожах ({{count}} символів). Максимум {{value2}} символів для одного експорту.",
++  "utils.routeExport.filesHint": "Зберегли у «Файли»? Утримуйте файл, натисніть «Відкрити в» і виберіть застосунок із картами.",
+   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Зберегти файл маршруту",
+   "utils.routeExport.reducedTrack": "Кількість точок треку зменшено: {{original}} → {{exported}}. Початок і кінець збережено.",
+   "utils.routeExport.skippedInvalidPoints": "Пропущено точок із некоректними координатами: {{count}}",
+diff --git a/i18n/locales/uk/generated/quests_01.ts b/i18n/locales/uk/generated/quests_01.ts
+index 24ef7fa12999bc50263ccbcecabd589da9a498c2..db1f769d24b0689a42bc890d8a6548d5ab212703 100644
+--- a/i18n/locales/uk/generated/quests_01.ts
++++ b/i18n/locales/uk/generated/quests_01.ts
+@@ -45,7 +45,6 @@ export const questsGenerated1 = {
+   "components.quests.QuestIntroSummary.pointsOnly": "Лише точки, без пішого маршруту",
+   "components.quests.QuestIntroSummary.drivePointsWalkTail": "Машиною: точки. Піша ділянка: {{value1}}",
+   "components.quests.QuestWizard.pointsGpxReady": "Файл із точками готовий. Автомобільного треку у файлі немає; лінія, якщо є, стосується лише пішої ділянки.",
+-  "components.quests.questWizardHelpers.gpxFilesHint": "Зберегли у «Файли»? Утримуйте файл, натисніть «Відкрити в» і виберіть застосунок із картами.",
+   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Лінія, якщо є, показує лише пішу ділянку.",
+   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Готуємо маршрут та завдання.",
+   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "До списку квестів",
+diff --git a/openspec/changes/add-ios-route-files-hint/.openspec.yaml b/openspec/changes/add-ios-route-files-hint/.openspec.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..bee27edab996678f28bf103f991fc3dee0daedff
+--- /dev/null
++++ b/openspec/changes/add-ios-route-files-hint/.openspec.yaml
+@@ -0,0 +1,2 @@
++schema: spec-driven
++created: 2026-12-28
+diff --git a/openspec/changes/add-ios-route-files-hint/design.md b/openspec/changes/add-ios-route-files-hint/design.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c7680363ec75016860540d83eed8d4354590457
+--- /dev/null
++++ b/openspec/changes/add-ios-route-files-hint/design.md
+@@ -0,0 +1,17 @@
++## Context
++
++Экспорт GPX/KML и скачивание оригинала используют `shareRouteFile.native.ts`. Карта статьи вызывает тот же загрузчик оригинала. Результат `shareAsync` не различает сохранение и отмену.
++
++## Goals / Non-Goals
++
++Показать одно сообщение после завершения передачи. Сохранить результат boolean и существующие ветки ошибок. Изменения серверного API и управления файлами не нужны.
++
++## Decisions
++
++После закрытия меню и очистки временного каталога `shareRouteFile` один раз проверяет сессию и актуальность запроса карты. Только при актуальном запросе общий `notifyRouteFilesHint` показывает перевод через `showToastMessage`. Оригинал сохраняет результат передачи, у сгенерированного файла результат зависит и от актуальности запроса. Для Garmin и Komoot четвёртый аргумент `saveRouteExportFile` отключает подсказку. Третий аргумент остаётся проверкой актуальности карты.
++
++Квесты передают GPX отдельно. При скачивании и передаче с карты `notifyQuestGpxReady` сохраняет заголовок в том же уведомлении. У пункта «Открыть в приложении» общий вызов делает `openQuestOfflineMapInApp` после передачи точек или маршрута. Вызов в `fileTransfer` затронул бы другие типы файлов.
++
++## Risks / Trade-offs
++
++TravelPointsBlock может заменить подсказку коротким сообщением. Проверка той же версии iOS предотвращает замену. TripRouteExportMenu явно отключает подсказку только перед импортом. Откат одним изменением восстанавливает прежнее сообщение квеста. Для проверки нужны модульные тесты на трёх платформах и меню iOS 26+ с двумя приложениями.
+diff --git a/openspec/changes/add-ios-route-files-hint/proposal.md b/openspec/changes/add-ios-route-files-hint/proposal.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..52020b43d68c0c8f182c99d42ac0de25c6363385
+--- /dev/null
++++ b/openspec/changes/add-ios-route-files-hint/proposal.md
+@@ -0,0 +1,23 @@
++## Why
++
++После экспорта GPX или KML на iPhone пользователь видит в «Файлах» одно приложение. Задача #5468 объясняет, как открыть список приложений.
++
++## What Changes
++
++- После закрытия системного меню показать условную подсказку в статье, поездке, на карте и в квесте.
++- Сохранить прежнее поведение при переходе к импорту Garmin или Komoot.
++- Не менять содержимое и имя файла, системное меню, состав кнопок и результат сохранения.
++
++## Capabilities
++
++### New Capabilities
++
++### Modified Capabilities
++
++- `ios-app-runtime` — выбор приложения для сохранённого маршрута.
++
++## Impact
++
++Platform impact: iOS 26+. Для старых и неизвестных версий iOS, Android и web сохраняется прежняя обратная связь.
++Localization impact: один ключ в export для RU/BE/UK/PL/EN.
++Выпуск зависит от многострочного ToastHost из quest-gpx-files-hint (2eef32c27d5f). Доступность проверяется по читаемости текста целиком. API, данные, аналитика, безопасность, SEO и загрузка страницы не затронуты, так как изменяется только уведомление после системного действия. Подмена системного меню допускается в модульных тестах. Приёмка требует реального меню iOS.
+diff --git a/openspec/changes/add-ios-route-files-hint/specs/ios-app-runtime/spec.md b/openspec/changes/add-ios-route-files-hint/specs/ios-app-runtime/spec.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a4d15dcc8186fa8a4f398e2bd63d6f989034940
+--- /dev/null
++++ b/openspec/changes/add-ios-route-files-hint/specs/ios-app-runtime/spec.md
+@@ -0,0 +1,21 @@
++## ADDED Requirements
++
++### Requirement: Opening exported route files in another app
++MeTravel SHALL explain in the active locale how to choose an app after sharing GPX or KML on iOS 26 or newer, without claiming that the user saved the file.
++
++#### Scenario: Route menu closes
++- **WHEN** the share menu closes for a route or points from an article, trip, map or quest on iOS 26 or newer, including cancellation
++- **THEN** one readable message for eight seconds explains that if saved to Files, the file can be held to select Open With and choose a maps app
++- **AND** a quest download preserves its route-specific message in the same notification, while the quest Open With action shows only the hint
++
++#### Scenario: Provider import
++- **WHEN** a user exports to Garmin or Komoot
++- **THEN** the provider import flow continues without the Files hint
++
++#### Scenario: Share unavailable or failed
++- **WHEN** writing the file fails, sharing is unavailable, the menu fails, the initiating session expires or the map invalidates its export request
++- **THEN** no Files hint appears
++
++#### Scenario: Unsupported platform
++- **WHEN** a user downloads a route on web, Android or iOS with a version below 26 or unknown
++- **THEN** previous feedback remains unchanged
+diff --git a/openspec/changes/add-ios-route-files-hint/tasks.md b/openspec/changes/add-ios-route-files-hint/tasks.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..2d504a4745390b5652aa28404360c8807c9670ca
+--- /dev/null
++++ b/openspec/changes/add-ios-route-files-hint/tasks.md
+@@ -0,0 +1,11 @@
++## 1. Подсказка
++
++- [x] 1.1 Подключить общий перевод RU/BE/UK/PL/EN и показ после закрытия меню на трёх путях.
++- [x] 1.2 Исключить импорт Garmin и Komoot, сохранить сообщение в блоке точек.
++- [x] 1.3 Перевести квесты на общий код и убрать копию ключа после объединения с quest-gpx-files-hint.
++
++## 2. Проверки
++
++- [ ] 2.1 Повторить на объединённой базе тесты Jest для iOS, Android и web, test:i18n, check:fast и строгую проверку OpenSpec.
++- [ ] 2.2 Провести независимую проверку полного изменения на базе с многострочным уведомлением.
++- [ ] 2.3 На iOS 26+ проверить все пути с двумя приложениями для GPX, читаемость полного текста и исключение импорта.
+diff --git a/utils/routeExport/filesHint.ts b/utils/routeExport/filesHint.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..37dabaca54ae047f8aad162fd51dc888b4a2f545
+--- /dev/null
++++ b/utils/routeExport/filesHint.ts
+@@ -0,0 +1,21 @@
++import { Platform } from 'react-native'
++
++import { translate as i18nT } from '@/i18n'
++import { showToastMessage } from '@/utils/toast'
++
++// В более ранних версиях iOS в «Файлах» нет пункта «Открыть в приложении».
++export const isRouteFilesHintSupported = () =>
++  Platform.OS === 'ios' && Number(String(Platform.Version).split('.')[0]) >= 26
++
++/** Вызывать после shareAsync. Закрытие меню не подтверждает сохранение файла. */
++export function notifyRouteFilesHint(readyMessage?: string): boolean {
++  if (!isRouteFilesHintSupported()) return false
++
++  const hint = i18nT('export:utils.routeExport.filesHint')
++  void showToastMessage({
++    ...(readyMessage ? { text1: readyMessage, text2: hint } : { text1: hint }),
++    type: 'info',
++    visibilityTime: 8000,
++  })
++  return true
++}
+diff --git a/utils/routeExport/routeFilePolicy.ts b/utils/routeExport/routeFilePolicy.ts
+index 1980494f9b44ba6e45211837499910e8f6b05de6..edeac4d2fca0c1c9bc5bc48856319d90bafb2b93 100644
+--- a/utils/routeExport/routeFilePolicy.ts
++++ b/utils/routeExport/routeFilePolicy.ts
+@@ -40,4 +40,5 @@ export type NativeRouteFileHandoff = (file: {
+   mimeType: string
+   dialogTitle: string
+   confirmCurrentAfterHandoff?: boolean
++  showFilesHint?: boolean
+ }, isCurrent: () => boolean) => Promise<boolean>
+diff --git a/utils/routeExport/save.ts b/utils/routeExport/save.ts
+index 8d8daebb569f7e863e039ab0605a93e1554fb8f9..742e4a82df980b94b10154478f8b2b7aa6dede6c 100644
+--- a/utils/routeExport/save.ts
++++ b/utils/routeExport/save.ts
+@@ -10,6 +10,7 @@ export async function saveRouteExportFile(
+   file: RouteExportResult,
+   dialogTitle = i18nT('export:utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4'),
+   isCurrent: () => boolean = () => true,
++  { showFilesHint = true }: { showFilesHint?: boolean } = {},
+ ): Promise<boolean> {
+   if (!isCurrent()) return false;
+   if (Platform.OS === 'web') {
+@@ -23,5 +24,6 @@ export async function saveRouteExportFile(
+     mimeType: file.mimeType,
+     dialogTitle,
+     confirmCurrentAfterHandoff: true,
++    showFilesHint,
+   }, isCurrent);
+ }
+diff --git a/utils/routeExport/shareRouteFile.native.ts b/utils/routeExport/shareRouteFile.native.ts
+index 789e232b0dee29e2f2929b7e056b87a7611e9371..d0ec35487c9318bf24d5e6d6415fadba483aff35 100644
+--- a/utils/routeExport/shareRouteFile.native.ts
++++ b/utils/routeExport/shareRouteFile.native.ts
+@@ -13,6 +13,7 @@ import {
+ import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
+ import { createUuidV4 } from '@/utils/uuid'
+ import { devWarn } from '@/utils/logger'
++import { notifyRouteFilesHint } from './filesHint'
+ import { ANDROID_ROUTE_SHARE_RETENTION_MS, safeRouteDownloadFilename, type NativeRouteFileHandoff } from './routeFilePolicy'
+ 
+ const MAX_RETAINED_ROUTE_SHARES = 32
+@@ -69,7 +70,8 @@ async function androidRouteShareRoot(cacheDir: string): Promise<string | null> {
+ }
+ 
+ export const shareRouteFile: NativeRouteFileHandoff = async (
+-  { filename, fallbackName, text, bytes, mimeType, dialogTitle, confirmCurrentAfterHandoff }, requestIsCurrent,
++  { filename, fallbackName, text, bytes, mimeType, dialogTitle, confirmCurrentAfterHandoff, showFilesHint = true },
++  requestIsCurrent,
+ ) => {
+   // Capture before entering the Android queue. Generated files may come from a
+   // private itinerary even when the caller provides no route-specific guard.
+@@ -122,9 +124,11 @@ export const shareRouteFile: NativeRouteFileHandoff = async (
+         })
+       }
+     }
+-    // Downloads report dispatch (#4749). A generated export can trigger
+-    // further actions, so its result also belongs to this exact session.
+-    return !confirmCurrentAfterHandoff || isCurrent()
++    // The hint and generated exports belong to the initiating request.
++    // Original downloads still report dispatch across session changes (#4749).
++    const current = isCurrent()
++    if (showFilesHint && current) notifyRouteFilesHint()
++    return !confirmCurrentAfterHandoff || current
+   }
+   return android ? queueAndroidRouteShare(saveNative) : saveNative()
+ }
