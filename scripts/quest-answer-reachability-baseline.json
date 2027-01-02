@@ -186,14 +186,6 @@
       "duplicate_normalized|warsaw-syrenka|5-kolumna|крест, меч",
       "duplicate_normalized|warsaw-syrenka|5-kolumna|крест, сабля"
     ],
-    "scripts/wave3-final-quest-data.js": [
-      "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|темный",
-      "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|черно-золотой",
-      "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|черного",
-      "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|черный",
-      "duplicate_normalized|myadel-obet-i-ozernicy|1-troitskaya-tserkov|черный с золотом",
-      "duplicate_normalized|myadel-obet-i-ozernicy|3-naberezhnaya-ugor|копченый угорь"
-    ],
     "scripts/yelnya-quest-data.js": [
       "duplicate_normalized|yelnya-bog-bells|3-pyany-les|сосёнка",
       "duplicate_normalized|yelnya-bog-bells|3-pyany-les|сосёнки"
