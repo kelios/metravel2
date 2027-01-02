@@ -10,6 +10,8 @@ describe('bounded multilingual quest quantities', () => {
     ['двести', 200], ['дзвесце', 200], ['двісті', 200], ['dwieście', 200], ['two hundred', 200],
     ['девятьсот девяносто девять', 999], ['дзевяцьсот дзевяноста дзевяць', 999],
     ["дев'ятсот дев'яносто дев'ять", 999], ['dziewięćset dziewięćdziesiąt dziewięć', 999], ['nine hundred ninety-nine', 999],
+    ["п'ять", 5], ['пʼять', 5], ['п‘ять', 5], ['п`ять', 5], ['п´ять', 5], ['дев´яносто', 90],
+    ['пятнадцять', 15], ['пятдесят', 50], ['двадцять пять', 25], ['девятсот девяносто девять', 999],
     ['  ДВЕ  ', 2], ['02', 2], ['1200', 1200], ['-2', -2], ['2,05', 2.05], ['2.05', 2.05],
   ])('recognizes %s as %s', (input, expected) => {
     expect(parseQuestNumber(String(input))).toBe(expected);
@@ -22,7 +24,8 @@ describe('bounded multilingual quest quantities', () => {
     'twenty два', 'двадцать two', 'sto two', 'one сто', 'сто zero', 'сто ноль',
     'двадцать десять', 'двести сто', 'one hundred and', 'one hundred and zero',
     'one-hundred', 'one--hundred', 'twenty--two', 'two and three', 'ten hundred',
-    'one thousand', 'constructor', 'toString', '__proto__', 'два!'
+    'one thousand', 'constructor', 'toString', '__proto__', 'два!',
+    "'", "5'", "5'2", "п' ять"
   ])('rejects malformed, mixed, ordinal or ambiguous input %s', input => {
     expect(parseQuestNumber(input)).toBeNull();
   });

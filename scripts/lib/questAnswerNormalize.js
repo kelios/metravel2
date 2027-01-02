@@ -18,6 +18,9 @@
 
 const { CYRILLIC, LATIN } = require('./questScriptMixing')
 
+// Копия набора апострофов рантайма (#5560).
+const ANSWER_APOSTROPHES = /['’‘ʼ`´]/g
+
 // Копия сведения букв-подменышей из `utils/questAnswerNormalization.ts` (#3191);
 // поведение сверяет корпус теста паритета.
 const LATIN_TO_CYRILLIC = {
@@ -66,12 +69,13 @@ function foldToMajorityScript(word) {
  */
 function normalizeRuntime(s) {
   return s
+    .replace(ANSWER_APOSTROPHES, '')
     .replace(MIXED_SCRIPT_WORD, foldToMajorityScript)
     .toLowerCase()
     .replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics)
     .replace(/[–—]/g, ' ')
     .replace(/-/g, /\S\s+\S/.test(s) ? ' ' : '')
-    .replace(/[.,;:!?'„""]/g, '')
+    .replace(/[.,;:!?„""]/g, '')
     .replace(/\s+/g, ' ')
     .replace(/ё/g, 'е')
     .replace(/і/g, 'и')

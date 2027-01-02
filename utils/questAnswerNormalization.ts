@@ -25,6 +25,14 @@ export const QUEST_ANSWER_SOURCE_LOCALE = 'ru'
 // Дефис в одном слове сохраняет слитное сравнение («тёмно-синий»).
 // В фразе он может обозначать границу слов, как тире.
 
+/**
+ * Все знаки, которыми клавиатуры ставят апостроф (#5560): iPhone — «’»,
+ * украинская раскладка — «ʼ» или «'», иногда «`» и «´». Вид знака не значим.
+ * Снимаются ПЕРВЫМ шагом каждого правила: NFKD превращает «´» в пробел и
+ * разрывает слово, а сведение алфавитов видит слово целиком.
+ */
+export const ANSWER_APOSTROPHES = /['’‘ʼ`´]/g;
+
 // Латинские и кириллические буквы, которые выглядят одинаково (#3191).
 // Мультиязычная клавиатура телефона подставляет латинскую «i» в белорусское
 // «вінцэнт», а глазом слово не отличить. Регистр различаем: заглавная «H»
@@ -73,12 +81,13 @@ function foldToMajorityScript(word: string): string {
  */
 export function normalize(s: string): string {
     return s
+        .replace(ANSWER_APOSTROPHES, '')
         .replace(MIXED_SCRIPT_WORD, foldToMajorityScript)
         .toLowerCase()
         .replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics)
         .replace(/[–—]/g, ' ')
         .replace(/-/g, /\S\s+\S/.test(s) ? ' ' : '')
-        .replace(/[.,;:!?'„""]/g, '')
+        .replace(/[.,;:!?„""]/g, '')
         .replace(/\s+/g, ' ')
         .replace(/ё/g, 'е')
         .replace(/і/g, 'и')
@@ -92,9 +101,8 @@ export type QuestAnswerNormalizer = {
     normalize: (value: string) => string;
 };
 
-// Пунктуация для нерусских правил шире: кавычки-ёлочки, типографские
-// апострофы (украинское «м’ята», английское «king’s»), скобки и многоточие.
-const LATIN_PUNCTUATION = /[.,;:!?'"„“”«»‘’ʼ`´()[\]/…]/g;
+// Пунктуация для нерусских правил шире: кавычки-ёлочки, скобки и многоточие.
+const LATIN_PUNCTUATION = /[.,;:!?"„“”«»()[\]/…]/g;
 const COMBINING_MARKS = /[̀-ͯ]/g;
 
 // Буквы, которые NFKD не раскладывает на «база + знак».
@@ -112,6 +120,7 @@ const UNDECOMPOSABLE_PATTERN = new RegExp(`[${Object.keys(UNDECOMPOSABLE_LETTERS
 const collapse = (value: string): string =>
     value
         .toLowerCase()
+        .replace(ANSWER_APOSTROPHES, '')
         .replace(/[–—]/g, ' ')
         .replace(/-/g, /\S\s+\S/.test(value) ? ' ' : '')
         .replace(LATIN_PUNCTUATION, '')
@@ -135,7 +144,8 @@ function stripLatinDiacritics(value: string): string {
 }
 
 /** Универсальное правило: регистр, пунктуация, пробелы, диакритика. */
-const universalNormalize = (value: string): string => collapse(stripDiacritics(value.toLowerCase()));
+const universalNormalize = (value: string): string =>
+    collapse(stripDiacritics(value.toLowerCase().replace(ANSWER_APOSTROPHES, '')));
 
 const ENGLISH_ARTICLE = /^(the|an|a) (?=\S)/;
 
@@ -147,7 +157,7 @@ export const UNIVERSAL_QUEST_ANSWER_NORMALIZER: QuestAnswerNormalizer = { normal
 export const QUEST_ANSWER_NORMALIZERS: Readonly<Partial<Record<SupportedLocale, QuestAnswerNormalizer>>> = {
     ru: SOURCE_NORMALIZER,
     be: SOURCE_NORMALIZER,
-    // Апостроф («пам’ятка», «пам'ятка», «памʼятка») — в пунктуации; ґ→г.
+    // Апостроф снимает `collapse`; ґ→г.
     uk: { normalize: (value) => collapse(value).replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics).replace(/ґ/g, 'г') },
     pl: UNIVERSAL_QUEST_ANSWER_NORMALIZER,
     en: { normalize: (value) => universalNormalize(value).replace(ENGLISH_ARTICLE, '') },

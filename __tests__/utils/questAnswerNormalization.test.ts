@@ -186,6 +186,46 @@ describe('буквы-подменыши в слове смешанного ал�
   })
 })
 
+// #5560: iPhone ставит «’», другие клавиатуры — «ʼ», «`» или «´».
+describe('вид апострофа не влияет на ответ', () => {
+  const forms = ['', "'", '’', '‘', 'ʼ', '`', '´']
+  const words: ((mark: string) => string)[] = [
+    (mark) => `коп${mark}е`,
+    (mark) => `кам${mark}яні леви`,
+    (mark) => `king${mark}s`,
+    (mark) => `d${mark}Artagnan`,
+    (mark) => `д${mark}Артаньян`,
+    (mark) => `п${mark}ять`,
+  ]
+
+  it.each([...SUPPORTED_LOCALES, 'de'])('%s: любая форма в словаре и во вводе — один ответ', (locale) => {
+    for (const word of words) {
+      const normalized = new Set(forms.map((mark) => normalizeQuestAnswer(word(mark), locale)))
+      expect(normalized.size).toBe(1)
+      for (const stored of forms) {
+        const checker = exactAny(word(stored))
+        for (const typed of forms) expect(checker(word(typed), locale)).toBe(true)
+        expect(checker('лук', locale)).toBe(false)
+      }
+    }
+  })
+
+  it('белорусский шаг с «коп\'е» принимает ввод с iPhone, но не другое слово', () => {
+    const step = { answer: exactAny('страла', "коп'е"), inputType: 'text' as const, contentLocale: 'be' as const }
+    expect(evaluateQuestAnswer(step, 'Коп’е').ok).toBe(true)
+    expect(evaluateQuestAnswer(step, 'коп е').ok).toBe(false)
+    expect(evaluateQuestAnswer(step, 'меч').ok).toBe(false)
+  })
+
+  it('ввод и вариант из одного апострофа ответом не становятся', () => {
+    for (const mark of forms.slice(1)) {
+      for (const locale of SUPPORTED_LOCALES) {
+        expect(exactAny(mark, 'страла')(mark, locale)).toBe(false)
+      }
+    }
+  })
+})
+
 // #5351: локальные надписи латиницей доступны и в квестах на кириллице.
 describe('диакритика латиницы в правилах ru/be/uk', () => {
   const latinPairs = [
