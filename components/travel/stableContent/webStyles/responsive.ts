@@ -8,6 +8,11 @@ import type { useThemedColors } from '@/hooks/useTheme'
 // Десктопный `aspect-ratio: 3 / 4` (.img-grid-portrait > p) на полной ширине давал
 // ячейку выше фото, урезанного до 70vh, и сверху/снизу висели поля заливки по
 // ~110px (статья 645, «Скалы гномов с собакой», 01.12.2026).
+//
+// #5568: таблица от трёх столбцов (статья 628): корень статьи разрешает разрыв в любом месте,
+// и узкие колонки рвали шапку и числа («Подъ/ём», «25,/6»). Слово держит ширину колонки,
+// а не поместившаяся таблица прокручивается внутри себя: без прокрутки её край обрезала бы
+// оболочка статьи. Адреса в ссылках переносятся как раньше (`.cls a`).
 export const responsiveStyles = (
   colors: ReturnType<typeof useThemedColors>,
   cls: string,
@@ -38,6 +43,16 @@ export const responsiveStyles = (
   .${cls} blockquote {
     margin: 1.5em 0;
     padding: 0 0 0 1em;
+  }
+  .${cls} table:has(tr > :nth-child(3)) {
+    display: block;
+    overflow-x: auto;
+  }
+  .${cls} table:has(tr > :nth-child(3)) :is(th, td) {
+    min-width: 0;
+    padding-inline-end: ${DESIGN_TOKENS.spacing.xs}px;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
   /* Mobile: no float, stack images */
   .${cls} .img-float-right,
