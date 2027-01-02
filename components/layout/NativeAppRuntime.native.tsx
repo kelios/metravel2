@@ -3,6 +3,7 @@ import { offlineCatalog } from '@/services/offline/offlineCatalog';
 
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useIncomingAppLinks } from '@/hooks/useIncomingAppLinks.native';
+import { usePrivateShareRetirement } from '@/hooks/usePrivateShareRetirement.native';
 import { useResumeActiveQuest } from '@/hooks/useResumeActiveQuest.native';
 import BiometricGate from '@/components/layout/BiometricGate';
 import OnboardingScreen from '@/components/onboarding/OnboardingScreen';
@@ -15,6 +16,7 @@ export default function NativeAppRuntime() {
   useIncomingAppLinks();
   useEffect(() => { void offlineCatalog.runStartupMaintenance(); }, []);
   usePushNotifications();
+  usePrivateShareRetirement();
   // Возврат в квест, если ОС выгрузила приложение посреди прохождения.
   useResumeActiveQuest();
   const telemetryConsent = useAppTelemetryConsent();

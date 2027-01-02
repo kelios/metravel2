@@ -13,8 +13,10 @@ import {
 import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
 import { createUuidV4 } from '@/utils/uuid'
 import { devWarn } from '@/utils/logger'
-import { ANDROID_ROUTE_SHARE_RETENTION_MS, safeRouteDownloadFilename, type NativeRouteFileHandoff } from './routeFilePolicy'
+import { ANDROID_ROUTE_SHARE_RETENTION_MS, safeRouteDownloadFilename, type ClearPrivateShares, type NativeRouteFileHandoff } from './routeFilePolicy'
 
+const ROUTE_SHARE_ROOT = 'metravel-route-share-v1'
+const PRIVATE_SHARE_ROOT = 'metravel-private-share-v1'
 const MAX_RETAINED_ROUTE_SHARES = 32
 const MAX_QUEUED_ANDROID_SHARES = 4
 const OWNED_ROUTE_DIR = /^metravel-route-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
@@ -29,10 +31,13 @@ function queueAndroidRouteShare(work: () => Promise<boolean>): Promise<boolean> 
   return result
 }
 
-async function androidRouteShareRoot(cacheDir: string): Promise<string | null> {
-  // Dedicated namespace, never scan/delete generic cache files. All calls to
-  // this function run in the serialized route-sharing queue.
-  const root = `${cacheDir.replace(/\/+$/, '')}/metravel-route-share-v1/`
+const shareRootUri = (cacheDir: string, name: string) => `${cacheDir.replace(/\/+$/, '')}/${name}/`
+
+async function maintainedShareRoot(cacheDir: string, rootName: string): Promise<string | null> {
+  // Dedicated namespace, never scan/delete generic cache files. Android calls
+  // run in the serialized route-sharing queue; iOS deletes its own folder right
+  // after the sheet, so a parallel sweep can only add a marker to it.
+  const root = shareRootUri(cacheDir, rootName)
   const rootInfo = await inspectCacheEntry(root)
   if (!rootInfo.exists) await createDirectoryAsync(root)
   else if (!rootInfo.isDirectory) return null
@@ -68,8 +73,21 @@ async function androidRouteShareRoot(cacheDir: string): Promise<string | null> {
   return retained < MAX_RETAINED_ROUTE_SHARES ? root : null
 }
 
+/** Архив данных не должен лежать в кэше бессрочно и переживать выход из аккаунта:
+ * уборка внутри следующей передачи файла может не случиться никогда. */
+export const clearPrivateShares: ClearPrivateShares = async scope => {
+  const cacheDir = resolveCacheDirectory(true)
+  if (!cacheDir) return
+  const root = shareRootUri(cacheDir, PRIVATE_SHARE_ROOT)
+  // Смена владельца не ждёт открытого share-листа: незавершённая запись увидит
+  // чужую сессию и удалит свою папку сама.
+  if (scope === 'all') return deleteAsync(root, { idempotent: true })
+  if (!(await inspectCacheEntry(root)).exists) return
+  await queueAndroidRouteShare(async () => (await maintainedShareRoot(cacheDir, PRIVATE_SHARE_ROOT)) !== null)
+}
+
 export const shareRouteFile: NativeRouteFileHandoff = async (
-  { filename, fallbackName, text, bytes, mimeType, dialogTitle, confirmCurrentAfterHandoff }, requestIsCurrent,
+  { filename, fallbackName, text, bytes, mimeType, dialogTitle, confirmCurrentAfterHandoff, isPrivate }, requestIsCurrent,
 ) => {
   // Capture before entering the Android queue. Generated files may come from a
   // private itinerary even when the caller provides no route-specific guard.
@@ -81,7 +99,9 @@ export const shareRouteFile: NativeRouteFileHandoff = async (
     if (!isCurrent()) return false
     const cacheDir = resolveCacheDirectory(true)
     if (!cacheDir || !(await isShareAvailable()) || !isCurrent()) return false
-    const root = android ? await androidRouteShareRoot(cacheDir) : `${cacheDir.replace(/\/+$/, '')}/`
+    const root = android || isPrivate
+      ? await maintainedShareRoot(cacheDir, isPrivate ? PRIVATE_SHARE_ROOT : ROUTE_SHARE_ROOT)
+      : `${cacheDir.replace(/\/+$/, '')}/`
     if (!root || !isCurrent()) return false
     const directory = `${root}metravel-route-${createUuidV4()}/`
     const uri = directory + encodeURIComponent(safeRouteDownloadFilename(filename, fallbackName))

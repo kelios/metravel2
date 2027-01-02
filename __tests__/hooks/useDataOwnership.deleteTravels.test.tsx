@@ -13,7 +13,6 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('@/api/privacy', () => ({
-  requestDataExport: jest.fn(async () => ({ status: 'queued' })),
   deleteUserMessages: jest.fn(async () => null),
   deleteAuthoredContent: jest.fn(async () => null),
   fetchAuthoredContentSummary: jest.fn(async () => ({ travels_to_delete: 0, co_authored_to_detach: 0 })),
@@ -22,7 +21,6 @@ jest.mock('@/api/privacy', () => ({
 
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: jest.fn(async () => false) }));
 jest.mock('@/utils/toast', () => ({ showToast: jest.fn() }));
-jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn() }));
 
 const authRef = { userId: 'user-1' as string | null };
 jest.mock('@/stores/authStore', () => ({

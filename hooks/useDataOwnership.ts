@@ -3,17 +3,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import { confirmAction } from '@/utils/confirmAction';
 import { showToast } from '@/utils/toast';
-import { openExternalUrl } from '@/utils/externalLinks';
 import { useAuthStore } from '@/stores/authStore';
 import { invalidateTravelCollections } from '@/utils/travelQueryInvalidation';
 import {
-    requestDataExport,
     deleteUserMessages,
     deleteAuthoredContent,
     fetchAuthoredContentSummary,
     revokeUserConsents,
     type AuthoredContentSummaryDto,
-    type DataExportDto,
 } from '@/api/privacy';
 import { translatePlural, formatInteger, translate as i18nT } from '@/i18n'
 
@@ -55,7 +52,8 @@ const describeAffectedContent = (summary: AuthoredContentSummaryDto): string | n
 
 /**
  * Действия пользователя над своими данными (GDPR-подобные):
- * экспорт архива, удаление переписки, удаление своих путешествий, отзыв согласий.
+ * удаление переписки, удаление своих путешествий, отзыв согласий. Архив данных ведёт
+ * `useDataExport`.
  * Удаление аккаунта здесь НЕ дублируется — оно уже в settings (deleteCurrentUserAccount).
  *
  * `DELETE /user/data/authored-content/` хардом стирает все Travel, где пользователь
@@ -65,33 +63,12 @@ const describeAffectedContent = (summary: AuthoredContentSummaryDto): string | n
  * шага. Очистка сохранённых маршрутов живёт отдельно, на экране «Хочу поехать».
  */
 export function useDataOwnership() {
-    const [lastExport, setLastExport] = useState<DataExportDto | null>(null);
     // Подсчёт идёт до первого диалога, и всё это время кнопка обязана выглядеть
     // занятой: иначе нажатие на секунды остаётся без ответа, а второе нажатие
     // заводит второй цикл подтверждений.
     const [isPreparingDelete, setIsPreparingDelete] = useState(false);
     const queryClient = useQueryClient();
     const userId = useAuthStore((s) => s.userId);
-
-    const exportMutation = useMutation({
-        mutationFn: requestDataExport,
-        onSuccess: (data) => {
-            setLastExport(data);
-            if (data.status === 'ready' && data.download_url) {
-                openExternalUrl(data.download_url);
-                showToast({ type: 'success', text1: i18nT('shared:hooks.useDataOwnership.arhiv_gotov_df06a08d'), text2: i18nT('shared:hooks.useDataOwnership.zagruzka_nachalas_672ebe0d') });
-            } else {
-                showToast({
-                    type: 'success',
-                    text1: i18nT('shared:hooks.useDataOwnership.zapros_prinyat_4f1da9a9'),
-                    text2: i18nT('shared:hooks.useDataOwnership.arhiv_s_vashimi_dannymi_gotovitsya_my_prishl_cb30f698'),
-                });
-            }
-        },
-        onError: (error) => {
-            showToast({ type: 'error', text1: i18nT('shared:hooks.useDataOwnership.oshibka_718d3c7d'), text2: errorMessage(error, i18nT('shared:hooks.useDataOwnership.ne_udalos_zaprosit_eksport_bb7e0c6c')) });
-        },
-    });
 
     const deleteMessagesMutation = useMutation({
         mutationFn: deleteUserMessages,
@@ -118,11 +95,6 @@ export function useDataOwnership() {
         onError: (error) =>
             showToast({ type: 'error', text1: i18nT('shared:hooks.useDataOwnership.oshibka_718d3c7d'), text2: errorMessage(error, i18nT('shared:hooks.useDataOwnership.ne_udalos_otozvat_soglasiya_b7ee15b9')) }),
     });
-
-    const exportData = useCallback(() => {
-        if (exportMutation.isPending) return;
-        exportMutation.mutate();
-    }, [exportMutation]);
 
     const deleteMessages = useCallback(async () => {
         const confirmed = await confirmAction({
@@ -208,24 +180,18 @@ export function useDataOwnership() {
 
     return useMemo(
         () => ({
-            exportData,
             deleteMessages,
             deleteTravels,
             revokeConsents,
-            lastExport,
-            isExporting: exportMutation.isPending,
             isDeletingMessages: deleteMessagesMutation.isPending,
             isDeletingTravels: isPreparingDelete || deleteTravelsMutation.isPending,
             isRevokingConsents: revokeConsentsMutation.isPending,
         }),
         [
-            exportData,
             deleteMessages,
             deleteTravels,
             revokeConsents,
-            lastExport,
             isPreparingDelete,
-            exportMutation.isPending,
             deleteMessagesMutation.isPending,
             deleteTravelsMutation.isPending,
             revokeConsentsMutation.isPending,

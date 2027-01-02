@@ -9,17 +9,16 @@ const mockDeleteTravels = jest.fn();
 
 jest.mock('@/hooks/useDataOwnership', () => ({
   useDataOwnership: () => ({
-    exportData: jest.fn(),
     deleteMessages: jest.fn(),
     deleteTravels: mockDeleteTravels,
     revokeConsents: jest.fn(),
-    lastExport: null,
-    isExporting: false,
     isDeletingMessages: false,
     isDeletingTravels: false,
     isRevokingConsents: false,
   }),
 }));
+
+jest.mock('@/components/settings/DataExportBlock', () => ({ __esModule: true, default: () => null }));
 
 jest.mock('@expo/vector-icons/Feather', () => {
   const MockFeather = () => null;

@@ -5,6 +5,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
+import DataExportBlock from '@/components/settings/DataExportBlock';
 import { useDataOwnership } from '@/hooks/useDataOwnership';
 import { translate as i18nT } from '@/i18n'
 
@@ -19,11 +20,9 @@ export default function DataOwnershipSection() {
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const {
-        exportData,
         deleteMessages,
         deleteTravels,
         revokeConsents,
-        isExporting,
         isDeletingMessages,
         isDeletingTravels,
         isRevokingConsents,
@@ -42,29 +41,23 @@ export default function DataOwnershipSection() {
             </View>
 
             {/*
-              * Пары без иконок: подпись называет действие сама, а с иконкой ряд не
+              * Ряды без иконок: подпись называет действие сама, а с иконкой ряд не
               * помещался на телефоне 320 ни в одной из пяти локалей.
               */}
-            <ButtonGroup>
-                <Button
-                    label={i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
-                    onPress={revokeConsents}
-                    loading={isRevokingConsents}
-                    disabled={isRevokingConsents}
-                    variant="secondary"
-                    accessibilityLabel={isRevokingConsents ? i18nT('profile:components.settings.DataOwnershipSection.otzyvaem_cc9508e0') : i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
-                />
-                <Button
-                    label={i18nT('profile:components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3')}
-                    accessibilityLabel={isExporting ? i18nT('profile:components.settings.DataOwnershipSection.zaprashivaem_c12db78a') : undefined}
-                    onPress={exportData}
-                    loading={isExporting}
-                    disabled={isExporting}
-                    variant="secondary"
-                />
-            </ButtonGroup>
+            <DataExportBlock />
 
             <View style={styles.divider} />
+
+            <Button
+                label={i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
+                onPress={revokeConsents}
+                loading={isRevokingConsents}
+                disabled={isRevokingConsents}
+                variant="ghost"
+                size="sm"
+                style={styles.revoke}
+                accessibilityLabel={isRevokingConsents ? i18nT('profile:components.settings.DataOwnershipSection.otzyvaem_cc9508e0') : i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
+            />
 
             {/*
               * Кнопка зовёт `DELETE /user/data/authored-content/`: ручка удаляет все
@@ -120,5 +113,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
         cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
         cardMeta: { marginTop: 2, fontSize: 12, color: colors.textMuted },
         actionHint: { marginTop: -4, fontSize: 12, lineHeight: 16, color: colors.textMuted },
+        revoke: { alignSelf: 'flex-start' },
         divider: { height: 1, backgroundColor: colors.border, marginVertical: 2 },
     });

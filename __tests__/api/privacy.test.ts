@@ -20,7 +20,7 @@ import {
   updatePrivacySettings,
   fetchSecurityJournal,
   requestContactAccess,
-  requestDataExport,
+  downloadDataExport,
   deleteUserMessages,
   deleteAuthoredContent,
   fetchAuthoredContentSummary,
@@ -135,11 +135,7 @@ describe('contact protection + data ownership endpoints', () => {
   })
 
   it('hits the documented data-ownership endpoints', async () => {
-    mockPost.mockResolvedValue({ status: 'queued' } as any)
     mockDelete.mockResolvedValue(null as any)
-
-    await requestDataExport()
-    expect(mockPost).toHaveBeenCalledWith('/user/data-export/')
 
     await deleteUserMessages()
     expect(mockDelete).toHaveBeenCalledWith('/user/data/messages/')
@@ -157,5 +153,24 @@ describe('contact protection + data ownership endpoints', () => {
 
     await revokeUserConsents()
     expect(mockPost).toHaveBeenCalledWith('/user/consents/revoke/')
+  })
+})
+
+describe('data export transport (#4705)', () => {
+  it('refuses a body that finished loading after the session changed', async () => {
+    const mockDownload = jest.fn()
+    ;(apiClient as unknown as { download: jest.Mock }).download = mockDownload
+    let current = true
+    const scope = {
+      owner: '7',
+      isCurrent: () => current,
+      beforeFetch: () => { if (!current) throw Object.assign(new Error('changed'), { name: 'AbortError' }) },
+    }
+    mockDownload.mockImplementationOnce(async () => { current = false; return { blob: new Blob(['{}']) } })
+    await expect(downloadDataExport(scope, new AbortController().signal, '41')).rejects.toMatchObject({ name: 'AbortError' })
+
+    mockDownload.mockClear()
+    await expect(downloadDataExport(scope, new AbortController().signal, '41')).rejects.toMatchObject({ name: 'AbortError' })
+    expect(mockDownload).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,8 @@
 import { apiClient, ApiError } from '@/api/client';
 import { LONG_TIMEOUT } from '@/api/apiConfig';
+import type { DownloadResponse } from '@/api/clientTypes';
+import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
 /**
  * Privacy & Security API (Sprint 18 — Security & Privacy).
@@ -87,17 +90,73 @@ export const updatePrivacySettings = async (
 
 // ---- Data ownership / export & deletion (BE-data-ownership) ----
 
-export type DataExportStatus = 'queued' | 'processing' | 'ready';
+/**
+ * Последний запрос архива данных. Срок и факт истечения считает только сервер
+ * (`expires_at`, `status: 'expired'`): клиент их показывает, но не вычисляет.
+ * Вместо `download_url` хранится id — хост из ответа не используется.
+ */
+export type DataExportArchive =
+    | { status: 'queued' | 'processing'; requestedAt: string }
+    | { status: 'ready'; requestedAt: string; expiresAt: string; exportId: string }
+    | { status: 'expired'; requestedAt: string };
 
-export type DataExportDto = {
-    status: DataExportStatus;
-    /** Готовая ссылка на архив, когда status === 'ready'. */
-    download_url?: string | null;
-    requested_at?: string | null;
+const DATA_EXPORT_DOWNLOAD_URL = /^(?:https?:\/\/[^/?#]+)?\/api\/user\/data-export\/([1-9][0-9]{0,18})\/download\/$/;
+
+const isTimestamp = (value: unknown): value is string =>
+    typeof value === 'string' && !Number.isNaN(Date.parse(value));
+
+const parseDataExport = (raw: unknown): DataExportArchive | null => {
+    const invalid = () => new Error('Invalid data export response');
+    if (!raw || typeof raw !== 'object') throw invalid();
+    const { status, requested_at: requestedAt, expires_at: expiresAt, download_url: url } = raw as Record<string, unknown>;
+    if (status === null) return null;
+    if (!isTimestamp(requestedAt)) throw invalid();
+    if (status === 'queued' || status === 'processing' || status === 'expired') return { status, requestedAt };
+    const exportId = typeof url === 'string' ? DATA_EXPORT_DOWNLOAD_URL.exec(url)?.[1] : undefined;
+    if (status !== 'ready' || !exportId || !isTimestamp(expiresAt)) throw invalid();
+    return { status, requestedAt, expiresAt, exportId };
 };
 
-export const requestDataExport = async (): Promise<DataExportDto> => {
-    return apiClient.post<DataExportDto>('/user/data-export/');
+/** Операция привязана к сессии, которая её начала: смена владельца её отменяет. */
+const dataExportGuard = (scope: SettingsOwnerScope, signal: AbortSignal) => () => {
+    scope.beforeFetch();
+    if (signal.aborted) throw Object.assign(new Error('Data export retired'), { name: 'AbortError' });
+};
+
+const readDataExport = async (method: 'GET' | 'POST', scope: SettingsOwnerScope, signal: AbortSignal) => {
+    const beforeFetch = dataExportGuard(scope, signal);
+    beforeFetch();
+    const result = await apiClient.request<unknown>(
+        method === 'POST' ? '/user/data-export/' : '/user/data-export/latest/',
+        { method, headers: expectedOwnerHeaders(scope.owner), beforeFetch, scopedMutation: true, signal },
+        LONG_TIMEOUT,
+    );
+    beforeFetch();
+    return parseDataExport(result);
+};
+
+/** Только чтение: новый архив не создаётся. `null` — запросов ещё не было. */
+export const fetchLatestDataExport = (scope: SettingsOwnerScope, signal: AbortSignal): Promise<DataExportArchive | null> =>
+    readDataExport('GET', scope, signal);
+
+/** Каждый вызов создаёт НОВЫЙ архив — только по явному действию, без повторов. */
+export const requestDataExport = async (scope: SettingsOwnerScope, signal: AbortSignal): Promise<DataExportArchive> => {
+    const archive = await readDataExport('POST', scope, signal);
+    if (!archive) throw new Error('Invalid data export response');
+    return archive;
+};
+
+export const downloadDataExport = async (
+    scope: SettingsOwnerScope, signal: AbortSignal, exportId: string,
+): Promise<DownloadResponse> => {
+    const assertCurrent = dataExportGuard(scope, signal);
+    assertCurrent();
+    const response = await apiClient.download(`/user/data-export/${exportId}/download/`, {
+        method: 'GET', headers: expectedOwnerHeaders(scope.owner), signal,
+    });
+    // Тело дочитывается уже без таймера и отмены (`fetchWithTimeout`).
+    assertCurrent();
+    return response;
 };
 
 export const deleteUserMessages = async (): Promise<null> => {

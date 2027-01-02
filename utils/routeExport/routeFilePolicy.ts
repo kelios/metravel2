@@ -40,4 +40,9 @@ export type NativeRouteFileHandoff = (file: {
   mimeType: string
   dialogTitle: string
   confirmCurrentAfterHandoff?: boolean
+  /** Личный файл (архив данных): отдельный корень, который чистит `clearPrivateShares`. */
+  isPrivate?: boolean
 }, isCurrent: () => boolean) => Promise<boolean>
+
+/** `expired` — записи старше срока передачи; `all` — весь корень, при смене владельца. */
+export type ClearPrivateShares = (scope: 'expired' | 'all') => Promise<void>
